@@ -1,0 +1,459 @@
+{
+  "format": 1,
+  "dbx_revision": "54ca3e62c723305595c2d6e913c994b6d5c99002",
+  "source_directories": [
+    "agents/common/src/main",
+    "agents/drivers/firebird/src/main"
+  ],
+  "dbx_source_files": [
+    {
+      "path": "LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "path": "NOTICE",
+      "sha256": "d94f89fa355a318bd645a4e4555fae03c52b651140afb48c1c22a32e1678f520"
+    },
+    {
+      "path": "agents/build.gradle",
+      "sha256": "74545fca833bd9558fa04bad48f628952997d0589cae90d6429d58d5023542f3"
+    },
+    {
+      "path": "agents/common/build.gradle",
+      "sha256": "6a01dddc08abe56df0eeef7469fce3081bc4d538b98228e7a57a7339e5cb6ae9"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/AbstractJdbcAgent.java",
+      "sha256": "4e9e9c519b7c459fd8f9c547cc1623b5f60b9a17e77b4aa7fe1d0ea4913c09ff"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/AgentExecutionContext.java",
+      "sha256": "e6e99f3573efefac3ad2530c20cd894dce482138ae060ea895a9c9c6af9ab999"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/AgentProtocol.java",
+      "sha256": "ea81d066d081b2e71d104882791846a9e9fd204234f9b19990f7920005769720"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/AgentRpcError.java",
+      "sha256": "f3a5873f3242c5bfb085212b365f747790ef0e4a77e1e1e2e9f018dc05653f78"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/BaseDatabaseAgent.java",
+      "sha256": "9e56409489054b7e6f76fd49170cf3ff36d47f2cd9254745b2f194380cfb6951"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/BatchExecutor.java",
+      "sha256": "c0e7f7e09f03e752cd55b0c2b39e7572bc83603cf75ad367222878729efe0826"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/BlobBoundExecutor.java",
+      "sha256": "bfb931f99bdd6104080fdf7284e00afbb90c9bf8553abef1007cf3dfd93907ea"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/BlobBoundStatement.java",
+      "sha256": "adb54a6f74dba092133cbaec7163a0a403434339ca53fe5220f814f9331ddf5e"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/CheckConstraintInfo.java",
+      "sha256": "42d1dfe0bceb050018d2b64ef7c9e931997c0980af6454d653e61658cfa8f819"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/ColumnInfo.java",
+      "sha256": "77460790d8bb83a3da041824761216801a14e015e674eda3294a41b4a1a0fae9"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/CompletionAssistantCandidate.java",
+      "sha256": "d8db01d6040fea43a0b99a81e272a70b5eeb797be2d3e5326cfe57a451f04d6c"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/CompletionAssistantCandidateKind.java",
+      "sha256": "3bc0ac7a2fdcdb2d2499e4c7733c154d52331ecffbe5e8964bfc0dfb5c9eacad"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/CompletionAssistantMatchMode.java",
+      "sha256": "784c37b98b5a550fa5d1e0dc8badf5ca14ee5c04f4e0005407f9c1f4f33dd046"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/CompletionAssistantObjectKind.java",
+      "sha256": "15a07aff095465e1ba62ef0f90b56e8172e6fd1d70ab40734841537a467a233d"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/CompletionAssistantRequest.java",
+      "sha256": "cb9dcfda2843f2b862535915ba1e4251169c6faaea10998a8e09fb1c0a9b8ce0"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/CompletionAssistantResponse.java",
+      "sha256": "ab196de75e621dc97f0e5259a6c3d37469e3bf8ebce889dcaeb11ffefd070974"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/ConfiguredJdbcAgent.java",
+      "sha256": "afcbcfef22e0b8d647c55cea6b445bc0662a6d1cbfb8b89f1480799f9cb2c28f"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/ConnectParams.java",
+      "sha256": "623d812229db299774bd48137034420b52ff01596dc44d04dcb924dfbff71814"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/ConstraintInfo.java",
+      "sha256": "d0034d747e680c202fec5109ab6f5560c19315f5528286214994d10583790a69"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/DatabaseAgent.java",
+      "sha256": "421c6bbe5edc63b37e9b5abb77b880e4b0af9af2639dc3e7f44140aa8d5ea168"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/DatabaseInfo.java",
+      "sha256": "ae2fe6e82774f929d45a5a3dcbcaeb11ea91f04d87843f3989c9a39fb5ed2f7d"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/DdlBuilder.java",
+      "sha256": "e66e36c59a3fdf1512625d3cb3657d7f5d318bf70926f2493c2f2d7be536e624"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/EwkbWktDecoder.java",
+      "sha256": "d8b4dab57b85c1fabc4cae11f7c3b53826b497f3f42d912ecbd5b93e6fe7bc5a"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/ExecuteQueryOptions.java",
+      "sha256": "bcbcb48f78dbdc41d5e77a9f074ce11818f892c0003eea48e6c0c11584195664"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/ExecuteQueryParams.java",
+      "sha256": "8c80b8a5612cf183e72eb055ab3b59b0d3345c51f18e6e7aafc047c27b4533b2"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/ForeignKeyInfo.java",
+      "sha256": "6ec67ce3301b532e21233b2bb5700715f92dcb407e7c9b64b9ce1b03771f870d"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/IndexInfo.java",
+      "sha256": "03bf55d8edaae1f8cd5abb53416bd0467d2c7a67797cf70774ccfbed1dab0b6c"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/JdbcAgentProfile.java",
+      "sha256": "2df552ca470d7acbc322020b6dd6b434331f79bf9a6f6ca930f5aa9a2987dc66"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/JdbcConnectionAffinity.java",
+      "sha256": "23be70e710f0b8bc6debf26b2b6a834f672738a631a668c989edc49e5f6c4ecd"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/JdbcConnectionParameters.java",
+      "sha256": "368a0b59dd16dcb5a20ad539a999e7ff576cf01e3713df51df6a3c396b8762e8"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/JdbcConnectionPoolRegistry.java",
+      "sha256": "e78317b08f01fbf07d75f2833768a575f8eef9cb6a6e81477108b2d4012d2758"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/JdbcDatabaseInfo.java",
+      "sha256": "17045f401487e96f99be022f01a69d843e06dfdcdbd14da7a759b6d0e230fab1"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/JdbcExecutor.java",
+      "sha256": "c93a4a8c49ed714bb5b4b9a51731be9e13b0476c495c8c6e99b9b75c4f1dd6f4"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/JdbcIdentifiers.java",
+      "sha256": "5ff24ce597f5071e1a32c6548b687812ede034869a3a7b4591507dedca9c3748"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/JdbcSchemaSwitcher.java",
+      "sha256": "ba4e6c224fb3335778e59f7de9fddca16dbe6d63e17b7ecdf14415693da1770d"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/JdbcSessionRole.java",
+      "sha256": "7f86ad3789e89fb523654538d84dc982285a0e17bf8d2fc239d560a337115e7b"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/JsonRpcServer.java",
+      "sha256": "54af7e092e79c0130222b0ed78d93af38ba1a90445e27f81aa7cca672626972b"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/MetadataListConstraints.java",
+      "sha256": "69e31ab7d065eb8d6f484bee85a97ef4ca3919da1056d29d4a90b8cd5fcad643"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/MetadataReadOptions.java",
+      "sha256": "db1d1e0e5d633479842d7e3630a9b2c8096173be633c5a9609df9a95e7b82258"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/MetadataSqlSupport.java",
+      "sha256": "4116a09f722b73dbf6f9d7db7bee99e94ced435def55851294cc705a8be5a24c"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/MultiSessionJsonRpcServer.java",
+      "sha256": "8201faeab56f1bbaa4b9eb75f9303abb6573b0a4730d89e5b0582d0783a2cf3c"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/NativeJobSession.java",
+      "sha256": "9f45bd5c79e0a5a5ea12c8ae4fcb8aeafa3875c916fe59a1a72f3496f86947e1"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/NativeLegacyJobSession.java",
+      "sha256": "8b16da6a6b2029e9197c358cdeba49a96f19e60044cdef077ecf7d26f52c6236"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/ObjectInfo.java",
+      "sha256": "47cf39fc6ee3d3c00405018afc770cf180c2bef8e899ba5c09d7b5e875e8b773"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/ObjectSource.java",
+      "sha256": "a3203ec83c9f95822147165ba211e1910dc796a88b1f3786c793a3af48877b28"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/OracleObjectPrivilege.java",
+      "sha256": "83ac525d9e89af7ad43dfc1b286941f317108208ff1b3d5518eb54be0dbfbef1"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/OracleTriggerMetadata.java",
+      "sha256": "9ae8c76f9e44ded125f07140f1142cbe999daa9c355696e2ac78679fb8ed3141"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/OracleTriggerReader.java",
+      "sha256": "71024e8a70333d29d5626c8e12a85315fad267a1c5939846dfcb503e772f5935"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/PartitionInfo.java",
+      "sha256": "0c706895d8329dc4b8ec94ca932adb6264c80af0678621cb01369bfea2d40068"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/PlDebugBreakpoint.java",
+      "sha256": "2217c2cf249e46aa0945eb90cf4262b4080fd9b69ff0a04cc81158cebc2f4a9f"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/PlDebugBreakpointMutation.java",
+      "sha256": "453acf6b56fcb8014f76fe08e141953346578263885d816227ccdb3c3d3dc6de"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/PlDebugParam.java",
+      "sha256": "c2d6719ca5d000a89fe8c3ee9252d38dbf0316568b2638aa55dbb2f5e3783606"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/PlDebugStartRequest.java",
+      "sha256": "94e1fddfca54a6a1c2159175b9cbd37f705a9820381c7bdafa7eed4832a4881e"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/PostgresLikeAgent.java",
+      "sha256": "079f844a977d7169f59340cf237d0a2f447f78603beb23bd419d935d90022e1e"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/PostgresLikeAgentProfile.java",
+      "sha256": "4553867b9b3e1d2a2d5729a290643edd4583da3082615682d1c022ade5d51bb8"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/QueryPageOptions.java",
+      "sha256": "23a3944a13315805003151905f7297cdc3f5562c66084510ce3468d68a03ace8"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/QueryPageParams.java",
+      "sha256": "a94ff9f81f554105a458e1d3a541c87e8f819b0e1c6414ef323b991948c49ca5"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/QueryPageResult.java",
+      "sha256": "1950b59afdce8cd9e9878630cff2af1447c8702b03f7eb0a9a45943122f7246c"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/QueryResult.java",
+      "sha256": "d058fb6b691a86cfc9088ddade8aded7c9901f821ab67db7d3cbc9a3c547d9f3"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/QueryTiming.java",
+      "sha256": "1ef1000db7012cf919071acb4bac706830458d2bd673c1f0cd1b57b273d27083"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/SchemaTableParams.java",
+      "sha256": "ca0212669db62fe90ace78ec5b3769e1985bbd698de3c94e3c2f9e05b1baafcb"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/SessionRpcHandler.java",
+      "sha256": "cda8db825ff3869e9428a1bf5e2ebe5b091c68a6dc8c8c97cbb70baac376a24a"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/SpatialColumn.java",
+      "sha256": "d05ab4c1e11775946364a9a8232cda480d0d7f4bb17325e690cfea84585e40ac"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/SpatialValue.java",
+      "sha256": "a2bce71d21db8b6a379ffaecb8c907bf0903d00265d9c7e6e774f30fce130419"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/StandardJdbcMetadata.java",
+      "sha256": "253ad885f1760cb0e9b80eab6f664ead6010946082e3ad357bcb6abe42dbe646"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/TableInfo.java",
+      "sha256": "21bc27f1adcc73015ab29e9143f15f428d8fda693959105b8c827c955e4f4fce"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/TransactionExecutor.java",
+      "sha256": "ce1fd123190ff7b5754d3d469f3be1c5eaf0b2122338e55ad97791018a5e0fe2"
+    },
+    {
+      "path": "agents/common/src/main/java/com/dbx/agent/TriggerInfo.java",
+      "sha256": "0a4149746fe3eb5561cda3dfd76881fb9eb5ff1d11190049d622f7585b1c8eba"
+    },
+    {
+      "path": "agents/common/src/main/resources/agent-protocol-v1.json",
+      "sha256": "492ac851f0d104b7bc0e22ce50ea6ee21002b218c9d33cc1c5f285e16af155fa"
+    },
+    {
+      "path": "agents/common/src/main/resources/agent-protocol-v2.json",
+      "sha256": "f4bcf219d152ac6b8a16636ca9809c0c1ee43c3dc90175327e452b468926418d"
+    },
+    {
+      "path": "agents/drivers/firebird/build.gradle",
+      "sha256": "08637ae7c42b5c998945d670a6568484e8709a332b092af879e33d5c6cd19a14"
+    },
+    {
+      "path": "agents/drivers/firebird/src/main/java/com/dbx/agent/firebird/FirebirdAgent.java",
+      "sha256": "0edb5e430d1cb71b4725f8da25adbcf0ff9d6a58a2dceab7c996caf030765b03"
+    },
+    {
+      "path": "agents/drivers/firebird/src/main/java/com/dbx/agent/firebird/FirebirdObjectSource.java",
+      "sha256": "d6eca9bd75a9a3387b7945b19618f0089ca6518aa3c2cc6d9dd1820d6cc47fb0"
+    },
+    {
+      "path": "agents/drivers/firebird/src/main/java/com/dbx/agent/firebird/LegacyTextDecoder.java",
+      "sha256": "b7a81997bbe6fb1fcb14f8fe3e6f30e582ad55ffba1f3f71ef7472e154602577"
+    }
+  ],
+  "files": [
+    {
+      "coordinate": "com.google.code.gson:gson:2.15.0",
+      "path": "gson-2.15.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.15.0/gson-2.15.0.jar",
+      "extension": "jar",
+      "sha256": "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d",
+      "embedded_legal": []
+    },
+    {
+      "coordinate": "com.google.code.gson:gson:2.15.0",
+      "path": "gson-2.15.0.pom",
+      "url": "https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.15.0/gson-2.15.0.pom",
+      "extension": "pom",
+      "sha256": "426bc968a4e521865a58dd17a60389fed6195a1c357e3eb8bcb7cae31387bcae"
+    },
+    {
+      "coordinate": "com.zaxxer:HikariCP:7.1.0",
+      "path": "HikariCP-7.1.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/zaxxer/HikariCP/7.1.0/HikariCP-7.1.0.jar",
+      "extension": "jar",
+      "sha256": "2be45c641b841e81df87292e181f2c203500c5f0e9a1676f135927387f3cf40b",
+      "embedded_legal": []
+    },
+    {
+      "coordinate": "com.zaxxer:HikariCP:7.1.0",
+      "path": "HikariCP-7.1.0.pom",
+      "url": "https://repo.maven.apache.org/maven2/com/zaxxer/HikariCP/7.1.0/HikariCP-7.1.0.pom",
+      "extension": "pom",
+      "sha256": "5b8df2699933ea898aa50d4def4fc2226b15e6f4d993e373a16070f7ed480216"
+    },
+    {
+      "coordinate": "org.slf4j:slf4j-api:2.0.20",
+      "path": "slf4j-api-2.0.20.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar",
+      "extension": "jar",
+      "sha256": "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439",
+      "embedded_legal": [
+        {
+          "path": "META-INF/LICENSE.txt",
+          "sha256": "6632f550c207be8d7d6b5e87f5d7b905bee218d18392d531df457bf60bec1447"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.slf4j:slf4j-api:2.0.20",
+      "path": "slf4j-api-2.0.20.pom",
+      "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.pom",
+      "extension": "pom",
+      "sha256": "2e625c3f553cddd49f8554cea9926cbf70673b3d6833464f0c5a02f4d9130594"
+    },
+    {
+      "coordinate": "org.slf4j:slf4j-nop:2.0.20",
+      "path": "slf4j-nop-2.0.20.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-nop/2.0.20/slf4j-nop-2.0.20.jar",
+      "extension": "jar",
+      "sha256": "6522080396fb339e99bae40d329a06d18d3190dc864020ac4ca943519d0fd85b",
+      "embedded_legal": [
+        {
+          "path": "META-INF/LICENSE.txt",
+          "sha256": "6632f550c207be8d7d6b5e87f5d7b905bee218d18392d531df457bf60bec1447"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.slf4j:slf4j-nop:2.0.20",
+      "path": "slf4j-nop-2.0.20.pom",
+      "url": "https://repo.maven.apache.org/maven2/org/slf4j/slf4j-nop/2.0.20/slf4j-nop-2.0.20.pom",
+      "extension": "pom",
+      "sha256": "3cee6394352190ba1cdde7bf3704532434d5563d5343e4f3016c977acd0162ee"
+    },
+    {
+      "coordinate": "org.firebirdsql.jdbc:jaybird:6.0.7",
+      "path": "jaybird-6.0.7.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/firebirdsql/jdbc/jaybird/6.0.7/jaybird-6.0.7.jar",
+      "extension": "jar",
+      "sha256": "c0186747e4d56c6083095b722a6da2ae513735c9e6f53c17e48a42f4c4a12158",
+      "embedded_legal": []
+    },
+    {
+      "coordinate": "org.firebirdsql.jdbc:jaybird:6.0.7",
+      "path": "jaybird-6.0.7.pom",
+      "url": "https://repo.maven.apache.org/maven2/org/firebirdsql/jdbc/jaybird/6.0.7/jaybird-6.0.7.pom",
+      "extension": "pom",
+      "sha256": "4a8784c19b876dff61e254b989af4469f1356c7a32cd1560e10dce2531e326a2"
+    },
+    {
+      "coordinate": "org.firebirdsql.jdbc:jaybird:6.0.7",
+      "path": "jaybird-6.0.7-sources.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/firebirdsql/jdbc/jaybird/6.0.7/jaybird-6.0.7-sources.jar",
+      "extension": "sources.jar",
+      "sha256": "d65c1b9265bd5f5e62c08095982f0ae720d32c1d21dfc872cecf9a04c8aab297"
+    },
+    {
+      "coordinate": "org.jspecify:jspecify:1.0.0",
+      "path": "jspecify-1.0.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar",
+      "extension": "jar",
+      "sha256": "1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab",
+      "embedded_legal": []
+    },
+    {
+      "coordinate": "org.jspecify:jspecify:1.0.0",
+      "path": "jspecify-1.0.0.pom",
+      "url": "https://repo.maven.apache.org/maven2/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.pom",
+      "extension": "pom",
+      "sha256": "cdab929a3b95211f43d2090c5e2d0dfe8465960e378bc32b35841dab324433a6"
+    },
+    {
+      "coordinate": "org.jspecify:jspecify:1.0.0",
+      "path": "jspecify-LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/jspecify/jspecify/v1.0.0/LICENSE",
+      "extension": "legal",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "coordinate": "com.google.code.gson:gson:2.15.0",
+      "path": "gson-LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/google/gson/gson-parent-2.15.0/LICENSE",
+      "extension": "legal",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "coordinate": "com.zaxxer:HikariCP:7.1.0",
+      "path": "HikariCP-LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/brettwooldridge/HikariCP/HikariCP-7.1.0/LICENSE",
+      "extension": "legal",
+      "sha256": "73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68"
+    },
+    {
+      "coordinate": "org.firebirdsql.jdbc:jaybird:6.0.7",
+      "path": "jaybird-LICENSE.txt",
+      "extension": "legal",
+      "url": "https://raw.githubusercontent.com/FirebirdSQL/jaybird/8d1396eb9dd18aff733b098e7ee189ce057fd50b/LICENSE",
+      "sha256": "20c17d8b8c48a600800dfd14f95d5cb9ff47066a9641ddeab48dc54aec96e331"
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Verify the managed internal Firebird adapter against one uniquely owned server.
+
+Requires the built Firebird package and JDK 21. Native driver seeding/readback
+uses its unchanged Jaybird JAR, independent of the NyaDB result decoder.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import signal
+import socket
+import subprocess
+import time
+import traceback
+
+ROOT = Path(__file__).resolve().parents[1]
+IMAGE = 'firebirdsql/firebird@sha256:42d7c1adf524236bdb57ba12dcbe6a9d8b2aaea4948fe93cbc2b5ad5d06f5798'
+LABEL = 'nyadb.firebird.fixture'
+REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
+            'TestFirebirdNativeTransactionsAttachmentAffinityAndCancellation',
+            'TestFirebirdNativeLegacyEncodingAndCompleteBinaryReadback',
+            'TestFirebirdNativeOriginalProcessLossExplicitRecoveryAndBadAuth']
+
+
+def sha(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def command(args):
+    return subprocess.check_output(args, stderr=subprocess.STDOUT, text=True).strip()
+
+
+def snapshot():
+    names = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=ROOT).decode().split('\0')
+    return {n: sha(ROOT / n) for n in sorted(set(names)) if n and (ROOT / n).is_file()}
+
+
+def process_state(pid):
+    try:
+        stat = Path(f'/proc/{pid}/stat').read_text()
+    except FileNotFoundError:
+        return None
+    fields = stat[stat.rfind(')') + 1:].split()
+    return fields[0], fields[19]
+
+
+def cleanup_process(record):
+    pid = record['pid']
+    state = process_state(pid)
+    if not state or state[0] == 'Z' or state[1] != record['start_ticks']:
+        return
+    argv = Path(f'/proc/{pid}/cmdline').read_bytes().split(b'\0')
+    if b'com.dbx.agent.firebird.FirebirdAgent' not in argv or os.getpgid(pid) != pid:
+        raise RuntimeError('Captured process ownership changed')
+    os.killpg(pid, signal.SIGTERM)
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        state = process_state(pid)
+        if not state or state[0] == 'Z' or state[1] != record['start_ticks']:
+            return
+        time.sleep(.05)
+    os.killpg(pid, signal.SIGKILL)
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        state = process_state(pid)
+        if not state or state[0] == 'Z' or state[1] != record['start_ticks']:
+            return
+        time.sleep(.05)
+    raise RuntimeError('Original process did not exit')
+
+
+def run(args):
+    nonce = secrets.token_hex(8)
+    directory = args.evidence.resolve() / (('race-' if args.race else 'native-') + nonce)
+    directory.mkdir(parents=True)
+    before = snapshot()
+    (directory / 'source-before.json').write_text(json.dumps(before, indent=2))
+    (directory / 'runner.py').write_bytes(Path(__file__).read_bytes())
+    package = args.package.resolve()
+    archive = package.parent / 'firebird.zip'
+    manifest = json.loads((package / 'manifest.json').read_text())
+    for f in manifest['files']:
+        if sha(package / f['path']) != f['sha256']:
+            raise RuntimeError('Managed package changed before fixture')
+    password = 'Aa7!' + secrets.token_hex(20)
+    container = None
+    report = {'status': 'running', 'image': IMAGE, 'owner': nonce, 'public_provider': False, 'product_complete': False}
+
+    def redact(text):
+        return text.replace(password, '[redacted]')
+
+    def owner():
+        v = json.loads(command(['docker', 'inspect', container]))[0]
+        if v['Id'] != container or v['Config']['Labels'].get(LABEL) != nonce:
+            raise RuntimeError('Original container ownership changed')
+        return v
+
+    def execute(argv, env, log, timeout):
+        with log.open('w') as output:
+            process = subprocess.Popen(argv, cwd=ROOT, env=env, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+            try:
+                result = process.wait(timeout=timeout)
+            except BaseException:
+                os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait()
+                raise
+        log.write_text(redact(log.read_text()))
+        if result:
+            raise RuntimeError('Fixture command failed: ' + log.name)
+
+    print(directory, flush=True)
+    try:
+        container = subprocess.check_output(['docker', 'run', '-d', '--name', 'nyadb-firebird-' + nonce,
+                    '--label', LABEL + '=' + nonce, '--memory=512m', '--cpus=1', '-p', '127.0.0.1::3050',
+                    '-e', 'FIREBIRD_ROOT_PASSWORD', '-e', 'FIREBIRD_DATABASE', IMAGE],
+                    env={**os.environ, 'FIREBIRD_ROOT_PASSWORD': password, 'FIREBIRD_DATABASE': 'probe.fdb'}, text=True).strip()
+        v = owner()
+        (directory / 'owner.json').write_text(redact(json.dumps(v, indent=2)))
+        port = int(v['NetworkSettings']['Ports']['3050/tcp'][0]['HostPort'])
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            try:
+                with socket.create_connection(('127.0.0.1', port), timeout=1):
+                    break
+            except OSError:
+                time.sleep(.2)
+        else:
+            raise RuntimeError('Owned Firebird server not ready')
+        java = args.java.resolve()
+        sources = ROOT / 'tools/fixtures/FirebirdFixture.java'
+        (directory / sources.name).write_bytes(sources.read_bytes())
+        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources)], os.environ,
+                directory / 'compile.log', 60)
+        jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
+        java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
+        env = {**os.environ, 'GOWORK': 'off', 'NYADB_FIREBIRD_IT': '1', 'NYADB_FIREBIRD_PASSWORD': password,
+               'NYADB_FIREBIRD_JDBC_URL': f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/probe.fdb?charSet=UTF8'}
+        execute(java_command + ['seed'], env, directory / 'seed.log', 60)
+        config = directory / 'fixture.json'
+        config.write_text(json.dumps({'Archive': str(archive), 'SHA256': sha(archive), 'Version': manifest['version'],
+                          'Directory': str(directory), 'Host': '127.0.0.1', 'Port': port, 'Database': '/var/lib/firebird/data/probe.fdb'}, indent=2))
+        env['NYADB_FIREBIRD_FIXTURE'] = str(config)
+        selected = [args.test] if args.test else REQUIRED
+        pattern = '^' + args.test + '$' if args.test else '^TestFirebirdNative'
+        test_command = ['go', 'test', '-count=1', '-v', '-timeout=8m', '-run', pattern, './internal/services/firebird']
+        if args.race:
+            test_command.insert(2, '-race')
+        report['command'] = test_command
+        execute(test_command, env, directory / 'tests.log', 600)
+        log = (directory / 'tests.log').read_text()
+        for name in selected:
+            if '--- PASS: ' + name + ' ' not in log:
+                raise RuntimeError('Missing real acceptance: ' + name)
+        if '--- SKIP:' in log or 'WARNING: DATA RACE' in log:
+            raise RuntimeError('Native acceptance skipped or raced')
+        if not args.test:
+            execute(java_command + ['verify'], env, directory / 'independent-readback.log', 60)
+        report.update(status='passed', real_tests=len(selected), independent_readback=not args.test, focused=bool(args.test))
+    except BaseException as exc:
+        report.update(status='failed', error=redact(repr(exc)))
+        (directory / 'exception.log').write_text(redact(traceback.format_exc()))
+    finally:
+        journal = directory / 'processes.jsonl'
+        if journal.exists():
+            records = [json.loads(line) for line in journal.read_text().splitlines()]
+            for record in records:
+                cleanup_process(record)
+            report['original_processes_reaped'] = len(records)
+        if container:
+            owner()
+            (directory / 'server.log').write_text(redact(command(['docker', 'logs', container])))
+            command(['docker', 'rm', '-f', '-v', container])
+        report['owned_container_removed'] = True
+        for path in directory.glob('*.json'):
+            path.write_text(redact(path.read_text()))
+        after = snapshot()
+        (directory / 'source-after.json').write_text(json.dumps(after, indent=2))
+        report['source_unchanged'] = before == after
+        if before != after:
+            report['status'] = 'failed'
+        report['package_sha256'] = sha(archive)
+        report['hashes'] = {p.name: sha(p) for p in directory.iterdir() if p.is_file()}
+        (directory / 'verification.json').write_text(json.dumps(report, indent=2))
+        print(report['status'], flush=True)
+    return report['status'] == 'passed'
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--package', type=Path, required=True)
+    parser.add_argument('--java', type=Path, required=True)
+    parser.add_argument('--evidence', type=Path, default=ROOT / 'build/firebird/native')
+    parser.add_argument('--race', action='store_true')
+    parser.add_argument('--test', choices=REQUIRED, help='Focused development run; excludes full independent acceptance')
+    args = parser.parse_args()
+    raise SystemExit(0 if run(args) else 1)
