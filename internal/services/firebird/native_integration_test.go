@@ -21,6 +21,7 @@ import (
 )
 
 type nativeFixture struct {
+	Container, Owner, IdentityDatabase                  string
 	Archive, SHA256, Version, Directory, Host, Database string
 	Port                                                int
 }

@@ -2,6 +2,7 @@
     // query. afterConnect uses a temporary pool checkout, so setting it there
     // would not establish a snapshot for the owning logical session.
     private boolean metadataSnapshot;
+    private boolean writeSnapshot;
     private Connection snapshotConnection;
     private boolean snapshotOriginalReadOnly;
     private int snapshotOriginalIsolation;
@@ -9,12 +10,12 @@
     @Override
     protected void beforeQueryExecution(Connection connection, int timeoutSecs) throws Exception {
         super.beforeQueryExecution(connection, timeoutSecs);
-        if (metadataSnapshot && connection.getAutoCommit()) {
+        if ((metadataSnapshot || writeSnapshot) && connection.getAutoCommit()) {
             snapshotOriginalReadOnly = connection.isReadOnly();
             snapshotOriginalIsolation = connection.getTransactionIsolation();
             snapshotConnection = connection;
             connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
-            connection.setReadOnly(true);
+            connection.setReadOnly(!writeSnapshot);
             connection.setAutoCommit(false);
         }
     }

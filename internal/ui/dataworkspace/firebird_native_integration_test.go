@@ -20,14 +20,17 @@ import (
 	"github.com/nyakang/nyadb/internal/ui/theme"
 )
 
-func TestFirebirdNativeSharedGridOriginalReadsParkingAndRecovery(t *testing.T) {
+type firebirdGridFixture struct {
+	Archive, SHA256, Version, Directory, Host, Database string
+	Port                                                int
+}
+
+func firebirdGridSetup(t *testing.T) (firebirdGridFixture, connections.FirebirdManagedConfig, firebird.Provider) {
+	t.Helper()
 	if os.Getenv("NYADB_FIREBIRD_IT") != "1" {
 		t.Skip("requires owned real Firebird fixture")
 	}
-	var fixture struct {
-		Archive, SHA256, Version, Directory, Host, Database string
-		Port                                                int
-	}
+	var fixture firebirdGridFixture
 	raw, e := os.ReadFile(os.Getenv("NYADB_FIREBIRD_FIXTURE"))
 	if e != nil || json.Unmarshal(raw, &fixture) != nil {
 		t.Fatal("missing fixture", e)
@@ -64,6 +67,11 @@ func TestFirebirdNativeSharedGridOriginalReadsParkingAndRecovery(t *testing.T) {
 	}
 	cfg := connections.FirebirdManagedConfig{Host: fixture.Host, Port: fixture.Port, Database: fixture.Database, Username: "SYSDBA", DriverVersion: fixture.Version, DriverSHA256: fixture.SHA256, ConnectTimeoutSeconds: 20, MaxConnections: 4, MetadataReserve: 1, PoolWaitMillis: 3000}
 	provider := firebird.Provider{Store: store, Started: started}
+	return fixture, cfg, provider
+}
+
+func TestFirebirdNativeSharedGridOriginalReadsParkingAndRecovery(t *testing.T) {
+	fixture, cfg, provider := firebirdGridSetup(t)
 	current, e := provider.OpenManaged(context.Background(), 10102, cfg, os.Getenv("NYADB_FIREBIRD_PASSWORD"))
 	if e != nil {
 		t.Fatal(e)
@@ -98,7 +106,7 @@ func TestFirebirdNativeSharedGridOriginalReadsParkingAndRecovery(t *testing.T) {
 	}
 	s.Load(ui.Services{}, d, false)
 	wait(func() bool { return !d.loading })
-	if d.err != "" || d.page == nil || len(d.page.Rows) != 2 || !d.page.HasMore || d.page.Rows[0][0].Text != "2" || d.capabilities.EditableTables || mysqlDataCanEdit(d, 0, 2) {
+	if d.err != "" || d.page == nil || len(d.page.Rows) != 2 || !d.page.HasMore || d.page.Rows[0][0].Text != "2" || !d.capabilities.EditableTables || !mysqlDataCanEdit(d, 0, 2) {
 		t.Fatal("shared original typed grid", d.err)
 	}
 	panel := s.inspectorPanel(d)
@@ -242,7 +250,7 @@ func TestFirebirdNativeSharedGridOriginalReadsParkingAndRecovery(t *testing.T) {
 	if !d.closed || d.page != nil || d.results != nil {
 		t.Fatal("closed document retained live data")
 	}
-	report, _ := json.MarshalIndent(map[string]any{"shared_grid": true, "readonly": true, "bilingual_headless_images": true, "native_desktop": false, "parked_original_read": true, "retired_generation_rejected": true, "explicit_new_document": true, "closed_document_released": true, "field_chunks_bound_to_original_selection": true}, "", "  ")
+	report, _ := json.MarshalIndent(map[string]any{"shared_grid": true, "editable_table_permissions": true, "bilingual_headless_images": true, "native_desktop": false, "parked_original_read": true, "retired_generation_rejected": true, "explicit_new_document": true, "closed_document_released": true, "field_chunks_bound_to_original_selection": true}, "", "  ")
 	if e = os.WriteFile(filepath.Join(fixture.Directory, "grid101.json"), report, 0600); e != nil {
 		t.Fatal(e)
 	}

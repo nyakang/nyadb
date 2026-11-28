@@ -59,6 +59,20 @@ public final class FirebirdFixture {
                 }
                 try(ResultSet r=statement.executeQuery("SELECT \"text\" FROM \"Read101\" WHERE \"id\"=1")) {check(r.next()&&r.getString(1).equals("changed later"),"concurrent data snapshot fixture");}
                 try(ResultSet r=statement.executeQuery("SELECT \"bytes\" FROM \"Limit101\" WHERE \"id\"=1")) {check(r.next(),"bounded row fixture");byte[] bytes=r.getBytes(1);check(bytes.length==1048576,"bounded row stored length");for(byte b:bytes)check(b==(byte)255,"bounded row stored bytes");}
+                try(ResultSet r=statement.executeQuery("SELECT COUNT(*) FROM \"Edits102\"")) {check(r.next()&&r.getInt(1)==0,"edit delete result");}
+                try(ResultSet r=statement.executeQuery("SELECT COUNT(*) FROM \"Audit102\"")) {check(r.next()&&r.getInt(1)==5,"atomic edit trigger count");}
+                try(ResultSet r=statement.executeQuery("SELECT \"label\" FROM \"Recreated102\" WHERE \"id\"=1")) {check(r.next()&&r.getString(1).equals("same"),"stale incarnation deletion");}
+                try(ResultSet r=statement.executeQuery("SELECT \"raw\",\"text\",\"amount\",\"flag\" FROM \"Bounds102\" WHERE \"id\"=1")) {check(r.next()&&Arrays.equals(r.getBytes(1),new byte[]{0,(byte)255,(byte)128})&&r.getString(2).equals("\u0000猫😀'--"+"猫😀".repeat(1800))&&r.getBigDecimal(3).toPlainString().equals("123456789012345678901234567890.12345678")&&!r.getBoolean(4),"typed edit stored bytes/decimal");}
+                for(int id:List.of(2,3)) {try(ResultSet r=statement.executeQuery("SELECT \"raw\",\"text\" FROM \"Bounds102\" WHERE \"id\"="+id)) {check(r.next(),"empty/null edited row");if(id==2)check(r.getBytes(1).length==0&&r.getString(2).isEmpty(),"empty edit");else check(r.getBytes(1)==null&&r.getString(2)==null,"null edit");}}
+                try(ResultSet r=statement.executeQuery("SELECT \"raw\" FROM \"LimitEdit102\" WHERE \"id\"=1")) {check(r.next(),"large saved blob");byte[] value=r.getBytes(1);check(value.length==1048575,"large saved length");for(byte b:value)check(b==(byte)255,"large saved bytes");}
+                try(ResultSet r=statement.executeQuery("SELECT \"value\" FROM \"Concurrent102\" WHERE \"id\"=1")) {check(r.next()&&r.getInt(1)==2,"native snapshot conflict overwrote row");}
+                try(ResultSet r=statement.executeQuery("SELECT \"value\" FROM \"CancelEdit102\" WHERE \"id\"=1")) {check(r.next()&&r.getInt(1)==1,"canceled update survived");}
+                try(ResultSet r=statement.executeQuery("SELECT COUNT(*) FROM \"CancelAudit102\"")) {check(r.next()&&r.getInt(1)==0,"canceled trigger survived");}
+                for(String fault:List.of("confirmed","lost","cancel")) {
+                    try(ResultSet r=statement.executeQuery("SELECT \"label\" FROM \"GridWrite102_"+fault+"\" WHERE \"id\"=1")) {check(r.next()&&r.getString(1).equals(fault.equals("confirmed")?"retired receipt":"saved 猫"),"grid stored write "+fault);}
+                    try(ResultSet r=statement.executeQuery("SELECT COUNT(*) FROM \"GridAudit102_"+fault+"\"")) {check(r.next()&&r.getInt(1)==(fault.equals("confirmed")?3:1),"grid trigger replay "+fault);}
+                }
+                System.out.println("independent_edit_bytes_atomicity_conflict_cancellation_unknown_commit=passed");
                 System.out.println("independent_values_legacy_bytes_transactions=passed");
             }
         }

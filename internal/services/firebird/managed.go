@@ -31,6 +31,7 @@ type ManagedProcess struct {
 	cancel             context.CancelFunc
 	mu                 sync.Mutex
 	closed             bool
+	databaseIdentity   string
 	sessions           map[*ManagedSession]bool
 	workload, metadata chan struct{}
 	opening            sync.WaitGroup
@@ -106,6 +107,10 @@ func (p *ManagedProcess) OpenSession(ctx context.Context, metadata bool) (*Manag
 }
 
 func (p *ManagedProcess) openSession(ctx context.Context, metadata, readSnapshot bool) (*ManagedSession, []agentbridge.Receipt, error) {
+	return p.openSnapshot(ctx, metadata, readSnapshot, false)
+}
+
+func (p *ManagedProcess) openSnapshot(ctx context.Context, metadata, readSnapshot, writeSnapshot bool) (*ManagedSession, []agentbridge.Receipt, error) {
 	if ctx == nil {
 		return nil, nil, connections.ErrInvalid
 	}
@@ -142,6 +147,7 @@ func (p *ManagedProcess) openSession(ctx context.Context, metadata, readSnapshot
 	_ = json.Unmarshal(raw, &params)
 	params["sessionRole"] = "workload"
 	params["nyadbReadSnapshot"] = readSnapshot
+	params["nyadbWriteSnapshot"] = writeSnapshot
 	if metadata {
 		params["sessionRole"] = "metadata"
 	}
@@ -155,6 +161,26 @@ func (p *ManagedProcess) openSession(ctx context.Context, metadata, readSnapshot
 	if err == nil {
 		_, err = agentbridge.DecodeQuery(pinned, DecodeValue)
 	}
+	if err == nil {
+		identity, e := original.Call(child, "execute_query", map[string]any{"sql": "SELECT RDB$GET_CONTEXT('SYSTEM','DB_GUID'),RDB$GET_CONTEXT('SYSTEM','DB_FILE_ID') FROM RDB$DATABASE", "maxRows": 1})
+		receipts = append(receipts, identity.Clone())
+		var observed string
+		if e == nil {
+			observed, e = attachmentIdentity(identity)
+		}
+		err = e
+		p.mu.Lock()
+		changed := err == nil && p.databaseIdentity != "" && p.databaseIdentity != observed
+		if err == nil && p.databaseIdentity == "" {
+			p.databaseIdentity = observed
+		}
+		p.mu.Unlock()
+		if changed {
+			// A cloned file can retain its GUID and every relation version. Stop
+			// the captured runtime before admitting any work on a replacement.
+			err = errors.Join(contract.ErrSQLSessionLost, p.runtime.Client.Close())
+		}
+	}
 	p.mu.Lock()
 	if err != nil || p.closed || child.Err() != nil {
 		p.mu.Unlock()
@@ -164,11 +190,31 @@ func (p *ManagedProcess) openSession(ctx context.Context, metadata, readSnapshot
 		}
 		return nil, receipts, managedFailure(errors.Join(err, closeErr))
 	}
-	s := &ManagedSession{owner: p, original: original, slots: slots, readSnapshot: readSnapshot}
+	s := &ManagedSession{owner: p, original: original, slots: slots, readSnapshot: readSnapshot, writeSnapshot: writeSnapshot}
 	p.sessions[s] = true
 	retained = true
 	p.mu.Unlock()
 	return s, receipts, nil
+}
+
+// GUID and server file identity must agree on every original attachment. The
+// process never automatically rebinds to a restored/replaced database path.
+func attachmentIdentity(r agentbridge.Receipt) (string, error) {
+	q, err := agentbridge.DecodeQuery(r, DecodeValue)
+	if err != nil {
+		return "", err
+	}
+	if q.SQL.Truncated || len(q.SQL.Sets) != 1 || len(q.SQL.Sets[0].Rows) != 1 || len(q.SQL.Sets[0].Rows[0]) != 2 {
+		return "", contract.ErrUnsupported
+	}
+	var values []string
+	for _, v := range q.SQL.Sets[0].Rows[0] {
+		if v.Kind != contract.Text || len(v.Text) == 0 || len(v.Text) > 256 || strings.ContainsRune(v.Text, 0) {
+			return "", contract.ErrUnsupported
+		}
+		values = append(values, v.Text)
+	}
+	return strings.Join(values, "\x00"), nil
 }
 
 func managedFailure(err error) error {
@@ -205,13 +251,14 @@ func (p *ManagedProcess) Close() error {
 // ManagedSession owns the original logical session and physical attachment.
 // Close confirms logical detachment; process Close also waits for physical exit.
 type ManagedSession struct {
-	owner        *ManagedProcess
-	original     *agentbridge.Session
-	slots        chan struct{}
-	once         sync.Once
-	closeReceipt agentbridge.Receipt
-	readSnapshot bool
-	err          error
+	owner         *ManagedProcess
+	original      *agentbridge.Session
+	slots         chan struct{}
+	once          sync.Once
+	closeReceipt  agentbridge.Receipt
+	readSnapshot  bool
+	writeSnapshot bool
+	err           error
 }
 
 func (s *ManagedSession) Alive() bool { return s.owner.Alive() && s.original.Alive() }

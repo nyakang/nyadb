@@ -2,9 +2,6 @@ package firebird
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -115,7 +112,7 @@ func (s *Session) dataPage(ctx context.Context, id int64, database, name string,
 			return managedFailure(err)
 		}
 		defer func() { err = errors.Join(err, cursor.Close()) }()
-		editable := false
+		editable := t.Editable
 		result := &contract.DataPage{Object: t.Object, Database: database, Table: name, ColumnMetadata: t.Columns, Editable: &editable, Offset: o.Offset, Limit: o.Limit, LiveRead: true, StableOrder: len(dataKeys(t)) > 0, QuerySQL: selectSQL + template + rows, FilterColumns: []string{}, SortColumns: []string{}}
 		for _, c := range t.Columns {
 			if c.ValueKind != "" && c.ValueKind != contract.Binary && c.ValueKind != contract.Floating {
@@ -201,9 +198,8 @@ func (s *Session) dataSnapshot(t *contract.TableStructure, cells []contract.Cell
 	if len(keys) == 0 {
 		return nil
 	}
-	raw, _ := json.Marshal(t)
-	digest := sha256.Sum256(append([]byte(s.scope), raw...))
-	snap := &contract.RowSnapshot{Mode: mode, Metadata: hex.EncodeToString(digest[:]), Fingerprints: fp, Ref: contract.RowRef{Object: t.Object, Database: t.Database, Table: t.Name, Columns: keys}}
+
+	snap := &contract.RowSnapshot{Mode: mode, Metadata: s.metadataDigest(t), Fingerprints: fp, Ref: contract.RowRef{Object: t.Object, Database: t.Database, Table: t.Name, Columns: keys}}
 	for _, c := range t.Columns {
 		snap.Columns = append(snap.Columns, c.Name)
 	}

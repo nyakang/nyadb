@@ -26,7 +26,12 @@ REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeStructureSnapshotBinaryAndNativeKeys',
             'TestFirebirdNativeSharedDataReadsPagesAndInspector',
             'TestFirebirdNativeDataCancellationWaitsForOriginalExecutor',
-            'TestFirebirdNativeSharedGridOriginalReadsParkingAndRecovery']
+            'TestFirebirdNativeOptimisticEditsDefaultsRollbackAndIncarnation',
+            'TestFirebirdNativeEditBoundariesAndOriginalSnapshotValidation',
+            'TestFirebirdNativeWriteSnapshotConflictAndCancellation',
+            'TestFirebirdNativeDatabaseFileReplacementRejectsOriginalWrites',
+            'TestFirebirdNativeSharedGridOriginalReadsParkingAndRecovery',
+            'TestFirebirdNativeSharedGridWritesParkingConflictAndUnknownCommit']
 
 
 def sha(path):
@@ -148,20 +153,24 @@ def run(args):
         env = {**os.environ, 'GOWORK': 'off', 'NYADB_FIREBIRD_IT': '1', 'NYADB_FIREBIRD_PASSWORD': password,
                'NYADB_FIREBIRD_JDBC_URL': f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/probe.fdb?charSet=UTF8'}
         execute(java_command + ['seed'], env, directory / 'seed.log', 60)
+        owner()
+        command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/identity102.fdb'])
         config = directory / 'fixture.json'
         config.write_text(json.dumps({'Archive': str(archive), 'SHA256': sha(archive), 'Version': manifest['version'],
+                          'Container': container, 'Owner': nonce, 'IdentityDatabase': '/var/lib/firebird/data/identity102.fdb',
                           'Directory': str(directory), 'Host': '127.0.0.1', 'Port': port, 'Database': '/var/lib/firebird/data/probe.fdb'}, indent=2))
         env['NYADB_FIREBIRD_FIXTURE'] = str(config)
         selected = [args.test] if args.test else REQUIRED
         pattern = '^' + args.test + '$' if args.test else '^TestFirebirdNative'
         packages = ['./internal/services/firebird', './internal/ui/dataworkspace']
         if args.test:
-            packages = [packages[1] if args.test == REQUIRED[-1] else packages[0]]
-        test_command = ['go', 'test', '-count=1', '-v', '-timeout=8m', '-run', pattern] + packages
+            packages = [packages[1] if 'SharedGrid' in args.test else packages[0]]
+        test_timeout = 900 if args.race else 480
+        test_command = ['go', 'test', '-count=1', '-v', f'-timeout={test_timeout}s', '-run', pattern] + packages
         if args.race:
             test_command.insert(2, '-race')
         report['command'] = test_command
-        execute(test_command, env, directory / 'tests.log', 600)
+        execute(test_command, env, directory / 'tests.log', test_timeout + 120)
         log = (directory / 'tests.log').read_text()
         for name in selected:
             if '--- PASS: ' + name + ' ' not in log:

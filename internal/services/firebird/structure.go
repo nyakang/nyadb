@@ -2,6 +2,7 @@ package firebird
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"strconv"
 	"strings"
@@ -83,13 +84,13 @@ func fieldKind(typ string) contract.CellKind {
 }
 
 func (s *Session) structure(ctx context.Context, original *ManagedSession, o contract.ObjectRef) (*contract.TableStructure, error) {
-	if original == nil || original.owner != s.process || !original.readSnapshot || !sqltext.ValidName(o.Name) || o.Kind != "table" && o.Kind != "view" {
+	if original == nil || original.owner != s.process || !original.readSnapshot && !original.writeSnapshot || !sqltext.ValidName(o.Name) || o.Kind != "table" && o.Kind != "view" {
 		return nil, connections.ErrInvalid
 	}
 	if err := s.check(o.Namespace()); err != nil {
 		return nil, err
 	}
-	identity, err := s.catalogRows(ctx, original, `SELECT RDB$VIEW_BLR IS NOT NULL AS IS_VIEW,RDB$DESCRIPTION AS DESCRIPTION FROM RDB$RELATIONS WHERE RDB$RELATION_NAME=`+sqltext.Literal(o.Name)+` AND COALESCE(RDB$SYSTEM_FLAG,0)=0`)
+	identity, err := s.catalogRows(ctx, original, `SELECT RDB$VIEW_BLR IS NOT NULL AS IS_VIEW,RDB$DESCRIPTION AS DESCRIPTION,RDB$RELATION_ID AS RELATION_ID,CAST(RDB$DB_KEY AS BLOB SUB_TYPE BINARY) AS DB_KEY,RDB$RECORD_VERSION AS "RECORD_VERSION",RDB$RELATION_TYPE AS RELATION_TYPE FROM RDB$RELATIONS WHERE RDB$RELATION_NAME=`+sqltext.Literal(o.Name)+` AND COALESCE(RDB$SYSTEM_FLAG,0)=0`)
 	if err != nil {
 		return nil, err
 	}
@@ -97,6 +98,13 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 		return nil, connections.ErrNotFound
 	}
 	t := &contract.TableStructure{Object: o, Database: o.Catalog, Name: o.Name, Kind: "表", Engine: "Firebird", Comment: identity[0].text("DESCRIPTION")}
+	relation, e := identity[0].number("RELATION_ID")
+	version, vErr := identity[0].number("RECORD_VERSION")
+	key := identity[0]["DB_KEY"]
+	if e != nil || vErr != nil || relation < 1 || version < 1 || key.Kind != contract.Binary || len(key.Bytes) != 8 {
+		return nil, contract.ErrUnsupported
+	}
+	t.Incarnation = fmt.Sprintf("%d:%s:%d", relation, hex.EncodeToString(key.Bytes), version)
 	if o.Kind == "view" {
 		t.Kind = "视图"
 	}
@@ -193,7 +201,12 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 			return nil, err
 		}
 	}
-	// Read-only metadata does not publish executable reconstructed DDL or edits.
+	t.Editable = o.Kind == "table" && identity[0].text("RELATION_TYPE") == "0" && len(dataKeys(t)) > 0 && s.config.Charset == "UTF8" && s.config.DataCharset == "" && s.config.SQLDialect == 3
+	for _, c := range t.Columns {
+		if c.ValueKind == "" {
+			t.Editable = false
+		}
+	}
 	return t, nil
 }
 func quotedName(name string) string { return "\"" + strings.ReplaceAll(name, "\"", "\"\"") + "\"" }

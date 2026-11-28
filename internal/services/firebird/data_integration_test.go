@@ -35,7 +35,7 @@ func TestFirebirdNativeSharedDataReadsPagesAndInspector(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(first.Rows) != 2 || !first.HasMore || !first.StableOrder || *first.Editable || first.Rows[0][0].Value.Text != "2" || first.Rows[1][0].Value.Text != "3" || first.Rows[0][3].Value.Kind != contract.Binary || first.Rows[0][3].Value.Bytes == nil || len(first.Rows[0][3].Value.Bytes) != 0 || first.Rows[1][3].Value.Kind != contract.Null {
+	if len(first.Rows) != 2 || !first.HasMore || !first.StableOrder || !*first.Editable || first.Rows[0][0].Value.Text != "2" || first.Rows[1][0].Value.Text != "3" || first.Rows[0][3].Value.Kind != contract.Binary || first.Rows[0][3].Value.Bytes == nil || len(first.Rows[0][3].Value.Bytes) != 0 || first.Rows[1][3].Value.Kind != contract.Null {
 		t.Fatal("first page identities/empty/null", first)
 	}
 	last, e := reads.Loader(ctx, s.profileID, c.Database, "NativeTypes99", 2, 2)
