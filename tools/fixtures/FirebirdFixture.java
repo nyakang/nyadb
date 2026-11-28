@@ -57,6 +57,8 @@ public final class FirebirdFixture {
                 try(ResultSet r=statement.executeQuery("SELECT \"id\",\"domain\",\"label\",\"price\",\"computed\",\"raw\" FROM \" Child%100\"")) {
                     check(r.next()&&r.getLong(1)==10&&r.getInt(2)==7&&r.getString(3).equals("猫")&&r.getBigDecimal(4).toPlainString().equals("1.12500000")&&r.getInt(5)==3&&Arrays.equals(r.getBytes(6),new byte[]{0,(byte)255,(byte)128})&&!r.next(),"metadata fixture stored values");
                 }
+                try(ResultSet r=statement.executeQuery("SELECT \"text\" FROM \"Read101\" WHERE \"id\"=1")) {check(r.next()&&r.getString(1).equals("changed later"),"concurrent data snapshot fixture");}
+                try(ResultSet r=statement.executeQuery("SELECT \"bytes\" FROM \"Limit101\" WHERE \"id\"=1")) {check(r.next(),"bounded row fixture");byte[] bytes=r.getBytes(1);check(bytes.length==1048576,"bounded row stored length");for(byte b:bytes)check(b==(byte)255,"bounded row stored bytes");}
                 System.out.println("independent_values_legacy_bytes_transactions=passed");
             }
         }

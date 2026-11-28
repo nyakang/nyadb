@@ -102,6 +102,10 @@ func (p *ManagedProcess) Alive() bool {
 const pinAttachment = "EXECUTE BLOCK AS BEGIN END"
 
 func (p *ManagedProcess) OpenSession(ctx context.Context, metadata bool) (*ManagedSession, []agentbridge.Receipt, error) {
+	return p.openSession(ctx, metadata, metadata)
+}
+
+func (p *ManagedProcess) openSession(ctx context.Context, metadata, readSnapshot bool) (*ManagedSession, []agentbridge.Receipt, error) {
 	if ctx == nil {
 		return nil, nil, connections.ErrInvalid
 	}
@@ -137,6 +141,7 @@ func (p *ManagedProcess) OpenSession(ctx context.Context, metadata bool) (*Manag
 	var params map[string]any
 	_ = json.Unmarshal(raw, &params)
 	params["sessionRole"] = "workload"
+	params["nyadbReadSnapshot"] = readSnapshot
 	if metadata {
 		params["sessionRole"] = "metadata"
 	}
@@ -159,7 +164,7 @@ func (p *ManagedProcess) OpenSession(ctx context.Context, metadata bool) (*Manag
 		}
 		return nil, receipts, managedFailure(errors.Join(err, closeErr))
 	}
-	s := &ManagedSession{owner: p, original: original, slots: slots}
+	s := &ManagedSession{owner: p, original: original, slots: slots, readSnapshot: readSnapshot}
 	p.sessions[s] = true
 	retained = true
 	p.mu.Unlock()
@@ -205,6 +210,7 @@ type ManagedSession struct {
 	slots        chan struct{}
 	once         sync.Once
 	closeReceipt agentbridge.Receipt
+	readSnapshot bool
 	err          error
 }
 

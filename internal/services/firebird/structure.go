@@ -83,7 +83,7 @@ func fieldKind(typ string) contract.CellKind {
 }
 
 func (s *Session) structure(ctx context.Context, original *ManagedSession, o contract.ObjectRef) (*contract.TableStructure, error) {
-	if original == nil || original.owner != s.process || !sqltext.ValidName(o.Name) || o.Kind != "table" && o.Kind != "view" {
+	if original == nil || original.owner != s.process || !original.readSnapshot || !sqltext.ValidName(o.Name) || o.Kind != "table" && o.Kind != "view" {
 		return nil, connections.ErrInvalid
 	}
 	if err := s.check(o.Namespace()); err != nil {

@@ -2,6 +2,7 @@ package firebird
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"sync"
 
@@ -20,6 +21,7 @@ type Provider struct {
 	Observe func(string, agentbridge.Receipt)
 }
 type Session struct {
+	scope     string
 	profileID int64
 	config    connections.FirebirdManagedConfig
 	process   *ManagedProcess
@@ -41,7 +43,7 @@ func (p Provider) OpenManaged(ctx context.Context, profileID int64, config conne
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{profileID: profileID, config: c, process: process, observe: p.Observe}
+	s := &Session{scope: rand.Text(), profileID: profileID, config: c, process: process, observe: p.Observe}
 	s.observed("handshake", process.StartupReceipt())
 	err = s.withMetadata(ctx, func(child context.Context, original *ManagedSession) error {
 		r, e := original.Call(child, "execute_query", map[string]any{"sql": "SELECT RDB$GET_CONTEXT('SYSTEM','ENGINE_VERSION') FROM RDB$DATABASE", "maxRows": 1})
@@ -94,7 +96,8 @@ func (s *Session) Generation() uint64 { return 1 }
 func (s *Session) PID() int           { return s.process.PID() }
 func (s *Session) Alive() bool        { return s.process.Alive() }
 func (s *Session) Capabilities() contract.Capabilities {
-	return contract.Capabilities{Query: true, Metadata: true}
+	readable := s.config.Charset == "UTF8" && s.config.DataCharset == "" && s.config.SQLDialect == 3
+	return contract.Capabilities{Query: true, Metadata: true, Count: readable, FieldChunks: readable}
 }
 func (s *Session) Namespace(database string) contract.NamespaceRef {
 	if database == "" {

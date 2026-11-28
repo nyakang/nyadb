@@ -23,7 +23,10 @@ REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeTransactionsAttachmentAffinityAndCancellation',
             'TestFirebirdNativeLegacyEncodingAndCompleteBinaryReadback',
             'TestFirebirdNativeOriginalProcessLossExplicitRecoveryAndBadAuth',
-            'TestFirebirdNativeStructureSnapshotBinaryAndNativeKeys']
+            'TestFirebirdNativeStructureSnapshotBinaryAndNativeKeys',
+            'TestFirebirdNativeSharedDataReadsPagesAndInspector',
+            'TestFirebirdNativeDataCancellationWaitsForOriginalExecutor',
+            'TestFirebirdNativeSharedGridOriginalReadsParkingAndRecovery']
 
 
 def sha(path):
@@ -151,7 +154,10 @@ def run(args):
         env['NYADB_FIREBIRD_FIXTURE'] = str(config)
         selected = [args.test] if args.test else REQUIRED
         pattern = '^' + args.test + '$' if args.test else '^TestFirebirdNative'
-        test_command = ['go', 'test', '-count=1', '-v', '-timeout=8m', '-run', pattern, './internal/services/firebird']
+        packages = ['./internal/services/firebird', './internal/ui/dataworkspace']
+        if args.test:
+            packages = [packages[1] if args.test == REQUIRED[-1] else packages[0]]
+        test_command = ['go', 'test', '-count=1', '-v', '-timeout=8m', '-run', pattern] + packages
         if args.race:
             test_command.insert(2, '-race')
         report['command'] = test_command

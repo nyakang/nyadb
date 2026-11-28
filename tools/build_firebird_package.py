@@ -149,7 +149,7 @@ def build(dbx, java, base, version, cache, offline=False):
     if original.count(snapshot_field) != 1 or original.count(snapshot_role) != 1:
         raise RuntimeError('Firebird metadata session initialization changed')
     original = original.replace(snapshot_field, snapshot_field + SNAPSHOT_MODIFICATION.read_text())
-    original = original.replace(snapshot_role, snapshot_role + '\n        metadataSnapshot = "metadata".equals(params.getSessionRole());')
+    original = original.replace(snapshot_role, snapshot_role + '\n        metadataSnapshot = "metadata".equals(params.getSessionRole()) || params.isNyaDBReadSnapshot();')
     anchor = '    protected Object resultValue(ResultSet resultSet, int index, int sqlType) {\n'
     if original.count(anchor) != 1:
         raise RuntimeError('Firebird result reader does not match the reviewed reference')
@@ -240,12 +240,19 @@ def build(dbx, java, base, version, cache, offline=False):
         raise RuntimeError('Original JDBC pool configuration changed')
     pool_modified = provenance / 'modified' / pool_path
     pool_modified.write_text('// Modified by NyaDB: preserve a usable attachment after Jaybird unsupported-feature errors. See NYADB-CHANGES.\n' + pool.replace(before, after))
+    params_path = 'agents/common/src/main/java/com/dbx/agent/ConnectParams.java'
+    params = (dbx / params_path).read_text()
+    before = '    private String sessionRole;'
+    if params.count(before) != 1:
+        raise RuntimeError('Original JDBC session parameters changed')
+    params_modified = provenance / 'modified' / params_path
+    params_modified.write_text('// Modified by NyaDB: independent Firebird workload snapshot mode. See NYADB-CHANGES.\n' + params.replace(before, before + '\n    private boolean nyadbReadSnapshot;\n    public boolean isNyaDBReadSnapshot() { return nyadbReadSnapshot; }'))
     shutil.copy2(MODIFICATION, provenance / MODIFICATION.name)
     shutil.copy2(SNAPSHOT_MODIFICATION, provenance / SNAPSHOT_MODIFICATION.name)
-    (package / 'NYADB-CHANGES').write_text('NyaDB changes FirebirdAgent.resultValue to encode binary JDBC values as hexadecimal before JSON, retain text BLOBs and reject unknown BLOB subtypes. The Firebird bundle retains JDBC binary/array type-code identity when projecting result type names. A default-off AbstractJdbcAgent hook, enabled only by FirebirdAgent, preserves the physical attachment across explicit transaction completion. On owner close it rolls back an outstanding manual transaction and resets auto-commit, then restores metadata read-only and isolation attributes on the idle owning proxy before physical eviction, preventing concurrent transaction cleanup by Hikari and Jaybird. Metadata attachments establish a read-only repeatable-read transaction on their actual retained connection before the first query. In this Firebird bundle StandardJdbcMetadata escapes column lookup patterns and filters by the original exact table identity. The bundled pool uses Hikari exception override only for Jaybird FBDriverNotCapableException with SQLSTATE 0A000, zero vendor code, and no chained exception or cause; all other errors retain normal pool eviction policy. The Jaybird and Hikari drivers are unchanged. Original and modified agent sources are included under provenance/.\n')
+    (package / 'NYADB-CHANGES').write_text('NyaDB changes FirebirdAgent.resultValue to encode binary JDBC values as hexadecimal before JSON, retain text BLOBs and reject unknown BLOB subtypes. The Firebird bundle retains JDBC binary/array type-code identity when projecting result type names. A default-off AbstractJdbcAgent hook, enabled only by FirebirdAgent, preserves the physical attachment across explicit transaction completion. On owner close it rolls back an outstanding manual transaction and resets auto-commit, then restores metadata read-only and isolation attributes on the idle owning proxy before physical eviction, preventing concurrent transaction cleanup by Hikari and Jaybird. Metadata attachments and explicitly requested workload read snapshots establish a read-only repeatable-read transaction on their actual retained connection before the first query. In this Firebird bundle StandardJdbcMetadata escapes column lookup patterns and filters by the original exact table identity. The bundled pool uses Hikari exception override only for Jaybird FBDriverNotCapableException with SQLSTATE 0A000, zero vendor code, and no chained exception or cause; all other errors retain normal pool eviction policy. An independent ConnectParams snapshot flag preserves workload admission and metadata reserve. The Jaybird and Hikari drivers are unchanged. Original and modified agent sources are included under provenance/.\n')
     classes = base / 'classes'
     classes.mkdir()
-    replacements = {AGENT_SOURCE: modified, common_path: common_modified, metadata_path: metadata_modified, executor_path: executor_modified, pool_path: pool_modified}
+    replacements = {AGENT_SOURCE: modified, common_path: common_modified, metadata_path: metadata_modified, executor_path: executor_modified, pool_path: pool_modified, params_path: params_modified}
     sources = [replacements.get(item['path'], dbx / item['path']) for item in pins['dbx_source_files']
                if '/src/main/java/' in item['path'] and item['path'].endswith('.java')]
     argfile = base / 'sources.txt'
@@ -310,6 +317,7 @@ def build(dbx, java, base, version, cache, offline=False):
                                          'modified_metadata': metadata_modified.relative_to(package).as_posix(), 'modified_metadata_sha256': sha(metadata_modified),
                                          'modified_executor': executor_modified.relative_to(package).as_posix(), 'modified_executor_sha256': sha(executor_modified),
                                          'modified_pool': pool_modified.relative_to(package).as_posix(), 'modified_pool_sha256': sha(pool_modified),
+                                         'modified_params': params_modified.relative_to(package).as_posix(), 'modified_params_sha256': sha(params_modified),
                                          'agent_sha256': sha(agent), 'driver_modified': False, 'public_provider_registered': False})
     verify_sources(dbx, pins)
     if identity != {p.relative_to(jdk).as_posix(): sha(p) for p in jdk_files} or build_inputs != {str(p.relative_to(ROOT)): sha(p) for p in inputs}:
@@ -337,7 +345,7 @@ if __name__ == '__main__':
     parser.add_argument('--java', type=Path, default=shutil.which('java'))
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cache', type=Path, default=ROOT / 'build/firebird/package-cache')
-    parser.add_argument('--version', default='jaybird-6.0.7-agent-54ca3e6-typed2')
+    parser.add_argument('--version', default='jaybird-6.0.7-agent-54ca3e6-typed3')
     parser.add_argument('--offline', action='store_true')
     args = parser.parse_args()
     result = build(args.dbx.resolve(), args.java.resolve(), args.output.resolve(), args.version, args.cache.resolve(), args.offline)
