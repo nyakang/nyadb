@@ -46193,3 +46193,93 @@ func SshAgentHint() string { return In(i18n.Locale()).SshAgentHint() }
 func (msgs Messages) SshAgentHint() string {
 	return Catalog.Format(msgs.locale, "sshAgentHint", nil)
 }
+
+// SshAgentLoadKeys says "读取 Agent 密钥"
+// in the language the app shows.
+func SshAgentLoadKeys() string { return In(i18n.Locale()).SshAgentLoadKeys() }
+
+// SshAgentLoadKeys says "读取 Agent 密钥"
+// in the language of msgs.
+func (msgs Messages) SshAgentLoadKeys() string {
+	return Catalog.Format(msgs.locale, "sshAgentLoadKeys", nil)
+}
+
+// SshAgentUseAllKeys says "依次尝试所有密钥"
+// in the language the app shows.
+func SshAgentUseAllKeys() string { return In(i18n.Locale()).SshAgentUseAllKeys() }
+
+// SshAgentUseAllKeys says "依次尝试所有密钥"
+// in the language of msgs.
+func (msgs Messages) SshAgentUseAllKeys() string {
+	return Catalog.Format(msgs.locale, "sshAgentUseAllKeys", nil)
+}
+
+// SshAgentCancelLoad says "取消读取"
+// in the language the app shows.
+func SshAgentCancelLoad() string { return In(i18n.Locale()).SshAgentCancelLoad() }
+
+// SshAgentCancelLoad says "取消读取"
+// in the language of msgs.
+func (msgs Messages) SshAgentCancelLoad() string {
+	return Catalog.Format(msgs.locale, "sshAgentCancelLoad", nil)
+}
+
+// SshAgentCancelingLoad says "正在取消读取…"
+// in the language the app shows.
+func SshAgentCancelingLoad() string { return In(i18n.Locale()).SshAgentCancelingLoad() }
+
+// SshAgentCancelingLoad says "正在取消读取…"
+// in the language of msgs.
+func (msgs Messages) SshAgentCancelingLoad() string {
+	return Catalog.Format(msgs.locale, "sshAgentCancelingLoad", nil)
+}
+
+// SshAgentLoadingKeys says "正在读取 Agent 密钥…"
+// in the language the app shows.
+func SshAgentLoadingKeys() string { return In(i18n.Locale()).SshAgentLoadingKeys() }
+
+// SshAgentLoadingKeys says "正在读取 Agent 密钥…"
+// in the language of msgs.
+func (msgs Messages) SshAgentLoadingKeys() string {
+	return Catalog.Format(msgs.locale, "sshAgentLoadingKeys", nil)
+}
+
+// SshAgentLoadCanceled says "Agent 密钥读取已取消"
+// in the language the app shows.
+func SshAgentLoadCanceled() string { return In(i18n.Locale()).SshAgentLoadCanceled() }
+
+// SshAgentLoadCanceled says "Agent 密钥读取已取消"
+// in the language of msgs.
+func (msgs Messages) SshAgentLoadCanceled() string {
+	return Catalog.Format(msgs.locale, "sshAgentLoadCanceled", nil)
+}
+
+// SshAgentLoadFailed says "读取 Agent 密钥失败，请检查套接字后重试"
+// in the language the app shows.
+func SshAgentLoadFailed() string { return In(i18n.Locale()).SshAgentLoadFailed() }
+
+// SshAgentLoadFailed says "读取 Agent 密钥失败，请检查套接字后重试"
+// in the language of msgs.
+func (msgs Messages) SshAgentLoadFailed() string {
+	return Catalog.Format(msgs.locale, "sshAgentLoadFailed", nil)
+}
+
+// SshAgentEmpty says "Agent 未返回密钥；请解锁或添加密钥后重新读取"
+// in the language the app shows.
+func SshAgentEmpty() string { return In(i18n.Locale()).SshAgentEmpty() }
+
+// SshAgentEmpty says "Agent 未返回密钥；请解锁或添加密钥后重新读取"
+// in the language of msgs.
+func (msgs Messages) SshAgentEmpty() string {
+	return Catalog.Format(msgs.locale, "sshAgentEmpty", nil)
+}
+
+// SshAgentChooseKey says "选择 Agent 密钥 %d"
+// in the language the app shows.
+func SshAgentChooseKey() string { return In(i18n.Locale()).SshAgentChooseKey() }
+
+// SshAgentChooseKey says "选择 Agent 密钥 %d"
+// in the language of msgs.
+func (msgs Messages) SshAgentChooseKey() string {
+	return Catalog.Format(msgs.locale, "sshAgentChooseKey", nil)
+}

@@ -17,6 +17,7 @@ func (s *State) View(c *ui.Context, width, height float32) {
 	if !s.active {
 		return
 	}
+	s.consumeSSHAgentDiscovery()
 	s.consumeMySQLConnectionTest()
 	s.consumeInitialSQL()
 	s.consumeDriverWork()
@@ -65,7 +66,8 @@ func (s *State) View(c *ui.Context, width, height float32) {
 	})
 	s.mysqlInitialQueryModal(c)
 	s.prestoSQLRemoveModal(c)
-	if s.driverWork.results != nil {
+	s.reconcileSSHAgentDiscovery()
+	if s.sshAgentDiscovery.results != nil || s.driverWork.results != nil {
 		c.After(25 * time.Millisecond)
 	}
 }

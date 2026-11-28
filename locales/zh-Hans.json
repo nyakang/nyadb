@@ -4535,5 +4535,14 @@
   "sshAgentMethod": "SSH Agent",
   "sshAgentSocket": "Agent 套接字：",
   "sshAgentFingerprint": "密钥指纹：",
-  "sshAgentHint": "套接字留空时使用 SSH_AUTH_SOCK；指纹留空时依次尝试 Agent 中的密钥。当前支持 Unix 套接字。"
+  "sshAgentHint": "套接字留空时使用 SSH_AUTH_SOCK；指纹留空时依次尝试 Agent 中的密钥。当前支持 Unix 套接字。",
+  "sshAgentLoadKeys": "读取 Agent 密钥",
+  "sshAgentUseAllKeys": "依次尝试所有密钥",
+  "sshAgentCancelLoad": "取消读取",
+  "sshAgentCancelingLoad": "正在取消读取…",
+  "sshAgentLoadingKeys": "正在读取 Agent 密钥…",
+  "sshAgentLoadCanceled": "Agent 密钥读取已取消",
+  "sshAgentLoadFailed": "读取 Agent 密钥失败，请检查套接字后重试",
+  "sshAgentEmpty": "Agent 未返回密钥；请解锁或添加密钥后重新读取",
+  "sshAgentChooseKey": "选择 Agent 密钥 %d"
 }

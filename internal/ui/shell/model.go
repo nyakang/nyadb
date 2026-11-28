@@ -10,6 +10,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/dbruntime"
 	mysqlsvc "github.com/nyakang/nyadb/internal/services/mysql"
 	"github.com/nyakang/nyadb/internal/services/queries"
+	"github.com/nyakang/nyadb/internal/transport"
 	"github.com/nyakang/nyadb/internal/ui/connectioncatalog"
 	"github.com/nyakang/nyadb/internal/ui/connectioneditor"
 	"github.com/nyakang/nyadb/internal/ui/dataworkspace"
@@ -151,9 +152,11 @@ func newState(preview bool) *State {
 			_, err := mysqlsvc.DirectMySQLConfig(settings, secret)
 			return err
 		},
-		TestConnection: s.runtime.Test,
-		TestMySQL:      mysqlsvc.TestDirectMySQLConnection,
-		Saved:          s.connectionSaved, Back: s.backToConnectionCatalog, Cancel: s.closeConnectionDialog,
+		ResolveSSHAgentSocket:  transport.ResolveSSHAgentSocket,
+		ListSSHAgentIdentities: transport.ListSSHAgentIdentities,
+		TestConnection:         s.runtime.Test,
+		TestMySQL:              mysqlsvc.TestDirectMySQLConnection,
+		Saved:                  s.connectionSaved, Back: s.backToConnectionCatalog, Cancel: s.closeConnectionDialog,
 	})
 	return s
 }

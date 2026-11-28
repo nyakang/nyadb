@@ -20,12 +20,14 @@ import (
 // editor. Host callbacks run on the UI thread after transient secrets and
 // pending work have been cleared.
 type Dependencies struct {
-	EditFocus         *string
-	EditTarget        func(theme.EditTarget)
-	TestConnection    func(context.Context, connections.Profile, string) error
-	InitialSQLStore   InitialSQLStore
-	CleanupInitialSQL func([]string) error
-	DriverPackages    DriverPackages
+	EditFocus              *string
+	EditTarget             func(theme.EditTarget)
+	TestConnection         func(context.Context, connections.Profile, string) error
+	InitialSQLStore        InitialSQLStore
+	CleanupInitialSQL      func([]string) error
+	DriverPackages         DriverPackages
+	ResolveSSHAgentSocket  func(string) string
+	ListSSHAgentIdentities func(context.Context, string) ([]connections.SSHAgentIdentity, error)
 
 	Profiles        *connections.Service
 	Vault           credentials.Vault
@@ -41,6 +43,9 @@ type Dependencies struct {
 // State is owned by the UI thread. Background tests return immutable results;
 // native picker completions are guarded by the editing session's version.
 type State struct {
+	resolveSSHAgentSocket                                          func(string) string
+	listSSHAgentIdentities                                         func(context.Context, string) ([]connections.SSHAgentIdentity, error)
+	sshAgentDiscovery                                              sshAgentDiscovery
 	prestosqlNumbers                                               [4]string
 	prestosqlSecrets                                               [4]string
 	prestosqlDriverChoice, prestosqlTLSChoice                      string
@@ -164,8 +169,9 @@ type State struct {
 func New(deps Dependencies) *State {
 	return &State{editFocus: deps.EditFocus, editTarget: deps.EditTarget, tunnelSecrets: deps.TunnelSecrets, mysqlTunnelTester: deps.TestMySQLTunnel, profileService: deps.Profiles, credentialVault: deps.Vault,
 		initialSQLStore: deps.InitialSQLStore, cleanupInitialSQL: deps.CleanupInitialSQL,
-		driverPackages: deps.DriverPackages,
-		validateMySQL:  deps.ValidateMySQL, connectionTester: deps.TestConnection, mysqlConnectionTester: deps.TestMySQL,
+		driverPackages:        deps.DriverPackages,
+		resolveSSHAgentSocket: deps.ResolveSSHAgentSocket, listSSHAgentIdentities: deps.ListSSHAgentIdentities,
+		validateMySQL: deps.ValidateMySQL, connectionTester: deps.TestConnection, mysqlConnectionTester: deps.TestMySQL,
 		saved: deps.Saved, back: deps.Back, canceled: deps.Cancel}
 }
 

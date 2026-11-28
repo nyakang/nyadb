@@ -4535,5 +4535,14 @@
   "sshAgentMethod": "SSH Agent",
   "sshAgentSocket": "Agent socket:",
   "sshAgentFingerprint": "Key fingerprint:",
-  "sshAgentHint": "Leave the socket empty to use SSH_AUTH_SOCK. Leave the fingerprint empty to try agent keys in order. Unix sockets are currently supported."
+  "sshAgentHint": "Leave the socket empty to use SSH_AUTH_SOCK. Leave the fingerprint empty to try agent keys in order. Unix sockets are currently supported.",
+  "sshAgentLoadKeys": "Load agent keys",
+  "sshAgentUseAllKeys": "Try all keys in order",
+  "sshAgentCancelLoad": "Cancel loading",
+  "sshAgentCancelingLoad": "Canceling loading…",
+  "sshAgentLoadingKeys": "Loading agent keys…",
+  "sshAgentLoadCanceled": "Agent key loading canceled",
+  "sshAgentLoadFailed": "Could not load agent keys. Check the socket and retry.",
+  "sshAgentEmpty": "The agent returned no keys. Unlock it or add keys, then load again.",
+  "sshAgentChooseKey": "Select agent key %d"
 }
