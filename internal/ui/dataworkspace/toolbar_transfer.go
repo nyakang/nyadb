@@ -95,6 +95,8 @@ type mysqlDataTransferState struct {
 	NewColumns                                   []contract.DataImportColumn
 	Created, Completed                           bool
 	Kind, Format, Scope, Path, Err, Confirmation string
+	ExportFailureReason                          string
+	ExportFailureJSON                            string
 	Fields                                       []string
 	Included                                     map[string]bool
 	Mapping                                      []string
@@ -352,7 +354,7 @@ func (s *State) transferModals(c *ui.Context, t *Document) {
 						if tr.Completed {
 							color = colors.Muted
 						}
-						ui.Text(c, tr.Err).TextColor(color).FontSize(theme.Font(c, 12))
+						ui.Text(c, dataTransferErrorText(tr)).TextColor(color).FontSize(theme.Font(c, 12))
 					}
 					if tr.Busy {
 						label := locales.Text("正在处理数据文件…")
@@ -496,6 +498,8 @@ func (s *State) beginDataTransfer(t *Document) (context.Context, chan mysqlDataT
 	t.transfer.PickerActive, t.transfer.PickerDone = false, nil
 	t.transfer.PickerOutsidePress = false
 	t.transfer.Err = ""
+	t.transfer.ExportFailureReason = ""
+	t.transfer.ExportFailureJSON = ""
 	ctx, cancel := context.WithCancel(context.Background())
 	t.transfer.Cancel = cancel
 	out := make(chan mysqlDataTransferResult, 1)
@@ -778,6 +782,13 @@ func (s *State) consumeDataTransfers(services ui.Services) {
 			tr.Busy = false
 			tr.Canceling = false
 			stale := result.Generation != s.session().Generation || !s.session().Connected
+			if !result.Write && tr.Kind == "export" {
+				s.rememberExportFailure(t, result.Err)
+				var failure *contract.DataExportError
+				if errors.As(result.Err, &failure) && failure.Object == t.object {
+					tr.ExportFailureJSON = failure.NativeJSON
+				}
+			}
 			if result.GraphExchange {
 				s.consumeGraphTransfer(services, t, result, stale)
 				continue
@@ -851,7 +862,11 @@ func (s *State) consumeDataTransfers(services ui.Services) {
 				}
 				tr.Err = locales.Text("原数据库会话已失效，请关闭向导后重新打开")
 			} else if result.Err != nil {
-				if !errors.Is(result.Err, context.Canceled) {
+				var exportFailure *contract.DataExportError
+				if errors.As(result.Err, &exportFailure) {
+					tr.ExportFailureReason = exportFailure.Reason
+					tr.Err = dataExportErrorText(result.Err)
+				} else if !errors.Is(result.Err, context.Canceled) {
 					tr.Err = result.Err.Error()
 				}
 			} else if result.SourceTables != nil {

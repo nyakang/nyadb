@@ -66,7 +66,7 @@ func (s *State) dataTransferWizard(c *ui.Context, t *Document, available bool, t
 						if tr.Completed && !tr.Uncertain {
 							color = theme.Colors(c).Muted
 						}
-						ui.Text(c, tr.Err).TextColor(color)
+						ui.Text(c, dataTransferErrorText(tr)).TextColor(color)
 					}
 					if tr.Busy {
 						label := "正在处理数据…"
@@ -285,6 +285,9 @@ func (s *State) dataExportWizardPage(c *ui.Context, t *Document) {
 	case 4:
 		if tr.Completed {
 			ui.Text(c, locales.Text("导出完成"))
+		}
+		if !tr.Completed && !tr.Busy {
+			s.exportFailureActions(c, t)
 		}
 	}
 }

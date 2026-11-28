@@ -388,7 +388,13 @@ func (s *State) consumeMySQLDataExport(t *Document) {
 			t.export.Cancel()
 		}
 		t.export = mysqlDataExportState{}
+		s.rememberExportFailure(t, result.err)
 		if result.err != nil {
+			var exportFailure *contract.DataExportError
+			if errors.As(result.err, &exportFailure) {
+				t.edit.Err = dataExportErrorText(result.err)
+				return
+			}
 			if errors.Is(result.err, context.Canceled) {
 				return
 			}

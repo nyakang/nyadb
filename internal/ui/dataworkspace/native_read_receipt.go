@@ -8,6 +8,9 @@ import (
 )
 
 func (s *State) nativeDataReadNotice(c *ui.Context, d *Document) {
+	if d.nativeExportReceipt.JSON != "" && ui.Button(c, locales.Text("原始导出失败回执")).Clicked() {
+		d.nativeExportReceipt.Open = true
+	}
 	if d.page == nil {
 		return
 	}
@@ -30,15 +33,21 @@ func (s *State) nativeDataReadNotice(c *ui.Context, d *Document) {
 }
 
 func (s *State) nativeReadReceiptModal(c *ui.Context, d *Document) {
-	if d == nil || d.closed || !d.nativeReadReceipt.Open || d.nativeReadReceipt.JSON == "" {
+	if d == nil {
 		return
 	}
-	evidence := &d.nativeReadReceipt
+	s.nativeDataEvidenceModal(c, d, &d.nativeReadReceipt, "原始读取回执", "保留原始来源、返回字段和诊断；后续读取不会修改此回执。", "read-receipt.json")
+}
+
+func (s *State) nativeDataEvidenceModal(c *ui.Context, d *Document, evidence *nativeWriteReceiptState, title, hint, filename string) {
+	if d == nil || d.closed || !evidence.Open || evidence.JSON == "" {
+		return
+	}
 	raw := evidence.JSON
 	theme.Modal(c, &evidence.Open, func() {
 		ui.Column(c).Width(720).MaxWidthPercent(95).Gap(8).Children(func() {
-			ui.Text(c, locales.Text("原始读取回执"))
-			ui.Text(c, locales.Text("保留原始来源、返回字段和诊断；后续读取不会修改此回执。"))
+			ui.Text(c, locales.Text(title))
+			ui.Text(c, locales.Text(hint))
 			preview := nativeWriteReceiptPreview(raw)
 			ui.TextArea(c, &preview).ReadOnly(true).FillWidth().Height(280)
 			if evidence.Err != "" {
@@ -49,7 +58,7 @@ func (s *State) nativeReadReceiptModal(c *ui.Context, d *Document) {
 					c.WriteClipboard(raw)
 				}
 				if ui.Button(c, locales.Text("导出完整回执")).Disabled(evidence.Results != nil).Clicked() {
-					s.exportDataNativeEvidence(c.Services(), d, evidence, mygo.Dialog.Save, "导出完整回执", "read-receipt.json")
+					s.exportDataNativeEvidence(c.Services(), d, evidence, mygo.Dialog.Save, "导出完整回执", filename)
 				}
 				if ui.Button(c, locales.Text("关闭")).Clicked() {
 					evidence.Open = false

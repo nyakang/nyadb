@@ -46453,3 +46453,103 @@ func RecordNext() string { return In(i18n.Locale()).RecordNext() }
 func (msgs Messages) RecordNext() string {
 	return Catalog.Format(msgs.locale, "recordNext", nil)
 }
+
+// DataExportFailureReceipt says "原始导出失败回执"
+// in the language the app shows.
+func DataExportFailureReceipt() string { return In(i18n.Locale()).DataExportFailureReceipt() }
+
+// DataExportFailureReceipt says "原始导出失败回执"
+// in the language of msgs.
+func (msgs Messages) DataExportFailureReceipt() string {
+	return Catalog.Format(msgs.locale, "dataExportFailureReceipt", nil)
+}
+
+// DataExportFailureHint says "保留最近一次失败导出的原始请求、来源和诊断；后续读取不会修改此回执。"
+// in the language the app shows.
+func DataExportFailureHint() string { return In(i18n.Locale()).DataExportFailureHint() }
+
+// DataExportFailureHint says "保留最近一次失败导出的原始请求、来源和诊断；后续读取不会修改此回执。"
+// in the language of msgs.
+func (msgs Messages) DataExportFailureHint() string {
+	return Catalog.Format(msgs.locale, "dataExportFailureHint", nil)
+}
+
+// DataExportFailureCopy says "复制完整导出失败回执"
+// in the language the app shows.
+func DataExportFailureCopy() string { return In(i18n.Locale()).DataExportFailureCopy() }
+
+// DataExportFailureCopy says "复制完整导出失败回执"
+// in the language of msgs.
+func (msgs Messages) DataExportFailureCopy() string {
+	return Catalog.Format(msgs.locale, "dataExportFailureCopy", nil)
+}
+
+// DataExportFailureExport says "导出完整导出失败回执"
+// in the language the app shows.
+func DataExportFailureExport() string { return In(i18n.Locale()).DataExportFailureExport() }
+
+// DataExportFailureExport says "导出完整导出失败回执"
+// in the language of msgs.
+func (msgs Messages) DataExportFailureExport() string {
+	return Catalog.Format(msgs.locale, "dataExportFailureExport", nil)
+}
+
+// DataExportReadFailed says "读取导出数据失败；请查看原始导出失败回执。"
+// in the language the app shows.
+func DataExportReadFailed() string { return In(i18n.Locale()).DataExportReadFailed() }
+
+// DataExportReadFailed says "读取导出数据失败；请查看原始导出失败回执。"
+// in the language of msgs.
+func (msgs Messages) DataExportReadFailed() string {
+	return Catalog.Format(msgs.locale, "dataExportReadFailed", nil)
+}
+
+// DataExportSourceChanged says "导出期间来源定义已变化；请刷新后重新导出。"
+// in the language the app shows.
+func DataExportSourceChanged() string { return In(i18n.Locale()).DataExportSourceChanged() }
+
+// DataExportSourceChanged says "导出期间来源定义已变化；请刷新后重新导出。"
+// in the language of msgs.
+func (msgs Messages) DataExportSourceChanged() string {
+	return Catalog.Format(msgs.locale, "dataExportSourceChanged", nil)
+}
+
+// DataExportFieldsChanged says "导出期间返回字段已变化；请刷新后重新导出。"
+// in the language the app shows.
+func DataExportFieldsChanged() string { return In(i18n.Locale()).DataExportFieldsChanged() }
+
+// DataExportFieldsChanged says "导出期间返回字段已变化；请刷新后重新导出。"
+// in the language of msgs.
+func (msgs Messages) DataExportFieldsChanged() string {
+	return Catalog.Format(msgs.locale, "dataExportFieldsChanged", nil)
+}
+
+// DataExportIncomplete says "服务器未返回完整导出数据；请查看原始导出失败回执。"
+// in the language the app shows.
+func DataExportIncomplete() string { return In(i18n.Locale()).DataExportIncomplete() }
+
+// DataExportIncomplete says "服务器未返回完整导出数据；请查看原始导出失败回执。"
+// in the language of msgs.
+func (msgs Messages) DataExportIncomplete() string {
+	return Catalog.Format(msgs.locale, "dataExportIncomplete", nil)
+}
+
+// DataExportCancelled says "导出已取消或超时；原始读取结果保留在失败回执中。"
+// in the language the app shows.
+func DataExportCancelled() string { return In(i18n.Locale()).DataExportCancelled() }
+
+// DataExportCancelled says "导出已取消或超时；原始读取结果保留在失败回执中。"
+// in the language of msgs.
+func (msgs Messages) DataExportCancelled() string {
+	return Catalog.Format(msgs.locale, "dataExportCancelled", nil)
+}
+
+// DataExportSinkFailed says "输出导出数据失败；请查看原始导出失败回执。"
+// in the language the app shows.
+func DataExportSinkFailed() string { return In(i18n.Locale()).DataExportSinkFailed() }
+
+// DataExportSinkFailed says "输出导出数据失败；请查看原始导出失败回执。"
+// in the language of msgs.
+func (msgs Messages) DataExportSinkFailed() string {
+	return Catalog.Format(msgs.locale, "dataExportSinkFailed", nil)
+}

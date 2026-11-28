@@ -3,10 +3,6 @@ package manticore
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"math"
-	"reflect"
-	"slices"
 	"strings"
 	"time"
 
@@ -144,97 +140,4 @@ func (d *dataLease) distributedPage(ctx context.Context, m *contract.TableStruct
 	p.CompletedAt = time.Now()
 	p.Duration = time.Since(start)
 	return p, nil
-}
-
-func (d *dataLease) distributedExport(ctx context.Context, m *contract.TableStructure, o contract.DataOptions, fields []string, sink func([]contract.StructureColumn, []contract.Cell) error) error {
-	owner, err := d.auxiliary()
-	if err != nil {
-		return err
-	}
-	defer owner.Release()
-	shape, probe, err := d.distributedShape(ctx, owner, m)
-	if err != nil {
-		return err
-	}
-	if warning := resultWarnings(probe); warning != "" {
-		return errors.New("distributed export is incomplete: " + warning)
-	}
-	var original []contract.StructureColumn
-	for offset := int64(0); ; offset += exportBatch {
-		if offset > math.MaxInt32-exportBatch {
-			return contract.ErrUnsupported
-		}
-		if err = ctx.Err(); err != nil {
-			return err
-		}
-		after, err := d.table(ctx)
-		if err != nil {
-			return err
-		}
-		if metadataSignature(m) != metadataSignature(after) {
-			return contract.ErrDataConflict
-		}
-		q, err := selectData(shape, o, nil, offset, exportBatch)
-		if err != nil {
-			return err
-		}
-		r, err := owner.Execute(ctx, d.object.Catalog, q.sql)
-		if err != nil {
-			return err
-		}
-		if warning := resultWarnings(r); warning != "" {
-			return errors.New("distributed export is incomplete: " + warning)
-		}
-		if len(r.Sets) != 1 || r.Truncated || len(r.Sets[0].Truncation) != 0 {
-			return contract.ErrDataPage
-		}
-		set := r.Sets[0]
-		columns, err := distributedColumns(set.Columns)
-		if err != nil {
-			return err
-		}
-		if original == nil {
-			original = columns
-		} else if !reflect.DeepEqual(original, columns) {
-			return contract.ErrDataConflict
-		}
-		projection := make([]int, 0, len(columns))
-		selected := make([]contract.StructureColumn, 0, len(columns))
-		seen := map[string]bool{}
-		if len(fields) == 0 {
-			for i, c := range columns {
-				projection = append(projection, i)
-				selected = append(selected, c)
-			}
-		} else {
-			for _, name := range fields {
-				if seen[name] {
-					return contract.ErrDataPage
-				}
-				seen[name] = true
-				index := slices.IndexFunc(columns, func(c contract.StructureColumn) bool { return c.Name == name })
-				if index < 0 {
-					return contract.ErrDataPage
-				}
-				projection = append(projection, index)
-				selected = append(selected, columns[index])
-			}
-		}
-		for _, row := range set.Rows {
-			cells, err := dataCells(columns, set.Columns, row, false)
-			if err != nil {
-				return err
-			}
-			values := make([]contract.Cell, len(projection))
-			for i, index := range projection {
-				values[i] = cells[index]
-			}
-			if err = sink(slices.Clone(selected), values); err != nil {
-				return err
-			}
-		}
-		if len(set.Rows) < exportBatch {
-			return nil
-		}
-	}
 }

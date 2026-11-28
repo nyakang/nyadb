@@ -4560,5 +4560,15 @@
   "manticoreDistributedSourcesCopy": "Copy complete source receipt",
   "manticoreDistributedSource": "Source",
   "recordPrevious": "Previous record",
-  "recordNext": "Next record"
+  "recordNext": "Next record",
+  "dataExportFailureReceipt": "Original export failure receipt",
+  "dataExportFailureHint": "The last failed export retains its original request, sources and diagnostics. Later reads do not change this receipt.",
+  "dataExportFailureCopy": "Copy complete export failure receipt",
+  "dataExportFailureExport": "Export complete export failure receipt",
+  "dataExportReadFailed": "Could not read export data. Check the original export failure receipt.",
+  "dataExportSourceChanged": "Source definitions changed during export. Refresh before exporting again.",
+  "dataExportFieldsChanged": "Returned fields changed during export. Refresh before exporting again.",
+  "dataExportIncomplete": "The server did not return complete export data. Check the original export failure receipt.",
+  "dataExportCancelled": "The export was canceled or timed out. Original read diagnostics remain in the failure receipt.",
+  "dataExportSinkFailed": "Could not write export data. Check the original export failure receipt."
 }

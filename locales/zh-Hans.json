@@ -4560,5 +4560,15 @@
   "manticoreDistributedSourcesCopy": "复制完整来源回执",
   "manticoreDistributedSource": "来源",
   "recordPrevious": "上一条记录",
-  "recordNext": "下一条记录"
+  "recordNext": "下一条记录",
+  "dataExportFailureReceipt": "原始导出失败回执",
+  "dataExportFailureHint": "保留最近一次失败导出的原始请求、来源和诊断；后续读取不会修改此回执。",
+  "dataExportFailureCopy": "复制完整导出失败回执",
+  "dataExportFailureExport": "导出完整导出失败回执",
+  "dataExportReadFailed": "读取导出数据失败；请查看原始导出失败回执。",
+  "dataExportSourceChanged": "导出期间来源定义已变化；请刷新后重新导出。",
+  "dataExportFieldsChanged": "导出期间返回字段已变化；请刷新后重新导出。",
+  "dataExportIncomplete": "服务器未返回完整导出数据；请查看原始导出失败回执。",
+  "dataExportCancelled": "导出已取消或超时；原始读取结果保留在失败回执中。",
+  "dataExportSinkFailed": "输出导出数据失败；请查看原始导出失败回执。"
 }

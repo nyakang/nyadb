@@ -351,6 +351,10 @@ func (s *State) Close(t *Document) {
 		t.nativeReadReceipt.Cancel()
 	}
 	t.nativeReadReceipt = nativeWriteReceiptState{}
+	if t.nativeExportReceipt.Cancel != nil {
+		t.nativeExportReceipt.Cancel()
+	}
+	t.nativeExportReceipt = nativeWriteReceiptState{}
 	s.Cancel(t)
 	s.closeDataTransaction(t)
 	s.inspector.Close(t.panel)
