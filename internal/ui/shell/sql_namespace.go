@@ -15,6 +15,8 @@ func (s *State) sqlNamespace(id int64, database string) contract.NamespaceRef {
 			continue
 		}
 		switch p.Kind {
+		case connections.ManticoreSearch:
+			return contract.NamespaceRef{ProfileID: id, Catalog: "Manticore"}
 		case connections.TDengine:
 			if database == "" {
 				database = p.Database

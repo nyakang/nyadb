@@ -27,7 +27,7 @@ func (s *Session) ReserveDataDocument(object contract.ObjectRef) (contract.DataD
 	if e := s.checkNamespace(object.Namespace()); e != nil {
 		return nil, e
 	}
-	if object.Kind != "TABLE" || !validName(object.Name) {
+	if (object.Kind != "TABLE" && object.Kind != "table") || !validName(object.Name) {
 		return nil, contract.ErrUnsupported
 	}
 	s.mu.Lock()
@@ -46,7 +46,7 @@ func (s *Session) ReserveDataDocument(object contract.ObjectRef) (contract.DataD
 	return d, nil
 }
 func (s *Session) DataDocumentCapabilities() contract.Capabilities {
-	return contract.Capabilities{Metadata: true, Count: true, Export: true, JSONL: true, EditableTables: true}
+	return contract.Capabilities{Metadata: true, FieldChunks: true, Count: true, Export: true, JSONL: true, EditableTables: true}
 }
 func (d *dataLease) Runtime() contract.DataRuntime {
 	return contract.DataRuntime{Capabilities: d.session.DataDocumentCapabilities(), PageFailureRequiresReopen: true,

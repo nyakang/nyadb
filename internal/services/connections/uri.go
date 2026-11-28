@@ -60,6 +60,8 @@ func ParseURI(raw string) (URIImport, error) {
 	}
 	var kind Kind
 	switch strings.ToLower(u.Scheme) {
+	case "manticoresearch":
+		return parseManticoreURI(u)
 	case "prestosql":
 		return ParsePrestoSQLURI(raw)
 	case "databend":

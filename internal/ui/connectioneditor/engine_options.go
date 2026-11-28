@@ -401,6 +401,9 @@ func (s *State) initEngineOptionsInputs() {
 }
 
 func (s *State) advanceEngineOptions(p *connections.Profile) error {
+	if p.Kind == connections.ManticoreSearch {
+		return s.advanceManticoreOptions(p)
+	}
 	if p.Kind == connections.PrestoSQL {
 		return s.advancePrestoSQLOptions(p)
 	}
@@ -558,6 +561,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 	formWidth := connectionScaledFormWidth(c, width)
 	labelWidth, fieldWidth := connectionFormLabelWidth, formWidth-connectionFormLabelWidth
 	switch s.connectionDraft.Kind {
+	case connections.ManticoreSearch:
+		return s.manticoreOptions(c, width, tab)
 	case connections.PrestoSQL:
 		return s.prestoSQLOptions(c, width, tab)
 	case connections.Databend:

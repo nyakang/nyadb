@@ -12,6 +12,8 @@ type Descriptor struct {
 
 func Describe(kind Kind) (Descriptor, bool) {
 	switch kind {
+	case ManticoreSearch:
+		return Descriptor{kind, "Manticore Search", "manticore", "server", "mysql", 9306, contract.Capabilities{Query: true, Metadata: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true, DesignTables: true, Objects: true}}, true
 	case PrestoSQL:
 		return Descriptor{kind, "PrestoSQL", "prestosql", "server", "trino", 8080, contract.Capabilities{Query: true, Metadata: true, Schemas: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case Databend:

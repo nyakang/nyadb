@@ -8,7 +8,7 @@ import (
 
 func TestNavicatObservedTreeGroupHierarchy(t *testing.T) {
 	s := New()
-	if got := s.catalogTreeDirect(); len(got) != 41 {
+	if got := s.catalogTreeDirect(); len(got) != 42 {
 		t.Fatalf("database rows including Databend; got %d", len(got))
 	}
 	groups := s.catalogTreeGroups()
@@ -40,7 +40,7 @@ func TestNavicatObservedTreeExpansionAndSelection(t *testing.T) {
 		t.Helper()
 		for attempt := 0; attempt < 20; attempt++ {
 			r, found := tt.Find(label)
-			if found && r.Y >= 0 && r.Y+r.H <= 620 {
+			if found && r.H >= 19 && r.Y >= 0 && r.Y+r.H < 619 {
 				return
 			}
 			distance := float32(80)

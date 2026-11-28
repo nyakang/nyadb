@@ -186,7 +186,7 @@ func (s *Session) tableMetadata(ctx context.Context, o contract.ObjectRef, index
 	if e := s.checkNamespace(o.Namespace()); e != nil {
 		return nil, e
 	}
-	if !validName(o.Name) || o.Kind != "TABLE" {
+	if !validName(o.Name) || (o.Kind != "TABLE" && o.Kind != "table") {
 		return nil, contract.ErrUnsupported
 	}
 	structure := &contract.TableStructure{Object: o, Database: o.Catalog, Name: o.Name, Kind: o.Kind}
