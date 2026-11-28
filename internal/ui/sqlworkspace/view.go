@@ -349,6 +349,9 @@ func (s *State) resultContent(c *ui.Context, t *Document) {
 		if hasEnqueued(*r) {
 			ui.Text(c, t.admissionText("任务已接收，尚未确认完成", "请求已受理，尚未确认完成")).Padding(3, 8)
 		}
+		if hasSQLWarnings(*r) {
+			ui.Text(c, sqlWarningNotice()).TextColor(theme.Colors(c).Warning).Padding(3, 8)
+		}
 		set := selectedResult(t)
 		sets := r.ResultSets()
 
@@ -412,6 +415,9 @@ func (s *State) resultContent(c *ui.Context, t *Document) {
 							text += " · " + step.Error
 						}
 						ui.Text(c, text).Tooltip(step.SQL)
+						if step.Warning != "" {
+							ui.Text(c, sqlWarningPreview(step.Warning)).TextColor(theme.Colors(c).Warning)
+						}
 					}
 				})
 			})

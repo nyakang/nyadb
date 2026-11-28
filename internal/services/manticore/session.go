@@ -129,14 +129,26 @@ func (s *Session) connect(ctx context.Context) (driver.Conn, error) {
 	}
 	cfg := connectionConfig(s.config, password)
 	var physical net.Conn
-	if s.transport != nil {
-		cfg.DialFunc = func(ctx context.Context, network, addr string) (net.Conn, error) {
-			c, err := s.transport.DialContext(ctx, network, addr)
-			if err == nil {
-				physical = c
-			}
-			return c, err
+	var wire *warningWire
+	cfg.DialFunc = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		var c net.Conn
+		var err error
+		if s.transport != nil {
+			c, err = s.transport.DialContext(ctx, network, addr)
+		} else {
+			c, err = (&net.Dialer{}).DialContext(ctx, network, addr)
 		}
+		if err != nil {
+			return nil, err
+		}
+		// The passive wrapper hides the concrete TCP type from the driver.
+		// Preserve its keepalive behavior on the original direct connection.
+		if tcp, ok := c.(*net.TCPConn); ok {
+			_ = tcp.SetKeepAlive(true)
+		}
+		physical = c
+		wire = &warningWire{Conn: c}
+		return wire, nil
 	}
 	connector, err := mysqldriver.NewConnector(cfg)
 	if err != nil {
@@ -146,9 +158,10 @@ func (s *Session) connect(ctx context.Context) (driver.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	if physical != nil {
+	if s.transport != nil && physical != nil {
 		c = &transportConnection{Conn: c, ExecerContext: c.(driver.ExecerContext), QueryerContext: c.(driver.QueryerContext), Validator: c.(driver.Validator), physical: physical}
 	}
+	c = &warningConnection{Conn: c, ExecerContext: c.(driver.ExecerContext), QueryerContext: c.(driver.QueryerContext), Validator: c.(driver.Validator), wire: wire}
 	if !s.Alive() {
 		closeConnection(c)
 		return nil, contract.ErrRevoked

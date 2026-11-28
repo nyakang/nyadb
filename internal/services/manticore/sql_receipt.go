@@ -14,4 +14,7 @@ type nativeSQLStatement struct {
 	AffectedRows, LastInsertID *int64
 	ErrorCode                  uint16
 	SQLState, Error            string
+	WarningCount               *uint16                             `json:",omitempty"`
+	Warnings                   *contract.NativeMetadataObservation `json:",omitempty"`
+	WarningError               string                              `json:",omitempty"`
 }

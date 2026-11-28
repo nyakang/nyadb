@@ -94,7 +94,10 @@ const StatementEnqueued = "enqueued"
 type StatementOutcome struct {
 	NativeJSON        string `json:",omitempty"` // Original per-statement native acknowledgement, independent of later reads.
 	SQL, State, Error string
-	AffectedRows      int64
+	// Warning describes original native diagnostics independently of whether
+	// execution was acknowledged. Complete native details remain in NativeJSON.
+	Warning      string `json:",omitempty"`
+	AffectedRows int64
 }
 
 func (r *SQLResult) SetLegacyView() {

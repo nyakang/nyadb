@@ -46283,3 +46283,25 @@ func SshAgentChooseKey() string { return In(i18n.Locale()).SshAgentChooseKey() }
 func (msgs Messages) SshAgentChooseKey() string {
 	return Catalog.Format(msgs.locale, "sshAgentChooseKey", nil)
 }
+
+// SqlOriginalWarningsNotice says "服务器返回警告；结果可能不完整，请查看消息和原始回执。"
+// in the language the app shows.
+func SqlOriginalWarningsNotice() string { return In(i18n.Locale()).SqlOriginalWarningsNotice() }
+
+// SqlOriginalWarningsNotice says "服务器返回警告；结果可能不完整，请查看消息和原始回执。"
+// in the language of msgs.
+func (msgs Messages) SqlOriginalWarningsNotice() string {
+	return Catalog.Format(msgs.locale, "sqlOriginalWarningsNotice", nil)
+}
+
+// SqlOriginalWarningsPreviewLimit says "仅显示警告前 4 KiB；原始回执保留完整诊断。"
+// in the language the app shows.
+func SqlOriginalWarningsPreviewLimit() string {
+	return In(i18n.Locale()).SqlOriginalWarningsPreviewLimit()
+}
+
+// SqlOriginalWarningsPreviewLimit says "仅显示警告前 4 KiB；原始回执保留完整诊断。"
+// in the language of msgs.
+func (msgs Messages) SqlOriginalWarningsPreviewLimit() string {
+	return Catalog.Format(msgs.locale, "sqlOriginalWarningsPreviewLimit", nil)
+}

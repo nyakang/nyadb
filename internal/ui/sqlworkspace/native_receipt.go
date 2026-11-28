@@ -21,10 +21,37 @@ func sqlOutcomeNotice(r contract.SQLResult) string {
 			return locales.Text("原始执行结果不确定；后续读取不能替代原始回执")
 		}
 	}
+	if hasSQLWarnings(r) {
+		return sqlWarningNotice()
+	}
 	if r.AffectedRows < 0 {
 		return locales.Text("服务器未报告影响行数；请核对预期更改")
 	}
 	return ""
+}
+
+func hasSQLWarnings(r contract.SQLResult) bool {
+	for _, step := range r.Steps {
+		if step.Warning != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func sqlWarningNotice() string {
+	return locales.Text("服务器返回警告；结果可能不完整，请查看消息和原始回执。")
+}
+
+func sqlWarningPreview(message string) string {
+	if len(message) <= 4096 {
+		return message
+	}
+	message = message[:4096]
+	for !utf8.ValidString(message) {
+		message = message[:len(message)-1]
+	}
+	return message + "\n" + locales.Text("仅显示警告前 4 KiB；原始回执保留完整诊断。")
 }
 func (s *State) openNativeReceipt(name, raw string) {
 	if raw != "" && !s.persistence.closed {

@@ -4544,5 +4544,7 @@
   "sshAgentLoadCanceled": "Agent key loading canceled",
   "sshAgentLoadFailed": "Could not load agent keys. Check the socket and retry.",
   "sshAgentEmpty": "The agent returned no keys. Unlock it or add keys, then load again.",
-  "sshAgentChooseKey": "Select agent key %d"
+  "sshAgentChooseKey": "Select agent key %d",
+  "sqlOriginalWarningsNotice": "The server returned warnings; results may be incomplete. Check Messages and the original receipt.",
+  "sqlOriginalWarningsPreviewLimit": "Only the first 4 KiB of warnings are shown; the original receipt retains the complete diagnostics."
 }

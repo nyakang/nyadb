@@ -4544,5 +4544,7 @@
   "sshAgentLoadCanceled": "Agent 密钥读取已取消",
   "sshAgentLoadFailed": "读取 Agent 密钥失败，请检查套接字后重试",
   "sshAgentEmpty": "Agent 未返回密钥；请解锁或添加密钥后重新读取",
-  "sshAgentChooseKey": "选择 Agent 密钥 %d"
+  "sshAgentChooseKey": "选择 Agent 密钥 %d",
+  "sqlOriginalWarningsNotice": "服务器返回警告；结果可能不完整，请查看消息和原始回执。",
+  "sqlOriginalWarningsPreviewLimit": "仅显示警告前 4 KiB；原始回执保留完整诊断。"
 }

@@ -200,6 +200,7 @@ func (l *queryLease) ExecuteStream(ctx context.Context, database, source string,
 			return result, err
 		}
 		receipt := &original.Statements[i]
+		l.conn.(*warningConnection).beginWarnings()
 		set, e := execute(child, l.conn, q, len(result.Sets), sink, &budget, receipt)
 		step := &result.Steps[i]
 		step.State, step.AffectedRows = "completed", set.AffectedRows
@@ -238,6 +239,12 @@ func (l *queryLease) ExecuteStream(ctx context.Context, database, source string,
 			err = e
 		}
 		receipt.State = step.State
+		if err == nil {
+			// Capture the original terminal warning count before any auxiliary
+			// statement can replace it. Diagnostic loss never rewrites an already
+			// acknowledged execution as an unknown original operation.
+			step.Warning, err = l.captureWarnings(child, receipt)
+		}
 		if err != nil {
 			return result, err
 		}

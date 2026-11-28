@@ -27,7 +27,7 @@ func resultSnapshotSize(r *contract.SQLResult) int64 {
 		n += int64(len(raw))
 	}
 	for _, step := range r.Steps {
-		n += int64(len(step.NativeJSON) + len(step.SQL) + len(step.State) + len(step.Error) + 64)
+		n += int64(len(step.NativeJSON) + len(step.SQL) + len(step.State) + len(step.Error) + len(step.Warning) + 64)
 	}
 	for _, set := range r.ResultSets() {
 		n += int64(128 + len(set.LayoutKey) + (len(set.DefaultHiddenColumns)+len(set.OriginColumns))*8)
