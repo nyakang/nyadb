@@ -28,6 +28,21 @@ public final class FirebirdFixture {
                 }
                 statement.execute("CREATE TABLE UNKNOWN_BLOB99 (ID INTEGER PRIMARY KEY, VALUE_BLOB BLOB SUB_TYPE -7)");
                 statement.execute("INSERT INTO UNKNOWN_BLOB99 VALUES (1,CAST(X'00FF' AS BLOB SUB_TYPE -7))");
+                for(String sql:List.of(
+                    "CREATE DOMAIN \" Count100\" AS INTEGER DEFAULT 7 NOT NULL CHECK (VALUE>=0)",
+                    "CREATE TABLE \" Parent_100\" (\"A\" INTEGER NOT NULL,\"B\" INTEGER NOT NULL,CONSTRAINT \"PK Parent100\" PRIMARY KEY (\"B\",\"A\"),CONSTRAINT \"UQ Parent100\" UNIQUE (\"A\"))",
+                    "CREATE TABLE \" Child%100\" (\"id\" BIGINT GENERATED ALWAYS AS IDENTITY (START WITH 10 INCREMENT BY 3) PRIMARY KEY,\"pA\" INTEGER,\"pB\" INTEGER,\"domain\" \" Count100\",\"label\" VARCHAR(24) CHARACTER SET UTF8 DEFAULT '猫' COLLATE UNICODE_CI_AI,\"raw\" VARBINARY(8),\"price\" DECIMAL(38,8) DEFAULT 1.125,\"computed\" COMPUTED BY (\"pA\"+\"pB\"),\"array\" INTEGER[0:2],CONSTRAINT \"FK Pair100\" FOREIGN KEY (\"pB\",\"pA\") REFERENCES \" Parent_100\" (\"B\",\"A\") ON UPDATE CASCADE ON DELETE SET NULL,CONSTRAINT \"CK Amount100\" CHECK (\"price\">=0))",
+                    "COMMENT ON TABLE \" Child%100\" IS '复合结构 猫'",
+                    "COMMENT ON COLUMN \" Child%100\".\"label\" IS '字段 备注'",
+                    "CREATE DESCENDING INDEX \"Desc100\" ON \" Child%100\" (\"label\",\"pA\")",
+                    "CREATE UNIQUE INDEX \"Nullable100\" ON \" Child%100\" (\"pA\")",
+                    "CREATE INDEX \"Expr100\" ON \" Child%100\" COMPUTED BY (UPPER(\"label\"))",
+                    "CREATE INDEX \"Partial100\" ON \" Child%100\" (\"price\") WHERE \"price\">0",
+                    "ALTER INDEX \"Partial100\" INACTIVE",
+                    "CREATE VIEW \"View100\" AS SELECT \"id\",\"label\",\"computed\" FROM \" Child%100\"",
+                    "INSERT INTO \" Parent_100\" VALUES (1,2)",
+                    "INSERT INTO \" Child%100\" (\"pA\",\"pB\",\"raw\") VALUES (1,2,X'00FF80')"
+                )) statement.execute(sql);
                 System.out.println("seed=passed");
             } else {
                 try(ResultSet r=statement.executeQuery("SELECT * FROM \"NativeTypes99\" WHERE \"id\"=9223372036854775807")) {
@@ -39,6 +54,9 @@ public final class FirebirdFixture {
                         Statement read=raw.createStatement();ResultSet r=read.executeQuery("SELECT VALUE_TEXT FROM LEGACY99_"+charset+" WHERE ID=1")) {check(r.next()&&Arrays.equals(r.getBytes(1),"中文修改".getBytes(Charset.forName(charset))),"legacy write bytes "+charset);}
                 }
                 try(ResultSet r=statement.executeQuery("SELECT COUNT(*) FROM TX99")) {check(r.next()&&r.getInt(1)==1,"unknown replay");}
+                try(ResultSet r=statement.executeQuery("SELECT \"id\",\"domain\",\"label\",\"price\",\"computed\",\"raw\" FROM \" Child%100\"")) {
+                    check(r.next()&&r.getLong(1)==10&&r.getInt(2)==7&&r.getString(3).equals("猫")&&r.getBigDecimal(4).toPlainString().equals("1.12500000")&&r.getInt(5)==3&&Arrays.equals(r.getBytes(6),new byte[]{0,(byte)255,(byte)128})&&!r.next(),"metadata fixture stored values");
+                }
                 System.out.println("independent_values_legacy_bytes_transactions=passed");
             }
         }

@@ -7,7 +7,6 @@ import (
 
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/db/sqltext"
-	"github.com/nyakang/nyadb/internal/services/agentbridge"
 	"github.com/nyakang/nyadb/internal/services/connections"
 )
 
@@ -111,60 +110,8 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (out 
 		return nil, connections.ErrInvalid
 	}
 	err = s.withMetadata(ctx, func(child context.Context, original *ManagedSession) error {
-		// Verify exact case-sensitive identity before JDBC metadata, which can
-		// otherwise apply wildcard/case fallback rules to similarly named tables.
-		r, e := original.Call(child, "execute_query", map[string]any{"sql": "SELECT RDB$VIEW_BLR IS NOT NULL FROM RDB$RELATIONS WHERE RDB$RELATION_NAME = " + sqltext.Literal(o.Name), "maxRows": 2})
-		s.observed("table-identity", r)
-		if e != nil {
-			return e
-		}
-		identity, e := agentbridge.DecodeQuery(r, DecodeValue)
-		if e != nil {
-			return e
-		}
-		if len(identity.SQL.Sets) != 1 || len(identity.SQL.Sets[0].Rows) != 1 || len(identity.SQL.Sets[0].Rows[0]) != 1 {
-			return connections.ErrNotFound
-		}
-		if (identity.SQL.Sets[0].Rows[0][0].Text == "true") != (o.Kind == "view") {
-			return connections.ErrNotFound
-		}
-		var columns []struct {
-			Name      string  `json:"name"`
-			Type      string  `json:"data_type"`
-			Nullable  *bool   `json:"is_nullable"`
-			Primary   *bool   `json:"is_primary_key"`
-			Default   *string `json:"column_default"`
-			Precision *int64  `json:"numeric_precision"`
-			Scale     *int64  `json:"numeric_scale"`
-			Length    *int64  `json:"character_maximum_length"`
-			Comment   string
-		}
-		if e := s.native(child, original, "get_columns", map[string]string{"schema": "", "table": o.Name}, &columns); e != nil {
-			return e
-		}
-		if len(columns) == 0 {
-			return connections.ErrNotFound
-		}
-		if len(columns) > 4096 {
-			return contract.ErrUnsupported
-		}
-		out = &contract.TableStructure{Object: o, Database: o.Catalog, Name: o.Name, Kind: "表", Engine: "Firebird"}
-		if o.Kind == "view" {
-			out.Kind = "视图"
-		}
-		seen := map[string]bool{}
-		for i, c := range columns {
-			if !sqltext.ValidName(c.Name) || c.Type == "" || c.Nullable == nil || c.Primary == nil || seen[c.Name] {
-				return contract.ErrUnsupported
-			}
-			seen[c.Name] = true
-			col := contract.StructureColumn{Name: c.Name, Type: c.Type, DataType: c.Type, Position: int64(i + 1), Nullable: *c.Nullable, Default: c.Default, NumericPrecision: c.Precision, NumericScale: c.Scale, CharacterMaxLength: c.Length, Comment: c.Comment}
-			if *c.Primary {
-				col.Key = "PRI"
-			}
-			out.Columns = append(out.Columns, col)
-		}
-		return nil
+		out, err = s.structure(child, original, o)
+		return err
 	})
 	return
 }

@@ -22,7 +22,8 @@ LABEL = 'nyadb.firebird.fixture'
 REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeTransactionsAttachmentAffinityAndCancellation',
             'TestFirebirdNativeLegacyEncodingAndCompleteBinaryReadback',
-            'TestFirebirdNativeOriginalProcessLossExplicitRecoveryAndBadAuth']
+            'TestFirebirdNativeOriginalProcessLossExplicitRecoveryAndBadAuth',
+            'TestFirebirdNativeStructureSnapshotBinaryAndNativeKeys']
 
 
 def sha(path):

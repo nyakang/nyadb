@@ -23,6 +23,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 PINS = ROOT / 'tools/firebird_package_pins.json'
 MODIFICATION = ROOT / 'tools/fixtures/firebird_binary_values.java.inc'
+SNAPSHOT_MODIFICATION = ROOT / 'tools/fixtures/firebird_metadata_snapshot.java.inc'
 MAIN = 'com.dbx.agent.firebird.FirebirdAgent'
 AGENT_SOURCE = 'agents/drivers/firebird/src/main/java/com/dbx/agent/firebird/FirebirdAgent.java'
 EPOCH = (2026, 11, 29, 0, 0, 0)
@@ -126,7 +127,8 @@ def build(dbx, java, base, version, cache, offline=False):
     jdk_files = [jdk / 'release', *(jdk / 'bin' / n for n in ['java', 'javac', 'jar', 'jlink'])]
     jdk_files += sorted((jdk / 'jmods').glob('*.jmod'))
     identity = {p.relative_to(jdk).as_posix(): sha(p) for p in jdk_files}
-    build_inputs = {str(p.relative_to(ROOT)): sha(p) for p in [PINS, MODIFICATION, Path(__file__)]}
+    inputs = [PINS, MODIFICATION, SNAPSHOT_MODIFICATION, Path(__file__)]
+    build_inputs = {str(p.relative_to(ROOT)): sha(p) for p in inputs}
     base.mkdir(parents=True, exist_ok=False)
     print('Building Firebird managed package: ' + str(base), flush=True)
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -142,6 +144,12 @@ def build(dbx, java, base, version, cache, offline=False):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(dbx / item['path'], target)
     original = (dbx / AGENT_SOURCE).read_text()
+    snapshot_field = '    private Charset dataCharset;\n'
+    snapshot_role = '        dataCharset = LegacyTextDecoder.charsetFromUrl(super.buildJdbcUrl(params));'
+    if original.count(snapshot_field) != 1 or original.count(snapshot_role) != 1:
+        raise RuntimeError('Firebird metadata session initialization changed')
+    original = original.replace(snapshot_field, snapshot_field + SNAPSHOT_MODIFICATION.read_text())
+    original = original.replace(snapshot_role, snapshot_role + '\n        metadataSnapshot = "metadata".equals(params.getSessionRole());')
     anchor = '    protected Object resultValue(ResultSet resultSet, int index, int sqlType) {\n'
     if original.count(anchor) != 1:
         raise RuntimeError('Firebird result reader does not match the reviewed reference')
@@ -164,6 +172,7 @@ def build(dbx, java, base, version, cache, offline=False):
             '                        connection.rollback();\n'
             '                        connection.setAutoCommit(true);\n'
             '                    }\n'
+            '                    beforePooledConnectionReturn(connection);\n'
             '                } finally {\n'
             '                    releasePooledConnection(true);\n'
             '                }\n'
@@ -194,11 +203,49 @@ def build(dbx, java, base, version, cache, offline=False):
         raise RuntimeError('Original JDBC column identity reader changed')
     metadata_modified = provenance / 'modified' / metadata_path
     metadata_modified.write_text('// Modified by NyaDB: exact column identity in the Firebird bundle. See NYADB-CHANGES.\n' + metadata.replace(before, after))
+    executor_path = 'agents/common/src/main/java/com/dbx/agent/JdbcExecutor.java'
+    executor = (dbx / executor_path).read_text()
+    before = '            String name = meta.getColumnTypeName(columnIndex);'
+    after = ('            // Jaybird reports OCTETS VARCHAR as VARCHAR by name, but\n'
+             '            // its JDBC type code identifies the binary wire value.\n'
+             '            switch (meta.getColumnType(columnIndex)) {\n'
+             '                case Types.BINARY: return "BINARY";\n'
+             '                case Types.VARBINARY: return "VARBINARY";\n'
+             '                case Types.LONGVARBINARY: return "LONGVARBINARY";\n'
+             '                case Types.ARRAY: return "ARRAY";\n'
+             '                default: break;\n'
+             '            }\n' + before)
+    if executor.count(before) != 1:
+        raise RuntimeError('Original JDBC result type projection changed')
+    executor_modified = provenance / 'modified' / executor_path
+    executor_modified.write_text('// Modified by NyaDB: retain JDBC binary/array identity in the Firebird bundle. See NYADB-CHANGES.\n' + executor.replace(before, after))
+    pool_path = 'agents/common/src/main/java/com/dbx/agent/JdbcConnectionPoolRegistry.java'
+    pool = (dbx / pool_path).read_text()
+    before = '            config.setIsolateInternalQueries(true);'
+    after = before + '''
+            // Firebird bundle only: Jaybird's unsupported-feature exception
+            // leaves the attachment usable. Hikari otherwise evicts on 0A000.
+            config.setExceptionOverride(new com.zaxxer.hikari.SQLExceptionOverride() {
+                @java.lang.Override
+                public Override adjudicate(SQLException error) {
+                    if ("org.firebirdsql.jdbc.FBDriverNotCapableException".equals(error.getClass().getName())
+                            && "0A000".equals(error.getSQLState()) && error.getErrorCode() == 0
+                            && error.getNextException() == null && error.getCause() == null) {
+                        return Override.DO_NOT_EVICT;
+                    }
+                    return Override.CONTINUE_EVICT;
+                }
+            });'''
+    if pool.count(before) != 1:
+        raise RuntimeError('Original JDBC pool configuration changed')
+    pool_modified = provenance / 'modified' / pool_path
+    pool_modified.write_text('// Modified by NyaDB: preserve a usable attachment after Jaybird unsupported-feature errors. See NYADB-CHANGES.\n' + pool.replace(before, after))
     shutil.copy2(MODIFICATION, provenance / MODIFICATION.name)
-    (package / 'NYADB-CHANGES').write_text('NyaDB changes FirebirdAgent.resultValue to encode binary JDBC values as hexadecimal before JSON, retain text BLOBs and reject unknown BLOB subtypes. A default-off AbstractJdbcAgent hook, enabled only by FirebirdAgent, preserves the physical attachment across explicit transaction completion. On owner close it rolls back an outstanding manual transaction and resets auto-commit on the idle owning proxy before physical eviction, preventing concurrent transaction cleanup by Hikari and Jaybird. In this Firebird bundle StandardJdbcMetadata escapes column lookup patterns and filters by the original exact table identity. The Jaybird driver is unchanged. Original and modified agent sources are included under provenance/.\n')
+    shutil.copy2(SNAPSHOT_MODIFICATION, provenance / SNAPSHOT_MODIFICATION.name)
+    (package / 'NYADB-CHANGES').write_text('NyaDB changes FirebirdAgent.resultValue to encode binary JDBC values as hexadecimal before JSON, retain text BLOBs and reject unknown BLOB subtypes. The Firebird bundle retains JDBC binary/array type-code identity when projecting result type names. A default-off AbstractJdbcAgent hook, enabled only by FirebirdAgent, preserves the physical attachment across explicit transaction completion. On owner close it rolls back an outstanding manual transaction and resets auto-commit, then restores metadata read-only and isolation attributes on the idle owning proxy before physical eviction, preventing concurrent transaction cleanup by Hikari and Jaybird. Metadata attachments establish a read-only repeatable-read transaction on their actual retained connection before the first query. In this Firebird bundle StandardJdbcMetadata escapes column lookup patterns and filters by the original exact table identity. The bundled pool uses Hikari exception override only for Jaybird FBDriverNotCapableException with SQLSTATE 0A000, zero vendor code, and no chained exception or cause; all other errors retain normal pool eviction policy. The Jaybird and Hikari drivers are unchanged. Original and modified agent sources are included under provenance/.\n')
     classes = base / 'classes'
     classes.mkdir()
-    replacements = {AGENT_SOURCE: modified, common_path: common_modified, metadata_path: metadata_modified}
+    replacements = {AGENT_SOURCE: modified, common_path: common_modified, metadata_path: metadata_modified, executor_path: executor_modified, pool_path: pool_modified}
     sources = [replacements.get(item['path'], dbx / item['path']) for item in pins['dbx_source_files']
                if '/src/main/java/' in item['path'] and item['path'].endswith('.java')]
     argfile = base / 'sources.txt'
@@ -261,9 +308,11 @@ def build(dbx, java, base, version, cache, offline=False):
                                          'modified_source': modified.relative_to(package).as_posix(), 'modified_sha256': sha(modified),
                                          'modified_common': common_modified.relative_to(package).as_posix(), 'modified_common_sha256': sha(common_modified),
                                          'modified_metadata': metadata_modified.relative_to(package).as_posix(), 'modified_metadata_sha256': sha(metadata_modified),
+                                         'modified_executor': executor_modified.relative_to(package).as_posix(), 'modified_executor_sha256': sha(executor_modified),
+                                         'modified_pool': pool_modified.relative_to(package).as_posix(), 'modified_pool_sha256': sha(pool_modified),
                                          'agent_sha256': sha(agent), 'driver_modified': False, 'public_provider_registered': False})
     verify_sources(dbx, pins)
-    if identity != {p.relative_to(jdk).as_posix(): sha(p) for p in jdk_files} or build_inputs != {str(p.relative_to(ROOT)): sha(p) for p in [PINS, MODIFICATION, Path(__file__)]}:
+    if identity != {p.relative_to(jdk).as_posix(): sha(p) for p in jdk_files} or build_inputs != {str(p.relative_to(ROOT)): sha(p) for p in inputs}:
         raise RuntimeError('Build inputs changed during construction')
     files = [{'path': p.relative_to(package).as_posix(), 'sha256': sha(p), 'executable': bool(p.stat().st_mode & 0o111)}
              for p in sorted(package.rglob('*')) if p.is_file()]
@@ -288,7 +337,7 @@ if __name__ == '__main__':
     parser.add_argument('--java', type=Path, default=shutil.which('java'))
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cache', type=Path, default=ROOT / 'build/firebird/package-cache')
-    parser.add_argument('--version', default='jaybird-6.0.7-agent-54ca3e6-typed1')
+    parser.add_argument('--version', default='jaybird-6.0.7-agent-54ca3e6-typed2')
     parser.add_argument('--offline', action='store_true')
     args = parser.parse_args()
     result = build(args.dbx.resolve(), args.java.resolve(), args.output.resolve(), args.version, args.cache.resolve(), args.offline)

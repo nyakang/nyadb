@@ -112,7 +112,7 @@ func (s *Session) ReserveQuery(id uint64) (contract.QueryLease, error) {
 	}
 	return &queryLease{original: q, owner: s}, nil
 }
-func (s *Session) withMetadata(ctx context.Context, fn func(context.Context, *ManagedSession) error) error {
+func (s *Session) withMetadata(ctx context.Context, fn func(context.Context, *ManagedSession) error) (err error) {
 	original, receipts, err := s.process.OpenSession(ctx, true)
 	for _, r := range receipts {
 		s.observed("metadata-open", r)
@@ -120,7 +120,11 @@ func (s *Session) withMetadata(ctx context.Context, fn func(context.Context, *Ma
 	if err != nil {
 		return err
 	}
-	defer original.Close()
+	defer func() {
+		r, closeErr := original.Close()
+		s.observed("metadata-close", r)
+		err = errors.Join(err, managedFailure(closeErr))
+	}()
 	return fn(ctx, original)
 }
 func (s *Session) Close() error {
