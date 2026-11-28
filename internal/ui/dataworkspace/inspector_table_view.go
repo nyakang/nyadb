@@ -142,8 +142,20 @@ func (s *inspectorState) TableView(c *ui.Context, t *Panel) {
 					tableProperty(c, "估算行数", estimate)
 				}
 				if d.count != nil {
-					tableProperty(c, "整表行数", strconv.FormatInt(*d.count, 10))
+					label := "整表行数"
+					if d.countObservation != nil && d.countObservation.Label != "" {
+						label = d.countObservation.Label
+					}
+					tableProperty(c, label, strconv.FormatInt(*d.count, 10))
 					tableProperty(c, "行数统计时间", d.countAt.Local().Format("2006-01-02 15:04:05"))
+					if d.countObservation != nil {
+						if d.countObservation.Warning != "" {
+							ui.Text(c, locales.Text("服务器返回警告；计数可能不完整。")).TextColor(palette.Warning).Tooltip(nativeWriteReceiptPreview(d.countObservation.Warning))
+						}
+						if d.countObservation.NativeJSON != "" && ui.Button(c, locales.Text("复制完整计数回执")).Clicked() {
+							c.WriteClipboard(d.countObservation.NativeJSON)
+						}
+					}
 				}
 				if d.countLoading {
 					ui.Text(c, locales.Text("正在统计整表行数…")).FontSize(theme.Font(c, 11)).TextColor(palette.Muted)
@@ -259,7 +271,7 @@ func tableBytes(value *int64) string {
 
 func (s *inspectorState) countAvailable(p *Panel) bool {
 	if p != nil && p.runtime != nil {
-		return p.runtime.Count != nil
+		return p.runtime.Count != nil || p.runtime.CountObservation != nil
 	}
 	if s.CountLoader != nil {
 		return true

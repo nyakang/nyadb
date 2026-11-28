@@ -67,6 +67,7 @@ func nativeLiteral(col contract.StructureColumn, text string) (string, error) {
 }
 func selectData(m *contract.TableStructure, o contract.DataOptions, fields []string, offset int64, limit int) (dataQuery, error) {
 	var result dataQuery
+	nativeProjection := m.Engine == "distributed" && len(fields) == 0
 	if offset < 0 || limit < 1 || int64(limit) > math.MaxInt32 || offset > math.MaxInt32-int64(limit) {
 		return result, contract.ErrUnsupported
 	}
@@ -90,6 +91,11 @@ func selectData(m *contract.TableStructure, o contract.DataOptions, fields []str
 	}
 	if len(columns) == 0 {
 		return result, contract.ErrUnsupported
+	}
+	if nativeProjection {
+		// A distributed result can expose different common fields for each
+		// filter/page. Native result metadata, not LIMIT 0, owns its projection.
+		columns = []string{"*"}
 	}
 	expression, e := contract.EffectiveDataExpression(o)
 	if e != nil {

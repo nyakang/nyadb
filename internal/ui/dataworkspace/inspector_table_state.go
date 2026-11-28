@@ -17,6 +17,7 @@ type infoState struct {
 	cancel             context.CancelFunc
 	results            <-chan infoResult
 	count              *int64
+	countObservation   *contract.DataCount
 	countAt            time.Time
 	countLoading       bool
 	countErr           string
@@ -42,6 +43,7 @@ type countResult struct {
 	count           int64
 	at              time.Time
 	err             error
+	observation     *contract.DataCount
 }
 
 // CancelInfo revokes both table-information readers for panel disposal. Metadata
@@ -120,13 +122,15 @@ func (s *inspectorState) LoadCount(t *Panel, invalidate func()) {
 	s.CancelCount(t)
 	d.countErr = ""
 	loader := s.CountLoader
+	var observe func(context.Context, int64, string, string) (*contract.DataCount, error)
 	if loader == nil && s.deps.CountLoader != nil {
 		loader = s.deps.CountLoader()
 	}
 	if t.runtime != nil {
 		loader = t.runtime.Count
+		observe = t.runtime.CountObservation
 	}
-	if loader == nil {
+	if loader == nil && observe == nil {
 		d.countErr = locales.Text("数据库会话不可用")
 		return
 	}
@@ -137,8 +141,23 @@ func (s *inspectorState) LoadCount(t *Panel, invalidate func()) {
 	out := make(chan countResult, 1)
 	d.countResults = out
 	go func() {
-		count, err := loader(ctx, profile, database, table)
-		out <- countResult{generation, profile, request, database, table, count, time.Now(), err}
+		var count int64
+		var err error
+		var observation *contract.DataCount
+		if observe != nil {
+			observation, err = observe(ctx, profile, database, table)
+			if err == nil && observation == nil {
+				err = contract.ErrDataPage
+			}
+			if observation != nil {
+				copy := *observation
+				observation = &copy
+				count = observation.Value
+			}
+		} else {
+			count, err = loader(ctx, profile, database, table)
+		}
+		out <- countResult{generation, profile, request, database, table, count, time.Now(), err, observation}
 		if invalidate != nil {
 			invalidate()
 		}
@@ -211,6 +230,7 @@ func consumePanelCount(p *Panel, session Session) {
 		}
 		count := r.count
 		d.count, d.countAt, d.countErr = &count, r.at, ""
+		d.countObservation = r.observation
 	default:
 	}
 }

@@ -50,7 +50,7 @@ func (s *Session) DataDocumentCapabilities() contract.Capabilities {
 }
 func (d *dataLease) Runtime() contract.DataRuntime {
 	return contract.DataRuntime{Capabilities: d.session.DataDocumentCapabilities(), PageFailureRequiresReopen: true,
-		Loader: d.load, AdvancedLoader: d.page, Count: d.count, TableMetadata: d.metadata, TableInfo: d.info, Chunk: d.chunk,
+		Loader: d.load, AdvancedLoader: d.page, Count: d.count, CountObservation: d.countObservation, TableMetadata: d.metadata, TableInfo: d.info, Chunk: d.chunk,
 		Exporter: d.export, JSONL: d.jsonl, ExportFormats: []string{"TXT", "CSV", "TSV", "JSON", "XML", "HTML"},
 		RowReader: d.row, PreviewEdits: d.previewEdits, SubmitEdits: d.submitEdits,
 		EditKinds: []string{"insert", "update", "delete", "replace"}, PreviewEditKinds: []string{"insert", "update", "delete", "replace"},
@@ -144,6 +144,8 @@ func (d *dataLease) table(ctx context.Context) (*contract.TableStructure, error)
 	// Percolate DESCRIBE describes stored queries. Its CREATE definition instead
 	// describes match-input fields; those must never become data-row columns.
 	switch m.Engine {
+	case "distributed":
+		return m, nil
 	case "rt", "local":
 	case "percolate":
 		if len(m.Columns) != 4 {

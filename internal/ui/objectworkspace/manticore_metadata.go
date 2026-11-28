@@ -19,7 +19,7 @@ func (s *State) manticoreStructure(d *Document) bool {
 	}
 	if d.data != nil {
 		for _, definition := range d.data.Definitions {
-			if definition.Kind == "manticore_indexes" || definition.Kind == "manticore_definition" {
+			if definition.Kind == "manticore_indexes" || definition.Kind == "manticore_definition" || definition.Kind == "manticore_sources" {
 				return true
 			}
 		}
@@ -60,7 +60,11 @@ func (s *State) manticoreStructureView(c *ui.Context, d *Document) {
 			}
 		})
 		ui.Row(c).Gap(4).Children(func() {
-			for i, label := range []string{"字段", "索引", "原生定义"} {
+			labels := []string{"字段", "索引", "原生定义"}
+			if d.data != nil && d.data.Engine == "distributed" {
+				labels[0] = "分布式来源"
+			}
+			for i, label := range labels {
 				if ui.Button(c, locales.Text(label)).Clicked() {
 					d.page = i
 				}
@@ -124,6 +128,10 @@ func (s *State) manticoreStructureView(c *ui.Context, d *Document) {
 				})
 			})
 		default:
+			if d.data.Engine == "distributed" {
+				manticoreSourcesView(c, d)
+				return
+			}
 			if d.data.Engine == "percolate" {
 				ui.Text(c, locales.Text("这些列描述已存储的查询；待匹配文档的输入字段见原生定义。")).TextColor(p.Muted)
 			}
@@ -140,6 +148,34 @@ func (s *State) manticoreStructureView(c *ui.Context, d *Document) {
 			}).Grow(1)
 		}
 	})
+}
+
+func manticoreSourcesView(c *ui.Context, d *Document) {
+	ui.Text(c, locales.Text("这些是分布式查询来源，不是数据字段；结果字段取决于实际匹配来源。")).TextColor(theme.Colors(c).Muted)
+	for _, definition := range d.data.Definitions {
+		if definition.Kind != "manticore_sources" {
+			continue
+		}
+		var observation contract.NativeMetadataObservation
+		if json.Unmarshal([]byte(definition.SQL), &observation) != nil {
+			return
+		}
+		cols := []ui.TableColumn{{ID: "agent", Title: locales.Text("来源"), Width: 550}, {ID: "type", Title: locales.Text("类型"), Width: 160}}
+		if len(observation.Result.Rows) == 0 {
+			theme.EmptyTable(c, &d.columns, cols, locales.Text("服务器返回空来源列表"))
+			return
+		}
+		theme.Table(c, &d.columns, cols, len(observation.Result.Rows), func(row, col int) {
+			if col < len(observation.Result.Rows[row]) {
+				value := observation.Result.Rows[row][col].Display()
+				ui.Text(c, value).SingleLine().Tooltip(value)
+			}
+		}).Grow(1)
+		if ui.Button(c, locales.Text("复制完整来源回执")).Clicked() {
+			c.WriteClipboard(definition.SQL)
+		}
+		return
+	}
 }
 
 func (d *programDocument) manticoreFunctionView(c *ui.Context) {

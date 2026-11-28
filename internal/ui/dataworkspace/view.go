@@ -75,11 +75,15 @@ func (s *State) View(c *ui.Context, t *Document) {
 
 func (s *State) mysqlDataBody(c *ui.Context, t *Document, page *contract.DataPage) {
 	if t.recordFormMode {
-		s.recordForm(c, t)
+		ui.Column(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
+			s.nativeDataReadNotice(c, t)
+			s.recordForm(c, t)
+		})
 		return
 	}
 	palette := theme.Colors(c)
 	ui.Column(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
+		s.nativeDataReadNotice(c, t)
 		if t.loading {
 			ui.Row(c).Height(theme.RowHeight(c, theme.ControlHeight)).Padding(2, 6).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Spinner(c).Width(16).Height(16)

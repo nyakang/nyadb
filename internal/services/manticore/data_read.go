@@ -82,6 +82,9 @@ func (d *dataLease) page(ctx context.Context, id int64, database, table string, 
 	if e != nil {
 		return nil, e
 	}
+	if m.Engine == "distributed" {
+		return d.distributedPage(child, m, o, start)
+	}
 	q, e := selectData(m, o, nil, o.Offset, o.Limit+1)
 	if e != nil {
 		return nil, e
@@ -160,35 +163,50 @@ func (d *dataLease) page(ctx context.Context, id int64, database, table string, 
 	return page, nil
 }
 func (d *dataLease) count(ctx context.Context, id int64, database, table string) (int64, error) {
+	observation, err := d.countObservation(ctx, id, database, table)
+	if err != nil {
+		return 0, err
+	}
+	// Legacy callers cannot represent a partial or differently scoped count.
+	if observation.Label != "" || observation.Warning != "" {
+		return 0, contract.ErrUnsupported
+	}
+	return observation.Value, nil
+}
+func (d *dataLease) countObservation(ctx context.Context, id int64, database, table string) (*contract.DataCount, error) {
 	if e := d.identity(id, database, table); e != nil {
-		return 0, e
+		return nil, e
 	}
 	child, done, e := d.request(ctx)
 	if e != nil {
-		return 0, e
+		return nil, e
 	}
 	defer done()
 	m, e := d.table(child)
 	if e != nil {
-		return 0, e
+		return nil, e
 	}
 	owner, e := d.auxiliary()
 	if e != nil {
-		return 0, e
+		return nil, e
 	}
 	defer owner.Release()
 	r, e := owner.Execute(child, database, "SELECT COUNT(*) FROM "+quote(m.Object.Catalog)+"."+quote(m.Name))
 	if e != nil {
-		return 0, e
+		return nil, e
 	}
 	if len(r.Sets) != 1 || len(r.Sets[0].Rows) != 1 || len(r.Sets[0].Rows[0]) != 1 {
-		return 0, contract.ErrDataPage
+		return nil, contract.ErrDataPage
 	}
 	n, e := strconv.ParseInt(r.Sets[0].Rows[0][0].Text, 10, 64)
 	if e != nil || n < 0 {
-		return 0, contract.ErrDataPage
+		return nil, contract.ErrDataPage
 	}
-	return n, nil
+	observation := &contract.DataCount{Value: n, Warning: resultWarnings(r), NativeJSON: r.NativeJSON}
+	if m.Engine == "distributed" {
+		observation.Label = "源匹配数（可能包含重复 ID）"
+	}
+	return observation, nil
 }
 func (d *dataLease) info(ctx context.Context, id int64, database, table string) (*contract.TableInfo, error) {
 	if e := d.identity(id, database, table); e != nil {
@@ -202,6 +220,9 @@ func (d *dataLease) info(ctx context.Context, id int64, database, table string) 
 	m, e := d.table(child)
 	if e != nil {
 		return nil, e
+	}
+	if m.Engine == "distributed" {
+		return &contract.TableInfo{Database: database, Name: table, Kind: "TABLE", Engine: m.Engine, CreateOptions: m.Definition}, nil
 	}
 	owner, e := d.auxiliary()
 	if e != nil {

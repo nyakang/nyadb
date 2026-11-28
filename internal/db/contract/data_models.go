@@ -280,6 +280,9 @@ type DataSearchResult struct {
 }
 
 type DataPage struct {
+	// Original native read evidence and completeness, independent of write
+	// receipts. Notices describe the observed page, never subsequent reads.
+	ReadNotice, ReadWarning, NativeReadJSON string
 	// Optional original-object permissions. Nil preserves runtime defaults;
 	// a non-nil list admits only the named columns for this published page.
 	FilterColumns, SortColumns []string
@@ -320,6 +323,13 @@ type DataPage struct {
 	QuerySQL    string
 	CompletedAt time.Time
 	Duration    time.Duration
+}
+
+// DataCount preserves a provider's count meaning and original diagnostics.
+// An empty label keeps the usual whole-table row-count presentation.
+type DataCount struct {
+	Value                      int64
+	Label, Warning, NativeJSON string
 }
 
 type TableInfo struct {

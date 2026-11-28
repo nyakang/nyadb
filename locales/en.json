@@ -4546,5 +4546,19 @@
   "sshAgentEmpty": "The agent returned no keys. Unlock it or add keys, then load again.",
   "sshAgentChooseKey": "Select agent key %d",
   "sqlOriginalWarningsNotice": "The server returned warnings; results may be incomplete. Check Messages and the original receipt.",
-  "sqlOriginalWarningsPreviewLimit": "Only the first 4 KiB of warnings are shown; the original receipt retains the complete diagnostics."
+  "sqlOriginalWarningsPreviewLimit": "Only the first 4 KiB of warnings are shown; the original receipt retains the complete diagnostics.",
+  "manticoreDistributedReadNotice": "Distributed reads: fields depend on matching sources, duplicate IDs may merge, and pages do not share a snapshot.",
+  "dataOriginalReadWarnings": "The server returned warnings; results may be incomplete. Check the original read receipt.",
+  "dataOriginalReadReceipt": "Original read receipt",
+  "dataOriginalReadReceiptHint": "Original sources, returned fields and diagnostics are retained. Later reads do not change this receipt.",
+  "dataSourceMatchCount": "Source matches (may include duplicate IDs)",
+  "dataCountOriginalWarning": "The server returned warnings; the count may be incomplete.",
+  "dataCountReceiptCopy": "Copy complete count receipt",
+  "manticoreDistributedSources": "Distributed sources",
+  "manticoreDistributedSourcesHint": "These are distributed query sources. Result fields depend on the sources that actually match.",
+  "manticoreDistributedSourcesEmpty": "The server returned an empty source list",
+  "manticoreDistributedSourcesCopy": "Copy complete source receipt",
+  "manticoreDistributedSource": "Source",
+  "recordPrevious": "Previous record",
+  "recordNext": "Next record"
 }

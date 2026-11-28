@@ -109,6 +109,7 @@ type Document struct {
 	deleteChoice                *dataDeleteChoice
 	graphEndpoints              *dataGraphEndpointChoice
 	nativeReceipt               nativeWriteReceiptState
+	nativeReadReceipt           nativeWriteReceiptState
 	transaction                 dataTransactionState
 	export                      mysqlDataExportState
 	transfer                    mysqlDataTransferState

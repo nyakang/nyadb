@@ -128,6 +128,7 @@ type DataRuntime struct {
 	// NativeFieldMetadata exposes only the original Type/Extra/Comment fields;
 	// relational nullability, defaults, keys and auto-increment are unestablished.
 	NativeFieldMetadata bool
+	CountObservation    func(context.Context, int64, string, string) (*DataCount, error)
 	// CaptureKVKeyRead verifies the original complete row/page observations and
 	// captured read grants. It may perform I/O on its own original read channel.
 	CaptureKVKeyRead func(context.Context, int64, string, string, KVKeyReadRequest) (*KVKeyRead, error)

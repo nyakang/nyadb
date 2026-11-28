@@ -46305,3 +46305,151 @@ func SqlOriginalWarningsPreviewLimit() string {
 func (msgs Messages) SqlOriginalWarningsPreviewLimit() string {
 	return Catalog.Format(msgs.locale, "sqlOriginalWarningsPreviewLimit", nil)
 }
+
+// ManticoreDistributedReadNotice says "分布式读取：字段取决于当前匹配来源，重复 ID 可能合并；跨页读取没有一致快照。"
+// in the language the app shows.
+func ManticoreDistributedReadNotice() string {
+	return In(i18n.Locale()).ManticoreDistributedReadNotice()
+}
+
+// ManticoreDistributedReadNotice says "分布式读取：字段取决于当前匹配来源，重复 ID 可能合并；跨页读取没有一致快照。"
+// in the language of msgs.
+func (msgs Messages) ManticoreDistributedReadNotice() string {
+	return Catalog.Format(msgs.locale, "manticoreDistributedReadNotice", nil)
+}
+
+// DataOriginalReadWarnings says "服务器返回警告；结果可能不完整，请查看原始读取回执。"
+// in the language the app shows.
+func DataOriginalReadWarnings() string { return In(i18n.Locale()).DataOriginalReadWarnings() }
+
+// DataOriginalReadWarnings says "服务器返回警告；结果可能不完整，请查看原始读取回执。"
+// in the language of msgs.
+func (msgs Messages) DataOriginalReadWarnings() string {
+	return Catalog.Format(msgs.locale, "dataOriginalReadWarnings", nil)
+}
+
+// DataOriginalReadReceipt says "原始读取回执"
+// in the language the app shows.
+func DataOriginalReadReceipt() string { return In(i18n.Locale()).DataOriginalReadReceipt() }
+
+// DataOriginalReadReceipt says "原始读取回执"
+// in the language of msgs.
+func (msgs Messages) DataOriginalReadReceipt() string {
+	return Catalog.Format(msgs.locale, "dataOriginalReadReceipt", nil)
+}
+
+// DataOriginalReadReceiptHint says "保留原始来源、返回字段和诊断；后续读取不会修改此回执。"
+// in the language the app shows.
+func DataOriginalReadReceiptHint() string { return In(i18n.Locale()).DataOriginalReadReceiptHint() }
+
+// DataOriginalReadReceiptHint says "保留原始来源、返回字段和诊断；后续读取不会修改此回执。"
+// in the language of msgs.
+func (msgs Messages) DataOriginalReadReceiptHint() string {
+	return Catalog.Format(msgs.locale, "dataOriginalReadReceiptHint", nil)
+}
+
+// DataSourceMatchCount says "源匹配数（可能包含重复 ID）"
+// in the language the app shows.
+func DataSourceMatchCount() string { return In(i18n.Locale()).DataSourceMatchCount() }
+
+// DataSourceMatchCount says "源匹配数（可能包含重复 ID）"
+// in the language of msgs.
+func (msgs Messages) DataSourceMatchCount() string {
+	return Catalog.Format(msgs.locale, "dataSourceMatchCount", nil)
+}
+
+// DataCountOriginalWarning says "服务器返回警告；计数可能不完整。"
+// in the language the app shows.
+func DataCountOriginalWarning() string { return In(i18n.Locale()).DataCountOriginalWarning() }
+
+// DataCountOriginalWarning says "服务器返回警告；计数可能不完整。"
+// in the language of msgs.
+func (msgs Messages) DataCountOriginalWarning() string {
+	return Catalog.Format(msgs.locale, "dataCountOriginalWarning", nil)
+}
+
+// DataCountReceiptCopy says "复制完整计数回执"
+// in the language the app shows.
+func DataCountReceiptCopy() string { return In(i18n.Locale()).DataCountReceiptCopy() }
+
+// DataCountReceiptCopy says "复制完整计数回执"
+// in the language of msgs.
+func (msgs Messages) DataCountReceiptCopy() string {
+	return Catalog.Format(msgs.locale, "dataCountReceiptCopy", nil)
+}
+
+// ManticoreDistributedSources says "分布式来源"
+// in the language the app shows.
+func ManticoreDistributedSources() string { return In(i18n.Locale()).ManticoreDistributedSources() }
+
+// ManticoreDistributedSources says "分布式来源"
+// in the language of msgs.
+func (msgs Messages) ManticoreDistributedSources() string {
+	return Catalog.Format(msgs.locale, "manticoreDistributedSources", nil)
+}
+
+// ManticoreDistributedSourcesHint says "这些是分布式查询来源，不是数据字段；结果字段取决于实际匹配来源。"
+// in the language the app shows.
+func ManticoreDistributedSourcesHint() string {
+	return In(i18n.Locale()).ManticoreDistributedSourcesHint()
+}
+
+// ManticoreDistributedSourcesHint says "这些是分布式查询来源，不是数据字段；结果字段取决于实际匹配来源。"
+// in the language of msgs.
+func (msgs Messages) ManticoreDistributedSourcesHint() string {
+	return Catalog.Format(msgs.locale, "manticoreDistributedSourcesHint", nil)
+}
+
+// ManticoreDistributedSourcesEmpty says "服务器返回空来源列表"
+// in the language the app shows.
+func ManticoreDistributedSourcesEmpty() string {
+	return In(i18n.Locale()).ManticoreDistributedSourcesEmpty()
+}
+
+// ManticoreDistributedSourcesEmpty says "服务器返回空来源列表"
+// in the language of msgs.
+func (msgs Messages) ManticoreDistributedSourcesEmpty() string {
+	return Catalog.Format(msgs.locale, "manticoreDistributedSourcesEmpty", nil)
+}
+
+// ManticoreDistributedSourcesCopy says "复制完整来源回执"
+// in the language the app shows.
+func ManticoreDistributedSourcesCopy() string {
+	return In(i18n.Locale()).ManticoreDistributedSourcesCopy()
+}
+
+// ManticoreDistributedSourcesCopy says "复制完整来源回执"
+// in the language of msgs.
+func (msgs Messages) ManticoreDistributedSourcesCopy() string {
+	return Catalog.Format(msgs.locale, "manticoreDistributedSourcesCopy", nil)
+}
+
+// ManticoreDistributedSource says "来源"
+// in the language the app shows.
+func ManticoreDistributedSource() string { return In(i18n.Locale()).ManticoreDistributedSource() }
+
+// ManticoreDistributedSource says "来源"
+// in the language of msgs.
+func (msgs Messages) ManticoreDistributedSource() string {
+	return Catalog.Format(msgs.locale, "manticoreDistributedSource", nil)
+}
+
+// RecordPrevious says "上一条记录"
+// in the language the app shows.
+func RecordPrevious() string { return In(i18n.Locale()).RecordPrevious() }
+
+// RecordPrevious says "上一条记录"
+// in the language of msgs.
+func (msgs Messages) RecordPrevious() string {
+	return Catalog.Format(msgs.locale, "recordPrevious", nil)
+}
+
+// RecordNext says "下一条记录"
+// in the language the app shows.
+func RecordNext() string { return In(i18n.Locale()).RecordNext() }
+
+// RecordNext says "下一条记录"
+// in the language of msgs.
+func (msgs Messages) RecordNext() string {
+	return Catalog.Format(msgs.locale, "recordNext", nil)
+}

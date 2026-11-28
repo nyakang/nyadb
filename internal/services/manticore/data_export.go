@@ -33,6 +33,9 @@ func (d *dataLease) exportRows(ctx context.Context, o contract.DataOptions, fiel
 	if e != nil {
 		return e
 	}
+	if m.Engine == "distributed" {
+		return d.distributedExport(child, m, o, fields, sink)
+	}
 	// Resolve the immutable requested projection before dispatch, retaining exact
 	// source order and rejecting duplicate or foreign column names.
 	q, e := selectData(m, o, fields, 0, exportBatch)

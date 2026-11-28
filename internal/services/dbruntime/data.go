@@ -354,6 +354,14 @@ func mSessionData(s *session, r contract.DataRuntime) contract.DataRuntime {
 			return r.Count(ctx, id, s.dataDatabase(db), table)
 		}
 	}
+	if r.CountObservation != nil {
+		out.CountObservation = func(ctx context.Context, id int64, db, table string) (*contract.DataCount, error) {
+			if e := s.require(r.Capabilities.Count, id); e != nil {
+				return nil, e
+			}
+			return r.CountObservation(ctx, id, s.dataDatabase(db), table)
+		}
+	}
 	if r.Chunk != nil {
 		out.Chunk = func(ctx context.Context, id int64, db, table, column string, ref contract.RowRef, offset int64, units int) (*contract.FieldChunk, error) {
 			if e := s.require(r.Capabilities.FieldChunks, id); e != nil {

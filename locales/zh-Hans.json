@@ -4546,5 +4546,19 @@
   "sshAgentEmpty": "Agent 未返回密钥；请解锁或添加密钥后重新读取",
   "sshAgentChooseKey": "选择 Agent 密钥 %d",
   "sqlOriginalWarningsNotice": "服务器返回警告；结果可能不完整，请查看消息和原始回执。",
-  "sqlOriginalWarningsPreviewLimit": "仅显示警告前 4 KiB；原始回执保留完整诊断。"
+  "sqlOriginalWarningsPreviewLimit": "仅显示警告前 4 KiB；原始回执保留完整诊断。",
+  "manticoreDistributedReadNotice": "分布式读取：字段取决于当前匹配来源，重复 ID 可能合并；跨页读取没有一致快照。",
+  "dataOriginalReadWarnings": "服务器返回警告；结果可能不完整，请查看原始读取回执。",
+  "dataOriginalReadReceipt": "原始读取回执",
+  "dataOriginalReadReceiptHint": "保留原始来源、返回字段和诊断；后续读取不会修改此回执。",
+  "dataSourceMatchCount": "源匹配数（可能包含重复 ID）",
+  "dataCountOriginalWarning": "服务器返回警告；计数可能不完整。",
+  "dataCountReceiptCopy": "复制完整计数回执",
+  "manticoreDistributedSources": "分布式来源",
+  "manticoreDistributedSourcesHint": "这些是分布式查询来源，不是数据字段；结果字段取决于实际匹配来源。",
+  "manticoreDistributedSourcesEmpty": "服务器返回空来源列表",
+  "manticoreDistributedSourcesCopy": "复制完整来源回执",
+  "manticoreDistributedSource": "来源",
+  "recordPrevious": "上一条记录",
+  "recordNext": "下一条记录"
 }

@@ -347,6 +347,10 @@ func (s *State) Close(t *Document) {
 	t.prefixEvidence = nativeWriteReceiptState{}
 	t.prefixEvidenceRequest = contract.DataKeyPrefixDelete{}
 	t.nativeReceipt = nativeWriteReceiptState{}
+	if t.nativeReadReceipt.Cancel != nil {
+		t.nativeReadReceipt.Cancel()
+	}
+	t.nativeReadReceipt = nativeWriteReceiptState{}
 	s.Cancel(t)
 	s.closeDataTransaction(t)
 	s.inspector.Close(t.panel)

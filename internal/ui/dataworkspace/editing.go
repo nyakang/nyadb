@@ -697,6 +697,7 @@ func (s *State) consumeEdits(services ui.Services) {
 			consumeDataNativeEvidence(&t.prefixSetLedger)
 			consumeDataNativeEvidence(&t.prefixSetSelectedReceipt)
 			s.consumeNativeWriteReceipt(t)
+			consumeDataNativeEvidence(&t.nativeReadReceipt)
 		}
 		if t.closed || t.edit.Results == nil || !s.consumeFor(t) {
 			continue
@@ -1106,6 +1107,7 @@ func (s *State) Modals(c *ui.Context) {
 		}
 		s.asyncDataEvidenceModal(c, t)
 		s.nativeWriteReceiptModal(c, t)
+		s.nativeReadReceiptModal(c, t)
 		s.dataMutationModal(c, t)
 		s.keyPrefixEvidenceModal(c, t)
 		s.keyPrefixDeleteModal(c, t)

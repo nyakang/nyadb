@@ -216,6 +216,9 @@ func (s *Session) tableMetadata(ctx context.Context, o contract.ObjectRef, index
 		if e != nil {
 			return e
 		}
+		if structure.Engine == "distributed" {
+			return s.distributedMetadata(child, c, structure, fields, indexes)
+		}
 		if len(fields.Truncation) > 0 || len(fields.Columns) != 3 || fields.Columns[0].Name != "Field" || fields.Columns[1].Name != "Type" || fields.Columns[2].Name != "Properties" {
 			return contract.ErrUnsupported
 		}
