@@ -27,6 +27,7 @@ type ManagedProcess struct {
 	config             connections.FirebirdManagedConfig
 	runtime            *driverstore.Runtime
 	params             json.RawMessage
+	metadataParams     json.RawMessage
 	ctx                context.Context
 	cancel             context.CancelFunc
 	mu                 sync.Mutex
@@ -81,11 +82,75 @@ func StartManaged(ctx context.Context, store *driverstore.Store, config connecti
 	p := &ManagedProcess{config: c, runtime: runtime, sessions: map[*ManagedSession]bool{}, workload: make(chan struct{}, c.MaxConnections-c.MetadataReserve), metadata: make(chan struct{}, c.MetadataReserve)}
 	p.ctx, p.cancel = context.WithCancel(context.Background())
 	p.params, _ = json.Marshal(map[string]any{"connection_string": connection, "database": c.Database, "username": c.Username, "password": password})
+	// Catalog statements require dialect 3 for quoted aliases and exact native
+	// types. Keep workload sessions in the user's selected dialect. Both sets
+	// of physical attachments share this process's global connection budget.
+	parameters.Set("sqlDialect", "3")
+	metadataConnection := "jdbc:firebirdsql://" + net.JoinHostPort(c.Host, strconv.Itoa(c.Port)) + "/" + c.Database + "?" + parameters.Encode()
+	p.metadataParams, _ = json.Marshal(map[string]any{"connection_string": metadataConnection, "database": c.Database, "username": c.Username, "password": password})
+	if c.SQLDialect == 1 && c.Role != "" {
+		// Role name interpretation also depends on the SQL dialect. Capture the
+		// server's actual original role before creating any dialect3 metadata
+		// attachment; never accidentally grant metadata a different role.
+		if err = p.bindMetadataRole(request); err != nil {
+			_ = p.Close()
+			return nil, err
+		}
+	}
 	if err = request.Err(); err != nil {
 		_ = p.Close()
 		return nil, err
 	}
 	return p, nil
+}
+
+func (p *ManagedProcess) bindMetadataRole(ctx context.Context) (err error) {
+	original, _, err := p.OpenSession(ctx, false)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_, closeErr := original.Close()
+		err = errors.Join(err, closeErr)
+	}()
+	r, err := original.Call(ctx, "execute_query", map[string]any{"sql": "SELECT CURRENT_ROLE FROM RDB$DATABASE", "maxRows": 1})
+	if err != nil {
+		return err
+	}
+	q, err := agentbridge.DecodeQuery(r, DecodeValue)
+	if err != nil {
+		return err
+	}
+	if q.SQL.Truncated || len(q.SQL.Sets) != 1 || len(q.SQL.Sets[0].Rows) != 1 || len(q.SQL.Sets[0].Rows[0]) != 1 {
+		return contract.ErrUnsupported
+	}
+	role := q.SQL.Sets[0].Rows[0][0]
+	if role.Kind != contract.Text || role.Truncated || role.Text == "" || len(role.Text) > 255 || strings.ContainsRune(role.Text, 0) {
+		return contract.ErrUnsupported
+	}
+	var params map[string]any
+	if json.Unmarshal(p.metadataParams, &params) != nil {
+		return contract.ErrUnsupported
+	}
+	connection, ok := params["connection_string"].(string)
+	if !ok {
+		return contract.ErrUnsupported
+	}
+	base, query, ok := strings.Cut(connection, "?")
+	if !ok {
+		return contract.ErrUnsupported
+	}
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		return contract.ErrUnsupported
+	}
+	values.Del("roleName")
+	if role.Text != "NONE" {
+		values.Set("roleName", `"`+strings.ReplaceAll(role.Text, `"`, `""`)+`"`)
+	}
+	params["connection_string"] = base + "?" + values.Encode()
+	p.metadataParams, err = json.Marshal(params)
+	return err
 }
 
 func (p *ManagedProcess) PID() int { return p.runtime.Client.PID() }
@@ -145,6 +210,9 @@ func (p *ManagedProcess) openSnapshot(ctx context.Context, metadata, readSnapsho
 	}
 	p.opening.Add(1)
 	raw := slices.Clone(p.params)
+	if metadata {
+		raw = slices.Clone(p.metadataParams)
+	}
 	p.mu.Unlock()
 	defer p.opening.Done()
 	var params map[string]any
@@ -249,6 +317,7 @@ func (p *ManagedProcess) Close() error {
 		p.err = errors.Join(p.err, p.runtime.Close())
 		p.mu.Lock()
 		p.params = nil
+		p.metadataParams = nil
 		clear(p.sessions)
 		p.mu.Unlock()
 	})
