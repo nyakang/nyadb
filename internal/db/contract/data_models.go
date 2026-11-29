@@ -392,9 +392,20 @@ type TableStructure struct {
 	ForeignKeys                                      []StructureForeignKey
 }
 
+// ColumnGeneration is confirmed native metadata, separate from display text.
+// An empty value preserves compatibility for providers without this detail.
+type ColumnGeneration string
+
+const (
+	GenerationComputed        ColumnGeneration = "computed"
+	GenerationIdentityAlways  ColumnGeneration = "identity_always"
+	GenerationIdentityDefault ColumnGeneration = "identity_default"
+)
+
 type StructureColumn struct {
-	Generated bool
-	ValueKind CellKind
+	Generation ColumnGeneration `json:",omitempty"`
+	Generated  bool
+	ValueKind  CellKind
 
 	Name, Type, DataType, Key, Extra, Comment          string
 	Position                                           int64

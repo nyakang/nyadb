@@ -243,7 +243,7 @@ func (s *session) Capabilities() contract.Capabilities {
 	// the shared workspace; they do not need a relational data exporter.
 	_, nativeRequestErr := contract.Require[contract.KVRequestsProvider](s.raw)
 	nativeReceiptExport := caps.KeyValues && nativeRequestErr == nil
-	caps.Export = caps.Export && (r.Exporter != nil || r.JSONL != nil || r.ExportGraph != nil || documents.Export || nativeReceiptExport)
+	caps.Export = caps.Export && (r.ExportStream != nil || r.Exporter != nil || r.JSONL != nil || r.ExportGraph != nil || documents.Export || nativeReceiptExport)
 	caps.GraphExchange = caps.GraphExchange && caps.Import && caps.Export && (r.PreviewGraphImport != nil && r.SubmitGraphImport != nil && r.ExportGraph != nil || documents.GraphExchange)
 	return s.managementCapabilities(caps)
 }

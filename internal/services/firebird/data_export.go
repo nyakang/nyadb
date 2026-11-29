@@ -20,6 +20,8 @@ import (
 type exportReceipt struct {
 	Object                      contract.ObjectRef
 	Options                     contract.DataOptions
+	Rows                        []*contract.RowSnapshot
+	SQL                         bool
 	Fields                      []string
 	Structure                   *contract.TableStructure
 	Query, Phase, Reason, Error string
@@ -33,24 +35,49 @@ func (s *Session) DataExports() contract.DataExports {
 	if !s.Capabilities().Export {
 		return contract.DataExports{}
 	}
-	// SQL needs a verified Firebird serializer. Do not publish another dialect.
-	return contract.DataExports{Formats: []string{"csv", "tsv", "json"}, Exporter: s.export, JSONL: s.jsonl}
+	// SQL is generated from native metadata in the original export snapshot.
+	return contract.DataExports{Formats: []string{"csv", "tsv", "json", "sql"}, Stream: s.exportStream, Exporter: s.export, JSONL: s.jsonl}
 }
 
-func (s *Session) export(ctx context.Context, id int64, database, name string, o contract.DataOptions, fields []string, sink func([]contract.DataValue) error) (err error) {
-	if ctx == nil || sink == nil || id != s.profileID || database != s.config.Database {
+func (s *Session) export(ctx context.Context, id int64, database, name string, o contract.DataOptions, fields []string, sink func([]contract.DataValue) error) error {
+	if id != s.profileID || database != s.config.Database || sink == nil {
+		return connections.ErrInvalid
+	}
+	ref := o.Object
+	if ref == (contract.ObjectRef{}) {
+		ref = s.Namespace(database).Object("", name)
+	}
+	if ref.Name != name {
+		return connections.ErrInvalid
+	}
+	return s.exportStream(ctx, contract.DataExportRequest{Object: ref, Options: o, Fields: fields}, func(r contract.DataExportRecord) error { return sink(r.Values) })
+}
+
+func (s *Session) exportStream(ctx context.Context, request contract.DataExportRequest, sink func(contract.DataExportRecord) error) (err error) {
+	id, database, name := request.Object.ProfileID, request.Object.Catalog, request.Object.Name
+	o, fields := request.Options, request.Fields
+	if ctx == nil || sink == nil || id != s.profileID || database != s.config.Database || request.Object.Namespace() != s.Namespace(database) {
 		return connections.ErrInvalid
 	}
 	if !s.Capabilities().Export || o.Offset != 0 || o.Limit != 0 || o.UseKeyset || o.After != nil {
 		return contract.ErrUnsupported
 	}
+	if o.Object != (contract.ObjectRef{}) && o.Object != request.Object {
+		return connections.ErrInvalid
+	}
+	if request.Rows != nil && (len(request.Rows) == 0 || len(request.Rows) > contract.DataMaxPageSize) {
+		return connections.ErrInvalid
+	}
+	if request.Rows != nil && (o.Condition != nil || len(o.Filters) > 0 || o.FilterMode != "" || o.FilterColumn != "" || o.FilterValue != "" || len(o.Sorts) > 0 || o.SortColumn != "" || o.SortDescending) {
+		return connections.ErrInvalid
+	}
 	if _, err = contract.EffectiveDataExpression(o); err != nil {
 		return err
 	}
-	o.Condition = o.Condition.Clone(func(v contract.DataFilterRule) contract.DataFilterRule { return v })
-	o.Filters, o.Sorts = slices.Clone(o.Filters), slices.Clone(o.Sorts)
-	fields = slices.Clone(fields)
-	native := exportReceipt{Object: o.Object, Options: o, Fields: fields, Phase: "open"}
+	request = request.Clone()
+	o, fields = request.Options, request.Fields
+	o.Object = request.Object
+	native := exportReceipt{Object: request.Object, Options: o, Fields: fields, Rows: request.Rows, SQL: request.SQL, Phase: "open"}
 	defer func() {
 		if err == nil {
 			return
@@ -84,11 +111,18 @@ func (s *Session) export(ctx context.Context, id int64, database, name string, o
 		err = errors.Join(err, managedFailure(e), ctx.Err())
 	}()
 	native.Phase = "metadata"
-	t, err := s.resolveData(ctx, original, id, database, name, o.Object)
+	ref := o.Object
+	if ref.Kind == "" {
+		ref = contract.ObjectRef{}
+	}
+	t, err := s.resolveData(ctx, original, id, database, name, ref)
 	if err != nil {
 		return err
 	}
 	native.Object, native.Structure = t.Object, t
+	if request.SQL && t.Object.Kind != "table" {
+		return contract.ErrUnsupported
+	}
 	columns := slices.Clone(t.Columns)
 	if len(fields) > 0 {
 		columns = nil
@@ -111,10 +145,45 @@ func (s *Session) export(ctx context.Context, id int64, database, name string, o
 	if err != nil {
 		return err
 	}
-	native.Query = "SELECT " + selectSQL + " FROM " + quotedName(name) + tail
-	native.Phase = "cursor"
+	base := "SELECT " + selectSQL + " FROM " + quotedName(name)
+	if request.Rows == nil {
+		native.Query = base + tail
+		if err = s.exportCursor(ctx, original, projection, &native, 0, sink); err != nil {
+			return err
+		}
+	} else {
+		for _, row := range request.Rows {
+			where, e := s.originalWhere(t, row)
+			if e != nil {
+				native.Reason = "source_changed"
+				return e
+			}
+			native.Query = base + " WHERE " + where + " ROWS 1 TO 2"
+			if err = s.exportCursor(ctx, original, projection, &native, 1, sink); err != nil {
+				return err
+			}
+		}
+	}
+
+	// A final row reaching the sink is insufficient. Confirm the original
+	// server transaction ended, including failures after the final batch.
+	native.Phase = "finish"
+	r, e := original.Call(ctx, "rollback_manual_transaction", map[string]any{})
+	receipt := originalReceipt(r)
+	native.Finished = &receipt
+	s.observed("export-finish", r)
+	if !controlAcknowledged(r) {
+		return errors.Join(contract.ErrDataExportIncomplete, e)
+	}
+	return ctx.Err()
+}
+
+func (s *Session) exportCursor(ctx context.Context, original *ManagedSession, projection *contract.TableStructure, native *exportReceipt, expected int, sink func(contract.DataExportRecord) error) (err error) {
 	// One original result set in one read-only repeatable-read attachment.
 	// The Java reader prefetches at most one additional bounded row.
+	native.Phase = "cursor"
+	columns := projection.Columns
+	before := native.RowsEmitted
 	cursor, page, err := original.original.OpenQueryCursor(ctx, agentbridge.QueryCursorOptions{SQL: native.Query, PageSize: 1, MaxRows: math.MaxInt32, TimeoutSeconds: s.config.QueryTimeoutSeconds, Decoder: DecodeValue})
 	observe := func() {
 		r := originalReceipt(page.Receipt)
@@ -136,6 +205,10 @@ func (s *Session) export(ctx context.Context, id int64, database, name string, o
 		}
 		native.Pages++
 		for _, raw := range page.SQL.Sets[0].Rows {
+			if expected > 0 && native.RowsEmitted-before >= int64(expected) {
+				native.Reason = "source_changed"
+				return contract.ErrDataConflict
+			}
 			native.Phase = "values"
 			n := len(columns)
 			if len(raw) != n*3+1 {
@@ -165,7 +238,17 @@ func (s *Session) export(ctx context.Context, id int64, database, name string, o
 				values[i] = contract.DataValue{Kind: cell.Kind, Text: cell.Text, Bytes: cell.Bytes, Null: cell.Kind == contract.Null, Binary: cell.Kind == contract.Binary}
 			}
 			native.Phase = "sink"
-			if e = sink(values); e != nil {
+			record := contract.DataExportRecord{Values: values}
+			if native.SQL {
+				record.SQL, e = exportInsert(native.Object, columns, values)
+				if e != nil {
+					if errors.Is(e, contract.ErrDataExportIncomplete) {
+						native.Reason = "incomplete"
+					}
+					return e
+				}
+			}
+			if e = sink(record); e != nil {
 				native.Reason = "sink_failed"
 				return e
 			}
@@ -181,17 +264,11 @@ func (s *Session) export(ctx context.Context, id int64, database, name string, o
 			return managedFailure(err)
 		}
 	}
-	// A final row reaching the sink is insufficient. Confirm the original
-	// server transaction ended, including failures after the final batch.
-	native.Phase = "finish"
-	r, e := original.Call(ctx, "rollback_manual_transaction", map[string]any{})
-	receipt := originalReceipt(r)
-	native.Finished = &receipt
-	s.observed("export-finish", r)
-	if !controlAcknowledged(r) {
-		return errors.Join(contract.ErrDataExportIncomplete, e)
+	if expected > 0 && native.RowsEmitted-before != int64(expected) {
+		native.Reason = "source_changed"
+		return contract.ErrDataConflict
 	}
-	return ctx.Err()
+	return nil
 }
 
 func (s *Session) jsonl(ctx context.Context, object contract.ObjectRef, writer io.Writer) error {

@@ -600,7 +600,11 @@ func (s *State) startDataExport(services ui.Services, t *Document) {
 			fields = append(fields, field)
 		}
 	}
-	if tr.Format == "SQL" {
+	stream := s.runtimeFor(t).ExportStream
+	if s.Exporter != nil {
+		stream = nil
+	}
+	if tr.Format == "SQL" && stream == nil {
 		for _, col := range t.page.ColumnMetadata {
 			if slices.Contains(fields, col.Name) && contract.DataColumnGenerated(col) && !(t.importDialect == "dameng" && col.Extra == "IDENTITY") {
 				tr.Err = locales.Text("SQL 导出不能包含生成字段，请取消勾选该字段")
@@ -626,22 +630,42 @@ func (s *State) startDataExport(services ui.Services, t *Document) {
 	var snapshots []*contract.RowSnapshot
 	scope := tr.Scope
 	if scope != "all" {
-		var err error
-		previewRows, refs, snapshots, err = mysqlDataExportSnapshot(t, fields, scope == "selection")
-		if err != nil {
-			tr.Err = err.Error()
-			return
+		if stream != nil {
+			for i := range t.page.Rows {
+				if scope == "selection" && !t.selection.Has(i) && (t.selection.Len() != 0 || i != t.selectedRow) {
+					continue
+				}
+				if i >= len(t.page.RowSnapshots) || t.page.RowSnapshots[i] == nil {
+					stream = nil
+					break
+				}
+				snapshots = append(snapshots, cloneSnapshot(t.page.RowSnapshots[i]))
+			}
 		}
-		if len(previewRows) == 0 {
+		if stream == nil {
+			var err error
+			previewRows, refs, snapshots, err = mysqlDataExportSnapshot(t, fields, scope == "selection")
+			if err != nil {
+				tr.Err = err.Error()
+				return
+			}
+		}
+		if len(previewRows) == 0 && len(snapshots) == 0 {
 			tr.Err = locales.Text("没有可导出的行")
 			return
 		}
 	}
+	// A provider's native SQL is the sole serializer for this export path.
+	if tr.Format == "SQL" && s.runtimeFor(t).ExportStream != nil && stream == nil {
+		tr.Err = contract.ErrUnsupported.Error()
+		return
+	}
+
 	exporter := s.Exporter
 	if exporter == nil {
 		exporter = s.runtimeFor(t).Exporter
 	}
-	if scope == "all" && exporter == nil {
+	if scope == "all" && exporter == nil && stream == nil {
 		tr.Err = locales.Text("完整数据导出服务不可用")
 		return
 	}
@@ -653,6 +677,12 @@ func (s *State) startDataExport(services ui.Services, t *Document) {
 		}
 	}
 	options := contract.DataOptions{Object: t.object, Condition: cloneDataCondition(t.filterCondition), FilterColumn: t.filterColumn, FilterValue: t.filterValue, FilterMode: t.filterMode, SortColumn: t.sortColumn, SortDescending: t.sortDescending, Filters: append([]contract.DataFilterRule(nil), t.filterRules...), Sorts: append([]contract.DataSortRule(nil), t.sortRules...)}
+	exportRequest := contract.DataExportRequest{Object: t.object, Options: options, Fields: fields, SQL: tr.Format == "SQL"}
+	if scope != "all" {
+		exportRequest.Rows = snapshots
+		exportRequest.Options = contract.DataOptions{Object: t.object}
+	}
+	exportRequest = exportRequest.Clone()
 	formatOptions := tr.Options
 	metadata := slices.Clone(t.page.ColumnMetadata)
 	ctx, out, request, gen := s.beginDataTransfer(t)
@@ -697,7 +727,24 @@ func (s *State) startDataExport(services ui.Services, t *Document) {
 					count++
 					return nil
 				}
-				if scope == "all" {
+				if stream != nil {
+					e = stream(ctx, exportRequest, func(record contract.DataExportRecord) error {
+						if format != "SQL" {
+							return emit(record.Values)
+						}
+						if ctx.Err() != nil {
+							return ctx.Err()
+						}
+						if record.SQL == "" {
+							return contract.ErrDataPage
+						}
+						if _, err := io.WriteString(encoder.base.w, record.SQL); err != nil {
+							return err
+						}
+						count++
+						return nil
+					})
+				} else if scope == "all" {
 					e = exporter(ctx, profile, db, table, options, fields, emit)
 				} else {
 					for i, values := range previewRows {

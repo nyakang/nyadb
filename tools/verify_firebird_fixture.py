@@ -34,7 +34,9 @@ REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeSharedGridWritesParkingConflictAndUnknownCommit',
             'TestFirebirdNativeStreamingExportValuesLimitsAndSnapshot',
             'TestFirebirdNativeExportCancellationAcknowledgesOriginalExecutor',
-            'TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery']
+            'TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery',
+            'TestFirebirdNativeSelectedExportsAndSQLReplay',
+            'TestFirebirdNativeSharedGridSelectedAndSQLExports']
 
 
 def sha(path):
@@ -158,6 +160,8 @@ def run(args):
         execute(java_command + ['seed'], env, directory / 'seed.log', 60)
         owner()
         command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/identity102.fdb'])
+        command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/replay104.fdb'])
+        env['NYADB_FIREBIRD_REPLAY_JDBC_URL'] = f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/replay104.fdb?charSet=UTF8'
         config = directory / 'fixture.json'
         config.write_text(json.dumps({'Archive': str(archive), 'SHA256': sha(archive), 'Version': manifest['version'],
                           'Container': container, 'Owner': nonce, 'IdentityDatabase': '/var/lib/firebird/data/identity102.fdb',
@@ -168,7 +172,7 @@ def run(args):
         packages = ['./internal/services/firebird', './internal/ui/dataworkspace']
         if args.test:
             packages = [packages[1] if 'SharedGrid' in args.test else packages[0]]
-        test_timeout = 900 if args.race else 480
+        test_timeout = 1200 if args.race else 600
         test_command = ['go', 'test', '-count=1', '-v', f'-timeout={test_timeout}s', '-run', pattern] + packages
         if args.race:
             test_command.insert(2, '-race')
@@ -182,6 +186,10 @@ def run(args):
             raise RuntimeError('Native acceptance skipped or raced')
         if not args.test:
             execute(java_command + ['verify'], env, directory / 'independent-readback.log', 60)
+        if not args.test or args.test == 'TestFirebirdNativeSelectedExportsAndSQLReplay':
+            execute(java_command + ['replay104'], env, directory / 'sql-replay104.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeSharedGridSelectedAndSQLExports':
+            execute(java_command + ['replay104', 'grid'], env, directory / 'grid-sql-replay104.log', 120)
         report.update(status='passed', real_tests=len(selected), independent_readback=not args.test, focused=bool(args.test))
     except BaseException as exc:
         report.update(status='failed', error=redact(repr(exc)))

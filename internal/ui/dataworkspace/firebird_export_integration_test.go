@@ -34,7 +34,14 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 	}
 	defer func() { current.Close() }()
 	active := Session{ProfileID: 10310, Generation: 1, Connected: true}
-	s := New(Dependencies{Session: func() Session { return active }, RuntimeFor: func(int64) Runtime { return contract.ComposeData(current) }})
+	var streamOverride func(context.Context, contract.DataExportRequest, func(contract.DataExportRecord) error) error
+	s := New(Dependencies{Session: func() Session { return active }, RuntimeFor: func(int64) Runtime {
+		r := contract.ComposeData(current)
+		if streamOverride != nil {
+			r.ExportStream = streamOverride
+		}
+		return r
+	}})
 	defer s.CloseAll()
 	wait := func(done func() bool) {
 		t.Helper()
@@ -61,7 +68,7 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 		t.Fatal(e)
 	}
 	picker.Frame()
-	if slices.Contains(picker.Texts(), "SQL") || slices.Contains(picker.Texts(), "Parquet") || !picker.HasText("TSV") || !picker.HasText("JSON") {
+	if !slices.Contains(picker.Texts(), "SQL") || slices.Contains(picker.Texts(), "Parquet") || !picker.HasText("TSV") || !picker.HasText("JSON") {
 		t.Fatal("unverified export format visible", picker.Texts())
 	}
 	file, e := os.Create(filepath.Join(f.Directory, "firebird-export-formats.png"))
@@ -95,8 +102,8 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 		}
 		s.closeDataTransfer(d)
 	}
-	if d.supportsExportFormat("SQL") {
-		t.Fatal("unverified SQL format published")
+	if !d.supportsExportFormat("SQL") {
+		t.Fatal("native SQL format missing")
 	}
 	s.SetFiles(func(string) (string, error) { return filepath.Join(f.Directory, "grid-export103.jsonl"), nil }, func(path string, write func(io.Writer) error) error { return mysqlDataAtomicFile(ctx, path, write) })
 	s.ExportJSONL(ui.Services{}, d)
@@ -154,7 +161,9 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 	s.Close(d)
 	current.Close()
 	var evidence []map[string]any
-	for index, kind := range []string{"final-loss", "cancel", "retired"} {
+	for index, caseName := range []string{"final-loss", "cancel", "retired", "selected-final-loss", "selected-cancel", "selected-retired"} {
+		selected := strings.HasPrefix(caseName, "selected-")
+		kind := strings.TrimPrefix(caseName, "selected-")
 		relay := newFirebirdReplyRelay(t, net.JoinHostPort(c.Host, strconv.Itoa(c.Port)))
 		cfg := c
 		cfg.Port = relay.listener.Addr().(*net.TCPAddr).Port
@@ -185,6 +194,22 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 				return nil
 			})
 		}
+		if selected {
+			s.Exporter = nil
+			streamOverride = func(child context.Context, request contract.DataExportRequest, sink func(contract.DataExportRecord) error) error {
+				count := 0
+				return runtime.ExportStream(child, request, func(record contract.DataExportRecord) error {
+					if e := sink(record); e != nil {
+						return e
+					}
+					count++
+					if count == 3 {
+						relay.hold.Store(true)
+					}
+					return nil
+				})
+			}
+		}
 		path = filepath.Join(t.TempDir(), "original.csv")
 		before := []byte("original destination\n")
 		if e = os.WriteFile(path, before, 0600); e != nil {
@@ -192,6 +217,9 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 		}
 		s.openDataExport(d)
 		d.transfer.Scope = "all"
+		if selected {
+			d.transfer.Scope = "page"
+		}
 		d.transfer.Format = "CSV"
 		d.transfer.Step = 4
 		d.transfer.ExportPath = path
@@ -272,7 +300,7 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 			if tt.Clipboard() != original {
 				t.Fatal("clipboard changed original receipt")
 			}
-			file, e := os.Create(filepath.Join(f.Directory, lang+"-firebird-export-"+kind+".png"))
+			file, e := os.Create(filepath.Join(f.Directory, lang+"-firebird-export-"+caseName+".png"))
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -282,7 +310,7 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 				t.Fatal(e)
 			}
 		}
-		receiptPath := filepath.Join(f.Directory, "grid-export-receipt-"+kind+".json")
+		receiptPath := filepath.Join(f.Directory, "grid-export-receipt-"+caseName+".json")
 		d.transfer.SaveDialog = func(mygo.SaveDialogOptions) (string, error) { return receiptPath, nil }
 		if e = tt.Click(locales.Text("导出完整导出失败回执")); e != nil {
 			t.Fatal(e)
@@ -300,6 +328,7 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 		}
 		active.Generation++
 		s.Exporter = nil
+		streamOverride = nil
 		s.closeDataTransfer(d)
 		s.Load(ui.Services{}, d, true)
 		if d.err == "" || d.nativeExportReceipt.JSON != original {
@@ -322,7 +351,7 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 		}
 		s.Close(recovered)
 
-		evidence = append(evidence, map[string]any{"case": kind, "final_rows": 3, "original_file_preserved": true, "parked_original_failure": true, "copy_export_exact": true, "explicit_recovery_no_replay": true, "native_desktop": false})
+		evidence = append(evidence, map[string]any{"case": caseName, "final_rows": 3, "original_file_preserved": true, "parked_original_failure": true, "copy_export_exact": true, "explicit_recovery_no_replay": true, "native_desktop": false})
 		s.Close(d)
 		if d.nativeExportReceipt.JSON != "" {
 			t.Fatal("closed receipt retained")

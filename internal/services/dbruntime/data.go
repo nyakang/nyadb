@@ -239,6 +239,42 @@ func mSessionData(s *session, r contract.DataRuntime) contract.DataRuntime {
 			return r.Verify(ctx, id, s.dataDatabase(db), table, result)
 		}
 	}
+	if r.ExportStream != nil {
+		out.ExportStream = func(ctx context.Context, request contract.DataExportRequest, sink func(contract.DataExportRecord) error) error {
+			o := request.Object
+			if e := s.require(r.Capabilities.Export, o.ProfileID); e != nil {
+				return e
+			}
+			if ctx == nil || sink == nil {
+				return connections.ErrInvalid
+			}
+			if e := s.dataObject(o.ProfileID, o.Catalog, o.Name, o); e != nil {
+				return e
+			}
+			if request.Options.Object != (contract.ObjectRef{}) && request.Options.Object != o {
+				return connections.ErrInvalid
+			}
+			if request.Rows != nil && len(request.Rows) == 0 {
+				return connections.ErrInvalid
+			}
+			for _, row := range request.Rows {
+				if row == nil || row.Ref.Object != o {
+					return connections.ErrInvalid
+				}
+			}
+			captured := request.Clone()
+			err := r.ExportStream(ctx, captured, func(record contract.DataExportRecord) error {
+				if e := s.require(r.Capabilities.Export, o.ProfileID); e != nil {
+					return e
+				}
+				if e := ctx.Err(); e != nil {
+					return e
+				}
+				return sink(record)
+			})
+			return errors.Join(err, ctx.Err(), s.require(r.Capabilities.Export, o.ProfileID))
+		}
+	}
 	if r.Exporter != nil {
 		out.Exporter = func(ctx context.Context, id int64, db, table string, options contract.DataOptions, columns []string, sink func([]contract.DataValue) error) error {
 			if e := s.require(r.Capabilities.Export, id); e != nil {

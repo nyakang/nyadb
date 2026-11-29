@@ -144,6 +144,19 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 		if *c.Primary {
 			col.Key = "PRI"
 		}
+		if c.Type == "DECFLOAT" {
+			precision := int64(0)
+			switch f.text("TYPE_CODE") {
+			case "24":
+				precision = 16
+			case "25":
+				precision = 34
+			default:
+				return nil, contract.ErrUnsupported
+			}
+			col.NumericPrecision = &precision
+			col.Type = fmt.Sprintf("DECFLOAT(%d)", precision)
+		}
 		col.CharacterSet = f.optional("CHARSET")
 		col.Collation = f.optional("COLLATION")
 		switch code := f.text("TYPE_CODE"); code {
@@ -179,13 +192,19 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 		}
 		if computed := f.optional("COMPUTED"); computed != nil {
 			col.Generated = true
+			col.Generation = contract.GenerationComputed
 			col.Extra = joinProperty(col.Extra, "COMPUTED BY "+*computed)
 		}
 		if identity := f.optional("IDENTITY_KIND"); identity != nil {
+			if col.Generated {
+				return nil, contract.ErrUnsupported
+			}
 			col.Generated = true
+			col.Generation = contract.GenerationIdentityAlways
 			kind := "ALWAYS"
 			if *identity == "1" {
 				kind = "BY DEFAULT"
+				col.Generation = contract.GenerationIdentityDefault
 			} else if *identity != "0" {
 				return nil, contract.ErrUnsupported
 			}

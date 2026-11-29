@@ -48,7 +48,7 @@ func BoundDataCapabilities(r DataRuntime) Capabilities {
 	c.Analysis = c.Analysis && r.Analyzer != nil
 	c.Import = c.Import && (r.Importer != nil || r.StreamImporter != nil || r.PreviewGraphImport != nil && r.SubmitGraphImport != nil) && (!r.DocumentImport || r.Importer != nil && r.AsyncWrites && r.Verify != nil)
 	c.JSONL = c.JSONL && r.JSONL != nil
-	c.Export = c.Export && (r.Exporter != nil || r.JSONL != nil || r.ExportGraph != nil)
+	c.Export = c.Export && (r.ExportStream != nil || r.Exporter != nil || r.JSONL != nil || r.ExportGraph != nil)
 	c.GraphExchange = c.GraphExchange && c.Import && c.Export && r.PreviewGraphImport != nil && r.SubmitGraphImport != nil && r.ExportGraph != nil
 	return c
 }

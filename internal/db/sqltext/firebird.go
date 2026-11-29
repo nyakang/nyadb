@@ -6,12 +6,16 @@ import (
 	"unicode/utf8"
 )
 
+// FirebirdMaxSourceBytes is the application execution bound, below the native
+// Firebird 5 prepare limit of 10 MiB. Exported statements must also fit it.
+const FirebirdMaxSourceBytes = 8 << 20
+
 // SplitFirebird keeps nested PSQL blocks and CASE expressions in one request.
 // SET TERM is a client delimiter directive and is never dispatched to Firebird.
 // The quote lexer shares conventional and q-string rules with Oracle; execution
 // and procedural boundaries below are Firebird-specific.
 func SplitFirebird(source string) ([]string, error) {
-	if len(source) > 8<<20 || !utf8.ValidString(source) || strings.ContainsRune(source, 0) {
+	if len(source) > FirebirdMaxSourceBytes || !utf8.ValidString(source) || strings.ContainsRune(source, 0) {
 		return nil, errors.New("invalid or oversized Firebird SQL")
 	}
 	ts, err := OracleTokens(source)

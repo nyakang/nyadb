@@ -155,6 +155,7 @@ type DataRuntime struct {
 	SubmitEdits            func(context.Context, int64, string, string, DataMutationPlan) (*DataEditResult, error)
 	RowReader              func(context.Context, int64, string, string, RowRef) (*DataRow, error)
 	Verify                 func(context.Context, int64, string, string, *DataEditResult) (*DataVerification, error)
+	ExportStream           func(context.Context, DataExportRequest, func(DataExportRecord) error) error
 	Exporter               func(context.Context, int64, string, string, DataOptions, []string, func([]DataValue) error) error
 	Analyzer               func(context.Context, int64, string, string, DataOptions, []string) (*DataAnalysis, error)
 	Transactions           DataTransactions
@@ -215,6 +216,7 @@ type DataEdits struct {
 }
 type DataEditsProvider interface{ DataEdits() DataEdits }
 type DataExports struct {
+	Stream   func(context.Context, DataExportRequest, func(DataExportRecord) error) error
 	Formats  []string // An explicit list limits the neutral workbench serializers.
 	Exporter func(context.Context, int64, string, string, DataOptions, []string, func([]DataValue) error) error
 	JSONL    func(context.Context, ObjectRef, io.Writer) error
@@ -265,6 +267,7 @@ func ComposeData(s Session) DataRuntime {
 	if p, e := Require[DataExportsProvider](s); e == nil {
 		v := p.DataExports()
 		r.ExportFormats = append([]string(nil), v.Formats...)
+		r.ExportStream = v.Stream
 		r.Exporter = v.Exporter
 		r.JSONL = v.JSONL
 	}
