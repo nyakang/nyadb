@@ -8,8 +8,30 @@ public final class FirebirdFixture {
     static byte[] payload() { byte[] bytes = new byte[1024*1024]; for(int i=0;i<bytes.length;i++) bytes[i]=(byte)i; return bytes; }
     public static void main(String[] args) throws Exception {
         Properties props=new Properties();props.setProperty("user","SYSDBA");props.setProperty("password",System.getenv("NYADB_FIREBIRD_PASSWORD"));
+        if(args[0].equals("ready")) {
+            // Docker's forwarded TCP port can accept before Firebird is ready.
+            // Retry only this read-only connection probe, never fixture writes.
+            props.setProperty("connectTimeout","2");
+            long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(45);
+            for(int attempt=1;;attempt++) {
+                try(Connection c=DriverManager.getConnection(System.getenv("NYADB_FIREBIRD_JDBC_URL"),props);Statement s=c.createStatement();ResultSet r=s.executeQuery("SELECT RDB$GET_CONTEXT('SYSTEM','ENGINE_VERSION') FROM RDB$DATABASE")) {
+                    check(r.next(),"ready version missing");String version=r.getString(1);
+                    check(version.equals(System.getenv("NYADB_FIREBIRD_EXPECT_VERSION"))&&!r.next(),"ready native version mismatch");
+                    System.out.println("read_only_native_ready="+version+" attempts="+attempt);return;
+                } catch(SQLException e) {
+                    System.out.println("read_only_ready_attempt="+attempt+" SQLSTATE="+e.getSQLState()+" code="+e.getErrorCode());
+                    if(e.getSQLState()==null||!e.getSQLState().startsWith("08")||System.nanoTime()>=deadline)throw e;
+                    Thread.sleep(200);
+                }
+            }
+        }
         try(Connection connection=DriverManager.getConnection(System.getenv("NYADB_FIREBIRD_JDBC_URL"),props);Statement statement=connection.createStatement()) {
             if (args[0].equals("seed")) {
+                try(ResultSet version=statement.executeQuery("SELECT RDB$GET_CONTEXT('SYSTEM','ENGINE_VERSION') FROM RDB$DATABASE")) {
+                    check(version.next(),"native version absent");String actual=version.getString(1);
+                    check(actual.equals(System.getenv("NYADB_FIREBIRD_EXPECT_VERSION"))&&!version.next(),"native version does not match requested engine");
+                    java.nio.file.Files.writeString(java.nio.file.Path.of(System.getenv("NYADB_FIREBIRD_EXPORT_DIRECTORY"),"engine-version.txt"),actual);
+                }
                 statement.execute("CREATE TABLE \"NativeTypes99\" (\"id\" BIGINT PRIMARY KEY, \"amount\" DECIMAL(38,8), \"text\" VARCHAR(100) CHARACTER SET UTF8, \"binary\" BLOB SUB_TYPE BINARY, \"note\" BLOB SUB_TYPE TEXT CHARACTER SET UTF8, \"flag\" BOOLEAN, \"stamp\" TIMESTAMP WITH TIME ZONE)");
                 try(PreparedStatement insert=connection.prepareStatement("INSERT INTO \"NativeTypes99\" VALUES (?,?,?,?,?,?,CURRENT_TIMESTAMP)")) {
                     insert.setLong(1,Long.MAX_VALUE);insert.setBigDecimal(2,new java.math.BigDecimal("123456789012345678901234567890.12345678"));insert.setString(3,"原始 猫");insert.setBytes(4,payload());insert.setString(5,"备注 猫".repeat(16384));insert.setBoolean(6,true);check(insert.executeUpdate()==1,"seed insert");

@@ -17,7 +17,10 @@ import time
 import traceback
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGE = 'firebirdsql/firebird@sha256:42d7c1adf524236bdb57ba12dcbe6a9d8b2aaea4948fe93cbc2b5ad5d06f5798'
+IMAGES = {
+    '5.0.3': 'firebirdsql/firebird@sha256:42d7c1adf524236bdb57ba12dcbe6a9d8b2aaea4948fe93cbc2b5ad5d06f5798',
+    '5.0.0': 'firebirdsql/firebird@sha256:43359df12c18c334ee9577ce8f0bc265565a01564830dc0782e059d94e89445e',
+}
 LABEL = 'nyadb.firebird.fixture'
 REQUIRED = ['TestFirebirdNativeObjectDomainCreationSnapshots', 'TestFirebirdNativeDomainDependenciesReplay', 'TestFirebirdNativeObjectTableCommentSnapshots', 'TestFirebirdNativeSparseColumnsAndCompleteCommentsReplay', 'TestFirebirdNativeObjectIndexCreationSnapshots', 'TestFirebirdNativeIndependentIndexDeclarationsReplay', 'TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeTransactionsAttachmentAffinityAndCancellation',
@@ -104,6 +107,7 @@ def cleanup_process(record):
 
 
 def run(args):
+    image = IMAGES[args.server_version]
     nonce = secrets.token_hex(8)
     directory = args.evidence.resolve() / (('race-' if args.race else 'native-') + nonce)
     directory.mkdir(parents=True)
@@ -118,7 +122,7 @@ def run(args):
             raise RuntimeError('Managed package changed before fixture')
     password = 'Aa7!' + secrets.token_hex(20)
     container = None
-    report = {'status': 'running', 'image': IMAGE, 'owner': nonce, 'public_provider': False, 'product_complete': False}
+    report = {'status': 'running', 'image': image, 'server_version': args.server_version, 'owner': nonce, 'public_provider': False, 'product_complete': False}
 
     def redact(text):
         return text.replace(password, '[redacted]')
@@ -150,7 +154,7 @@ def run(args):
     try:
         container = subprocess.check_output(['docker', 'run', '-d', '--name', 'nyadb-firebird-' + nonce,
                     '--label', LABEL + '=' + nonce, '--memory=512m', '--cpus=1', '-p', '127.0.0.1::3050',
-                    '-e', 'FIREBIRD_ROOT_PASSWORD', '-e', 'FIREBIRD_DATABASE', IMAGE],
+                    '-e', 'FIREBIRD_ROOT_PASSWORD', '-e', 'FIREBIRD_DATABASE', image],
                     env={**os.environ, 'FIREBIRD_ROOT_PASSWORD': password, 'FIREBIRD_DATABASE': 'probe.fdb'}, text=True).strip()
         v = owner()
         (directory / 'owner.json').write_text(redact(json.dumps(v, indent=2)))
@@ -192,8 +196,12 @@ def run(args):
         jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
         java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
         env = {**os.environ, 'GOWORK': 'off', 'NYADB_FIREBIRD_IT': '1', 'NYADB_FIREBIRD_RACE': '1' if args.race else '0', 'NYADB_FIREBIRD_PASSWORD': password, 'NYADB_FIREBIRD_EXPORT_DIRECTORY': str(directory),
+               'NYADB_FIREBIRD_EXPECT_VERSION': args.server_version,
                'NYADB_FIREBIRD_JDBC_URL': f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/probe.fdb?charSet=UTF8'}
+        execute(java_command + ['ready'], env, directory / 'ready.log', 60)
         execute(java_command + ['seed'], env, directory / 'seed.log', 60)
+        if (directory / 'engine-version.txt').read_text() != args.server_version:
+            raise RuntimeError('Seeded engine version does not match original image')
         owner()
         command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/identity102.fdb'])
         command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/replay104.fdb'])
@@ -298,6 +306,7 @@ if __name__ == '__main__':
     parser.add_argument('--package', type=Path, required=True)
     parser.add_argument('--java', type=Path, required=True)
     parser.add_argument('--evidence', type=Path, default=ROOT / 'build/firebird/native')
+    parser.add_argument('--server-version', choices=tuple(IMAGES), default='5.0.3', help='Pinned native engine release; all selected tests and independent replays still required')
     parser.add_argument('--race', action='store_true')
     parser.add_argument('--test', choices=REQUIRED, help='Focused development run; excludes full independent acceptance')
     args = parser.parse_args()

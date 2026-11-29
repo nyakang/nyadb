@@ -55,10 +55,17 @@ func (p Provider) OpenManaged(ctx context.Context, profileID int64, config conne
 		if e != nil {
 			return e
 		}
-		if len(q.SQL.Sets) != 1 || len(q.SQL.Sets[0].Rows) != 1 || len(q.SQL.Sets[0].Rows[0]) != 1 || q.SQL.Sets[0].Rows[0][0].Text != "5.0.3" {
+		if len(q.SQL.Sets) != 1 || len(q.SQL.Sets[0].Rows) != 1 || len(q.SQL.Sets[0].Rows[0]) != 1 || q.SQL.Truncated || q.SQL.Sets[0].Rows[0][0].Kind != contract.Text {
 			return contract.ErrUnsupported
 		}
-		return nil
+		// Admit only releases with the complete native workspace acceptance.
+		// Older engines lack catalog fields and/or database identity guarantees.
+		switch q.SQL.Sets[0].Rows[0][0].Text {
+		case "5.0.0", "5.0.3":
+			return nil
+		default:
+			return contract.ErrUnsupported
+		}
 	})
 	if err == nil {
 		s.queries, err = agentbridge.NewQueryPool(process.runtime.Client, map[string]any{}, agentbridge.QueryConfig{

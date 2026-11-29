@@ -172,6 +172,14 @@ func TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures(t *testin
 		t.Fatal(err)
 	}
 	defer q.Release()
+	expectedVersion := os.Getenv("NYADB_FIREBIRD_EXPECT_VERSION")
+	if expectedVersion != "5.0.0" && expectedVersion != "5.0.3" {
+		t.Fatal("fixture native version missing")
+	}
+	version, err := q.Execute(context.Background(), c.Database, "SELECT RDB$GET_CONTEXT('SYSTEM','ENGINE_VERSION') FROM RDB$DATABASE")
+	if err != nil || version.Truncated || len(version.Sets) != 1 || len(version.Sets[0].Rows) != 1 || len(version.Sets[0].Rows[0]) != 1 || version.Sets[0].Rows[0][0].Kind != contract.Text || version.Sets[0].Rows[0][0].Text != expectedVersion {
+		t.Fatal("provider is not bound to requested native release", err)
+	}
 	result, err := q.Execute(context.Background(), c.Database, `SELECT * FROM "NativeTypes99" ORDER BY "id"`)
 	if err != nil {
 		t.Fatal(err)
@@ -255,7 +263,7 @@ CREATE PACKAGE BODY "Pack99" AS BEGIN FUNCTION "F" RETURNS INTEGER AS BEGIN RETU
 	if err = store.Remove(context.Background(), "firebird", c.DriverVersion); err != nil {
 		t.Fatal(err)
 	}
-	f.evidence(t, "provider.json", map[string]any{"objects": objects, "structures": structures, "receipts": receipts, "package_released": true, "corrupt_archive_rejected": true, "wrong_pin_rejected_before_launch": true})
+	f.evidence(t, "provider.json", map[string]any{"native_version": expectedVersion, "objects": objects, "structures": structures, "receipts": receipts, "package_released": true, "corrupt_archive_rejected": true, "wrong_pin_rejected_before_launch": true})
 }
 
 func TestFirebirdNativeTransactionsAttachmentAffinityAndCancellation(t *testing.T) {
