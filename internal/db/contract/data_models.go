@@ -369,7 +369,20 @@ type DBObject struct {
 	Sequence      *SequenceInfo // immutable sequence settings, never its current value
 }
 
+// SequenceAttributes identifies settings absent from a provider's catalog.
+// Zero preserves the existing complete sequence-setting contract. An absent
+// setting must not be presented as a numeric zero or false cycle policy.
+type SequenceAttributes uint8
+
+const (
+	SequenceMinimum SequenceAttributes = 1 << iota
+	SequenceMaximum
+	SequenceCache
+	SequenceCycle
+)
+
 type SequenceInfo struct {
+	Unavailable                       SequenceAttributes
 	DefinitionFromServer              bool
 	DataType                          string
 	Start, Increment, Min, Max, Cache int64

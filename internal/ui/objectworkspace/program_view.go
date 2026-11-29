@@ -73,15 +73,29 @@ func programProperties(obj contract.DBObject) []struct{ label, value string } {
 		{"创建时间", obj.CreatedAt}, {"修改时间", obj.ModifiedAt}, {"注释", obj.Comment},
 	}
 	if seq := obj.Sequence; seq != nil {
-		cycle := "NO CYCLE"
-		if seq.Cycle {
-			cycle = "CYCLE"
-		}
 		fields = append(fields, []struct{ label, value string }{
 			{"序列类型", seq.DataType}, {"序列起点", strconv.FormatInt(seq.Start, 10)},
-			{"序列步长", strconv.FormatInt(seq.Increment, 10)}, {"序列最小值", strconv.FormatInt(seq.Min, 10)},
-			{"序列最大值", strconv.FormatInt(seq.Max, 10)}, {"序列缓存", strconv.FormatInt(seq.Cache, 10)}, {"序列循环", cycle},
+			{"序列步长", strconv.FormatInt(seq.Increment, 10)},
 		}...)
+		for _, setting := range []struct {
+			flag         contract.SequenceAttributes
+			label, value string
+		}{
+			{contract.SequenceMinimum, "序列最小值", strconv.FormatInt(seq.Min, 10)},
+			{contract.SequenceMaximum, "序列最大值", strconv.FormatInt(seq.Max, 10)},
+			{contract.SequenceCache, "序列缓存", strconv.FormatInt(seq.Cache, 10)},
+		} {
+			if seq.Unavailable&setting.flag == 0 {
+				fields = append(fields, struct{ label, value string }{setting.label, setting.value})
+			}
+		}
+		if seq.Unavailable&contract.SequenceCycle == 0 {
+			cycle := "NO CYCLE"
+			if seq.Cycle {
+				cycle = "CYCLE"
+			}
+			fields = append(fields, struct{ label, value string }{"序列循环", cycle})
+		}
 	}
 	return fields
 }

@@ -135,9 +135,13 @@ func (p *ManagedProcess) openSnapshot(ctx context.Context, metadata, readSnapsho
 		}
 	}()
 	p.mu.Lock()
-	if p.closed || !p.runtime.Client.Alive() || child.Err() != nil {
+	if p.closed || !p.runtime.Client.Alive() {
 		p.mu.Unlock()
 		return nil, nil, contract.ErrRevoked
+	}
+	if err := child.Err(); err != nil {
+		p.mu.Unlock()
+		return nil, nil, err
 	}
 	p.opening.Add(1)
 	raw := slices.Clone(p.params)
@@ -186,7 +190,10 @@ func (p *ManagedProcess) openSnapshot(ctx context.Context, metadata, readSnapsho
 		p.mu.Unlock()
 		_, closeErr := original.Close()
 		if err == nil {
-			err = contract.ErrRevoked
+			err = child.Err()
+			if err == nil {
+				err = contract.ErrRevoked
+			}
 		}
 		return nil, receipts, managedFailure(errors.Join(err, closeErr))
 	}
