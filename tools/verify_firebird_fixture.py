@@ -50,7 +50,9 @@ REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeTriggerDeclarationsReplay',
             'TestFirebirdNativeObjectTriggerDeclarationSnapshots',
             'TestFirebirdNativePackageAndViewDeclarationsReplay',
-            'TestFirebirdNativeObjectPackageViewCreationSnapshots']
+            'TestFirebirdNativeObjectPackageViewCreationSnapshots',
+            'TestFirebirdNativeCompleteTableDeclarationsReplay',
+            'TestFirebirdNativeObjectTableCreationSnapshots']
 
 
 def sha(path):
@@ -177,7 +179,9 @@ def run(args):
         (directory / trigger_sources.name).write_bytes(trigger_sources.read_bytes())
         package_view_sources = ROOT / 'tools/fixtures/FirebirdPackageViewDDLReadback.java'
         (directory / package_view_sources.name).write_bytes(package_view_sources.read_bytes())
-        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources), str(trigger_sources), str(package_view_sources)], os.environ,
+        table_sources = ROOT / 'tools/fixtures/FirebirdTableDDLReadback.java'
+        (directory / table_sources.name).write_bytes(table_sources.read_bytes())
+        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources), str(trigger_sources), str(package_view_sources), str(table_sources)], os.environ,
                 directory / 'compile.log', 60)
         jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
         java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
@@ -187,6 +191,8 @@ def run(args):
         owner()
         command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/identity102.fdb'])
         command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/replay104.fdb'])
+        command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/replay112.fdb'])
+        env['NYADB_FIREBIRD_TABLE_REPLAY_JDBC_URL'] = f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/replay112.fdb?charSet=UTF8'
         env['NYADB_FIREBIRD_REPLAY_JDBC_URL'] = f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/replay104.fdb?charSet=UTF8'
         config = directory / 'fixture.json'
         config.write_text(json.dumps({'Archive': str(archive), 'SHA256': sha(archive), 'Version': manifest['version'],
@@ -237,6 +243,8 @@ def run(args):
             execute(java_command[:-1] + ['FirebirdTriggerDDLReadback'], env, directory / 'trigger-ddl-readback110.log', 120)
         if not args.test or args.test == 'TestFirebirdNativePackageAndViewDeclarationsReplay':
             execute(java_command[:-1] + ['FirebirdPackageViewDDLReadback'], env, directory / 'package-view-ddl-readback111.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeCompleteTableDeclarationsReplay':
+            execute(java_command[:-1] + ['FirebirdTableDDLReadback'], env, directory / 'table-ddl-readback112.log', 120)
         report.update(status='passed', real_tests=len(selected), independent_readback=not args.test, focused=bool(args.test))
     except BaseException as exc:
         report.update(status='failed', error=redact(repr(exc)))

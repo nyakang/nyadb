@@ -3,6 +3,7 @@ package firebird
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -93,7 +94,7 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 	if err := s.check(o.Namespace()); err != nil {
 		return nil, err
 	}
-	identity, err := s.catalogRows(ctx, original, `SELECT RDB$VIEW_BLR IS NOT NULL AS IS_VIEW,RDB$VIEW_SOURCE AS VIEW_SOURCE,RDB$SQL_SECURITY AS SQL_SECURITY,RDB$DESCRIPTION AS DESCRIPTION,RDB$RELATION_ID AS RELATION_ID,CAST(RDB$DB_KEY AS BLOB SUB_TYPE BINARY) AS DB_KEY,RDB$RECORD_VERSION AS "RECORD_VERSION",RDB$RELATION_TYPE AS RELATION_TYPE FROM RDB$RELATIONS WHERE RDB$RELATION_NAME=`+sqltext.Literal(o.Name)+` AND COALESCE(RDB$SYSTEM_FLAG,0)=0`)
+	identity, err := s.catalogRows(ctx, original, `SELECT RDB$VIEW_BLR IS NOT NULL AS IS_VIEW,RDB$VIEW_SOURCE AS VIEW_SOURCE,RDB$SQL_SECURITY AS SQL_SECURITY,RDB$DESCRIPTION AS DESCRIPTION,RDB$RELATION_ID AS RELATION_ID,CAST(RDB$DB_KEY AS BLOB SUB_TYPE BINARY) AS DB_KEY,RDB$RECORD_VERSION AS "RECORD_VERSION",RDB$RELATION_TYPE AS RELATION_TYPE,RDB$EXTERNAL_FILE AS EXTERNAL_FILE FROM RDB$RELATIONS WHERE RDB$RELATION_NAME=`+sqltext.Literal(o.Name)+` AND COALESCE(RDB$SYSTEM_FLAG,0)=0`)
 	if err != nil {
 		return nil, err
 	}
@@ -245,6 +246,12 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 		}
 		if err = s.structureChecks(ctx, original, t); err != nil {
 			return nil, err
+		}
+		ddl, e := s.tableDeclaration(ctx, original, t, identity[0])
+		if e == nil {
+			appendCatalogDefinition(t, o.Name, "TABLE DDL", &ddl)
+		} else if !errors.Is(e, contract.ErrUnsupported) {
+			return nil, e
 		}
 	}
 	t.Editable = o.Kind == "table" && identity[0].text("RELATION_TYPE") == "0" && len(dataKeys(t)) > 0 && s.config.Charset == "UTF8" && s.config.DataCharset == "" && s.config.SQLDialect == 3

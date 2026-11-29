@@ -59,6 +59,13 @@ func TestFirebirdNativeCompleteConstraintAndColumnSources(t *testing.T) {
 		}
 		definitions[key] = d.SQL
 	}
+	// Stored catalog fragments remain independent of the reconstructed table
+	// declaration, which also contains the complete original CHECK source.
+	declaration := definitions["TABLE DDL\x00Catalog106"]
+	if !strings.HasPrefix(declaration, `CREATE TABLE "Catalog106"`) || !strings.Contains(declaration, checkSource) {
+		t.Fatal("complete table declaration missing original CHECK")
+	}
+	delete(definitions, "TABLE DDL\x00Catalog106")
 	want := map[string]string{
 		"CHECK\x00CK 猫106":            checkSource,
 		"DOMAIN DEFAULT\x00Domain106": "DEFAULT 7",
@@ -132,5 +139,5 @@ func TestFirebirdNativeCompleteConstraintAndColumnSources(t *testing.T) {
 	if _, err = s.TableMetadata(ctx, foreign); !errors.Is(err, connections.ErrInvalid) {
 		t.Fatal("foreign metadata scope", err)
 	}
-	f.evidence(t, "catalog106.json", map[string]any{"structure": table, "complete_check_lines": strings.Count(checkSource, "\n") + 1, "same_snapshot_sources": true, "effective_native_defaults_identity_checks": true, "definitions_are_clauses_not_executable_table_ddl": true})
+	f.evidence(t, "catalog106.json", map[string]any{"structure": table, "complete_check_lines": strings.Count(checkSource, "\n") + 1, "same_snapshot_sources": true, "effective_native_defaults_identity_checks": true, "stored_clauses_separate_from_reconstructed_ddl": true})
 }
