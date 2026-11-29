@@ -44,7 +44,9 @@ REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeExactSequenceSettingsAndReplay',
             'TestFirebirdNativeObjectSequenceSnapshots',
             'TestFirebirdNativeExactProgramCatalogSources',
-            'TestFirebirdNativeObjectProgramSourceSnapshots']
+            'TestFirebirdNativeObjectProgramSourceSnapshots',
+            'TestFirebirdNativeStandaloneProgramDDLReplay',
+            'TestFirebirdNativeObjectProgramDDLBoundedSnapshots']
 
 
 def sha(path):
@@ -165,7 +167,9 @@ def run(args):
         (directory / sequence_sources.name).write_bytes(sequence_sources.read_bytes())
         program_sources = ROOT / 'tools/fixtures/FirebirdProgramReadback.java'
         (directory / program_sources.name).write_bytes(program_sources.read_bytes())
-        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources)], os.environ,
+        ddl_sources = ROOT / 'tools/fixtures/FirebirdProgramDDLReadback.java'
+        (directory / ddl_sources.name).write_bytes(ddl_sources.read_bytes())
+        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources)], os.environ,
                 directory / 'compile.log', 60)
         jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
         java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
@@ -186,13 +190,17 @@ def run(args):
         packages = ['./internal/services/firebird', './internal/ui/dataworkspace', './internal/ui/objectworkspace']
         if args.test:
             packages = [packages[2] if args.test.startswith('TestFirebirdNativeObject') else packages[1] if 'SharedGrid' in args.test else packages[0]]
-        test_timeout = 1200 if args.race else 600
+        test_timeout = 1800 if args.race else 600
         test_command = ['go', 'test', '-count=1', '-v', f'-timeout={test_timeout}s', '-run', pattern] + packages
         if args.race:
             test_command.insert(2, '-race')
         report['command'] = test_command
         report['fixture_connect_timeout_seconds'] = 120 if args.race else 20
-        execute(test_command, env, directory / 'tests.log', test_timeout + 120)
+        # Go applies -timeout independently to each package. Serial package
+        # execution needs the sum of those budgets in the outer watchdog.
+        report['package_timeout_seconds'] = test_timeout
+        report['runner_timeout_seconds'] = test_timeout * len(packages) + 120
+        execute(test_command, env, directory / 'tests.log', report['runner_timeout_seconds'])
         log = (directory / 'tests.log').read_text()
         for name in selected:
             if '--- PASS: ' + name + ' ' not in log:
@@ -215,6 +223,8 @@ def run(args):
             execute(java_command[:-1] + ['FirebirdSequenceReadback'], env, directory / 'sequence-readback107.log', 120)
         if not args.test or args.test == 'TestFirebirdNativeExactProgramCatalogSources':
             execute(java_command[:-1] + ['FirebirdProgramReadback'], env, directory / 'program-readback108.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeStandaloneProgramDDLReplay':
+            execute(java_command[:-1] + ['FirebirdProgramDDLReadback'], env, directory / 'program-ddl-readback109.log', 120)
         report.update(status='passed', real_tests=len(selected), independent_readback=not args.test, focused=bool(args.test))
     except BaseException as exc:
         report.update(status='failed', error=redact(repr(exc)))

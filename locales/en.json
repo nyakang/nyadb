@@ -4580,5 +4580,7 @@
   "storedProgramMissing": "This object has no separately stored source text.",
   "storedProgramHeader": "Declaration source",
   "storedProgramBody": "Implementation source",
-  "programDefiner": "Definer"
+  "programDefiner": "Definer",
+  "programShowReconstructed": "Show reconstructed object definition",
+  "programReconstructedSource": "Object definition (reconstructed from server catalogs)"
 }

@@ -4580,5 +4580,7 @@
   "storedProgramMissing": "此对象没有单独保存的源文本",
   "storedProgramHeader": "声明源文本",
   "storedProgramBody": "实现源文本",
-  "programDefiner": "定义者"
+  "programDefiner": "定义者",
+  "programShowReconstructed": "显示重建的对象定义",
+  "programReconstructedSource": "对象定义（根据服务器目录重建）"
 }

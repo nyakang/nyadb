@@ -9,6 +9,7 @@ type programDocument struct {
 	database, name, kind string
 	data                 contract.DBObject
 	closed               bool
+	showReconstructed    bool
 }
 
 // Supports recognizes read-only routines, events and sequence definitions.
@@ -84,6 +85,10 @@ func copyMetadata(data contract.DBObject) contract.DBObject {
 		if source.Body != nil {
 			v := *source.Body
 			source.Body = &v
+		}
+		if source.ReconstructedDDL != nil {
+			v := *source.ReconstructedDDL
+			source.ReconstructedDDL = &v
 		}
 		data.ProgramSource = &source
 	}

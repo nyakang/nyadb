@@ -375,8 +375,11 @@ type DBObject struct {
 // member; that source must not be attributed to an independently stored member
 // body. External implementation identifiers describe metadata, never a command.
 type ProgramSource struct {
-	Owner                                              ObjectRef
-	Header, Body                                       *string
+	Owner        ObjectRef
+	Header, Body *string
+	// ReconstructedDDL is a complete declaration derived from native metadata.
+	// Nil means unavailable; it never substitutes for the original source bytes.
+	ReconstructedDDL                                   *string
 	ExternalEngine, ExternalModule, ExternalEntryPoint string
 }
 

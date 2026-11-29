@@ -46653,3 +46653,23 @@ func ProgramDefiner() string { return In(i18n.Locale()).ProgramDefiner() }
 func (msgs Messages) ProgramDefiner() string {
 	return Catalog.Format(msgs.locale, "programDefiner", nil)
 }
+
+// ProgramShowReconstructed says "显示重建的对象定义"
+// in the language the app shows.
+func ProgramShowReconstructed() string { return In(i18n.Locale()).ProgramShowReconstructed() }
+
+// ProgramShowReconstructed says "显示重建的对象定义"
+// in the language of msgs.
+func (msgs Messages) ProgramShowReconstructed() string {
+	return Catalog.Format(msgs.locale, "programShowReconstructed", nil)
+}
+
+// ProgramReconstructedSource says "对象定义（根据服务器目录重建）"
+// in the language the app shows.
+func ProgramReconstructedSource() string { return In(i18n.Locale()).ProgramReconstructedSource() }
+
+// ProgramReconstructedSource says "对象定义（根据服务器目录重建）"
+// in the language of msgs.
+func (msgs Messages) ProgramReconstructedSource() string {
+	return Catalog.Format(msgs.locale, "programReconstructedSource", nil)
+}

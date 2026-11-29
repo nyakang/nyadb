@@ -51,6 +51,16 @@ func (d *programDocument) View(c *ui.Context) {
 					})
 				}
 				if obj.ProgramSource != nil {
+					if obj.ProgramSource.ReconstructedDDL != nil {
+						ui.Checkbox(c, &d.showReconstructed, locales.Text("显示重建的对象定义"))
+						if d.showReconstructed {
+							ui.Text(c, locales.Text("对象定义（根据服务器目录重建）")).FontSize(theme.Font(c, 12)).Bold()
+							for _, line := range definitionLines(*obj.ProgramSource.ReconstructedDDL) {
+								ui.Text(c, line).FontSize(theme.Font(c, 11))
+							}
+							return
+						}
+					}
 					storedProgramSourceView(c, obj.ProgramSource)
 					return
 				}
