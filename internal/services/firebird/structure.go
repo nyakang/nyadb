@@ -141,17 +141,20 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 	}
 	known := map[string]bool{}
 	domains := map[string]bool{}
+	previousPosition := int64(-1)
 	for i, c := range columns {
 		f := fields[i]
 		position, e := f.number("POSITION")
 		if e != nil {
 			return nil, e
 		}
-		if !sqltext.ValidName(c.Name) || known[c.Name] || c.Name != f.text("NAME") || position != int64(i) || c.Nullable == nil || c.Primary == nil || c.Type == "" {
+		if !sqltext.ValidName(c.Name) || known[c.Name] || c.Name != f.text("NAME") || position <= previousPosition || c.Nullable == nil || c.Primary == nil || c.Type == "" {
 			return nil, contract.ErrUnsupported
 		}
+		// DROP COLUMN retains gaps in Firebird's native field positions.
+		previousPosition = position
 		known[c.Name] = true
-		col := contract.StructureColumn{Name: c.Name, Type: c.Type, DataType: c.Type, ValueKind: fieldKind(c.Type), Position: position + 1, Nullable: *c.Nullable, Default: c.Default, Comment: c.Comment, NumericPrecision: c.Precision, NumericScale: c.Scale}
+		col := contract.StructureColumn{Name: c.Name, Type: c.Type, DataType: c.Type, ValueKind: fieldKind(c.Type), Position: position + 1, Nullable: *c.Nullable, Default: c.Default, Comment: f.text("DESCRIPTION"), NumericPrecision: c.Precision, NumericScale: c.Scale}
 		if *c.Primary {
 			col.Key = "PRI"
 		}
@@ -254,6 +257,17 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 			return nil, e
 		}
 	}
+	if comment := identity[0].optional("DESCRIPTION"); comment != nil {
+		kind := strings.ToUpper(o.Kind)
+		ddl := "COMMENT ON " + kind + " " + quotedName(o.Name) + " IS " + sqltext.Literal(*comment)
+		appendCatalogDefinition(t, o.Name, kind+" COMMENT DDL", &ddl)
+	}
+	for _, field := range fields {
+		if comment := field.optional("DESCRIPTION"); comment != nil {
+			ddl := "COMMENT ON COLUMN " + quotedName(o.Name) + "." + quotedName(field.text("NAME")) + " IS " + sqltext.Literal(*comment)
+			appendCatalogDefinition(t, field.text("NAME"), "COLUMN COMMENT DDL", &ddl)
+		}
+	}
 	t.Editable = o.Kind == "table" && identity[0].text("RELATION_TYPE") == "0" && len(dataKeys(t)) > 0 && s.config.Charset == "UTF8" && s.config.DataCharset == "" && s.config.SQLDialect == 3
 	for _, c := range t.Columns {
 		if c.ValueKind == "" {
@@ -270,7 +284,7 @@ func joinProperty(left, right string) string {
 	return left + "; " + right
 }
 
-const fieldCatalogSQL = `SELECT TRIM(TRAILING FROM RF.RDB$FIELD_NAME) AS "NAME",RF.RDB$FIELD_POSITION AS "POSITION",
+const fieldCatalogSQL = `SELECT TRIM(TRAILING FROM RF.RDB$FIELD_NAME) AS "NAME",RF.RDB$FIELD_POSITION AS "POSITION",RF.RDB$DESCRIPTION AS "DESCRIPTION",
 TRIM(TRAILING FROM RF.RDB$FIELD_SOURCE) AS "DOMAIN_NAME",F.RDB$FIELD_TYPE AS "TYPE_CODE",F.RDB$DIMENSIONS AS "DIMENSIONS",
 F.RDB$CHARACTER_LENGTH AS "CHAR_LENGTH",F.RDB$VALIDATION_SOURCE AS "DOMAIN_CHECK",F.RDB$COMPUTED_SOURCE AS "COMPUTED",
 F.RDB$DEFAULT_SOURCE AS "DOMAIN_DEFAULT",RF.RDB$DEFAULT_SOURCE AS "COLUMN_DEFAULT",

@@ -53,7 +53,7 @@ func (s *Session) tableDeclaration(ctx context.Context, original *ManagedSession
 	declarations := make([]string, 0, len(rows)+len(constraints))
 	for i, row := range rows {
 		position, err := row.number("POSITION")
-		if err != nil || position != int64(i) || row.text("NAME") != t.Columns[i].Name {
+		if err != nil || position+1 != t.Columns[i].Position || row.text("NAME") != t.Columns[i].Name {
 			return "", contract.ErrUnsupported
 		}
 		declaration, err := s.tableColumnDeclaration(ctx, original, row, notNull[row.text("NAME")])

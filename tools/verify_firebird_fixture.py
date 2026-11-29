@@ -19,7 +19,7 @@ import traceback
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = 'firebirdsql/firebird@sha256:42d7c1adf524236bdb57ba12dcbe6a9d8b2aaea4948fe93cbc2b5ad5d06f5798'
 LABEL = 'nyadb.firebird.fixture'
-REQUIRED = ['TestFirebirdNativeObjectIndexCreationSnapshots', 'TestFirebirdNativeIndependentIndexDeclarationsReplay', 'TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
+REQUIRED = ['TestFirebirdNativeObjectTableCommentSnapshots', 'TestFirebirdNativeSparseColumnsAndCompleteCommentsReplay', 'TestFirebirdNativeObjectIndexCreationSnapshots', 'TestFirebirdNativeIndependentIndexDeclarationsReplay', 'TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeTransactionsAttachmentAffinityAndCancellation',
             'TestFirebirdNativeLegacyEncodingAndCompleteBinaryReadback',
             'TestFirebirdNativeOriginalProcessLossExplicitRecoveryAndBadAuth',
@@ -183,7 +183,9 @@ def run(args):
         (directory / table_sources.name).write_bytes(table_sources.read_bytes())
         index_sources = ROOT / 'tools/fixtures/FirebirdIndexDDLReadback.java'
         (directory / index_sources.name).write_bytes(index_sources.read_bytes())
-        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources), str(trigger_sources), str(package_view_sources), str(table_sources), str(index_sources)], os.environ,
+        comment_sources = ROOT / 'tools/fixtures/FirebirdTableCommentsReadback.java'
+        (directory / comment_sources.name).write_bytes(comment_sources.read_bytes())
+        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources), str(trigger_sources), str(package_view_sources), str(table_sources), str(index_sources), str(comment_sources)], os.environ,
                 directory / 'compile.log', 60)
         jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
         java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
@@ -195,6 +197,8 @@ def run(args):
         command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/replay104.fdb'])
         command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/replay112.fdb'])
         command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/replay113.fdb'])
+        command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/replay114.fdb'])
+        env['NYADB_FIREBIRD_COMMENT_REPLAY_JDBC_URL'] = f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/replay114.fdb?charSet=UTF8'
         env['NYADB_FIREBIRD_INDEX_REPLAY_JDBC_URL'] = f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/replay113.fdb?charSet=UTF8'
         env['NYADB_FIREBIRD_TABLE_REPLAY_JDBC_URL'] = f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/replay112.fdb?charSet=UTF8'
         env['NYADB_FIREBIRD_REPLAY_JDBC_URL'] = f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/replay104.fdb?charSet=UTF8'
@@ -251,6 +255,8 @@ def run(args):
             execute(java_command[:-1] + ['FirebirdTableDDLReadback'], env, directory / 'table-ddl-readback112.log', 120)
         if not args.test or args.test == 'TestFirebirdNativeIndependentIndexDeclarationsReplay':
             execute(java_command[:-1] + ['FirebirdIndexDDLReadback'], env, directory / 'index-ddl-readback113.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeSparseColumnsAndCompleteCommentsReplay':
+            execute(java_command[:-1] + ['FirebirdTableCommentsReadback'], env, directory / 'table-comment-readback114.log', 120)
         report.update(status='passed', real_tests=len(selected), independent_readback=not args.test, focused=bool(args.test))
     except BaseException as exc:
         report.update(status='failed', error=redact(repr(exc)))
