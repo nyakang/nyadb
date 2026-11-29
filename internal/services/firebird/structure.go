@@ -289,11 +289,13 @@ func (s *Session) structureIndexes(ctx context.Context, original *ManagedSession
 		return err
 	}
 	byName := map[string]int{}
+	declarationRows := map[string][]catalogRow{}
 	for _, row := range rows {
 		name := row.text("NAME")
 		if !sqltext.ValidName(name) {
 			return contract.ErrUnsupported
 		}
+		declarationRows[name] = append(declarationRows[name], row)
 		at, exists := byName[name]
 		if !exists {
 			kind := "INDEX"
@@ -336,12 +338,26 @@ func (s *Session) structureIndexes(ctx context.Context, original *ManagedSession
 			return contract.ErrUnsupported
 		}
 	}
+	for _, index := range t.Indexes {
+		parts := declarationRows[index.Name]
+		ddl, err := indexDeclaration(t.Name, parts)
+		if err != nil && !errors.Is(err, contract.ErrUnsupported) {
+			return err
+		}
+		if err == nil {
+			appendCatalogDefinition(t, index.Name, "INDEX DDL", &ddl)
+		}
+		if comment := parts[0].optional("DESCRIPTION"); comment != nil {
+			ddl := "COMMENT ON INDEX " + quotedName(index.Name) + " IS " + sqltext.Literal(*comment)
+			appendCatalogDefinition(t, index.Name, "INDEX COMMENT DDL", &ddl)
+		}
+	}
 	return nil
 }
 
 const indexCatalogSQL = `SELECT TRIM(TRAILING FROM I.RDB$INDEX_NAME) AS "NAME",I.RDB$UNIQUE_FLAG AS "IS_UNIQUE",
 I.RDB$INDEX_TYPE AS "DESCENDING",I.RDB$INDEX_INACTIVE AS "INACTIVE",I.RDB$SEGMENT_COUNT AS "SEGMENTS",
-I.RDB$EXPRESSION_SOURCE AS "EXPRESSION",I.RDB$CONDITION_SOURCE AS "CONDITION",
+I.RDB$EXPRESSION_SOURCE AS "EXPRESSION",I.RDB$CONDITION_SOURCE AS "CONDITION",I.RDB$DESCRIPTION AS "DESCRIPTION",
 TRIM(TRAILING FROM SG.RDB$FIELD_NAME) AS "COLUMN_NAME",SG.RDB$FIELD_POSITION AS "POSITION",
 TRIM(TRAILING FROM RC.RDB$CONSTRAINT_TYPE) AS "CONSTRAINT_TYPE"
 FROM RDB$INDICES I LEFT JOIN RDB$INDEX_SEGMENTS SG ON SG.RDB$INDEX_NAME=I.RDB$INDEX_NAME

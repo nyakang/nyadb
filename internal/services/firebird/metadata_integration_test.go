@@ -106,10 +106,17 @@ func TestFirebirdNativeStructureSnapshotBinaryAndNativeKeys(t *testing.T) {
 	}
 	definitions := map[string]string{}
 	for _, d := range structure.Definitions {
-		definitions[d.Name] = d.SQL
+		key := d.Kind + "\x00" + d.Name
+		if _, exists := definitions[key]; exists {
+			t.Fatal("duplicate source kind and identity", key)
+		}
+		definitions[key] = d.SQL
 	}
-	if definitions["Expr100"] != `(UPPER("label"))` || definitions["Partial100"] != `WHERE "price">0` {
+	if definitions["index expression\x00Expr100"] != `(UPPER("label"))` || definitions["index predicate\x00Partial100"] != `WHERE "price">0` {
 		t.Fatal("original native index sources", definitions)
+	}
+	if !strings.Contains(definitions["INDEX DDL\x00Expr100"], `COMPUTED BY (UPPER("label"))`) || !strings.Contains(definitions["INDEX DDL\x00Partial100"], `ALTER INDEX "Partial100" INACTIVE`) {
+		t.Fatal("complete index creation lost original semantics")
 	}
 	parent, err := s.TableMetadata(context.Background(), s.Namespace("").Object("table", " Parent_100"))
 	if err != nil {

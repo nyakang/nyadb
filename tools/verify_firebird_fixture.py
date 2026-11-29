@@ -19,7 +19,7 @@ import traceback
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = 'firebirdsql/firebird@sha256:42d7c1adf524236bdb57ba12dcbe6a9d8b2aaea4948fe93cbc2b5ad5d06f5798'
 LABEL = 'nyadb.firebird.fixture'
-REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
+REQUIRED = ['TestFirebirdNativeObjectIndexCreationSnapshots', 'TestFirebirdNativeIndependentIndexDeclarationsReplay', 'TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeTransactionsAttachmentAffinityAndCancellation',
             'TestFirebirdNativeLegacyEncodingAndCompleteBinaryReadback',
             'TestFirebirdNativeOriginalProcessLossExplicitRecoveryAndBadAuth',
@@ -181,7 +181,9 @@ def run(args):
         (directory / package_view_sources.name).write_bytes(package_view_sources.read_bytes())
         table_sources = ROOT / 'tools/fixtures/FirebirdTableDDLReadback.java'
         (directory / table_sources.name).write_bytes(table_sources.read_bytes())
-        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources), str(trigger_sources), str(package_view_sources), str(table_sources)], os.environ,
+        index_sources = ROOT / 'tools/fixtures/FirebirdIndexDDLReadback.java'
+        (directory / index_sources.name).write_bytes(index_sources.read_bytes())
+        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources), str(trigger_sources), str(package_view_sources), str(table_sources), str(index_sources)], os.environ,
                 directory / 'compile.log', 60)
         jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
         java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
@@ -192,6 +194,8 @@ def run(args):
         command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/identity102.fdb'])
         command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/replay104.fdb'])
         command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/replay112.fdb'])
+        command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/replay113.fdb'])
+        env['NYADB_FIREBIRD_INDEX_REPLAY_JDBC_URL'] = f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/replay113.fdb?charSet=UTF8'
         env['NYADB_FIREBIRD_TABLE_REPLAY_JDBC_URL'] = f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/replay112.fdb?charSet=UTF8'
         env['NYADB_FIREBIRD_REPLAY_JDBC_URL'] = f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/replay104.fdb?charSet=UTF8'
         config = directory / 'fixture.json'
@@ -245,6 +249,8 @@ def run(args):
             execute(java_command[:-1] + ['FirebirdPackageViewDDLReadback'], env, directory / 'package-view-ddl-readback111.log', 120)
         if not args.test or args.test == 'TestFirebirdNativeCompleteTableDeclarationsReplay':
             execute(java_command[:-1] + ['FirebirdTableDDLReadback'], env, directory / 'table-ddl-readback112.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeIndependentIndexDeclarationsReplay':
+            execute(java_command[:-1] + ['FirebirdIndexDDLReadback'], env, directory / 'index-ddl-readback113.log', 120)
         report.update(status='passed', real_tests=len(selected), independent_readback=not args.test, focused=bool(args.test))
     except BaseException as exc:
         report.update(status='failed', error=redact(repr(exc)))
