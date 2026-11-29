@@ -49,6 +49,12 @@ func fixture(t *testing.T) (nativeFixture, *driverstore.Store, connections.Fireb
 		t.Fatal(err)
 	}
 	c := connections.FirebirdManagedConfig{Host: f.Host, Port: f.Port, Database: f.Database, Username: "SYSDBA", DriverVersion: f.Version, DriverSHA256: f.SHA256, ConnectTimeoutSeconds: 20, MaxConnections: 4, MetadataReserve: 1, PoolWaitMillis: 3000}
+	// Race instrumentation also covers the complete pinned JRE/package hashes
+	// before the original process starts. Keep that fixture setup allowance
+	// separate from cancellation, pool wait and database execution deadlines.
+	if os.Getenv("NYADB_FIREBIRD_RACE") == "1" {
+		c.ConnectTimeoutSeconds = 120
+	}
 	return f, store, c
 }
 func (f nativeFixture) started(pid int) error {

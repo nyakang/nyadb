@@ -154,12 +154,21 @@ func (s *Session) metadataDigest(t *contract.TableStructure) string {
 	return hex.EncodeToString(fp[:])
 }
 func (s *Session) originalWhere(t *contract.TableStructure, snapshot *contract.RowSnapshot) (string, error) {
-	if snapshot == nil || snapshot.Metadata != s.metadataDigest(t) || len(snapshot.Columns) != len(t.Columns) || len(snapshot.Fingerprints) != len(t.Columns) || snapshot.Mode != "values" && snapshot.Mode != "fingerprints" || snapshot.Mode == "values" && len(snapshot.Original) != len(t.Columns) {
+	if snapshot == nil {
 		return "", contract.ErrDataConflict
+	}
+	if snapshot.ReadToken != "" {
+		return "", contract.ErrDataReadOnly
 	}
 	where, e := dataKeyWhere(t, snapshot.Ref)
 	if e != nil {
 		return "", e
+	}
+	return s.originalFingerprintWhere(t, snapshot, where)
+}
+func (s *Session) originalFingerprintWhere(t *contract.TableStructure, snapshot *contract.RowSnapshot, where string) (string, error) {
+	if snapshot == nil || snapshot.Metadata != s.metadataDigest(t) || len(snapshot.Columns) != len(t.Columns) || len(snapshot.Fingerprints) != len(t.Columns) || snapshot.Mode != "values" && snapshot.Mode != "fingerprints" || snapshot.Mode == "values" && len(snapshot.Original) != len(t.Columns) {
+		return "", contract.ErrDataConflict
 	}
 	for i, c := range t.Columns {
 		if snapshot.Columns[i] != c.Name {

@@ -70,7 +70,42 @@ public final class FirebirdFixture {
                 statement.execute("INSERT INTO SQL_DEFAULT104(TXT) VALUES('generated')");
                 statement.execute("CREATE TABLE SQL_OVER104(B0 BLOB SUB_TYPE BINARY,B1 BLOB SUB_TYPE BINARY,B2 BLOB SUB_TYPE BINARY,B3 BLOB SUB_TYPE BINARY)");
                 statement.execute("INSERT INTO SQL_OVER104 SELECT B0,B1,B2,B3 FROM EXPORT_LIMIT103 WHERE ID=1");
+                statement.execute("CREATE TABLE UNKEYED105(LABEL VARCHAR(32) CHARACTER SET UTF8, RAW BLOB SUB_TYPE BINARY, TXT BLOB SUB_TYPE TEXT CHARACTER SET UTF8)");
+                try(PreparedStatement insert=connection.prepareStatement("INSERT INTO UNKEYED105 VALUES(?,?,?)")) {
+                    insert.setString(1,"duplicate");insert.setBytes(2,payload());insert.setString(3,"猫😀\u0000'--".repeat(8192));
+                    check(insert.executeUpdate()==1,"unkeyed duplicate1");insert.setBytes(2,payload());insert.setString(3,"猫😀\u0000'--".repeat(8192));check(insert.executeUpdate()==1,"unkeyed duplicate2");
+                    insert.setString(1,"third");insert.setBytes(2,payload());insert.setString(3,"猫😀\u0000'--".repeat(8192));check(insert.executeUpdate()==1,"unkeyed third");
+                    insert.setString(1,"empty");insert.setBytes(2,new byte[0]);insert.setString(3,"");check(insert.executeUpdate()==1,"unkeyed empty");
+                    insert.setString(1,"null");insert.setNull(2,Types.BLOB);insert.setNull(3,Types.CLOB);check(insert.executeUpdate()==1,"unkeyed null");
+                }
+                statement.execute("CREATE TABLE UNKEYED_UI105(LABEL VARCHAR(32) CHARACTER SET UTF8, RAW BLOB SUB_TYPE BINARY, TXT BLOB SUB_TYPE TEXT CHARACTER SET UTF8)");
+                statement.execute("INSERT INTO UNKEYED_UI105 SELECT * FROM UNKEYED105");
+                statement.execute("CREATE VIEW UNKEYED_VIEW105 AS SELECT LABEL,RAW,TXT FROM UNKEYED105");
+                statement.execute("CREATE TABLE DOMAIN_KEY105(NAME \"COMPUTED BY GENERATED ALWAYS AS IDENTITY\" NOT NULL PRIMARY KEY, TXT VARCHAR(32))");
+                statement.execute("INSERT INTO DOMAIN_KEY105 VALUES('original domain key','original')");
                 System.out.println("seed=passed");
+            } else if (args[0].equals("verify105")) {
+                java.nio.file.Path directory=java.nio.file.Path.of(System.getenv("NYADB_FIREBIRD_EXPORT_DIRECTORY"));
+                try(ResultSet r=statement.executeQuery("SELECT RAW,TXT FROM UNKEYED105 WHERE LABEL='duplicate'")){
+                    check(r.next(),"unkeyed remaining original duplicate");
+                    for(int row=0;row<3;row++) {
+                        check(Arrays.equals(r.getBytes(1),java.nio.file.Files.readAllBytes(directory.resolve("unkeyed105-"+row+"-1.bin"))),"unkeyed original complete binary");
+                        check(Arrays.equals(r.getString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8),java.nio.file.Files.readAllBytes(directory.resolve("unkeyed105-"+row+"-2.bin"))),"unkeyed original complete text");
+                    }
+                    check(r.next()&&!r.next(),"same-value duplicate replacement count");
+                }
+                try(ResultSet r=statement.executeQuery("SELECT TXT FROM DOMAIN_KEY105 WHERE NAME='original domain key'")){check(r.next()&&r.getString(1).equals("verified domain key")&&!r.next(),"native domain key update");}
+                System.out.println("unkeyed105_independent_original_full_bytes=passed");
+            } else if (args[0].equals("replay105")) {
+                try(Connection target=DriverManager.getConnection(System.getenv("NYADB_FIREBIRD_REPLAY_JDBC_URL"),props);Statement write=target.createStatement()){
+                    // Compare replay against the independent original seed copy,
+                    // since the source was intentionally changed after export.
+                    Map<List<String>,Integer> before=unkeyedRows(target);
+                    write.executeUpdate("DELETE FROM UNKEYED_UI105");
+                    try(var lines=java.nio.file.Files.newBufferedReader(java.nio.file.Path.of(System.getenv("NYADB_FIREBIRD_EXPORT_DIRECTORY"),"grid-unkeyed105.sql"))){String sql;int count=0;while((sql=lines.readLine())!=null){check(sql.endsWith(";"),"unkeyed complete INSERT");check(write.executeUpdate(sql.substring(0,sql.length()-1))==1,"unkeyed replay row");count++;}check(count==5,"unkeyed SQL cardinality");}
+                    check(before.equals(unkeyedRows(target)),"unkeyed replay native bytes and duplicate multiplicity");
+                }
+                System.out.println("unkeyed105_independent_SQL_bytes_duplicates=passed");
             } else if (args[0].equals("replay104")) {
                 replay104(connection, props, args.length > 1 && args[1].equals("grid"));
             } else {
@@ -119,6 +154,13 @@ public final class FirebirdFixture {
                 System.out.println("independent_values_legacy_bytes_transactions=passed");
             }
         }
+    }
+    static Map<List<String>,Integer> unkeyedRows(Connection connection) throws Exception {
+        Map<List<String>,Integer> rows=new HashMap<>();
+        try(Statement read=connection.createStatement();ResultSet r=read.executeQuery("SELECT LABEL,RAW,TXT FROM UNKEYED_UI105")) {
+            while(r.next()){byte[] raw=r.getBytes(2);List<String> row=Arrays.asList(r.getString(1),raw==null?null:Base64.getEncoder().encodeToString(raw),r.getString(3));rows.merge(row,1,Integer::sum);}
+        }
+        return rows;
     }
     static String quote(String name) { return "\""+name.replace("\"","\"\"")+"\""; }
     static void replay104(Connection source, Properties props, boolean grid) throws Exception {

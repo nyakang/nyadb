@@ -196,8 +196,11 @@ type DataValue struct {
 }
 
 type RowSnapshot struct {
-	Mode     string // fingerprints or values
-	Original []Cell
+	// ReadToken is an opaque original observation for a provider's read/export
+	// path. It never supplies an editable key or grants mutation capability.
+	ReadToken string `json:",omitempty"`
+	Mode      string // fingerprints or values
+	Original  []Cell
 
 	Ref          RowRef
 	Columns      []string

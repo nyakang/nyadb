@@ -152,8 +152,12 @@ func (s *Session) exportStream(ctx context.Context, request contract.DataExportR
 			return err
 		}
 	} else {
+		allowToken, e := s.readTokenAvailable(ctx, original, t)
+		if e != nil {
+			return e
+		}
 		for _, row := range request.Rows {
-			where, e := s.originalWhere(t, row)
+			where, e := s.exportOriginalWhere(t, row, allowToken)
 			if e != nil {
 				native.Reason = "source_changed"
 				return e

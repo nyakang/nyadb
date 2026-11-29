@@ -40,7 +40,7 @@ func dataKeys(t *contract.TableStructure) []string {
 			var keys []string
 			for _, key := range index.Columns {
 				for _, c := range t.Columns {
-					if c.Name == key.Name && !c.Nullable && c.ValueKind != "" && c.ValueKind != contract.Floating && !strings.HasPrefix(c.DataType, "BLOB") && !strings.Contains(c.Extra, "COMPUTED BY") {
+					if c.Name == key.Name && !c.Nullable && c.ValueKind != "" && c.ValueKind != contract.Floating && !strings.HasPrefix(c.DataType, "BLOB") && c.Generation != contract.GenerationComputed {
 						keys = append(keys, key.Name)
 					}
 				}

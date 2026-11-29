@@ -36,7 +36,9 @@ REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeExportCancellationAcknowledgesOriginalExecutor',
             'TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery',
             'TestFirebirdNativeSelectedExportsAndSQLReplay',
-            'TestFirebirdNativeSharedGridSelectedAndSQLExports']
+            'TestFirebirdNativeSharedGridSelectedAndSQLExports',
+            'TestFirebirdNativeUnkeyedOriginalIdentityExports',
+            'TestFirebirdNativeSharedGridUnkeyedExportSnapshots']
 
 
 def sha(path):
@@ -155,7 +157,7 @@ def run(args):
                 directory / 'compile.log', 60)
         jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
         java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
-        env = {**os.environ, 'GOWORK': 'off', 'NYADB_FIREBIRD_IT': '1', 'NYADB_FIREBIRD_PASSWORD': password, 'NYADB_FIREBIRD_EXPORT_DIRECTORY': str(directory),
+        env = {**os.environ, 'GOWORK': 'off', 'NYADB_FIREBIRD_IT': '1', 'NYADB_FIREBIRD_RACE': '1' if args.race else '0', 'NYADB_FIREBIRD_PASSWORD': password, 'NYADB_FIREBIRD_EXPORT_DIRECTORY': str(directory),
                'NYADB_FIREBIRD_JDBC_URL': f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/probe.fdb?charSet=UTF8'}
         execute(java_command + ['seed'], env, directory / 'seed.log', 60)
         owner()
@@ -177,6 +179,7 @@ def run(args):
         if args.race:
             test_command.insert(2, '-race')
         report['command'] = test_command
+        report['fixture_connect_timeout_seconds'] = 120 if args.race else 20
         execute(test_command, env, directory / 'tests.log', test_timeout + 120)
         log = (directory / 'tests.log').read_text()
         for name in selected:
@@ -190,6 +193,10 @@ def run(args):
             execute(java_command + ['replay104'], env, directory / 'sql-replay104.log', 120)
         if not args.test or args.test == 'TestFirebirdNativeSharedGridSelectedAndSQLExports':
             execute(java_command + ['replay104', 'grid'], env, directory / 'grid-sql-replay104.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeUnkeyedOriginalIdentityExports':
+            execute(java_command + ['verify105'], env, directory / 'identity-readback105.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeSharedGridUnkeyedExportSnapshots':
+            execute(java_command + ['replay105'], env, directory / 'grid-unkeyed-replay105.log', 120)
         report.update(status='passed', real_tests=len(selected), independent_readback=not args.test, focused=bool(args.test))
     except BaseException as exc:
         report.update(status='failed', error=redact(repr(exc)))

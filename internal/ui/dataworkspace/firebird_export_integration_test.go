@@ -161,9 +161,14 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 	s.Close(d)
 	current.Close()
 	var evidence []map[string]any
-	for index, caseName := range []string{"final-loss", "cancel", "retired", "selected-final-loss", "selected-cancel", "selected-retired"} {
-		selected := strings.HasPrefix(caseName, "selected-")
-		kind := strings.TrimPrefix(caseName, "selected-")
+	for index, caseName := range []string{"final-loss", "cancel", "retired", "selected-final-loss", "selected-cancel", "selected-retired", "unkeyed-final-loss", "unkeyed-cancel", "unkeyed-retired"} {
+		unkeyed := strings.HasPrefix(caseName, "unkeyed-")
+		selected := strings.HasPrefix(caseName, "selected-") || unkeyed
+		kind := strings.TrimPrefix(strings.TrimPrefix(caseName, "selected-"), "unkeyed-")
+		table, expectedRows, field := "EXPORT103", 3, "ID"
+		if unkeyed {
+			table, expectedRows, field = "UNKEYED_UI105", 5, "LABEL"
+		}
 		relay := newFirebirdReplyRelay(t, net.JoinHostPort(c.Host, strconv.Itoa(c.Port)))
 		cfg := c
 		cfg.Port = relay.listener.Addr().(*net.TCPAddr).Port
@@ -174,7 +179,7 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 		}
 		active.Generation++
 		active.ProfileID = 10310
-		d = s.OpenObject(uint64(10320+index), current.Namespace("").Object("table", "EXPORT103"), current.Capabilities())
+		d = s.OpenObject(uint64(10320+index), current.Namespace("").Object("table", table), current.Capabilities())
 		s.Load(ui.Services{}, d, false)
 		wait(func() bool { return !d.loading })
 		if d.err != "" {
@@ -188,7 +193,7 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 					return e
 				}
 				count++
-				if count == 3 {
+				if count == expectedRows {
 					relay.hold.Store(true)
 				}
 				return nil
@@ -203,7 +208,7 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 						return e
 					}
 					count++
-					if count == 3 {
+					if count == expectedRows {
 						relay.hold.Store(true)
 					}
 					return nil
@@ -223,9 +228,9 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 		d.transfer.Format = "CSV"
 		d.transfer.Step = 4
 		d.transfer.ExportPath = path
-		// Read only ID so failure receipts stay small while the real final transaction reply is withheld.
+		// Read only a small field while the actual final transaction reply is withheld.
 		for name := range d.transfer.Included {
-			d.transfer.Included[name] = name == "ID"
+			d.transfer.Included[name] = name == field
 		}
 		s.startDataExport(ui.Services{}, d)
 		select {
@@ -274,7 +279,7 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 			Complete         bool
 			Finished, Closed any
 		}
-		if json.Unmarshal([]byte(original), &receipt) != nil || receipt.RowsEmitted != 3 || receipt.Complete || receipt.Finished == nil || receipt.Closed == nil {
+		if json.Unmarshal([]byte(original), &receipt) != nil || receipt.RowsEmitted != expectedRows || receipt.Complete || receipt.Finished == nil || receipt.Closed == nil {
 			t.Fatal("original final failure receipt")
 		}
 		locale := "en"
@@ -334,7 +339,7 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 		if d.err == "" || d.nativeExportReceipt.JSON != original {
 			t.Fatal("retired document silently rebound")
 		}
-		recovered := s.OpenObject(uint64(10330+index), current.Namespace("").Object("table", "EXPORT103"), current.Capabilities())
+		recovered := s.OpenObject(uint64(10330+index), current.Namespace("").Object("table", table), current.Capabilities())
 		s.Load(ui.Services{}, recovered, false)
 		wait(func() bool { return !recovered.loading })
 		if recovered.err != "" || d.nativeExportReceipt.JSON != original {
@@ -351,7 +356,7 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 		}
 		s.Close(recovered)
 
-		evidence = append(evidence, map[string]any{"case": caseName, "final_rows": 3, "original_file_preserved": true, "parked_original_failure": true, "copy_export_exact": true, "explicit_recovery_no_replay": true, "native_desktop": false})
+		evidence = append(evidence, map[string]any{"case": caseName, "final_rows": expectedRows, "original_file_preserved": true, "parked_original_failure": true, "copy_export_exact": true, "explicit_recovery_no_replay": true, "native_desktop": false})
 		s.Close(d)
 		if d.nativeExportReceipt.JSON != "" {
 			t.Fatal("closed receipt retained")

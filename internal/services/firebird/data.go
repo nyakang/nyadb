@@ -96,6 +96,13 @@ func (s *Session) dataPage(ctx context.Context, id int64, database, name string,
 		if err != nil {
 			return err
 		}
+		readToken, err := s.readTokenAvailable(ctx, original, t)
+		if err != nil {
+			return err
+		}
+		if readToken {
+			projection += ",CAST(RDB$DB_KEY AS BLOB SUB_TYPE BINARY),RDB$RECORD_VERSION"
+		}
 		tail, err := dataWhereOrder(t, o, false)
 		if err != nil {
 			return err
@@ -134,7 +141,15 @@ func (s *Session) dataPage(ctx context.Context, id int64, database, name string,
 					result.HasMore = true
 					break
 				}
-				cells, previews, fp, e := dataRows(t, raw, 1024, false)
+				valueCount := len(t.Columns) * 3
+				extra := 0
+				if readToken {
+					extra = 2
+				}
+				if len(raw) != valueCount+extra {
+					return contract.ErrDataPage
+				}
+				cells, previews, fp, e := dataRows(t, raw[:valueCount], 1024, false)
 				if e != nil {
 					return e
 				}
@@ -149,6 +164,11 @@ func (s *Session) dataPage(ctx context.Context, id int64, database, name string,
 				var ref *contract.RowRef
 				if snap != nil {
 					ref = &snap.Ref
+				} else if readToken {
+					snap, e = s.readSnapshot(t, fp, raw[valueCount], raw[valueCount+1])
+					if e != nil {
+						return e
+					}
 				}
 				result.RowRefs = append(result.RowRefs, ref)
 				result.RowSnapshots = append(result.RowSnapshots, snap)

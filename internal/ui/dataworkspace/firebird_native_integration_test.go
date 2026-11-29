@@ -66,6 +66,11 @@ func firebirdGridSetup(t *testing.T) (firebirdGridFixture, connections.FirebirdM
 		return e
 	}
 	cfg := connections.FirebirdManagedConfig{Host: fixture.Host, Port: fixture.Port, Database: fixture.Database, Username: "SYSDBA", DriverVersion: fixture.Version, DriverSHA256: fixture.SHA256, ConnectTimeoutSeconds: 20, MaxConnections: 4, MetadataReserve: 1, PoolWaitMillis: 3000}
+	// Instrumented package/JRE validation precedes process startup. Database
+	// execution, pool waiting and cancellation retain their existing deadlines.
+	if os.Getenv("NYADB_FIREBIRD_RACE") == "1" {
+		cfg.ConnectTimeoutSeconds = 120
+	}
 	provider := firebird.Provider{Store: store, Started: started}
 	return fixture, cfg, provider
 }
