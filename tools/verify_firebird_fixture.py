@@ -38,7 +38,9 @@ REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeSelectedExportsAndSQLReplay',
             'TestFirebirdNativeSharedGridSelectedAndSQLExports',
             'TestFirebirdNativeUnkeyedOriginalIdentityExports',
-            'TestFirebirdNativeSharedGridUnkeyedExportSnapshots']
+            'TestFirebirdNativeSharedGridUnkeyedExportSnapshots',
+            'TestFirebirdNativeCompleteConstraintAndColumnSources',
+            'TestFirebirdNativeObjectConstraintSourcesLifecycle']
 
 
 def sha(path):
@@ -153,7 +155,9 @@ def run(args):
         java = args.java.resolve()
         sources = ROOT / 'tools/fixtures/FirebirdFixture.java'
         (directory / sources.name).write_bytes(sources.read_bytes())
-        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources)], os.environ,
+        catalog_sources = ROOT / 'tools/fixtures/FirebirdCatalogReadback.java'
+        (directory / catalog_sources.name).write_bytes(catalog_sources.read_bytes())
+        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources)], os.environ,
                 directory / 'compile.log', 60)
         jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
         java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
@@ -171,9 +175,9 @@ def run(args):
         env['NYADB_FIREBIRD_FIXTURE'] = str(config)
         selected = [args.test] if args.test else REQUIRED
         pattern = '^' + args.test + '$' if args.test else '^TestFirebirdNative'
-        packages = ['./internal/services/firebird', './internal/ui/dataworkspace']
+        packages = ['./internal/services/firebird', './internal/ui/dataworkspace', './internal/ui/objectworkspace']
         if args.test:
-            packages = [packages[1] if 'SharedGrid' in args.test else packages[0]]
+            packages = [packages[2] if 'ObjectConstraint' in args.test else packages[1] if 'SharedGrid' in args.test else packages[0]]
         test_timeout = 1200 if args.race else 600
         test_command = ['go', 'test', '-count=1', '-v', f'-timeout={test_timeout}s', '-run', pattern] + packages
         if args.race:
@@ -197,6 +201,8 @@ def run(args):
             execute(java_command + ['verify105'], env, directory / 'identity-readback105.log', 120)
         if not args.test or args.test == 'TestFirebirdNativeSharedGridUnkeyedExportSnapshots':
             execute(java_command + ['replay105'], env, directory / 'grid-unkeyed-replay105.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeCompleteConstraintAndColumnSources':
+            execute(java_command[:-1] + ['FirebirdCatalogReadback'], env, directory / 'catalog-readback106.log', 120)
         report.update(status='passed', real_tests=len(selected), independent_readback=not args.test, focused=bool(args.test))
     except BaseException as exc:
         report.update(status='failed', error=redact(repr(exc)))

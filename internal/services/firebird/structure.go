@@ -52,6 +52,9 @@ func (s *Session) catalogRows(ctx context.Context, original *ManagedSession, sql
 	for _, cells := range set.Rows {
 		row := catalogRow{}
 		for i, c := range set.Columns {
+			if cells[i].Truncated {
+				return nil, contract.ErrUnsupported
+			}
 			if _, exists := row[c.Name]; exists {
 				return nil, contract.ErrUnsupported
 			}
@@ -130,6 +133,7 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 		return nil, contract.ErrUnsupported
 	}
 	known := map[string]bool{}
+	domains := map[string]bool{}
 	for i, c := range columns {
 		f := fields[i]
 		position, e := f.number("POSITION")
@@ -189,11 +193,18 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 			if check := f.optional("DOMAIN_CHECK"); check != nil {
 				col.Extra = joinProperty(col.Extra, *check)
 			}
+			if !domains[domain] {
+				domains[domain] = true
+				appendCatalogDefinition(t, domain, "DOMAIN DEFAULT", f.optional("DOMAIN_DEFAULT"))
+				appendCatalogDefinition(t, domain, "DOMAIN CHECK", f.optional("DOMAIN_CHECK"))
+			}
 		}
+		appendCatalogDefinition(t, col.Name, "DEFAULT", f.optional("COLUMN_DEFAULT"))
 		if computed := f.optional("COMPUTED"); computed != nil {
 			col.Generated = true
 			col.Generation = contract.GenerationComputed
 			col.Extra = joinProperty(col.Extra, "COMPUTED BY "+*computed)
+			appendCatalogDefinition(t, col.Name, "COMPUTED", computed)
 		}
 		if identity := f.optional("IDENTITY_KIND"); identity != nil {
 			if col.Generated {
@@ -208,7 +219,14 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 			} else if *identity != "0" {
 				return nil, contract.ErrUnsupported
 			}
-			col.Extra = joinProperty(col.Extra, "GENERATED "+kind+" AS IDENTITY")
+			start, e := f.number("IDENTITY_START")
+			increment, incrementErr := f.number("IDENTITY_INCREMENT")
+			if e != nil || incrementErr != nil || increment == 0 {
+				return nil, contract.ErrUnsupported
+			}
+			identitySource := fmt.Sprintf("GENERATED %s AS IDENTITY (START WITH %d INCREMENT BY %d)", kind, start, increment)
+			col.Extra = joinProperty(col.Extra, identitySource)
+			appendCatalogDefinition(t, col.Name, "IDENTITY", &identitySource)
 		}
 		t.Columns = append(t.Columns, col)
 	}
@@ -217,6 +235,9 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 			return nil, err
 		}
 		if err = s.structureForeignKeys(ctx, original, t, known); err != nil {
+			return nil, err
+		}
+		if err = s.structureChecks(ctx, original, t); err != nil {
 			return nil, err
 		}
 	}
@@ -239,9 +260,12 @@ func joinProperty(left, right string) string {
 const fieldCatalogSQL = `SELECT TRIM(TRAILING FROM RF.RDB$FIELD_NAME) AS "NAME",RF.RDB$FIELD_POSITION AS "POSITION",
 TRIM(TRAILING FROM RF.RDB$FIELD_SOURCE) AS "DOMAIN_NAME",F.RDB$FIELD_TYPE AS "TYPE_CODE",F.RDB$DIMENSIONS AS "DIMENSIONS",
 F.RDB$CHARACTER_LENGTH AS "CHAR_LENGTH",F.RDB$VALIDATION_SOURCE AS "DOMAIN_CHECK",F.RDB$COMPUTED_SOURCE AS "COMPUTED",
+F.RDB$DEFAULT_SOURCE AS "DOMAIN_DEFAULT",RF.RDB$DEFAULT_SOURCE AS "COLUMN_DEFAULT",
+G.RDB$INITIAL_VALUE AS "IDENTITY_START",G.RDB$GENERATOR_INCREMENT AS "IDENTITY_INCREMENT",
 RF.RDB$IDENTITY_TYPE AS "IDENTITY_KIND",TRIM(TRAILING FROM CS.RDB$CHARACTER_SET_NAME) AS "CHARSET",
 TRIM(TRAILING FROM CO.RDB$COLLATION_NAME) AS "COLLATION"
 FROM RDB$RELATION_FIELDS RF JOIN RDB$FIELDS F ON F.RDB$FIELD_NAME=RF.RDB$FIELD_SOURCE
+LEFT JOIN RDB$GENERATORS G ON G.RDB$GENERATOR_NAME=RF.RDB$GENERATOR_NAME
 LEFT JOIN RDB$CHARACTER_SETS CS ON CS.RDB$CHARACTER_SET_ID=F.RDB$CHARACTER_SET_ID
 LEFT JOIN RDB$COLLATIONS CO ON CO.RDB$CHARACTER_SET_ID=F.RDB$CHARACTER_SET_ID AND CO.RDB$COLLATION_ID=COALESCE(RF.RDB$COLLATION_ID,F.RDB$COLLATION_ID)
 WHERE RF.RDB$RELATION_NAME=`

@@ -372,7 +372,7 @@ func (s *State) Load(d *Document, invalidate func(), refresh bool) {
 		}
 	}
 	if loader == nil {
-		d.err = "MySQL 会话不可用"
+		d.err = "数据库会话不可用"
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -541,7 +541,7 @@ func (s *State) Consume(services ui.Services) {
 			}
 			s.cancel(d)
 			if r.generation != session.Generation || !session.Connected {
-				d.err = "原 MySQL 会话已失效，请刷新表结构"
+				d.err = "原数据库会话已失效，请刷新表结构"
 				if s.manticoreStructure(d) {
 					d.err = "原 Manticore 会话已失效，请刷新表结构"
 				}

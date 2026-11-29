@@ -1,4 +1,5 @@
 {
+  "structureDefinitions": "Definitions",
   "databaseCreateConfirm": "Confirm database creation",
   "databaseCreateRead": "Read database again",
   "databaseCreateSQLPreview": "Database creation SQL preview",

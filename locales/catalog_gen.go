@@ -34,6 +34,16 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// StructureDefinitions says "定义"
+// in the language the app shows.
+func StructureDefinitions() string { return In(i18n.Locale()).StructureDefinitions() }
+
+// StructureDefinitions says "定义"
+// in the language of msgs.
+func (msgs Messages) StructureDefinitions() string {
+	return Catalog.Format(msgs.locale, "structureDefinitions", nil)
+}
+
 // DatabaseCreateConfirm says "确认创建数据库"
 // in the language the app shows.
 func DatabaseCreateConfirm() string { return In(i18n.Locale()).DatabaseCreateConfirm() }
