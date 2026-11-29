@@ -46,7 +46,9 @@ REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeExactProgramCatalogSources',
             'TestFirebirdNativeObjectProgramSourceSnapshots',
             'TestFirebirdNativeStandaloneProgramDDLReplay',
-            'TestFirebirdNativeObjectProgramDDLBoundedSnapshots']
+            'TestFirebirdNativeObjectProgramDDLBoundedSnapshots',
+            'TestFirebirdNativeTriggerDeclarationsReplay',
+            'TestFirebirdNativeObjectTriggerDeclarationSnapshots']
 
 
 def sha(path):
@@ -169,7 +171,9 @@ def run(args):
         (directory / program_sources.name).write_bytes(program_sources.read_bytes())
         ddl_sources = ROOT / 'tools/fixtures/FirebirdProgramDDLReadback.java'
         (directory / ddl_sources.name).write_bytes(ddl_sources.read_bytes())
-        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources)], os.environ,
+        trigger_sources = ROOT / 'tools/fixtures/FirebirdTriggerDDLReadback.java'
+        (directory / trigger_sources.name).write_bytes(trigger_sources.read_bytes())
+        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources), str(trigger_sources)], os.environ,
                 directory / 'compile.log', 60)
         jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
         java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
@@ -225,6 +229,8 @@ def run(args):
             execute(java_command[:-1] + ['FirebirdProgramReadback'], env, directory / 'program-readback108.log', 120)
         if not args.test or args.test == 'TestFirebirdNativeStandaloneProgramDDLReplay':
             execute(java_command[:-1] + ['FirebirdProgramDDLReadback'], env, directory / 'program-ddl-readback109.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeTriggerDeclarationsReplay':
+            execute(java_command[:-1] + ['FirebirdTriggerDDLReadback'], env, directory / 'trigger-ddl-readback110.log', 120)
         report.update(status='passed', real_tests=len(selected), independent_readback=not args.test, focused=bool(args.test))
     except BaseException as exc:
         report.update(status='failed', error=redact(repr(exc)))

@@ -29,3 +29,28 @@ EXECUTE BLOCK AS BEGIN BEGIN POST_EVENT 'x;'; END END;
 		t.Fatal(parts, err)
 	}
 }
+
+func TestFirebirdTriggerOptionsDoNotRequireOrConsumeAnotherBody(t *testing.T) {
+	for _, source := range []string{
+		`ALTER TRIGGER "T" ACTIVE POSITION 4; SELECT 1 FROM RDB$DATABASE;`,
+		`ALTER TRIGGER "T" INACTIVE; ALTER TRIGGER "T" ACTIVE;`,
+		`ALTER TRIGGER "T" SQL SECURITY INVOKER; SELECT 2 FROM RDB$DATABASE;`,
+		`SET TERM ^ ; ALTER TRIGGER "T" INACTIVE^ SET TERM ; ^ SELECT 3 FROM RDB$DATABASE;`,
+		`ALTER TRIGGER "T" ACTIVE AS DECLARE VARIABLE X INTEGER; BEGIN X=1; END; SELECT 4 FROM RDB$DATABASE;`,
+	} {
+		parts, err := SplitFirebird(source)
+		if err != nil || len(parts) != 2 {
+			t.Fatal("trigger alteration consumed subsequent statement", parts, err)
+		}
+	}
+	for _, source := range []string{
+		`ALTER TRIGGER "T" ACTIVE AS DECLARE VARIABLE X INTEGER;`,
+		`ALTER TRIGGER "T" AS BEGIN X=1;`,
+		`CREATE TRIGGER "T" FOR "R" ACTIVE BEFORE INSERT;`,
+		`CREATE OR ALTER TRIGGER "T" ACTIVE;`,
+	} {
+		if parts, err := SplitFirebird(source); err == nil {
+			t.Fatal("incomplete replacement admitted", parts)
+		}
+	}
+}

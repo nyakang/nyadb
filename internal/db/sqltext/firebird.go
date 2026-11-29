@@ -24,12 +24,12 @@ func SplitFirebird(source string) ([]string, error) {
 	}
 	var out []string
 	start, depth := 0, 0
-	code, psql, begun := false, false, false
+	code, psql, begun, triggerOptions := false, false, false, false
 	delimiter := ";"
 	var head []string
 	flush := func(end, next int) error {
 		if code {
-			if depth != 0 || psql && !begun {
+			if depth != 0 || psql && !begun && !triggerOptions {
 				return errors.New("incomplete Firebird procedural block")
 			}
 			out = append(out, strings.TrimSpace(source[start:end]))
@@ -37,7 +37,7 @@ func SplitFirebird(source string) ([]string, error) {
 				return errors.New("Firebird script exceeds 1024 statements")
 			}
 		}
-		start, depth, code, psql, begun, head = next, 0, false, false, false, nil
+		start, depth, code, psql, begun, triggerOptions, head = next, 0, false, false, false, false, nil
 		return nil
 	}
 	for i := 0; i < len(ts); i++ {
@@ -62,7 +62,7 @@ func SplitFirebird(source string) ([]string, error) {
 			}
 			continue
 		}
-		if !t.Quoted && strings.HasPrefix(source[t.Start:], delimiter) && (delimiter != ";" || depth == 0 && (!psql || begun)) {
+		if !t.Quoted && strings.HasPrefix(source[t.Start:], delimiter) && (delimiter != ";" || depth == 0 && (!psql || begun || triggerOptions)) {
 			next := t.Start + len(delimiter)
 			if err = flush(t.Start, next); err != nil {
 				return nil, err
@@ -90,6 +90,15 @@ func SplitFirebird(source string) ([]string, error) {
 					psql = true
 				}
 			}
+		}
+		// ALTER TRIGGER may change activation, event, position or security
+		// without replacing its PSQL body. AS starts a replacement body and
+		// restores the normal declaration/nested-block termination rules.
+		if len(head) == 2 && head[0] == "ALTER" && head[1] == "TRIGGER" {
+			triggerOptions = true
+		}
+		if psql && w == "AS" && depth == 0 {
+			triggerOptions = false
 		}
 		if psql {
 			if w == "BEGIN" {
