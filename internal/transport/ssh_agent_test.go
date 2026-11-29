@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -23,7 +24,18 @@ func TestSSHAgentOriginalCancellationClosesBlockedIdentityRequest(t *testing.T) 
 		t.Skip("Unix agent protocol fixture")
 	}
 	endpoint, hostKey := sshServerConfig(t, &ssh.ServerConfig{PublicKeyCallback: func(ssh.ConnMetadata, ssh.PublicKey) (*ssh.Permissions, error) { return nil, nil }})
-	socket := filepath.Join(t.TempDir(), "agent.sock")
+	// Unix socket paths have a small length limit. macOS's temporary directory
+	// plus t.TempDir's test name exceeds it, so use a short, private directory.
+	socketDir, err := os.MkdirTemp("/tmp", "nyadb-agent-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(socketDir); err != nil {
+			t.Error(err)
+		}
+	})
+	socket := filepath.Join(socketDir, "agent.sock")
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
