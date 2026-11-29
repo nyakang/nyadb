@@ -15,9 +15,9 @@ func dataCompleteRowMatches(cached *contract.RowSnapshot, row *contract.DataRow)
 		return reflect.DeepEqual(cached, row.Snapshot)
 	}
 	full := row.Snapshot
-	if cached.Mode != "values" || full.Mode != cached.Mode || cached.Metadata == "" || (!reflect.DeepEqual(cached, row.PreviewSnapshot) && !reflect.DeepEqual(cached, full)) ||
+	if (cached.Mode != "values" && cached.Mode != "fingerprints") || full.Mode != "values" || cached.Metadata == "" || (!reflect.DeepEqual(cached, row.PreviewSnapshot) && !reflect.DeepEqual(cached, full)) ||
 		!reflect.DeepEqual(cached.Ref, full.Ref) || cached.Metadata != full.Metadata || !reflect.DeepEqual(cached.Columns, full.Columns) ||
-		!reflect.DeepEqual(cached.Fingerprints, full.Fingerprints) || len(full.Columns) == 0 || len(cached.Original) != len(full.Columns) || len(full.Original) != len(full.Columns) || len(row.Values) != len(full.Columns) {
+		!reflect.DeepEqual(cached.Fingerprints, full.Fingerprints) || len(full.Columns) == 0 || (cached.Mode == "values" && len(cached.Original) != len(full.Columns)) || (cached.Mode == "fingerprints" && (len(cached.Original) != 0 || len(cached.Fingerprints) != len(full.Columns))) || len(full.Original) != len(full.Columns) || len(row.Values) != len(full.Columns) {
 		return false
 	}
 	budget := 0

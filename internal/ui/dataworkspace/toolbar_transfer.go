@@ -12,7 +12,6 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -708,7 +707,7 @@ func (s *State) startDataExport(services ui.Services, t *Document) {
 							if e != nil {
 								break
 							}
-							if row == nil || snapshots[i] == nil || !reflect.DeepEqual(row.Snapshot, snapshots[i]) {
+							if !dataCompleteRowMatches(snapshots[i], row) {
 								e = contract.ErrDataConflict
 								break
 							}
@@ -861,6 +860,9 @@ func (s *State) consumeDataTransfers(services ui.Services) {
 					result.MappedSpool.Close()
 				}
 				tr.Err = locales.Text("原数据库会话已失效，请关闭向导后重新打开")
+				if tr.Kind == "export" {
+					tr.ExportFailureReason = "session_expired"
+				}
 			} else if result.Err != nil {
 				var exportFailure *contract.DataExportError
 				if errors.As(result.Err, &exportFailure) {
@@ -945,6 +947,12 @@ func mysqlDataExportSnapshot(t *Document, fields []string, selected bool) ([][]c
 				values[j].Text = ""
 			}
 			needsFull = needsFull || cell.Truncated
+			if cell.Value != nil {
+				v := cell.Value.Clone()
+				needsFull = needsFull || v.Truncated
+				values[j] = contract.DataValue{Kind: v.Kind, Text: v.Text, Bytes: v.Bytes, Null: v.Kind == contract.Null, Binary: v.Kind == contract.Binary}
+				continue
+			}
 			if source < len(t.page.ColumnMetadata) && mysqlDataBinaryField(t.page.ColumnMetadata[source]) && !cell.Null && !cell.Truncated {
 				value, err := hex.DecodeString(strings.TrimPrefix(cell.Text, "0x"))
 				if err != nil {

@@ -106,7 +106,7 @@ func (s *Session) readDataRow(ctx context.Context, id int64, database, name stri
 		if snap == nil {
 			return contract.ErrDataReadOnly
 		}
-		result := &contract.DataRow{Columns: t.Columns, Values: map[string]contract.DataValue{}, Snapshot: snap}
+		result := &contract.DataRow{Columns: t.Columns, Values: map[string]contract.DataValue{}, Snapshot: snap, PreviewSnapshot: s.dataSnapshot(t, cells, fp, "fingerprints")}
 		for i, c := range t.Columns {
 			v := cells[i]
 			result.Values[c.Name] = contract.DataValue{Kind: v.Kind, Text: v.Text, Bytes: bytes.Clone(v.Bytes), Null: v.Kind == contract.Null, Binary: v.Kind == contract.Binary}

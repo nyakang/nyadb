@@ -112,3 +112,43 @@ func TestMalformedCompleteValuesReadIsRejectedWithoutAutomaticReplay(t *testing.
 		})
 	}
 }
+
+func TestCompleteFingerprintReadRetainsIdentityAndRejectsChangedOriginal(t *testing.T) {
+	for _, fault := range []string{"", "fingerprint", "metadata", "identity", "missing_fingerprints", "values", "truncated"} {
+		t.Run(fault, func(t *testing.T) {
+			s, d, _, _ := editingTestWorkspace(t)
+			defer s.CloseAll()
+			row := completeValuesRow(d)
+			cached := cloneSnapshot(row.PreviewSnapshot)
+			cached.Mode = "fingerprints"
+			cached.Original = nil
+			for range cached.Columns {
+				hash := "complete server fingerprint"
+				cached.Fingerprints = append(cached.Fingerprints, &hash)
+			}
+			row.PreviewSnapshot = cloneSnapshot(cached)
+			row.Snapshot.Fingerprints = cloneSnapshot(cached).Fingerprints
+			switch fault {
+			case "fingerprint":
+				*row.Snapshot.Fingerprints[2] = "changed suffix"
+			case "metadata":
+				row.Snapshot.Metadata = "recreated object"
+			case "identity":
+				row.Snapshot.Ref.Table = "foreign"
+			case "missing_fingerprints":
+				cached.Fingerprints = nil
+				row.PreviewSnapshot.Fingerprints = nil
+				row.Snapshot.Fingerprints = nil
+			case "values":
+				v := row.Values[cached.Columns[2]]
+				v.Text = "foreign payload"
+				row.Values[cached.Columns[2]] = v
+			case "truncated":
+				row.Snapshot.Original[2].Truncated = true
+			}
+			if dataCompleteRowMatches(cached, row) != (fault == "") {
+				t.Fatal("complete fingerprint validation", fault)
+			}
+		})
+	}
+}

@@ -97,7 +97,7 @@ func (s *Session) PID() int           { return s.process.PID() }
 func (s *Session) Alive() bool        { return s.process.Alive() }
 func (s *Session) Capabilities() contract.Capabilities {
 	readable := s.config.Charset == "UTF8" && s.config.DataCharset == "" && s.config.SQLDialect == 3
-	return contract.Capabilities{Query: true, Metadata: true, Count: readable, FieldChunks: readable, EditableTables: readable}
+	return contract.Capabilities{Query: true, Metadata: true, Count: readable, FieldChunks: readable, EditableTables: readable, Export: readable}
 }
 func (s *Session) Namespace(database string) contract.NamespaceRef {
 	if database == "" {

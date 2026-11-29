@@ -53,6 +53,16 @@ func dataKeys(t *contract.TableStructure) []string {
 	return nil
 }
 func dataProjection(t *contract.TableStructure, limit int, complete bool) (string, error) {
+	rowLimit := 0
+	if complete {
+		rowLimit = contract.DataEditMaxBytes
+	}
+	return dataBoundedProjection(t, limit, rowLimit)
+}
+
+// Bound bytes in SQL before JDBC materializes BLOBs or encodes bridge frames.
+// A nonzero rowLimit also returns the complete row length for verification.
+func dataBoundedProjection(t *contract.TableStructure, limit, rowLimit int) (string, error) {
 	if len(t.Columns) == 0 || len(t.Columns) > 256 {
 		return "", contract.ErrUnsupported
 	}
@@ -75,14 +85,14 @@ func dataProjection(t *contract.TableStructure, limit int, complete bool) (strin
 	}
 	for i, v := range raw {
 		field := fmt.Sprintf("SUBSTRING(%s FROM 1 FOR %d)", v, limit)
-		if complete {
-			field = fmt.Sprintf("CASE WHEN (%s)<=%d THEN %s ELSE NULL END", total, contract.DataEditMaxBytes, field)
+		if rowLimit > 0 {
+			field = fmt.Sprintf("CASE WHEN (%s)<=%d THEN %s ELSE NULL END", total, rowLimit, field)
 		}
 		fields = append(fields, field+" AS "+quotedName(t.Columns[i].Name))
 	}
 	fields = append(fields, hashes...)
 	fields = append(fields, lengths...)
-	if complete {
+	if rowLimit > 0 {
 		fields = append(fields, "("+total+")")
 	}
 	return strings.Join(fields, ","), nil

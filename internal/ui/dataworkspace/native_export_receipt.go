@@ -30,6 +30,8 @@ func dataExportErrorText(err error) string {
 func dataExportFailureText(reason string) string {
 	message := "读取导出数据失败；请查看原始导出失败回执。"
 	switch reason {
+	case "session_expired":
+		message = "原数据库会话已失效，请关闭向导后重新打开"
 	case "source_changed":
 		message = "导出期间来源定义已变化；请刷新后重新导出。"
 	case "schema_changed":

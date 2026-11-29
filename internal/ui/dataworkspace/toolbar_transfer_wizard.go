@@ -251,8 +251,9 @@ func (s *State) dataExportWizardPage(c *ui.Context, t *Document) {
 			tr.GraphExchange, tr.Format, tr.Scope = true, "JSON", "database"
 		}
 		choices := mysqlDataTransferFormatChoices("export")
+		choices = slices.DeleteFunc(choices, func(format string) bool { return !t.supportsExportFormat(format) })
 		if t.capabilities.Documents || t.capabilities.KeyValues {
-			choices = choices[:len(choices)-1]
+			choices = slices.DeleteFunc(choices, func(format string) bool { return format == "SQL" })
 		}
 		mysqlDataRuleSelect(c, &tr.Format, choices, func(x string) string { return x }).Width(180)
 		if oldFormat != tr.Format {

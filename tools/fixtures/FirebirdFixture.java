@@ -43,6 +43,25 @@ public final class FirebirdFixture {
                     "INSERT INTO \" Parent_100\" VALUES (1,2)",
                     "INSERT INTO \" Child%100\" (\"pA\",\"pB\",\"raw\") VALUES (1,2,X'00FF80')"
                 )) statement.execute(sql);
+                statement.execute("CREATE TABLE EXPORT103 (ID INTEGER PRIMARY KEY, RAW BLOB SUB_TYPE BINARY, TXT BLOB SUB_TYPE TEXT CHARACTER SET UTF8, AMOUNT DECIMAL(38,8), FLAG BOOLEAN, STAMP TIME WITH TIME ZONE)");
+                try(PreparedStatement insert=connection.prepareStatement("INSERT INTO EXPORT103 VALUES(?,?,?,?,?,TIME '12:34:56.7891 Asia/Shanghai')")) {
+                    insert.setInt(1,1);insert.setBytes(2,payload());insert.setString(3,"\u0000猫😀'--".repeat(8192));insert.setBigDecimal(4,new java.math.BigDecimal("123456789012345678901234567890.12345678"));insert.setBoolean(5,true);check(insert.executeUpdate()==1,"export large row");
+                    insert.setInt(1,2);insert.setBytes(2,new byte[0]);insert.setString(3,"");insert.setNull(4,Types.DECIMAL);insert.setBoolean(5,false);check(insert.executeUpdate()==1,"export empty row");
+                    insert.setInt(1,3);insert.setNull(2,Types.BLOB);insert.setNull(3,Types.CLOB);insert.setNull(5,Types.BOOLEAN);check(insert.executeUpdate()==1,"export null row");
+                }
+                statement.execute("CREATE TABLE EXPORT_SELECTED103 (ID INTEGER PRIMARY KEY, TXT BLOB SUB_TYPE TEXT CHARACTER SET UTF8, RAW VARBINARY(3))");
+                try(PreparedStatement insert=connection.prepareStatement("INSERT INTO EXPORT_SELECTED103 VALUES(?,?,?)")){insert.setInt(1,1);insert.setString(2,"猫😀".repeat(1000));insert.setBytes(3,new byte[]{0,(byte)255,(byte)128});check(insert.executeUpdate()==1,"selected export seed");}
+                statement.execute("CREATE VIEW EXPORT_VIEW103 AS SELECT TXT,RAW,AMOUNT,STAMP FROM EXPORT103");
+                StringBuilder ddl=new StringBuilder("CREATE TABLE EXPORT_LIMIT103 (ID INTEGER PRIMARY KEY");
+                StringJoiner marks=new StringJoiner(",");marks.add("?");
+                for(int i=0;i<16;i++){ddl.append(",B").append(i).append(" BLOB SUB_TYPE BINARY");marks.add("?");}
+                ddl.append(",EXTRA BLOB SUB_TYPE BINARY)");marks.add("?");statement.execute(ddl.toString());
+                try(PreparedStatement insert=connection.prepareStatement("INSERT INTO EXPORT_LIMIT103 VALUES("+marks+")")){
+                    insert.setInt(1,1);for(int i=0;i<16;i++)insert.setBytes(i+2,payload());insert.setBytes(18,new byte[]{1});check(insert.executeUpdate()==1,"export 16MiB row");
+                    insert.setInt(1,2);insert.setBytes(2,Arrays.copyOf(payload(),1048577));for(int i=1;i<16;i++)insert.setNull(i+2,Types.BLOB);insert.setNull(18,Types.BLOB);check(insert.executeUpdate()==1,"export field excess");
+                }
+                statement.execute("CREATE TABLE EXPORT_SNAPSHOT103 (ID INTEGER PRIMARY KEY, VALUE_TEXT VARCHAR(100) CHARACTER SET UTF8)");
+                for(int i=1;i<=4;i++)statement.execute("INSERT INTO EXPORT_SNAPSHOT103 VALUES("+i+",'original')");
                 System.out.println("seed=passed");
             } else {
                 try(ResultSet r=statement.executeQuery("SELECT * FROM \"NativeTypes99\" WHERE \"id\"=9223372036854775807")) {
@@ -72,6 +91,20 @@ public final class FirebirdFixture {
                     try(ResultSet r=statement.executeQuery("SELECT \"label\" FROM \"GridWrite102_"+fault+"\" WHERE \"id\"=1")) {check(r.next()&&r.getString(1).equals(fault.equals("confirmed")?"retired receipt":"saved 猫"),"grid stored write "+fault);}
                     try(ResultSet r=statement.executeQuery("SELECT COUNT(*) FROM \"GridAudit102_"+fault+"\"")) {check(r.next()&&r.getInt(1)==(fault.equals("confirmed")?3:1),"grid trigger replay "+fault);}
                 }
+                java.nio.file.Path exportDir=java.nio.file.Path.of(System.getenv("NYADB_FIREBIRD_EXPORT_DIRECTORY"));
+                try(ResultSet r=statement.executeQuery("SELECT ID,RAW,TXT,AMOUNT,FLAG,CAST(STAMP AS VARCHAR(128)) FROM EXPORT103 ORDER BY ID")) {
+                    while(r.next()) {
+                        int id=r.getInt(1);
+                        for(int col=2;col<=6;col++) {
+                            byte[] expected=col==2?r.getBytes(col):r.getString(col)==null?null:r.getString(col).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                            if(col==5 && expected!=null)expected=r.getBoolean(col)?"true".getBytes():"false".getBytes();
+                            java.nio.file.Path file=exportDir.resolve("export103-"+id+"-"+col+".bin");
+                            check(expected==null?!java.nio.file.Files.exists(file):Arrays.equals(java.nio.file.Files.readAllBytes(file),expected),"independent exported bytes "+id+"/"+col);
+                        }
+                    }
+                }
+                try(ResultSet r=statement.executeQuery("SELECT VALUE_TEXT FROM EXPORT_SNAPSHOT103 WHERE ID=4")){check(r.next()&&r.getString(1).equals("changed"),"export snapshot concurrent commit");}
+                System.out.println("independent_full_export_bytes_decimal_null_empty_timezone=passed");
                 System.out.println("independent_edit_bytes_atomicity_conflict_cancellation_unknown_commit=passed");
                 System.out.println("independent_values_legacy_bytes_transactions=passed");
             }

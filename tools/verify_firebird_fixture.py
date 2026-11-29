@@ -31,7 +31,10 @@ REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeWriteSnapshotConflictAndCancellation',
             'TestFirebirdNativeDatabaseFileReplacementRejectsOriginalWrites',
             'TestFirebirdNativeSharedGridOriginalReadsParkingAndRecovery',
-            'TestFirebirdNativeSharedGridWritesParkingConflictAndUnknownCommit']
+            'TestFirebirdNativeSharedGridWritesParkingConflictAndUnknownCommit',
+            'TestFirebirdNativeStreamingExportValuesLimitsAndSnapshot',
+            'TestFirebirdNativeExportCancellationAcknowledgesOriginalExecutor',
+            'TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery']
 
 
 def sha(path):
@@ -150,7 +153,7 @@ def run(args):
                 directory / 'compile.log', 60)
         jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
         java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
-        env = {**os.environ, 'GOWORK': 'off', 'NYADB_FIREBIRD_IT': '1', 'NYADB_FIREBIRD_PASSWORD': password,
+        env = {**os.environ, 'GOWORK': 'off', 'NYADB_FIREBIRD_IT': '1', 'NYADB_FIREBIRD_PASSWORD': password, 'NYADB_FIREBIRD_EXPORT_DIRECTORY': str(directory),
                'NYADB_FIREBIRD_JDBC_URL': f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/probe.fdb?charSet=UTF8'}
         execute(java_command + ['seed'], env, directory / 'seed.log', 60)
         owner()
