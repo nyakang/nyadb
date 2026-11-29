@@ -8,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"github.com/nyakang/nyadb/internal/db/contract"
+	"github.com/nyakang/nyadb/internal/services/agentbridge"
 	"github.com/nyakang/nyadb/internal/services/connections"
 	"github.com/nyakang/nyadb/internal/services/driverstore"
 	"github.com/nyakang/nyadb/internal/services/firebird"
@@ -71,7 +73,31 @@ func firebirdGridSetup(t *testing.T) (firebirdGridFixture, connections.FirebirdM
 	if os.Getenv("NYADB_FIREBIRD_RACE") == "1" {
 		cfg.ConnectTimeoutSeconds = 120
 	}
-	provider := firebird.Provider{Store: store, Started: started}
+	var receiptMu sync.Mutex
+	provider := firebird.Provider{Store: store, Started: started, Observe: func(method string, r agentbridge.Receipt) {
+		if r.RemoteError == nil || r.RemoteError.Category != "resource" {
+			return
+		}
+		// This owned fixture retains original resource diagnostics to explain
+		// native runtime retirement; strip the fixture secret before storage.
+		raw, e := json.Marshal(map[string]any{"method": method, "receipt": r, "original": json.RawMessage(r.OriginalResponse())})
+		if e != nil {
+			t.Errorf("encode resource receipt: %v", e)
+			return
+		}
+		raw = []byte(strings.ReplaceAll(string(raw), os.Getenv("NYADB_FIREBIRD_PASSWORD"), "[redacted]"))
+		receiptMu.Lock()
+		defer receiptMu.Unlock()
+		file, e := os.OpenFile(filepath.Join(fixture.Directory, "grid-resource-receipts.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+		if e != nil {
+			t.Errorf("retain resource receipt: %v", e)
+			return
+		}
+		defer file.Close()
+		if _, e = file.Write(append(raw, '\n')); e != nil {
+			t.Errorf("retain resource receipt: %v", e)
+		}
+	}}
 	return fixture, cfg, provider
 }
 

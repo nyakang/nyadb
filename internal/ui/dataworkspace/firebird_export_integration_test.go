@@ -256,10 +256,11 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 		}
 		if kind == "retired" {
 			current.Close()
-			current, e = provider.OpenManaged(ctx, 10310, c, os.Getenv("NYADB_FIREBIRD_PASSWORD"))
+			replacement, e := provider.OpenManaged(ctx, 10310, c, os.Getenv("NYADB_FIREBIRD_PASSWORD"))
 			if e != nil {
 				t.Fatal(e)
 			}
+			current = replacement
 			active.Generation++
 		}
 		active.ProfileID = 10310
@@ -327,10 +328,11 @@ func TestFirebirdNativeSharedGridExportFilesReceiptsAndRecovery(t *testing.T) {
 		}
 		i18n.SetLocaleFunc(nil)
 		current.Close()
-		current, e = provider.OpenManaged(ctx, 10310, c, os.Getenv("NYADB_FIREBIRD_PASSWORD"))
+		replacement, e := provider.OpenManaged(ctx, 10310, c, os.Getenv("NYADB_FIREBIRD_PASSWORD"))
 		if e != nil {
 			t.Fatal(e)
 		}
+		current = replacement
 		active.Generation++
 		s.Exporter = nil
 		streamOverride = nil

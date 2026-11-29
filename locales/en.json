@@ -4571,5 +4571,14 @@
   "dataExportFieldsChanged": "Returned fields changed during export. Refresh before exporting again.",
   "dataExportIncomplete": "The server did not return complete export data. Check the original export failure receipt.",
   "dataExportCancelled": "The export was canceled or timed out. Original read diagnostics remain in the failure receipt.",
-  "dataExportSinkFailed": "Could not write export data. Check the original export failure receipt."
+  "dataExportSinkFailed": "Could not write export data. Check the original export failure receipt.",
+  "storedProgramSource": "Source text stored by the server",
+  "storedProgramOwner": "Package containing this source",
+  "storedProgramEngine": "Execution engine",
+  "storedProgramModule": "External module",
+  "storedProgramEntry": "Entry point",
+  "storedProgramMissing": "This object has no separately stored source text.",
+  "storedProgramHeader": "Declaration source",
+  "storedProgramBody": "Implementation source",
+  "programDefiner": "Definer"
 }

@@ -42,7 +42,9 @@ REQUIRED = ['TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeCompleteConstraintAndColumnSources',
             'TestFirebirdNativeObjectConstraintSourcesLifecycle',
             'TestFirebirdNativeExactSequenceSettingsAndReplay',
-            'TestFirebirdNativeObjectSequenceSnapshots']
+            'TestFirebirdNativeObjectSequenceSnapshots',
+            'TestFirebirdNativeExactProgramCatalogSources',
+            'TestFirebirdNativeObjectProgramSourceSnapshots']
 
 
 def sha(path):
@@ -161,7 +163,9 @@ def run(args):
         (directory / catalog_sources.name).write_bytes(catalog_sources.read_bytes())
         sequence_sources = ROOT / 'tools/fixtures/FirebirdSequenceReadback.java'
         (directory / sequence_sources.name).write_bytes(sequence_sources.read_bytes())
-        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources)], os.environ,
+        program_sources = ROOT / 'tools/fixtures/FirebirdProgramReadback.java'
+        (directory / program_sources.name).write_bytes(program_sources.read_bytes())
+        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources)], os.environ,
                 directory / 'compile.log', 60)
         jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
         java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
@@ -209,6 +213,8 @@ def run(args):
             execute(java_command[:-1] + ['FirebirdCatalogReadback'], env, directory / 'catalog-readback106.log', 120)
         if not args.test or args.test == 'TestFirebirdNativeExactSequenceSettingsAndReplay':
             execute(java_command[:-1] + ['FirebirdSequenceReadback'], env, directory / 'sequence-readback107.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeExactProgramCatalogSources':
+            execute(java_command[:-1] + ['FirebirdProgramReadback'], env, directory / 'program-readback108.log', 120)
         report.update(status='passed', real_tests=len(selected), independent_readback=not args.test, focused=bool(args.test))
     except BaseException as exc:
         report.update(status='failed', error=redact(repr(exc)))

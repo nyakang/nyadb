@@ -46563,3 +46563,93 @@ func DataExportSinkFailed() string { return In(i18n.Locale()).DataExportSinkFail
 func (msgs Messages) DataExportSinkFailed() string {
 	return Catalog.Format(msgs.locale, "dataExportSinkFailed", nil)
 }
+
+// StoredProgramSource says "服务器保存的源文本"
+// in the language the app shows.
+func StoredProgramSource() string { return In(i18n.Locale()).StoredProgramSource() }
+
+// StoredProgramSource says "服务器保存的源文本"
+// in the language of msgs.
+func (msgs Messages) StoredProgramSource() string {
+	return Catalog.Format(msgs.locale, "storedProgramSource", nil)
+}
+
+// StoredProgramOwner says "源文本所属包"
+// in the language the app shows.
+func StoredProgramOwner() string { return In(i18n.Locale()).StoredProgramOwner() }
+
+// StoredProgramOwner says "源文本所属包"
+// in the language of msgs.
+func (msgs Messages) StoredProgramOwner() string {
+	return Catalog.Format(msgs.locale, "storedProgramOwner", nil)
+}
+
+// StoredProgramEngine says "执行引擎"
+// in the language the app shows.
+func StoredProgramEngine() string { return In(i18n.Locale()).StoredProgramEngine() }
+
+// StoredProgramEngine says "执行引擎"
+// in the language of msgs.
+func (msgs Messages) StoredProgramEngine() string {
+	return Catalog.Format(msgs.locale, "storedProgramEngine", nil)
+}
+
+// StoredProgramModule says "外部模块"
+// in the language the app shows.
+func StoredProgramModule() string { return In(i18n.Locale()).StoredProgramModule() }
+
+// StoredProgramModule says "外部模块"
+// in the language of msgs.
+func (msgs Messages) StoredProgramModule() string {
+	return Catalog.Format(msgs.locale, "storedProgramModule", nil)
+}
+
+// StoredProgramEntry says "入口点"
+// in the language the app shows.
+func StoredProgramEntry() string { return In(i18n.Locale()).StoredProgramEntry() }
+
+// StoredProgramEntry says "入口点"
+// in the language of msgs.
+func (msgs Messages) StoredProgramEntry() string {
+	return Catalog.Format(msgs.locale, "storedProgramEntry", nil)
+}
+
+// StoredProgramMissing says "此对象没有单独保存的源文本"
+// in the language the app shows.
+func StoredProgramMissing() string { return In(i18n.Locale()).StoredProgramMissing() }
+
+// StoredProgramMissing says "此对象没有单独保存的源文本"
+// in the language of msgs.
+func (msgs Messages) StoredProgramMissing() string {
+	return Catalog.Format(msgs.locale, "storedProgramMissing", nil)
+}
+
+// StoredProgramHeader says "声明源文本"
+// in the language the app shows.
+func StoredProgramHeader() string { return In(i18n.Locale()).StoredProgramHeader() }
+
+// StoredProgramHeader says "声明源文本"
+// in the language of msgs.
+func (msgs Messages) StoredProgramHeader() string {
+	return Catalog.Format(msgs.locale, "storedProgramHeader", nil)
+}
+
+// StoredProgramBody says "实现源文本"
+// in the language the app shows.
+func StoredProgramBody() string { return In(i18n.Locale()).StoredProgramBody() }
+
+// StoredProgramBody says "实现源文本"
+// in the language of msgs.
+func (msgs Messages) StoredProgramBody() string {
+	return Catalog.Format(msgs.locale, "storedProgramBody", nil)
+}
+
+// ProgramDefiner says "定义者"
+// in the language the app shows.
+func ProgramDefiner() string { return In(i18n.Locale()).ProgramDefiner() }
+
+// ProgramDefiner says "定义者"
+// in the language of msgs.
+func (msgs Messages) ProgramDefiner() string {
+	return Catalog.Format(msgs.locale, "programDefiner", nil)
+}

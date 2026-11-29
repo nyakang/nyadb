@@ -75,6 +75,18 @@ func copyMetadata(data contract.DBObject) contract.DBObject {
 	data.AutoIncrement = copyNumber(data.AutoIncrement)
 	data.DataLength = copyNumber(data.DataLength)
 	data.RowsEstimate = copyNumber(data.RowsEstimate)
+	if data.ProgramSource != nil {
+		source := *data.ProgramSource
+		if source.Header != nil {
+			v := *source.Header
+			source.Header = &v
+		}
+		if source.Body != nil {
+			v := *source.Body
+			source.Body = &v
+		}
+		data.ProgramSource = &source
+	}
 	if data.Sequence != nil {
 		sequence := *data.Sequence
 		data.Sequence = &sequence

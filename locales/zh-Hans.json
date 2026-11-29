@@ -4571,5 +4571,14 @@
   "dataExportFieldsChanged": "导出期间返回字段已变化；请刷新后重新导出。",
   "dataExportIncomplete": "服务器未返回完整导出数据；请查看原始导出失败回执。",
   "dataExportCancelled": "导出已取消或超时；原始读取结果保留在失败回执中。",
-  "dataExportSinkFailed": "输出导出数据失败；请查看原始导出失败回执。"
+  "dataExportSinkFailed": "输出导出数据失败；请查看原始导出失败回执。",
+  "storedProgramSource": "服务器保存的源文本",
+  "storedProgramOwner": "源文本所属包",
+  "storedProgramEngine": "执行引擎",
+  "storedProgramModule": "外部模块",
+  "storedProgramEntry": "入口点",
+  "storedProgramMissing": "此对象没有单独保存的源文本",
+  "storedProgramHeader": "声明源文本",
+  "storedProgramBody": "实现源文本",
+  "programDefiner": "定义者"
 }

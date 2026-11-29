@@ -365,8 +365,19 @@ type DBObject struct {
 	Starts        string
 	Ends          string
 	OnCompletion  string
-	Definition    string        // only populated when server privileges permit
-	Sequence      *SequenceInfo // immutable sequence settings, never its current value
+	Definition    string         // only populated when server privileges permit
+	Sequence      *SequenceInfo  // immutable sequence settings, never its current value
+	ProgramSource *ProgramSource // Complete stored fragments, separate from executable DDL.
+}
+
+// ProgramSource retains the source exactly as stored, including absent versus
+// empty bodies. Owner can be an enclosing package whose source contains a
+// member; that source must not be attributed to an independently stored member
+// body. External implementation identifiers describe metadata, never a command.
+type ProgramSource struct {
+	Owner                                              ObjectRef
+	Header, Body                                       *string
+	ExternalEngine, ExternalModule, ExternalEntryPoint string
 }
 
 // SequenceAttributes identifies settings absent from a provider's catalog.

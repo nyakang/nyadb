@@ -214,7 +214,7 @@ CREATE PACKAGE BODY "Pack99" AS BEGIN FUNCTION "F" RETURNS INTEGER AS BEGIN RETU
 	if err != nil {
 		t.Fatal(err)
 	}
-	wanted := map[string]bool{"NativeTypes99": false, "Proc99": false, "Seq99": false, "View99": false}
+	wanted := map[string]bool{"NativeTypes99": false, `"Proc99"`: false, "Seq99": false, "View99": false}
 	for _, o := range objects {
 		if _, ok := wanted[o.Name]; ok {
 			wanted[o.Name] = true

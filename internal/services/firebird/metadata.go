@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"sort"
-	"strings"
 
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/db/sqltext"
@@ -69,55 +68,17 @@ func (s *Session) browse(ctx context.Context, original *ManagedSession, n contra
 	if err != nil {
 		return nil, err
 	}
-	var objects []struct {
-		Name, Schema, Comment string
-		Type                  string `json:"object_type"`
-		Parent                string `json:"parent_name"`
-	}
-	if err = s.native(ctx, original, "list_objects", map[string]string{"schema": ""}, &objects); err != nil {
+	objects, err := s.catalogObjects(ctx, original, n)
+	if err != nil {
 		return nil, err
 	}
-	seen := map[string]bool{}
-	for _, o := range objects {
-		// The reference listing trims generator names. Native catalog rows
-		// above are authoritative, including names differing by leading space.
-		if o.Type == "SEQUENCE" {
-			continue
-		}
-		if o.Schema != "" || !sqltext.ValidName(o.Name) {
+	out = append(out, objects...)
+	seen := map[contract.ObjectRef]bool{}
+	for _, object := range out {
+		if seen[object.Ref] {
 			return nil, contract.ErrUnsupported
 		}
-		kind, label := "", ""
-		switch o.Type {
-		case "TABLE":
-			kind, label = "table", "表"
-		case "VIEW":
-			kind, label = "view", "视图"
-		case "SYSTEM TABLE", "SYSTEM VIEW":
-			continue
-		case "FUNCTION", "FUNCTION_INTERNAL", "FUNCTION_EXTERNAL":
-			kind, label = "function", "函数"
-		case "PROCEDURE":
-			kind, label = "procedure", "存储过程"
-		case "TRIGGER":
-			kind, label = "trigger", "触发器"
-		case "PACKAGE", "PACKAGE_BODY":
-			kind, label = strings.ToLower(o.Type), "包"
-		case "INDEX":
-			kind, label = "index", "索引"
-		default:
-			return nil, contract.ErrUnsupported
-		}
-		key := kind + "\x00" + o.Name
-		if seen[key] {
-			return nil, contract.ErrUnsupported
-		}
-		seen[key] = true
-		object := contract.DBObject{Ref: n.Object(kind, o.Name), Name: o.Name, Kind: label, Engine: "Firebird", Comment: o.Comment}
-		if o.Parent != "" {
-			object.ParentObject = n.Object("table", o.Parent)
-		}
-		out = append(out, object)
+		seen[object.Ref] = true
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Name != out[j].Name {
