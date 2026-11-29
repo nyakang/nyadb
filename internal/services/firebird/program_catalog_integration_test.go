@@ -125,7 +125,7 @@ func TestFirebirdNativeExactProgramCatalogSources(t *testing.T) {
 			name = `"P108"."Q"`
 		}
 		o := find(kind, name)
-		if o.ParentObject != pack.Ref || o.ProgramSource.Owner != pack.Ref || !reflect.DeepEqual(o.ProgramSource, pack.ProgramSource) {
+		if o.ParentObject != pack.Ref || o.ProgramSource.Owner != pack.Ref || !sameEnclosingSource(o.ProgramSource, pack.ProgramSource) {
 			t.Fatal("member source attributed to wrong owner", name)
 		}
 	}
@@ -185,4 +185,13 @@ func TestFirebirdNativeExactProgramCatalogSources(t *testing.T) {
 	execute(`ALTER FUNCTION "F108" RETURNS INTEGER AS BEGIN RETURN 13; END`)
 	f.evidence(t, "program108.json", map[string]any{"objects": objects, "complete_body_lines": strings.Count(longBody, "\n") + 1, "canonical_quoted_component_identity": true, "package_member_source_owner": true, "external_metadata_without_execution": true, "native_distinct_calls": true, "original_snapshot_across_ddl": true, "stored_fragments_not_complete_routine_ddl": true, "view_structure_source": viewSource})
 	t.Log(fmt.Sprintf("verified %d original catalog objects", len(objects)))
+}
+
+func sameEnclosingSource(member, owner *contract.ProgramSource) bool {
+	if member == nil || owner == nil {
+		return member == owner
+	}
+	expected := *owner
+	expected.ReconstructedDDL = nil
+	return reflect.DeepEqual(member, &expected)
 }

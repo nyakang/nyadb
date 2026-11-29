@@ -63,6 +63,13 @@ func (s *Session) catalogObjects(ctx context.Context, original *ManagedSession, 
 		}
 		if kind == "view" {
 			object.Definition = row.text("SOURCE")
+			object.ProgramSource = &contract.ProgramSource{Owner: object.Ref, Body: row.optional("SOURCE")}
+			ddl, e := s.viewDeclaration(ctx, original, object.Name, row.optional("SOURCE"), row.optional("SQL_SECURITY"))
+			if e == nil {
+				object.ProgramSource.ReconstructedDDL = &ddl
+			} else if !errors.Is(e, contract.ErrUnsupported) {
+				return nil, e
+			}
 		}
 		relations[object.Name] = object.Ref
 		out = append(out, object)
@@ -82,6 +89,12 @@ func (s *Session) catalogObjects(ctx context.Context, original *ManagedSession, 
 			return nil, e
 		}
 		object.ProgramSource = &contract.ProgramSource{Owner: object.Ref, Header: row.optional("HEADER"), Body: row.optional("BODY")}
+		ddl, e := packageDeclaration(object)
+		if e == nil {
+			object.ProgramSource.ReconstructedDDL = &ddl
+		} else if !errors.Is(e, contract.ErrUnsupported) {
+			return nil, e
+		}
 		object.Definition = sourceText(object.ProgramSource)
 		packages[object.Name] = object
 		out = append(out, object)
@@ -122,6 +135,9 @@ func (s *Session) catalogObjects(ctx context.Context, original *ManagedSession, 
 				// source per member. Preserve that owner explicitly in the snapshot.
 				if object.ProgramSource.Body == nil {
 					copy := *parent.ProgramSource
+					// Enclosing source does not make the member independently
+					// creatable. Keep creation SQL on the package snapshot.
+					copy.ReconstructedDDL = nil
 					object.ProgramSource = &copy
 				}
 			}
@@ -197,7 +213,7 @@ func sourceText(source *contract.ProgramSource) string {
 	return *source.Header + "\n\n" + *source.Body
 }
 
-const relationObjectsSQL = `SELECT TRIM(TRAILING FROM RDB$RELATION_NAME) AS "NAME",RDB$VIEW_BLR IS NOT NULL AS "IS_VIEW",RDB$VIEW_SOURCE AS "SOURCE",RDB$DESCRIPTION AS "DESCRIPTION",TRIM(TRAILING FROM RDB$OWNER_NAME) AS "OWNER" FROM RDB$RELATIONS WHERE COALESCE(RDB$SYSTEM_FLAG,0)=0 ORDER BY RDB$RELATION_NAME`
+const relationObjectsSQL = `SELECT TRIM(TRAILING FROM RDB$RELATION_NAME) AS "NAME",RDB$VIEW_BLR IS NOT NULL AS "IS_VIEW",RDB$VIEW_SOURCE AS "SOURCE",RDB$SQL_SECURITY AS "SQL_SECURITY",RDB$DESCRIPTION AS "DESCRIPTION",TRIM(TRAILING FROM RDB$OWNER_NAME) AS "OWNER" FROM RDB$RELATIONS WHERE COALESCE(RDB$SYSTEM_FLAG,0)=0 ORDER BY RDB$RELATION_NAME`
 const packageObjectsSQL = `SELECT TRIM(TRAILING FROM RDB$PACKAGE_NAME) AS "NAME",RDB$PACKAGE_HEADER_SOURCE AS "HEADER",RDB$PACKAGE_BODY_SOURCE AS "BODY",RDB$SQL_SECURITY AS "SQL_SECURITY",RDB$DESCRIPTION AS "DESCRIPTION",TRIM(TRAILING FROM RDB$OWNER_NAME) AS "OWNER" FROM RDB$PACKAGES WHERE COALESCE(RDB$SYSTEM_FLAG,0)=0 ORDER BY RDB$PACKAGE_NAME`
 const functionObjectsSQL = `SELECT TRIM(TRAILING FROM RDB$FUNCTION_NAME) AS "NAME",TRIM(TRAILING FROM RDB$PACKAGE_NAME) AS "PACKAGE",RDB$FUNCTION_SOURCE AS "SOURCE",RDB$RETURN_ARGUMENT AS "RETURN_ARGUMENT",RDB$DETERMINISTIC_FLAG=1 AS "DETERMINISTIC",RDB$MODULE_NAME AS "MODULE",TRIM(TRAILING FROM RDB$ENTRYPOINT) AS "ENTRYPOINT",TRIM(TRAILING FROM RDB$ENGINE_NAME) AS "ENGINE",RDB$SQL_SECURITY AS "SQL_SECURITY",RDB$DESCRIPTION AS "DESCRIPTION",TRIM(TRAILING FROM RDB$OWNER_NAME) AS "OWNER" FROM RDB$FUNCTIONS WHERE COALESCE(RDB$SYSTEM_FLAG,0)=0 ORDER BY RDB$PACKAGE_NAME,RDB$FUNCTION_NAME`
 const procedureObjectsSQL = `SELECT TRIM(TRAILING FROM RDB$PROCEDURE_NAME) AS "NAME",TRIM(TRAILING FROM RDB$PACKAGE_NAME) AS "PACKAGE",RDB$PROCEDURE_SOURCE AS "SOURCE",RDB$PROCEDURE_INPUTS AS "INPUTS",RDB$PROCEDURE_OUTPUTS AS "OUTPUTS",TRIM(TRAILING FROM RDB$ENTRYPOINT) AS "ENTRYPOINT",TRIM(TRAILING FROM RDB$ENGINE_NAME) AS "ENGINE",RDB$SQL_SECURITY AS "SQL_SECURITY",RDB$DESCRIPTION AS "DESCRIPTION",TRIM(TRAILING FROM RDB$OWNER_NAME) AS "OWNER" FROM RDB$PROCEDURES WHERE COALESCE(RDB$SYSTEM_FLAG,0)=0 ORDER BY RDB$PACKAGE_NAME,RDB$PROCEDURE_NAME`

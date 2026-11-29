@@ -377,7 +377,8 @@ type DBObject struct {
 type ProgramSource struct {
 	Owner        ObjectRef
 	Header, Body *string
-	// ReconstructedDDL is a complete declaration derived from native metadata.
+	// ReconstructedDDL is complete creation SQL derived from native metadata.
+	// Compound objects may require multiple ordered statements.
 	// Nil means unavailable; it never substitutes for the original source bytes.
 	ReconstructedDDL                                   *string
 	ExternalEngine, ExternalModule, ExternalEntryPoint string
