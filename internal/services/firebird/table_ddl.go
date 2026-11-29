@@ -208,43 +208,9 @@ func (s *Session) tableColumnDeclaration(ctx context.Context, original *ManagedS
 			return "", err
 		}
 	} else {
-		scalar := catalogRow{}
-		for k, v := range row {
-			scalar[k] = v
-		}
-		delete(scalar, "DIMENSIONS")
-		typ, err = parameterType(scalar)
+		typ, err = s.catalogFieldType(ctx, original, domain, row)
 		if err != nil {
 			return "", err
-		}
-		if dimensions := row.optional("DIMENSIONS"); dimensions != nil {
-			count, err := row.number("DIMENSIONS")
-			if err != nil || count < 1 || count > 16 {
-				return "", contract.ErrUnsupported
-			}
-			bounds, err := s.catalogRows(ctx, original, arrayBoundsSQL+sqltext.Literal(domain)+" ORDER BY RDB$DIMENSION")
-			if err != nil {
-				return "", err
-			}
-			if int64(len(bounds)) != count {
-				return "", contract.ErrUnsupported
-			}
-			parts := make([]string, len(bounds))
-			for i, bound := range bounds {
-				position, e1 := bound.number("POSITION")
-				lower, e2 := bound.number("LOWER")
-				upper, e3 := bound.number("UPPER")
-				if e1 != nil || e2 != nil || e3 != nil || position != int64(i) || lower > upper {
-					return "", contract.ErrUnsupported
-				}
-				parts[i] = fmt.Sprintf("%d:%d", lower, upper)
-			}
-			suffix := "[" + strings.Join(parts, ", ") + "]"
-			if at := strings.Index(typ, " CHARACTER SET "); at >= 0 {
-				typ = typ[:at] + suffix + typ[at:]
-			} else {
-				typ += suffix
-			}
 		}
 	}
 	declaration := name + " " + typ
@@ -300,4 +266,47 @@ func (s *Session) tableColumnDeclaration(ctx context.Context, original *ManagedS
 		}
 	}
 	return declaration, nil
+}
+
+// catalogFieldType retains direct field type and native ordered array bounds.
+func (s *Session) catalogFieldType(ctx context.Context, original *ManagedSession, domain string, row catalogRow) (string, error) {
+	scalar := catalogRow{}
+	for k, v := range row {
+		scalar[k] = v
+	}
+	delete(scalar, "DIMENSIONS")
+	typ, err := parameterType(scalar)
+	if err != nil {
+		return "", err
+	}
+	if dimensions := row.optional("DIMENSIONS"); dimensions != nil {
+		count, err := row.number("DIMENSIONS")
+		if err != nil || count < 1 || count > 16 {
+			return "", contract.ErrUnsupported
+		}
+		bounds, err := s.catalogRows(ctx, original, arrayBoundsSQL+sqltext.Literal(domain)+" ORDER BY RDB$DIMENSION")
+		if err != nil {
+			return "", err
+		}
+		if int64(len(bounds)) != count {
+			return "", contract.ErrUnsupported
+		}
+		parts := make([]string, len(bounds))
+		for i, bound := range bounds {
+			position, e1 := bound.number("POSITION")
+			lower, e2 := bound.number("LOWER")
+			upper, e3 := bound.number("UPPER")
+			if e1 != nil || e2 != nil || e3 != nil || position != int64(i) || lower > upper {
+				return "", contract.ErrUnsupported
+			}
+			parts[i] = fmt.Sprintf("%d:%d", lower, upper)
+		}
+		suffix := "[" + strings.Join(parts, ", ") + "]"
+		if at := strings.Index(typ, " CHARACTER SET "); at >= 0 {
+			typ = typ[:at] + suffix + typ[at:]
+		} else {
+			typ += suffix
+		}
+	}
+	return typ, nil
 }

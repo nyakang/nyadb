@@ -66,6 +66,11 @@ func TestFirebirdNativeCompleteConstraintAndColumnSources(t *testing.T) {
 		t.Fatal("complete table declaration missing original CHECK")
 	}
 	delete(definitions, "TABLE DDL\x00Catalog106")
+	domain := definitions["DOMAIN DDL\x00Domain106"]
+	if !strings.HasPrefix(domain, `CREATE DOMAIN "Domain106" AS INTEGER`) || !strings.Contains(domain, "DEFAULT 7") || !strings.Contains(domain, "CHECK (VALUE>=0)") {
+		t.Fatal("complete prerequisite domain missing original clauses")
+	}
+	delete(definitions, "DOMAIN DDL\x00Domain106")
 	want := map[string]string{
 		"CHECK\x00CK 猫106":            checkSource,
 		"DOMAIN DEFAULT\x00Domain106": "DEFAULT 7",

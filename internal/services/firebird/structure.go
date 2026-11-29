@@ -205,6 +205,11 @@ func (s *Session) structure(ctx context.Context, original *ManagedSession, o con
 			}
 			if !domains[domain] {
 				domains[domain] = true
+				definitions, err := s.domainDefinitions(ctx, original, domain)
+				if err != nil && !errors.Is(err, contract.ErrUnsupported) {
+					return nil, err
+				}
+				t.Definitions = append(t.Definitions, definitions...)
 				appendCatalogDefinition(t, domain, "DOMAIN DEFAULT", f.optional("DOMAIN_DEFAULT"))
 				appendCatalogDefinition(t, domain, "DOMAIN CHECK", f.optional("DOMAIN_CHECK"))
 			}
