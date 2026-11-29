@@ -4582,5 +4582,13 @@
   "storedProgramBody": "Implementation source",
   "programDefiner": "Definer",
   "programShowReconstructed": "Show reconstructed object definition",
-  "programReconstructedSource": "Object definition (reconstructed from server catalogs)"
+  "programReconstructedSource": "Object definition (reconstructed from server catalogs)",
+  "structureHeaderLength": "Length",
+  "structureHeaderDecimals": "Decimals",
+  "structureHeaderNotNull": "Not null",
+  "structureHeaderVirtual": "Virtual",
+  "structureHeaderReferencedDatabase": "Referenced database",
+  "structureHeaderReferencedTable": "Referenced table",
+  "structureHeaderMethod": "Method",
+  "structureNoForeignKeys": "No foreign keys"
 }

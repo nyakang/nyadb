@@ -31,11 +31,26 @@ var mysqlStructureIndexColumns = []ui.TableColumn{
 var mysqlStructureForeignColumns = []ui.TableColumn{
 	{Title: "名称", Width: 115},
 	{Title: "字段", Width: 110},
-	{Title: "被引用的数据库", Width: 110},
-	{Title: "被引用的表", Width: 105},
-	{Title: "被引用的字段", Width: 115},
+	{Title: "被引用的数据库", Width: 165},
+	{Title: "被引用的表", Width: 145},
+	{Title: "被引用的字段", Width: 145},
 	{Title: "删除时", Width: 95},
 	{Title: "更新时", Width: 95},
+}
+
+// Keep the previous source-language IDs for existing widths, order and sort.
+// Translate a fresh copy so locale changes never mutate shared column defaults.
+func translatedStructureColumns(columns []ui.TableColumn) []ui.TableColumn {
+	out := make([]ui.TableColumn, len(columns))
+	copy(out, columns)
+	for i := range out {
+		if out[i].ID == "" {
+			out[i].ID = out[i].Title
+		}
+		out[i].Title = locales.Text(out[i].Title)
+		out[i].HeaderTooltip = out[i].Title
+	}
+	return out
 }
 
 func (s *State) View(c *ui.Context, t *Document) {
@@ -249,13 +264,13 @@ func mysqlStructureFieldsView(c *ui.Context, t *Document) {
 		if t.data == nil {
 			message = "没有已加载的表结构"
 		}
-		theme.EmptyTable(c, &t.columns, mysqlStructureColumns, locales.Text(message))
+		theme.EmptyTable(c, &t.columns, translatedStructureColumns(mysqlStructureColumns), locales.Text(message))
 		return
 	}
 	// Match the observed design grid: choosing a field shows its properties in
 	// a lower pane. These are read-only values, never editing controls.
 	t.columns.Selected = &t.fieldRow
-	theme.Table(c, &t.columns, mysqlStructureColumns, len(t.data.Columns), func(row, col int) {
+	theme.Table(c, &t.columns, translatedStructureColumns(mysqlStructureColumns), len(t.data.Columns), func(row, col int) {
 		f := t.data.Columns[row]
 		var value string
 		switch col {
@@ -292,9 +307,9 @@ func mysqlStructureFieldsView(c *ui.Context, t *Document) {
 	field := t.data.Columns[row]
 	yesNo := func(ok bool) string {
 		if ok {
-			return "是"
+			return locales.Text("是")
 		}
-		return "否"
+		return locales.Text("否")
 	}
 	_, height := c.Size()
 	ui.ScrollBoth(c).Label(locales.Text("结构字段属性")).Height(min(float32(182), height*0.27)).Background(palette.Header).Children(func() {
@@ -323,15 +338,15 @@ func mysqlStructureFieldsView(c *ui.Context, t *Document) {
 
 func mysqlStructureIndexesView(c *ui.Context, t *Document) {
 	if t.data == nil {
-		theme.EmptyTable(c, &t.indexes, mysqlStructureIndexColumns, locales.Text("没有已加载的表结构"))
+		theme.EmptyTable(c, &t.indexes, translatedStructureColumns(mysqlStructureIndexColumns), locales.Text("没有已加载的表结构"))
 		return
 	}
 	indexes := mysqlStructureDesignIndexes(t.data.Indexes)
 	if len(indexes) == 0 {
-		theme.EmptyTable(c, &t.indexes, mysqlStructureIndexColumns, locales.Text("此表没有可见的次级索引"))
+		theme.EmptyTable(c, &t.indexes, translatedStructureColumns(mysqlStructureIndexColumns), locales.Text("此表没有可见的次级索引"))
 		return
 	}
-	theme.Table(c, &t.indexes, mysqlStructureIndexColumns, len(indexes), func(row, col int) {
+	theme.Table(c, &t.indexes, translatedStructureColumns(mysqlStructureIndexColumns), len(indexes), func(row, col int) {
 		index := indexes[row]
 		var value string
 		switch col {
@@ -358,10 +373,10 @@ func mysqlStructureForeignKeysView(c *ui.Context, t *Document) {
 		if t.data == nil {
 			message = "没有已加载的表结构"
 		}
-		theme.EmptyTable(c, &t.foreignKeys, mysqlStructureForeignColumns, locales.Text(message))
+		theme.EmptyTable(c, &t.foreignKeys, translatedStructureColumns(mysqlStructureForeignColumns), locales.Text(message))
 		return
 	}
-	theme.Table(c, &t.foreignKeys, mysqlStructureForeignColumns,
+	theme.Table(c, &t.foreignKeys, translatedStructureColumns(mysqlStructureForeignColumns),
 		len(t.data.ForeignKeys), func(row, col int) {
 			fk := t.data.ForeignKeys[row]
 			var value string

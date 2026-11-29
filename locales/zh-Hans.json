@@ -4582,5 +4582,13 @@
   "storedProgramBody": "实现源文本",
   "programDefiner": "定义者",
   "programShowReconstructed": "显示重建的对象定义",
-  "programReconstructedSource": "对象定义（根据服务器目录重建）"
+  "programReconstructedSource": "对象定义（根据服务器目录重建）",
+  "structureHeaderLength": "长度",
+  "structureHeaderDecimals": "小数点",
+  "structureHeaderNotNull": "不是 null",
+  "structureHeaderVirtual": "虚拟",
+  "structureHeaderReferencedDatabase": "被引用的数据库",
+  "structureHeaderReferencedTable": "被引用的表",
+  "structureHeaderMethod": "方法",
+  "structureNoForeignKeys": "此表没有外键"
 }

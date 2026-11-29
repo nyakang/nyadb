@@ -22,7 +22,7 @@ IMAGES = {
     '5.0.0': 'firebirdsql/firebird@sha256:43359df12c18c334ee9577ce8f0bc265565a01564830dc0782e059d94e89445e',
 }
 LABEL = 'nyadb.firebird.fixture'
-REQUIRED = ['TestFirebirdNativeObjectLegacyNumericMetadata', 'TestFirebirdNativeLegacyNumericDeclarationsRemainUnavailable', 'TestFirebirdNativeObjectDialectOneMetadataSnapshots', 'TestFirebirdNativeDialectOneMetadataAndOriginalWorkload', 'TestFirebirdNativeObjectDomainCreationSnapshots', 'TestFirebirdNativeDomainDependenciesReplay', 'TestFirebirdNativeObjectTableCommentSnapshots', 'TestFirebirdNativeSparseColumnsAndCompleteCommentsReplay', 'TestFirebirdNativeObjectIndexCreationSnapshots', 'TestFirebirdNativeIndependentIndexDeclarationsReplay', 'TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
+REQUIRED = ['TestFirebirdNativeObjectStructureLocale', 'TestFirebirdNativeObjectLegacyNumericMetadata', 'TestFirebirdNativeLegacyNumericDeclarationsRemainUnavailable', 'TestFirebirdNativeObjectDialectOneMetadataSnapshots', 'TestFirebirdNativeDialectOneMetadataAndOriginalWorkload', 'TestFirebirdNativeObjectDomainCreationSnapshots', 'TestFirebirdNativeDomainDependenciesReplay', 'TestFirebirdNativeObjectTableCommentSnapshots', 'TestFirebirdNativeSparseColumnsAndCompleteCommentsReplay', 'TestFirebirdNativeObjectIndexCreationSnapshots', 'TestFirebirdNativeIndependentIndexDeclarationsReplay', 'TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeTransactionsAttachmentAffinityAndCancellation',
             'TestFirebirdNativeLegacyEncodingAndCompleteBinaryReadback',
             'TestFirebirdNativeOriginalProcessLossExplicitRecoveryAndBadAuth',

@@ -46673,3 +46673,87 @@ func ProgramReconstructedSource() string { return In(i18n.Locale()).ProgramRecon
 func (msgs Messages) ProgramReconstructedSource() string {
 	return Catalog.Format(msgs.locale, "programReconstructedSource", nil)
 }
+
+// StructureHeaderLength says "长度"
+// in the language the app shows.
+func StructureHeaderLength() string { return In(i18n.Locale()).StructureHeaderLength() }
+
+// StructureHeaderLength says "长度"
+// in the language of msgs.
+func (msgs Messages) StructureHeaderLength() string {
+	return Catalog.Format(msgs.locale, "structureHeaderLength", nil)
+}
+
+// StructureHeaderDecimals says "小数点"
+// in the language the app shows.
+func StructureHeaderDecimals() string { return In(i18n.Locale()).StructureHeaderDecimals() }
+
+// StructureHeaderDecimals says "小数点"
+// in the language of msgs.
+func (msgs Messages) StructureHeaderDecimals() string {
+	return Catalog.Format(msgs.locale, "structureHeaderDecimals", nil)
+}
+
+// StructureHeaderNotNull says "不是 null"
+// in the language the app shows.
+func StructureHeaderNotNull() string { return In(i18n.Locale()).StructureHeaderNotNull() }
+
+// StructureHeaderNotNull says "不是 null"
+// in the language of msgs.
+func (msgs Messages) StructureHeaderNotNull() string {
+	return Catalog.Format(msgs.locale, "structureHeaderNotNull", nil)
+}
+
+// StructureHeaderVirtual says "虚拟"
+// in the language the app shows.
+func StructureHeaderVirtual() string { return In(i18n.Locale()).StructureHeaderVirtual() }
+
+// StructureHeaderVirtual says "虚拟"
+// in the language of msgs.
+func (msgs Messages) StructureHeaderVirtual() string {
+	return Catalog.Format(msgs.locale, "structureHeaderVirtual", nil)
+}
+
+// StructureHeaderReferencedDatabase says "被引用的数据库"
+// in the language the app shows.
+func StructureHeaderReferencedDatabase() string {
+	return In(i18n.Locale()).StructureHeaderReferencedDatabase()
+}
+
+// StructureHeaderReferencedDatabase says "被引用的数据库"
+// in the language of msgs.
+func (msgs Messages) StructureHeaderReferencedDatabase() string {
+	return Catalog.Format(msgs.locale, "structureHeaderReferencedDatabase", nil)
+}
+
+// StructureHeaderReferencedTable says "被引用的表"
+// in the language the app shows.
+func StructureHeaderReferencedTable() string {
+	return In(i18n.Locale()).StructureHeaderReferencedTable()
+}
+
+// StructureHeaderReferencedTable says "被引用的表"
+// in the language of msgs.
+func (msgs Messages) StructureHeaderReferencedTable() string {
+	return Catalog.Format(msgs.locale, "structureHeaderReferencedTable", nil)
+}
+
+// StructureHeaderMethod says "方法"
+// in the language the app shows.
+func StructureHeaderMethod() string { return In(i18n.Locale()).StructureHeaderMethod() }
+
+// StructureHeaderMethod says "方法"
+// in the language of msgs.
+func (msgs Messages) StructureHeaderMethod() string {
+	return Catalog.Format(msgs.locale, "structureHeaderMethod", nil)
+}
+
+// StructureNoForeignKeys says "此表没有外键"
+// in the language the app shows.
+func StructureNoForeignKeys() string { return In(i18n.Locale()).StructureNoForeignKeys() }
+
+// StructureNoForeignKeys says "此表没有外键"
+// in the language of msgs.
+func (msgs Messages) StructureNoForeignKeys() string {
+	return Catalog.Format(msgs.locale, "structureNoForeignKeys", nil)
+}
