@@ -22,7 +22,7 @@ IMAGES = {
     '5.0.0': 'firebirdsql/firebird@sha256:43359df12c18c334ee9577ce8f0bc265565a01564830dc0782e059d94e89445e',
 }
 LABEL = 'nyadb.firebird.fixture'
-REQUIRED = ['TestFirebirdNativeObjectDialectOneMetadataSnapshots', 'TestFirebirdNativeDialectOneMetadataAndOriginalWorkload', 'TestFirebirdNativeObjectDomainCreationSnapshots', 'TestFirebirdNativeDomainDependenciesReplay', 'TestFirebirdNativeObjectTableCommentSnapshots', 'TestFirebirdNativeSparseColumnsAndCompleteCommentsReplay', 'TestFirebirdNativeObjectIndexCreationSnapshots', 'TestFirebirdNativeIndependentIndexDeclarationsReplay', 'TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
+REQUIRED = ['TestFirebirdNativeObjectLegacyNumericMetadata', 'TestFirebirdNativeLegacyNumericDeclarationsRemainUnavailable', 'TestFirebirdNativeObjectDialectOneMetadataSnapshots', 'TestFirebirdNativeDialectOneMetadataAndOriginalWorkload', 'TestFirebirdNativeObjectDomainCreationSnapshots', 'TestFirebirdNativeDomainDependenciesReplay', 'TestFirebirdNativeObjectTableCommentSnapshots', 'TestFirebirdNativeSparseColumnsAndCompleteCommentsReplay', 'TestFirebirdNativeObjectIndexCreationSnapshots', 'TestFirebirdNativeIndependentIndexDeclarationsReplay', 'TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeTransactionsAttachmentAffinityAndCancellation',
             'TestFirebirdNativeLegacyEncodingAndCompleteBinaryReadback',
             'TestFirebirdNativeOriginalProcessLossExplicitRecoveryAndBadAuth',
@@ -189,11 +189,13 @@ def run(args):
         (directory / index_sources.name).write_bytes(index_sources.read_bytes())
         comment_sources = ROOT / 'tools/fixtures/FirebirdTableCommentsReadback.java'
         (directory / comment_sources.name).write_bytes(comment_sources.read_bytes())
+        legacy_sources = ROOT / 'tools/fixtures/FirebirdLegacyNumericReadback118.java'
+        (directory / legacy_sources.name).write_bytes(legacy_sources.read_bytes())
         dialect_sources = ROOT / 'tools/fixtures/FirebirdDialectReadback117.java'
         (directory / dialect_sources.name).write_bytes(dialect_sources.read_bytes())
         domain_sources = ROOT / 'tools/fixtures/FirebirdDomainDDLReadback.java'
         (directory / domain_sources.name).write_bytes(domain_sources.read_bytes())
-        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources), str(trigger_sources), str(package_view_sources), str(table_sources), str(index_sources), str(comment_sources), str(domain_sources), str(dialect_sources)], os.environ,
+        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources), str(trigger_sources), str(package_view_sources), str(table_sources), str(index_sources), str(comment_sources), str(domain_sources), str(dialect_sources), str(legacy_sources)], os.environ,
                 directory / 'compile.log', 60)
         jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
         java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
@@ -202,6 +204,12 @@ def run(args):
                'NYADB_FIREBIRD_JDBC_URL': f'jdbc:firebirdsql://127.0.0.1:{port}//var/lib/firebird/data/probe.fdb?charSet=UTF8'}
         execute(java_command + ['ready'], env, directory / 'ready.log', 60)
         execute(java_command + ['seed'], env, directory / 'seed.log', 60)
+        creation = subprocess.run(['docker', 'exec', '-i', '-e', 'ISC_USER=SYSDBA', '-e', 'ISC_PASSWORD', container, '/opt/firebird/bin/isql', '-bail'], input="SET SQL DIALECT 1;\nCREATE DATABASE '/var/lib/firebird/data/dialect118.fdb' DEFAULT CHARACTER SET UTF8;\nQUIT;\n", env={**os.environ, 'ISC_PASSWORD': password}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
+        (directory / 'create-dialect118.log').write_text(redact(creation.stdout))
+        if creation.returncode:
+            raise RuntimeError('Owned dialect1 database creation failed')
+        command(['docker', 'exec', container, 'cp', '-p', '/var/lib/firebird/data/probe.fdb', '/var/lib/firebird/data/replay118.fdb'])
+        env['NYADB_FIREBIRD_DIALECT1_DATABASE'] = '/var/lib/firebird/data/dialect118.fdb'
         if (directory / 'engine-version.txt').read_text() != args.server_version:
             raise RuntimeError('Seeded engine version does not match original image')
         owner()
@@ -275,6 +283,8 @@ def run(args):
             execute(java_command[:-1] + ['FirebirdDomainDDLReadback'], env, directory / 'domain-ddl-readback115.log', 120)
         if not args.test or args.test == 'TestFirebirdNativeDialectOneMetadataAndOriginalWorkload':
             execute(java_command[:-1] + ['FirebirdDialectReadback117'], env, directory / 'dialect-readback117.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeLegacyNumericDeclarationsRemainUnavailable':
+            execute(java_command[:-1] + ['FirebirdLegacyNumericReadback118'], env, directory / 'legacy-numeric-readback118.log', 120)
         report.update(status='passed', real_tests=len(selected), independent_readback=not args.test, focused=bool(args.test))
     except BaseException as exc:
         report.update(status='failed', error=redact(repr(exc)))

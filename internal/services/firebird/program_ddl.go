@@ -269,8 +269,17 @@ func parameterType(row catalogRow) (string, error) {
 				typ += fmt.Sprintf(" SEGMENT SIZE %d", segment)
 			}
 		}
+	case 10, 27:
+		// Dialect 1 stores some NUMERIC/DECIMAL declarations as scaled
+		// floating fields without retaining their precision or subtype.
+		// Recreating those as plain FLOAT/DOUBLE loses the native scale and
+		// changes JDBC values. The original declaration cannot be inferred.
+		if scale, err := row.number("SCALE"); err != nil || scale != 0 {
+			return "", contract.ErrUnsupported
+		}
+		typ = map[int64]string{10: "FLOAT", 27: "DOUBLE PRECISION"}[code]
 	default:
-		typ = map[int64]string{10: "FLOAT", 27: "DOUBLE PRECISION", 12: "DATE", 13: "TIME", 35: "TIMESTAMP", 23: "BOOLEAN", 24: "DECFLOAT(16)", 25: "DECFLOAT(34)", 28: "TIME WITH TIME ZONE", 29: "TIMESTAMP WITH TIME ZONE"}[code]
+		typ = map[int64]string{12: "DATE", 13: "TIME", 35: "TIMESTAMP", 23: "BOOLEAN", 24: "DECFLOAT(16)", 25: "DECFLOAT(34)", 28: "TIME WITH TIME ZONE", 29: "TIMESTAMP WITH TIME ZONE"}[code]
 		if typ == "" {
 			return "", contract.ErrUnsupported
 		}

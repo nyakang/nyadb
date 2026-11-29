@@ -51,7 +51,7 @@ func mysqlStructureColumnLength(c contract.StructureColumn) string {
 	if c.CharacterMaxLength != nil {
 		return strconv.FormatInt(*c.CharacterMaxLength, 10)
 	}
-	switch c.DataType {
+	switch strings.ToLower(c.DataType) {
 	case "decimal", "numeric", "float", "double":
 		if c.NumericPrecision != nil {
 			return strconv.FormatInt(*c.NumericPrecision, 10)
@@ -61,7 +61,7 @@ func mysqlStructureColumnLength(c contract.StructureColumn) string {
 }
 
 func mysqlStructureColumnDecimals(c contract.StructureColumn) string {
-	switch c.DataType {
+	switch strings.ToLower(c.DataType) {
 	case "decimal", "numeric", "float", "double":
 		if c.NumericScale != nil {
 			return strconv.FormatInt(*c.NumericScale, 10)
