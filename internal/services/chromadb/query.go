@@ -209,7 +209,7 @@ func (l *queryLease) ExecuteStream(ctx context.Context, namespace, source string
 	all, _ := json.Marshal(queryReceipt{Namespace: l.s.namespace(), Document: l.document, Current: receipt, Unknown: l.unknown})
 	out.NativeJSON = string(all)
 	if l.unknown != nil {
-		out.Recovery = &queryRecovery{namespace: l.s.namespace(), document: l.document, endpoint: l.s.config.Endpoint, unknown: l.unknown.Clone()}
+		out.Recovery = &queryRecovery{namespace: l.s.namespace(), document: l.document, endpoint: l.s.config.Endpoint, securityBinding: l.s.securityBinding, unknown: l.unknown.Clone()}
 	}
 	step := contract.StatementOutcome{SQL: r.Method + " " + r.Path, NativeJSON: string(raw), State: "completed"}
 	if receipt.Status == 202 {

@@ -6,6 +6,7 @@ package chromadb
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,6 +72,7 @@ type Client struct {
 	operation, mu   sync.Mutex
 	config          connections.ChromaConfig
 	secret, version string
+	securityBinding string
 	http            *http.Client
 	ctx             context.Context
 	cancel          context.CancelFunc
@@ -88,9 +90,20 @@ func Open(ctx context.Context, config connections.ChromaConfig, secret string) (
 	if e = connections.ValidateChromaCredential(cfg, secret); e != nil {
 		return nil, e
 	}
+	tlsConfig, binding, e := loadTLS(cfg)
+	if e != nil {
+		return nil, e
+	}
+	return openCaptured(ctx, cfg, secret, tlsConfig, binding)
+}
+
+func openCaptured(ctx context.Context, cfg connections.ChromaConfig, secret string, tlsConfig *tls.Config, binding string) (*Client, error) {
 	root, cancel := context.WithCancel(context.Background())
-	transport := &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: time.Duration(cfg.ConnectTimeoutSeconds) * time.Second}).DialContext, DisableKeepAlives: true, MaxResponseHeaderBytes: 64 << 10}
-	c := &Client{config: cfg, secret: secret, ctx: root, cancel: cancel, http: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	if tlsConfig != nil {
+		tlsConfig = tlsConfig.Clone()
+	}
+	transport := &http.Transport{Proxy: nil, TLSClientConfig: tlsConfig, TLSHandshakeTimeout: time.Duration(cfg.ConnectTimeoutSeconds) * time.Second, DialContext: (&net.Dialer{Timeout: time.Duration(cfg.ConnectTimeoutSeconds) * time.Second}).DialContext, DisableKeepAlives: true, MaxResponseHeaderBytes: 64 << 10}
+	c := &Client{config: cfg, secret: secret, securityBinding: binding, ctx: root, cancel: cancel, http: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	r, e := c.Do(ctx, Request{Method: "GET", Path: "/api/v2/version"})
 	if e == nil {
 		e = decode(r.Body, &c.version)
@@ -119,7 +132,12 @@ func (c *Client) Close() {
 	c.mu.Unlock()
 	c.operation.Lock()
 	defer c.operation.Unlock()
-	c.http.CloseIdleConnections()
+	if c.http != nil {
+		c.http.CloseIdleConnections()
+		// The transport may finish private dialing goroutines after Do returns.
+		// Drop our reference without mutating their immutable TLS configuration.
+		c.http = nil
+	}
 }
 
 func (c *Client) Do(ctx context.Context, request Request) (Receipt, error) {
@@ -172,6 +190,10 @@ func (c *Client) Do(ctx context.Context, request Request) (Receipt, error) {
 	if e != nil {
 		if child.Err() != nil {
 			return interrupted(child.Err())
+		}
+		var verification *tls.CertificateVerificationError
+		if errors.As(e, &verification) {
+			return interrupted(ErrTLSVerification)
 		}
 		return interrupted(errors.New("ChromaDB HTTP transport failed"))
 	}

@@ -2,6 +2,7 @@ package chromadb
 
 import (
 	"context"
+	"crypto/tls"
 	"sync"
 
 	"github.com/nyakang/nyadb/internal/db/contract"
@@ -15,6 +16,8 @@ type Session struct {
 	profileID       int64
 	config          connections.ChromaConfig
 	secret, version string
+	tlsConfig       *tls.Config
+	securityBinding string
 	ctx             context.Context
 	cancel          context.CancelFunc
 	closed          bool
@@ -33,7 +36,14 @@ func OpenScopedSession(ctx context.Context, profileID int64, cfg connections.Chr
 	if err != nil {
 		return nil, err
 	}
-	client, err := Open(ctx, cfg, secret)
+	if err = connections.ValidateChromaCredential(cfg, secret); err != nil {
+		return nil, err
+	}
+	tlsConfig, binding, err := loadTLS(cfg)
+	if err != nil {
+		return nil, err
+	}
+	client, err := openCaptured(ctx, cfg, secret, tlsConfig, binding)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +53,7 @@ func OpenScopedSession(ctx context.Context, profileID int64, cfg connections.Chr
 		return nil, err
 	}
 	root, cancel := context.WithCancel(context.Background())
-	return &Session{profileID: profileID, config: cfg, secret: secret, version: version, ctx: root, cancel: cancel, closeDone: make(chan struct{}), leases: make(map[*queryLease]bool)}, nil
+	return &Session{profileID: profileID, config: cfg, secret: secret, version: version, tlsConfig: tlsConfig, securityBinding: binding, ctx: root, cancel: cancel, closeDone: make(chan struct{}), leases: make(map[*queryLease]bool)}, nil
 }
 func (s *Session) ProfileID() int64   { return s.profileID }
 func (s *Session) Generation() uint64 { return 1 }
@@ -97,11 +107,12 @@ func (s *Session) request(ctx context.Context) (context.Context, func(), error) 
 func (s *Session) open(ctx context.Context) (*Client, error) {
 	s.mu.Lock()
 	cfg, secret, closed := s.config, s.secret, s.closed
+	tlsConfig, binding := s.tlsConfig, s.securityBinding
 	s.mu.Unlock()
 	if closed {
 		return nil, contract.ErrRevoked
 	}
-	client, err := Open(ctx, cfg, secret)
+	client, err := openCaptured(ctx, cfg, secret, tlsConfig, binding)
 	if err != nil {
 		return nil, err
 	}
@@ -140,6 +151,9 @@ func (s *Session) Close() error {
 		lease.Release()
 	}
 	s.work.Wait()
+	s.mu.Lock()
+	s.tlsConfig = nil
+	s.mu.Unlock()
 	close(s.closeDone)
 	return nil
 }

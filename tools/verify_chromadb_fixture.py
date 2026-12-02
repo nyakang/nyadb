@@ -5,6 +5,8 @@ The fault gateway forwards the exact request once to the real server and saves
 its original successful reply before withholding it. It never fabricates a
 successful database response. The newer artifact does not enforce legacy auth.
 """
+from chromadb_tls_fixture import TLSFixture
+
 import argparse
 import hashlib
 import http.client
@@ -48,6 +50,7 @@ def run(args):
     (out / 'source-before.json').write_text(json.dumps(before, indent=2))
     (out / 'runner.py').write_bytes(Path(__file__).read_bytes())
     container, gateway, thread = None, None, None
+    tls_fixture = None
     release = threading.Event()
     report = {'status': 'running', 'artifact_tag': args.server_version, 'image': image,
               'expected_reported_version': version, 'native_token_auth_enforced': enforced,
@@ -100,6 +103,9 @@ def run(args):
         (out / 'reported-version.json').write_text(json.dumps(actual_version))
         prefix = '/api/v2/tenants/default_tenant/databases/default_database/collections'
         native('GET', prefix, credential='wrong-token123', allowed=(401, 403) if enforced else (200,))
+
+        tls_fixture = TLSFixture(out, image, version, token, nonce, port)
+        tls_environment = tls_fixture.start()
 
         forwarded, forwarded_lock = {}, threading.Lock()
 
@@ -171,7 +177,7 @@ def run(args):
         gateway = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Gateway)
         thread = threading.Thread(target=gateway.serve_forever, daemon=True)
         thread.start()
-        env = {**os.environ, 'GOWORK': 'off', 'GOMAXPROCS': '4', 'GOFLAGS': '-p=2',
+        env = {**os.environ, **tls_environment, 'GOWORK': 'off', 'GOMAXPROCS': '4', 'GOFLAGS': '-p=2',
                'NYADB_CHROMA_IT': '1', 'NYADB_CHROMA_ENDPOINT': endpoint,
                'NYADB_CHROMA_TOKEN': token, 'NYADB_CHROMA_EVIDENCE': str(out),
                'NYADB_CHROMA_REPORTED_VERSION': version, 'NYADB_CHROMA_AUTH_ENFORCED': '1' if enforced else '0',
@@ -184,7 +190,7 @@ def run(args):
         log = (out / 'tests.log').read_text()
         (out / 'tests.log').write_text(redact(log))
         assert result.returncode == 0 and '--- SKIP:' not in log and 'WARNING: DATA RACE' not in log
-        tests = ['TestChromaNativeOriginalScopesRequestsAndExactReceipts', 'TestChromaNativeOriginalWriteLossCancellationAndExplicitRecovery', 'TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds', 'TestChromaNativeQueryOriginalLossCancellationCloseAndRecovery', 'TestChromaNativeWorkspaceParkedDisconnectOriginalEvidenceAndRecovery', 'TestChromaNativeRuntimeGenerationRecoveryEvidence', 'TestChromaNativeDataUUIDPagingExactFieldsAndReplacement', 'TestChromaNativeDataOriginalCancellationAndIndependentReads', 'TestChromaNativeDataSharedGridSelectorInspectorParkGenerationAndClose', 'TestChromaNativeDataCompleteExportsFiltersAndOriginalIdentity']
+        tests = ['TestChromaNativeOriginalScopesRequestsAndExactReceipts', 'TestChromaNativeOriginalWriteLossCancellationAndExplicitRecovery', 'TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds', 'TestChromaNativeQueryOriginalLossCancellationCloseAndRecovery', 'TestChromaNativeWorkspaceParkedDisconnectOriginalEvidenceAndRecovery', 'TestChromaNativeRuntimeGenerationRecoveryEvidence', 'TestChromaNativeDataUUIDPagingExactFieldsAndReplacement', 'TestChromaNativeDataOriginalCancellationAndIndependentReads', 'TestChromaNativeDataSharedGridSelectorInspectorParkGenerationAndClose', 'TestChromaNativeDataCompleteExportsFiltersAndOriginalIdentity', 'TestChromaNativeTLSOriginalWorkloadTrustAndClientCertificates', 'TestChromaNativeTLSOriginalUnknownRecoveryKeepsTrustPolicy', 'TestChromaNativeTLSCancellationAndCloseWaitOriginalExecutor']
         assert all('--- PASS: ' + test + ' ' in log for test in tests)
         main = native('GET', prefix + '/native123-renamed')
         rows = native('POST', prefix + '/' + main['id'] + '/get', {'include': ['documents', 'metadatas', 'embeddings']})
@@ -255,7 +261,8 @@ def run(args):
         assert native('GET', prefix + '/native127-replacement')['id'] == replacement127['replacement']['id'] != replacement127['original']['id']
         assert native('POST', prefix + '/' + replacement127['replacement']['id'] + '/get', {'include': ['documents']})['ids'] == []
         (out / 'export127-independent-readback.json').write_text(json.dumps({'records': len(expected127), 'all_exact_native_values': True, 'filtered_records': len(filtered127), 'full_UI_ignores_filter': True, 'original_replacement_untouched': True}, indent=2))
-        report.update(status='passed', real_tests=10, independent_readback=True)
+        tls_fixture.verify()
+        report.update(status='passed', real_tests=13, independent_readback=True, tls_backend=tls_fixture.backend_kind)
     except BaseException as error:
         report.update(status='failed', error=redact(repr(error)))
         (out / 'exception.log').write_text(redact(traceback.format_exc()))
@@ -265,6 +272,11 @@ def run(args):
             gateway.shutdown()
             gateway.server_close()
             thread.join(timeout=5)
+        if tls_fixture:
+            try:
+                report.update(tls_fixture.close())
+            except BaseException as error:
+                report.update(status='failed', tls_cleanup_error=repr(error))
         if container:
             try:
                 owner()
