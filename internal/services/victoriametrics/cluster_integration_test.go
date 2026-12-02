@@ -152,3 +152,45 @@ func TestVictoriaMetricsClusterNativeTLSAuthAndProjectRoute(t *testing.T) {
 	}
 	evidence(t, "cluster140-tls.json", map[string]any{"query": r, "native_vmselect_tls": true, "bad_ca_name_prefix_password_rejected": true, "anonymous_rejected": true, "qualified_project_route": true})
 }
+
+func TestVictoriaMetricsClusterNativeDataOriginalTenantAndTLS(t *testing.T) {
+	results := map[string]any{}
+	for _, mode := range []string{"42", "42:7", "42:8", "tls"} {
+		tenant := mode
+		if mode == "tls" {
+			tenant = "42:7"
+		}
+		cfg, secret := clusterConfig(t, tenant)
+		if mode == "tls" {
+			cfg.Endpoint = os.Getenv("NYADB_VM_CLUSTER_TLS_ENDPOINT")
+			cfg.APIPath = "/owned/select/42:7/prometheus"
+			cfg.TLSMode = "verify-full"
+			cfg.CAFile = os.Getenv("NYADB_VM_CA")
+		}
+		s, e := OpenScopedSession(context.Background(), 1423, cfg, secret)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer s.Close()
+		lease, e := s.ReserveDataDocument(s.Namespace("").Object("metric", "tenant140_metric"))
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer lease.Close()
+		runtime := lease.Runtime()
+		object := s.Namespace("").Object("metric", "tenant140_metric")
+		page, e := runtime.AdvancedLoader(context.Background(), 1423, "metrics", object.Name, contract.DataOptions{Object: object, Limit: 3})
+		if e != nil || len(page.Rows) != 1 || page.Rows[0][3].Text != tenant {
+			t.Fatal("cross tenant data page", e, page)
+		}
+		count, e := runtime.CountObservation(context.Background(), 1423, "metrics", object.Name)
+		if e != nil || count.Value != 1 {
+			t.Fatal(e, count)
+		}
+		if _, e = runtime.AdvancedLoader(context.Background(), 1424, "metrics", object.Name, contract.DataOptions{Object: object, Limit: 3}); !errors.Is(e, ErrInvalid) {
+			t.Fatal("foreign profile data accepted", e)
+		}
+		results[mode] = map[string]any{"page": page, "count": count}
+	}
+	evidence(t, "cluster142-data.json", map[string]any{"tenant_data_isolated": true, "original_tls_route": true, "readbacks": results})
+}

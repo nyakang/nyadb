@@ -47861,3 +47861,43 @@ func MetricsQLReadFailed() string { return In(i18n.Locale()).MetricsQLReadFailed
 func (msgs Messages) MetricsQLReadFailed() string {
 	return Catalog.Format(msgs.locale, "metricsQLReadFailed", nil)
 }
+
+// MetricsDataReadScope says "每页重新读取回看窗口内的样本；翻页期间可能重复或遗漏样本，系列数不是样本行数。"
+// in the language the app shows.
+func MetricsDataReadScope() string { return In(i18n.Locale()).MetricsDataReadScope() }
+
+// MetricsDataReadScope says "每页重新读取回看窗口内的样本；翻页期间可能重复或遗漏样本，系列数不是样本行数。"
+// in the language of msgs.
+func (msgs Messages) MetricsDataReadScope() string {
+	return Catalog.Format(msgs.locale, "metricsDataReadScope", nil)
+}
+
+// MetricsDataFieldScope says "字段详情来自本页已捕获的原始样本响应；不会重新读取服务器。"
+// in the language the app shows.
+func MetricsDataFieldScope() string { return In(i18n.Locale()).MetricsDataFieldScope() }
+
+// MetricsDataFieldScope says "字段详情来自本页已捕获的原始样本响应；不会重新读取服务器。"
+// in the language of msgs.
+func (msgs Messages) MetricsDataFieldScope() string {
+	return Catalog.Format(msgs.locale, "metricsDataFieldScope", nil)
+}
+
+// MetricsSampleCount says "回看窗口样本数"
+// in the language the app shows.
+func MetricsSampleCount() string { return In(i18n.Locale()).MetricsSampleCount() }
+
+// MetricsSampleCount says "回看窗口样本数"
+// in the language of msgs.
+func (msgs Messages) MetricsSampleCount() string {
+	return Catalog.Format(msgs.locale, "metricsSampleCount", nil)
+}
+
+// MetricsSampleCountScope says "样本计数独立读取；可能与页面响应不同。"
+// in the language the app shows.
+func MetricsSampleCountScope() string { return In(i18n.Locale()).MetricsSampleCountScope() }
+
+// MetricsSampleCountScope says "样本计数独立读取；可能与页面响应不同。"
+// in the language of msgs.
+func (msgs Messages) MetricsSampleCountScope() string {
+	return Catalog.Format(msgs.locale, "metricsSampleCountScope", nil)
+}

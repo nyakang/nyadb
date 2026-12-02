@@ -4699,5 +4699,9 @@
   "metricsQLReadComplete": "MetricsQL read completed",
   "metricsQLReadInterrupted": "MetricsQL read interrupted; see the original receipt",
   "metricsQLReadNotStarted": "MetricsQL read was not submitted",
-  "metricsQLReadFailed": "MetricsQL read or result processing failed; see the original receipt"
+  "metricsQLReadFailed": "MetricsQL read or result processing failed; see the original receipt",
+  "metricsDataReadScope": "Each page rereads the lookback window; samples may repeat or be missed across pages. Series counts are not sample counts.",
+  "metricsDataFieldScope": "Field details come from this page’s captured sample response; the server is not read again.",
+  "metricsSampleCount": "Samples in lookback window",
+  "metricsSampleCountScope": "Sample count is read separately and may differ from the page response."
 }

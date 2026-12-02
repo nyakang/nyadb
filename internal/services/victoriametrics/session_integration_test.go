@@ -49,7 +49,7 @@ func TestVictoriaMetricsNativeSessionMetadataAndQueryProjection(t *testing.T) {
 	if e != nil || len(names) != 1 || names[0].Ref != (contract.NamespaceRef{ProfileID: 139}) || names[0].Label != "metrics" {
 		t.Fatal(e, names)
 	}
-	if s.Namespace("metrics") != names[0].Ref || s.Namespace("foreign") != (contract.NamespaceRef{}) || s.Capabilities().EditableTables || s.Capabilities().Documents || !s.Capabilities().Query {
+	if s.Namespace("metrics") != names[0].Ref || s.Namespace("foreign") != (contract.NamespaceRef{}) || s.Capabilities().EditableTables || !s.Capabilities().Documents || !s.Capabilities().Query {
 		t.Fatal("incorrect scope/capabilities")
 	}
 	for _, bad := range []contract.NamespaceRef{{ProfileID: 140}, {ProfileID: 139, Catalog: "metrics"}, {ProfileID: 139, Schema: "select/42"}} {

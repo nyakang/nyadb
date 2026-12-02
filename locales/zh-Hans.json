@@ -4699,5 +4699,9 @@
   "metricsQLReadComplete": "MetricsQL 读取已完成",
   "metricsQLReadInterrupted": "MetricsQL 读取已中断；请查看原始回执",
   "metricsQLReadNotStarted": "MetricsQL 读取尚未提交",
-  "metricsQLReadFailed": "MetricsQL 读取或结果处理失败；请查看原始回执"
+  "metricsQLReadFailed": "MetricsQL 读取或结果处理失败；请查看原始回执",
+  "metricsDataReadScope": "每页重新读取回看窗口内的样本；翻页期间可能重复或遗漏样本，系列数不是样本行数。",
+  "metricsDataFieldScope": "字段详情来自本页已捕获的原始样本响应；不会重新读取服务器。",
+  "metricsSampleCount": "回看窗口样本数",
+  "metricsSampleCountScope": "样本计数独立读取；可能与页面响应不同。"
 }
