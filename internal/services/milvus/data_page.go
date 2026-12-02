@@ -97,13 +97,24 @@ func (l *dataLease) page(ctx context.Context, id int64, db, name string, o contr
 	if e != nil {
 		return nil, e
 	}
-	editable := false
+	editable := writableCollection(collection)
 	columns := dataColumns(collection, names)
 	kinds := make([]string, len(columns))
 	for i, v := range columns {
 		kinds[i] = v.DataType
 	}
 	page = &contract.DataPage{Object: l.object, Database: db, Table: name, Columns: names, ColumnKinds: kinds, ColumnMetadata: columns, Editable: &editable, EditKinds: []string{}, FilterColumns: []string{}, SortColumns: []string{}, Offset: o.Offset, Limit: o.Limit, HasMore: len(records) > o.Limit, LiveRead: true, PagingMode: "offset", StableOrder: false, QuerySQL: "POST /v2/vectordb/entities/query", ReadNotice: "实时分页可能重复或遗漏记录；集合计数独立读取。"}
+	if editable {
+		page.EditKinds = []string{"insert", "update", "delete"}
+		page.ColumnEditKinds = map[string][]string{}
+		for _, column := range columns {
+			kinds := []string{"insert", "update"}
+			if column.Key == "PRI" {
+				kinds = []string{"insert"}
+			}
+			page.ColumnEditKinds[column.Name] = kinds
+		}
+	}
 	raw, _ := json.Marshal(struct {
 		Object                 contract.ObjectRef
 		Before, Records, After Receipt

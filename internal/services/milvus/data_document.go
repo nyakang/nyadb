@@ -13,21 +13,23 @@ import (
 )
 
 type dataLease struct {
-	s                *Session
-	object           contract.ObjectRef
-	mu, pageMu       sync.Mutex
-	ctx              context.Context
-	cancel           context.CancelFunc
-	closed, pageLost bool
-	done             chan struct{}
-	work             sync.WaitGroup
-	slots            chan struct{}
-	key              [32]byte
-	schemaHash       string
+	s                      *Session
+	object                 contract.ObjectRef
+	mu, pageMu             sync.Mutex
+	ctx                    context.Context
+	cancel                 context.CancelFunc
+	closed, pageLost       bool
+	done                   chan struct{}
+	work                   sync.WaitGroup
+	slots                  chan struct{}
+	key                    [32]byte
+	schemaHash             string
+	planning, writeBlocked bool
+	plan                   *dataWritePlan
 }
 
 func dataCapabilities() contract.Capabilities {
-	return contract.Capabilities{Documents: true, Metadata: true, Count: true, FieldChunks: true}
+	return contract.Capabilities{Documents: true, Metadata: true, Count: true, FieldChunks: true, EditableTables: true}
 }
 func (s *Session) DataDocumentCapabilities() contract.Capabilities { return dataCapabilities() }
 func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocumentLease, error) {
@@ -58,6 +60,10 @@ func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocume
 }
 func (l *dataLease) Runtime() contract.DataRuntime {
 	return contract.DataRuntime{Capabilities: dataCapabilities(), PageFailureRequiresReopen: true, NativeFieldMetadata: true,
+		NativeReceipts: true, SequentialWrites: true, InsertOmittedValues: true,
+		EditKinds: []string{"insert", "update", "delete"}, PreviewEditKinds: []string{"insert", "update", "delete"},
+		EditValueKinds: []contract.CellKind{contract.Null, contract.Text, contract.Integer, contract.Decimal, contract.Floating, contract.Boolean, contract.JSON},
+		PreviewEdits:   l.previewEdits, SubmitEdits: l.submitEdits, MutationPresentation: writePresentation(), ReceiptPresentation: writeReceiptPresentation(),
 		AdvancedLoader: l.page, RowReader: l.row, Chunk: l.chunk, CountObservation: l.count, TableMetadata: l.metadata, TableInfo: l.info,
 		FilterColumns: []string{}, SortColumns: []string{}, ExportFormats: []string{},
 		Selector: contract.DataSelector{Dialect: "milvus", Column: "_milvus_request", Mode: "milvus_native", Validate: validateDataSelection},
@@ -141,9 +147,10 @@ func (l *dataLease) original(c *Client, ctx context.Context) (Collection, Receip
 		return actual, r, ErrProtocol
 	}
 	canonical, e := json.Marshal(struct {
-		ID     string
-		Fields []Field
-	}{actual.NativeID, actual.Fields})
+		ID      string
+		Fields  []Field
+		Dynamic bool
+	}{actual.NativeID, actual.Fields, collectionDynamicFields(actual)})
 	if e != nil {
 		return actual, r, ErrProtocol
 	}
@@ -179,6 +186,10 @@ func (l *dataLease) Close() error {
 	l.mu.Unlock()
 	l.work.Wait()
 	l.mu.Lock()
+	if l.plan != nil {
+		l.plan.releaseLocked()
+		l.plan = nil
+	}
 	clear(l.key[:])
 	l.mu.Unlock()
 	l.s.mu.Lock()

@@ -92,7 +92,7 @@ func TestMilvusDataSharedGridOriginalRowsAndLifecycle(t *testing.T) {
 	wait(a)
 	s.Load(ui.Services{}, b, false)
 	wait(b)
-	if len(a.page.Rows) != 1 || a.page.NativeReadJSON == "" || a.page.Editable == nil || *a.page.Editable || !a.page.LiveRead || a.page.StableOrder {
+	if len(a.page.Rows) != 1 || a.page.NativeReadJSON == "" || a.page.Editable == nil || !*a.page.Editable || !a.page.LiveRead || a.page.StableOrder {
 		t.Fatal("native grid semantics")
 	}
 	key, title := slices.Index(a.page.Columns, "id"), slices.Index(a.page.Columns, "title")
@@ -104,7 +104,7 @@ func TestMilvusDataSharedGridOriginalRowsAndLifecycle(t *testing.T) {
 			t.Fatal("unsupported sort")
 		}
 	}
-	if len(s.filterColumns(a, a.page.Columns)) != 0 || a.capabilities.EditableTables || a.capabilities.Import || a.capabilities.Export {
+	if len(s.filterColumns(a, a.page.Columns)) != 0 || !a.capabilities.EditableTables || a.capabilities.Import || a.capabilities.Export {
 		t.Fatal("unsupported tools exposed")
 	}
 	full, e := s.runtimeFor(a).RowReader(ctx, 166, "ui166", "grid166", *a.page.RowRefs[0])

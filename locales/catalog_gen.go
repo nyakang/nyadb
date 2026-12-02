@@ -49247,3 +49247,103 @@ func NativeDataReadFailureReceipt() string { return In(i18n.Locale()).NativeData
 func (msgs Messages) NativeDataReadFailureReceipt() string {
 	return Catalog.Format(msgs.locale, "nativeDataReadFailureReceipt", nil)
 }
+
+// MilvusMutationConfirm says "确认 Milvus 实体写入"
+// in the language the app shows.
+func MilvusMutationConfirm() string { return In(i18n.Locale()).MilvusMutationConfirm() }
+
+// MilvusMutationConfirm says "确认 Milvus 实体写入"
+// in the language of msgs.
+func (msgs Messages) MilvusMutationConfirm() string {
+	return Catalog.Format(msgs.locale, "milvusMutationConfirm", nil)
+}
+
+// MilvusMutationScope says "Upsert …"
+// in the language the app shows.
+func MilvusMutationScope() string { return In(i18n.Locale()).MilvusMutationScope() }
+
+// MilvusMutationScope says "Upsert …"
+// in the language of msgs.
+func (msgs Messages) MilvusMutationScope() string {
+	return Catalog.Format(msgs.locale, "milvusMutationScope", nil)
+}
+
+// MilvusMutationPreview says "Milvus 原生实体写入完整预览"
+// in the language the app shows.
+func MilvusMutationPreview() string { return In(i18n.Locale()).MilvusMutationPreview() }
+
+// MilvusMutationPreview says "Milvus 原生实体写入完整预览"
+// in the language of msgs.
+func (msgs Messages) MilvusMutationPreview() string {
+	return Catalog.Format(msgs.locale, "milvusMutationPreview", nil)
+}
+
+// MilvusMutationHistory says "已确认的 Milvus 实体写入"
+// in the language the app shows.
+func MilvusMutationHistory() string { return In(i18n.Locale()).MilvusMutationHistory() }
+
+// MilvusMutationHistory says "已确认的 Milvus 实体写入"
+// in the language of msgs.
+func (msgs Messages) MilvusMutationHistory() string {
+	return Catalog.Format(msgs.locale, "milvusMutationHistory", nil)
+}
+
+// MilvusMutationCreate says "Upsert 新实体（非原子新增）"
+// in the language the app shows.
+func MilvusMutationCreate() string { return In(i18n.Locale()).MilvusMutationCreate() }
+
+// MilvusMutationCreate says "Upsert 新实体（非原子新增）"
+// in the language of msgs.
+func (msgs Messages) MilvusMutationCreate() string {
+	return Catalog.Format(msgs.locale, "milvusMutationCreate", nil)
+}
+
+// MilvusMutationUpdate says "Upsert 完整原始实体"
+// in the language the app shows.
+func MilvusMutationUpdate() string { return In(i18n.Locale()).MilvusMutationUpdate() }
+
+// MilvusMutationUpdate says "Upsert 完整原始实体"
+// in the language of msgs.
+func (msgs Messages) MilvusMutationUpdate() string {
+	return Catalog.Format(msgs.locale, "milvusMutationUpdate", nil)
+}
+
+// MilvusMutationDelete says "删除原始实体"
+// in the language the app shows.
+func MilvusMutationDelete() string { return In(i18n.Locale()).MilvusMutationDelete() }
+
+// MilvusMutationDelete says "删除原始实体"
+// in the language of msgs.
+func (msgs Messages) MilvusMutationDelete() string {
+	return Catalog.Format(msgs.locale, "milvusMutationDelete", nil)
+}
+
+// MilvusNativeWriteReceipt says "Milvus 原生写入回执"
+// in the language the app shows.
+func MilvusNativeWriteReceipt() string { return In(i18n.Locale()).MilvusNativeWriteReceipt() }
+
+// MilvusNativeWriteReceipt says "Milvus 原生写入回执"
+// in the language of msgs.
+func (msgs Messages) MilvusNativeWriteReceipt() string {
+	return Catalog.Format(msgs.locale, "milvusNativeWriteReceipt", nil)
+}
+
+// MilvusNativeWriteReceiptJSON says "Milvus 原生写入回执 JSON"
+// in the language the app shows.
+func MilvusNativeWriteReceiptJSON() string { return In(i18n.Locale()).MilvusNativeWriteReceiptJSON() }
+
+// MilvusNativeWriteReceiptJSON says "Milvus 原生写入回执 JSON"
+// in the language of msgs.
+func (msgs Messages) MilvusNativeWriteReceiptJSON() string {
+	return Catalog.Format(msgs.locale, "milvusNativeWriteReceiptJSON", nil)
+}
+
+// MilvusNativeWriteReceiptScope says "…"
+// in the language the app shows.
+func MilvusNativeWriteReceiptScope() string { return In(i18n.Locale()).MilvusNativeWriteReceiptScope() }
+
+// MilvusNativeWriteReceiptScope says "…"
+// in the language of msgs.
+func (msgs Messages) MilvusNativeWriteReceiptScope() string {
+	return Catalog.Format(msgs.locale, "milvusNativeWriteReceiptScope", nil)
+}

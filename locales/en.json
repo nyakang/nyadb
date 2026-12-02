@@ -4837,5 +4837,15 @@
   "milvusDataSelectorRestored": "Milvus read restored; click Apply Milvus read to execute",
   "milvusSearchObservationScope": "In search results, distance is the search score, not the entity field with that name. Search rows cannot be edited or used for field continuation. Collection counts are read separately.",
   "milvusDataSelectorApplied": "Milvus read applied",
-  "nativeDataReadFailureReceipt": "Original failed read receipt"
+  "nativeDataReadFailureReceipt": "Original failed read receipt",
+  "milvusMutationConfirm": "Confirm Milvus entity writes",
+  "milvusMutationScope": "Upsert replaces whole entities and may reset omitted fields. Each request runs independently, without transactions or atomic compare-and-write. The server may transform dynamic numbers and nulls. Unknown receipts are retained and cannot be replayed.",
+  "milvusMutationPreview": "Complete native Milvus entity write preview",
+  "milvusMutationHistory": "Confirmed Milvus entity writes",
+  "milvusMutationCreate": "Upsert new entity (non-atomic creation)",
+  "milvusMutationUpdate": "Upsert complete original entity",
+  "milvusMutationDelete": "Delete original entity",
+  "milvusNativeWriteReceipt": "Native Milvus write receipt",
+  "milvusNativeWriteReceiptJSON": "Native Milvus write receipt JSON",
+  "milvusNativeWriteReceiptScope": "Each request is acknowledged independently; acknowledged writes are not rolled back. Unknown receipts cannot be replayed, and later reads cannot replace the original acknowledgement."
 }

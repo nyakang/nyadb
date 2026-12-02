@@ -4837,5 +4837,15 @@
   "milvusDataSelectorRestored": "Milvus 读取已恢复；请点击应用 Milvus 读取执行",
   "milvusSearchObservationScope": "搜索结果中的 distance 是搜索分数，不代表实体同名字段；搜索行不可用于编辑或字段续读。集合计数独立读取。",
   "milvusDataSelectorApplied": "Milvus 读取已应用",
-  "nativeDataReadFailureReceipt": "原始读取失败回执"
+  "nativeDataReadFailureReceipt": "原始读取失败回执",
+  "milvusMutationConfirm": "确认 Milvus 实体写入",
+  "milvusMutationScope": "Upsert 替换完整实体，可能重置省略字段；每条请求独立执行，没有事务或原子比较写入。动态数值与 null 可能被服务端转换；未知回执保留并禁止重放。",
+  "milvusMutationPreview": "Milvus 原生实体写入完整预览",
+  "milvusMutationHistory": "已确认的 Milvus 实体写入",
+  "milvusMutationCreate": "Upsert 新实体（非原子新增）",
+  "milvusMutationUpdate": "Upsert 完整原始实体",
+  "milvusMutationDelete": "删除原始实体",
+  "milvusNativeWriteReceipt": "Milvus 原生写入回执",
+  "milvusNativeWriteReceiptJSON": "Milvus 原生写入回执 JSON",
+  "milvusNativeWriteReceiptScope": "每条请求独立确认；已确认的写入不会回滚。不确定回执禁止重放，后续读取不能替代原始确认。"
 }

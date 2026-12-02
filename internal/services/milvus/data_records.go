@@ -12,6 +12,7 @@ import (
 )
 
 type dataRecord struct {
+	raw    json.RawMessage
 	values []contract.Cell
 	id     contract.Cell
 	digest string
@@ -50,6 +51,9 @@ func dataColumns(collection Collection, names []string) []contract.StructureColu
 			if f.Name == name {
 				out[i].Type = f.Type
 				out[i].DataType = f.Type
+				if f.Type == "JSON" {
+					out[i].ValueKind = contract.JSON
+				}
 				out[i].Nullable = f.Nullable
 				out[i].Generated = f.AutoID || f.FunctionOutput
 				out[i].Extra = string(f.Native)
@@ -72,7 +76,9 @@ func parseDataRecords(raw []byte, collection Collection, names []string, limit i
 		return nil, nil, ErrProtocol
 	}
 	key, kind := "", contract.Integer
+	fieldTypes := map[string]string{}
 	for _, f := range collection.Fields {
+		fieldTypes[f.Name] = f.Type
 		if f.PrimaryKey {
 			key = f.Name
 			if f.Type == "VarChar" {
@@ -128,9 +134,18 @@ func parseDataRecords(raw []byte, collection Collection, names []string, limit i
 			return nil, nil, ErrProtocol
 		}
 		digest := sha256.Sum256(canonical)
-		record := dataRecord{id: id, digest: hex.EncodeToString(digest[:]), values: make([]contract.Cell, len(names))}
+		record := dataRecord{raw: canonical, id: id, digest: hex.EncodeToString(digest[:]), values: make([]contract.Cell, len(names))}
 		for j, name := range names {
 			v, e := dataCell(row[name])
+			if fieldTypes[name] == "JSON" {
+				if text, ok := row[name].(string); ok {
+					if !json.Valid([]byte(text)) {
+						return nil, nil, ErrProtocol
+					}
+					v = contract.Cell{Kind: contract.JSON, Text: text}
+				}
+			}
+
 			if e != nil {
 				return nil, nil, e
 			}

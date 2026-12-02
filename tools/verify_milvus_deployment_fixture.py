@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Verify actual Milvus TLS/mTLS and external-etcd user authentication.
 
-No TLS gateway or synthetic database response is used. Go adapter tests and a
-separate raw net/http readback connect directly to the owned native endpoints.
+Normal adapter tests and independent net/http readbacks use owned native TLS
+endpoints. Fault tests withhold or truncate actual native responses through an
+owned gateway; no synthetic database response is used.
 """
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -77,13 +79,16 @@ def run(args):
         env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_MILVUS_DEPLOYMENT_IT':'1','NYADB_MILVUS_DEPLOYMENT_FIXTURE':str(path)}
         if args.data:env['NYADB_MILVUS_DATA_IT']='1'
         if args.vector:env['NYADB_MILVUS_VECTOR_IT']='1'
+        if args.write:env['NYADB_MILVUS_WRITE_IT']='1'
         tests=[]
         for phase,pattern in [('native','^TestMilvusDeploymentNativeTLSAndSecondaryUser$'),('independent','^TestMilvusDeploymentIndependentReadback$')]:
             if args.data:pattern='^TestMilvus(DeploymentNativeTLSAndSecondaryUser|DataNativeDocuments|DataNativeCancellation|DataSharedGridOriginalRowsAndLifecycle)$' if phase=='native' else '^TestMilvus(DeploymentIndependentReadback|DataIndependentReadback)$'
             if args.vector and phase=='native':pattern=pattern[:-2]+'|VectorNativeMetricsAndOriginalEntities|VectorNativePrimaryKeyNames|VectorNativeDataSelector|VectorSharedGridSearchAndOriginalRows)$' if args.data else '^TestMilvus(DeploymentNativeTLSAndSecondaryUser|VectorNativeMetricsAndOriginalEntities|VectorNativePrimaryKeyNames|VectorNativeDataSelector|VectorSharedGridSearchAndOriginalRows)$'
             if args.vector and phase=='independent':pattern=pattern[:-2]+'|VectorIndependentReadback)$' if args.data else '^TestMilvus(DeploymentIndependentReadback|VectorIndependentReadback)$'
+            if args.write and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusDataNativeWritePlans|TestMilvusDataNativeWriteUncertainty|TestMilvusWriteSharedGridConfirmationUnknownAndRecovery)$'
+            if args.write and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusDataWriteIndependentReadback)$'
             command=['go','test','-count=1','-v','-timeout=360s','-run',pattern,'./internal/services/milvus']
-            if (args.data or args.vector) and phase=='native':command.append('./internal/ui/dataworkspace')
+            if (args.data or args.vector or args.write) and phase=='native':command.append('./internal/ui/dataworkspace')
             if args.race:command.insert(2,'-race')
             with (out/(phase+'-tests.log')).open('w') as log:
                 p=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=480)
@@ -91,7 +96,7 @@ def run(args):
             log=(out/(phase+'-tests.log')).read_text();assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log
             tests.extend(re.findall(r'^\s*--- PASS: (\S+)',log,re.M))
         report['real_tests']=sum('/'not in name for name in tests);report['native_subcases']=sum('/'in name for name in tests)
-        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)
+        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)
         for name,mode in [('tls',1),('mtls',2)]:
             observed=json.loads((out/(name+'-native.json')).read_text());assert observed['native_tls'] and observed['external_etcd']
             assert len(observed['secondary_user_objects'])==1 and observed['secondary_user_structure']['Incarnation']
@@ -138,6 +143,34 @@ def run(args):
             assert json.loads((out/'vector167-ui-search-receipt.json').read_text())['Object']==ui['object']
             images=list(out.glob('vector167-*.png'));assert len(images)==16
             report.update(vector_independent_readback_groups=6,vector_independent_native_requests=12,vector_search_entity_distinction=True,vector_screenshots=len(images),vector_failed_receipt_copy_export=True)
+        if args.write:
+            labels=['entities','typed-int64','typed-varchar','loss','partial','cancel','document-close','session-close','prefix','ui','business','scalars']
+            for readback_label in labels:
+                value=json.loads((out/('write168-'+readback_label+'-independent.json')).read_text())
+                assert value['status']==200 and value['verified_chains']>0 and value['raw']['code']==0
+            for mode in ['loss','partial','cancel','document_close','session_close','prefix','business']:
+                value=json.loads((out/('write168-'+mode+'.json')).read_text());result=value['result']
+                assert result['CommitUncertain'] and result['Incomplete'] and not result['CommitConfirmed'] and value['no_replay']
+                prefix=1 if mode=='prefix' else 0
+                assert result['Applied']==prefix and result['Sequential']['Statements'][prefix]['State']=='unknown'
+                assert value['native_write_requests']==prefix+1
+                assert (value['native_original_response']['code']!=0 if mode=='business' else value['native_original_response']['code']==0)
+            ui=json.loads((out/'write168-ui.json').read_text())
+            assert ui['writes']==4 and not ui['native_desktop'] and all(ui[k]for k in ['cancel_no_write','parked_original_preview','parked_original_write','insert_delete_confirmed','original_receipt_copy_export','generation_did_not_resolve','explicit_reopen_no_replay','declared_json_preserved'])
+            assert ui['unknown']['Receipt']['Statements'][0]['State']=='unknown'
+            assert json.loads((out/'write168-ui-unknown-receipt.json').read_text())==ui['unknown']
+            images=list(out.glob('write168-ui-*.png'));assert len(images)==16
+            scalars=json.loads((out/'write168-scalars.json').read_text());assert scalars['native_declared_json_preserved'] and scalars['scalar_bounds_checked']
+            preserved=json.loads((out/'write168-declared-json-preserved.json').read_text())
+            result=preserved['result'];assert result['Applied']==1 and not result['Incomplete'] and not result['CommitUncertain']
+            assert result['Sequential']['Statements'][0]['State']=='acknowledged'
+            rows=json.loads(base64.b64decode(preserved['native_after']['Body']))['data']
+            assert len(rows)==1 and rows[0]['title']=='preserve JSON' and json.loads(rows[0]['payload'])=={'big':9007199254740993,'nested':[1,'猫',True,None]}
+            for typed_label in ['typed-int64','typed-varchar']:
+                assert json.loads((out/('write168-'+typed_label+'.json')).read_text())['disabled_dynamic_rejected']
+            ui_rows=json.loads((out/'write168-ui-independent.json').read_text())['raw']['data']
+            assert len(ui_rows)==1 and json.loads(ui_rows[0]['payload'])=={'exact':9007199254740993,'kind':'object'}
+            report.update(write_independent_readback_groups=len(labels),write_independent_native_requests=len(labels),write_screenshots=len(images),write_original_unknown_no_replay=True,write_ui_confirmed=True)
         report.update(status='passed',native_tls_endpoints=2,independent_readback_groups=2,independent_native_requests=6,
                       secondary_users_accepted=True,captured_native_tls_files=True,negative_cases=13)
     finally:
@@ -162,5 +195,5 @@ def run(args):
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--vector',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
+    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--vector',action='store_true');parser.add_argument('--write',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
     run(parser.parse_args())

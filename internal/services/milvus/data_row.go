@@ -109,7 +109,11 @@ func (l *dataLease) decodeRef(ref contract.RowRef) (dataIdentity, error) {
 	return identity, nil
 }
 func (l *dataLease) originalRecord(ctx context.Context, c *Client, identity dataIdentity) (dataRecord, error) {
-	collection, _, e := l.original(c, ctx)
+	return l.observeOriginalRecord(ctx, c, identity, nil)
+}
+func (l *dataLease) observeOriginalRecord(ctx context.Context, c *Client, identity dataIdentity, observations *[]Receipt) (dataRecord, error) {
+	collection, before, e := l.original(c, ctx)
+	observeWriteRead(observations, before)
 	if e != nil {
 		return dataRecord{}, e
 	}
@@ -134,6 +138,7 @@ func (l *dataLease) originalRecord(ctx context.Context, c *Client, identity data
 		return dataRecord{}, ErrInvalid
 	}
 	r, e := c.native(ctx, "entities/query", map[string]any{"dbName": l.object.Catalog, "collectionName": l.object.Name, "filter": key + " == " + string(literal), "limit": 2, "outputFields": []string{"*"}, "consistencyLevel": "Strong"})
+	observeWriteRead(observations, r)
 	if e != nil {
 		return dataRecord{}, e
 	}
@@ -144,7 +149,9 @@ func (l *dataLease) originalRecord(ctx context.Context, c *Client, identity data
 	if len(records) != 1 || !reflect.DeepEqual(records[0].id, identity.ID) || records[0].digest != identity.Digest {
 		return dataRecord{}, contract.ErrDataConflict
 	}
-	if _, _, e = l.original(c, ctx); e != nil {
+	_, after, e := l.original(c, ctx)
+	observeWriteRead(observations, after)
+	if e != nil {
 		return dataRecord{}, e
 	}
 	return records[0], ctx.Err()
