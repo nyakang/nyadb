@@ -300,3 +300,74 @@ func TestDatabaseCreateRuntimeLateReservationClosesOnlyCapturedLease(t *testing.
 		t.Fatal("late cleanup leaked original or closed replacement")
 	}
 }
+
+func TestDatabaseCreateRuntimeRequiresExplicitConsistentNameOnlyObservation(t *testing.T) {
+	for _, mode := range []string{"name-only", "missing-identity", "fabricated-id", "changed-observation-kind"} {
+		t.Run(mode, func(t *testing.T) {
+			_, p, target := createDatabaseRuntime(t, func(r contract.DatabaseCreateDocumentRequest) (contract.DatabaseCreateDocumentLease, error) {
+				return &createDatabaseLease{snapshot: func(context.Context) (contract.DatabaseCreateSnapshot, error) {
+					v := createDatabaseSnapshot(r)
+					v.NameOnly = mode != "missing-identity"
+					return v, nil
+				}, create: func(_ context.Context, before contract.DatabaseCreateSnapshot) contract.DatabaseCreateOutcome {
+					out := createDatabaseResult(r, before)
+					out.Actual.NativeID = ""
+					out.Actual.DDL = ""
+					switch mode {
+					case "fabricated-id":
+						out.Actual.NativeID = "invented"
+					case "changed-observation-kind":
+						out.Actual.NameOnly = false
+						out.Actual.NativeID = "invented"
+						out.Actual.DDL = "invented"
+					}
+					return out
+				}}, nil
+			})
+			l, err := p.ReserveDatabaseCreateDocument(contract.DatabaseCreateDocumentRequest{DocumentID: "original", Target: target})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer l.Close()
+			before, err := l.Snapshot(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := l.Create(context.Background(), before)
+			if mode == "name-only" {
+				if !out.Verified || out.Error != nil || out.Actual == nil || !out.Actual.NameOnly || out.Actual.Target != target {
+					t.Fatal("valid name-only observation lost", out)
+				}
+			} else if out.Verified || !errors.Is(out.Error, contract.ErrDatabaseCreateUnresolved) {
+				t.Fatal("invalid observation accepted", out)
+			}
+		})
+	}
+}
+
+func TestDatabaseCreateRuntimeRejectsInventedNameOnlySnapshot(t *testing.T) {
+	for _, field := range []string{"id", "ddl"} {
+		t.Run(field, func(t *testing.T) {
+			_, p, target := createDatabaseRuntime(t, func(r contract.DatabaseCreateDocumentRequest) (contract.DatabaseCreateDocumentLease, error) {
+				return &createDatabaseLease{snapshot: func(context.Context) (contract.DatabaseCreateSnapshot, error) {
+					v := createDatabaseSnapshot(r)
+					v.NameOnly = true
+					if field == "id" {
+						v.NativeID = "invented"
+					} else {
+						v.DDL = "invented"
+					}
+					return v, nil
+				}}, nil
+			})
+			l, err := p.ReserveDatabaseCreateDocument(contract.DatabaseCreateDocumentRequest{DocumentID: "original", Target: target})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer l.Close()
+			if _, err := l.Snapshot(context.Background()); !errors.Is(err, connections.ErrInvalid) {
+				t.Fatal("invented identity accepted", err)
+			}
+		})
+	}
+}

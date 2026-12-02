@@ -92,13 +92,16 @@ func TestNativeInfluxTLSCertificateAliasesAndFormats(t *testing.T) {
 			}
 			nativeTLSWrite(t, path, content)
 			aliases := []struct{ name, path string }{{"literal", path}, {"tilde", "~/" + rel + "/" + format + ".crt"}, {"home", "$HOME/" + rel + "/" + format + ".crt"}, {"braced", "${HOME}/" + rel + "/" + format + ".crt"}}
+			for _, alias := range append([]struct{ name, path string }{}, aliases...) {
+				aliases = append(aliases, struct{ name, path string }{"padded-" + alias.name, " \t\u2003" + alias.path + "\r\n "})
+			}
 			for _, alias := range aliases {
 				for _, language := range languages {
 					t.Run(cfg.Name+"-"+language+"-"+format+"-"+alias.name, func(t *testing.T) {
 						cfg := cfg
 						cfg.Config.CAFile = alias.path
 						profile, secret := nativeSavedProfile(t, cfg, language)
-						if profile.InfluxDBOptions.CAFile != alias.path {
+						if profile.InfluxDBOptions.CAFile != strings.TrimSpace(alias.path) {
 							t.Fatal("saved profile rewrote CA alias")
 						}
 						opened, err := OpenSession(context.Background(), profile, secret)
@@ -270,13 +273,15 @@ func TestNativeInfluxTLSAdditionalCAKeepsDefaultRoots(t *testing.T) {
 			languages = append(languages, Flux)
 		}
 		for _, language := range languages {
-			for _, custom := range []bool{false, true} {
-				name := "default"
+			for _, name := range []string{"default", "additional", "blank"} {
+				custom := name == "additional"
 				cfg := cfg
 				cfg.Config.CAFile = ""
 				if custom {
-					name = "additional"
 					cfg.Config.CAFile = f.UnrelatedCA
+				}
+				if name == "blank" {
+					cfg.Config.CAFile = " \t\u2003\r\n "
 				}
 				t.Run(cfg.Name+"-"+language+"-"+name, func(t *testing.T) {
 					s, err := OpenScopedSession(context.Background(), 160, cfg.Config, cfg.Secret, language)

@@ -308,7 +308,10 @@ func (s *State) databaseCreateModal(c *ui.Context) {
 					x.err = ""
 				}
 			}
-			ui.Text(c, locales.Text("创建数据库并核验完整定义。检查不锁定并发更改；原始回执丢失时禁止重放，取消不表示回滚。"))
+			ui.Text(c, locales.Text("创建数据库并核验服务器状态。检查不锁定并发更改；原始回执丢失时禁止重放，取消不表示回滚。"))
+			if x.original != nil && x.original.NameOnly || x.outcome != nil && x.outcome.Receipt != nil && x.outcome.Receipt.Original.NameOnly {
+				ui.Text(c, locales.Text("仅按名称核验数据库是否存在；服务器不提供稳定对象 ID 或完整定义。"))
+			}
 			if x.err != "" {
 				ui.Text(c, x.err).SingleLine().Tooltip(x.err)
 			}

@@ -18,6 +18,7 @@ type queryLease struct {
 	client         *Client // owned under ops
 	released, lost bool
 	unknown        *queryRecovery
+	preconnectDone chan struct{} // protected by mu; closes after the original probe releases ops
 }
 type queryLost struct{ cause error }
 
@@ -138,7 +139,49 @@ func (l *queryLease) connect(ctx context.Context) error {
 	l.client = c
 	return nil
 }
+
+// An explicit execution may arrive while the same lease is still preconnecting.
+// Wait only for that captured probe; concurrent executions remain rejected.
+func (l *queryLease) executionLock(ctx context.Context) error {
+	if ctx == nil {
+		return ErrInvalid
+	}
+	if l.ops.TryLock() {
+		return nil
+	}
+	l.mu.Lock()
+	preparing := l.preconnectDone
+	l.mu.Unlock()
+	if preparing != nil {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-l.ctx.Done():
+			return contract.ErrRevoked
+		case <-preparing:
+		}
+	}
+	if !l.ops.TryLock() {
+		return ErrBusy
+	}
+	return nil
+}
+
 func (l *queryLease) Preconnect(ctx context.Context) error {
+	l.mu.Lock()
+	if l.preconnectDone != nil {
+		l.mu.Unlock()
+		return ErrBusy
+	}
+	ready := make(chan struct{})
+	l.preconnectDone = ready
+	l.mu.Unlock()
+	defer func() {
+		l.mu.Lock()
+		l.preconnectDone = nil
+		close(ready)
+		l.mu.Unlock()
+	}()
 	if !l.ops.TryLock() {
 		return ErrBusy
 	}

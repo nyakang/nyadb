@@ -4,7 +4,7 @@
   "databaseCreateRead": "重新读取数据库",
   "databaseCreateSQLPreview": "数据库创建 SQL 预览",
   "databaseCreateOriginalReceipt": "原始数据库创建回执",
-  "databaseCreateScope": "创建数据库并核验完整定义。检查不锁定并发更改；原始回执丢失时禁止重放，取消不表示回滚。",
+  "databaseCreateScope": "创建数据库并核验服务器状态。检查不锁定并发更改；原始回执丢失时禁止重放，取消不表示回滚。",
   "databaseCreateExists": "目标数据库已存在",
   "databaseCreateCompleted": "原始创建已完成",
   "databaseCreateInvalidTarget": "数据库名称或原连接不可用",
@@ -4825,5 +4825,6 @@
   "influxInvalidCredential": "请检查 InfluxDB 凭据",
   "influxSessionPassword": "InfluxDB 会话密码",
   "influxSessionToken": "InfluxDB 会话 Token",
-  "queryNativeLanguageMismatch": "查询语言与原文档不一致；请恢复原连接模式，或新建查询文档。"
+  "queryNativeLanguageMismatch": "查询语言与原文档不一致；请恢复原连接模式，或新建查询文档。",
+  "databaseCreateNameOnly": "仅按名称核验数据库是否存在；服务器不提供稳定对象 ID 或完整定义。"
 }

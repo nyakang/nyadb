@@ -57,6 +57,7 @@ def main():
     parser.add_argument('--race', action='store_true')
     parser.add_argument('--profiles', action='store_true')
     parser.add_argument('--tls-compat', action='store_true')
+    parser.add_argument('--database-create', action='store_true')
     parser.add_argument('--editor', action='store_true')
     parser.add_argument('--public', action='store_true')
     parser.add_argument('--sessions', action='store_true')
@@ -67,15 +68,17 @@ def main():
     args = parser.parse_args()
     data_tests = ['TestNativeInfluxDataPagesFieldsAndMixedTypes', 'TestNativeInfluxDataCountAndExports', 'TestNativeInfluxDataOriginalCancellationAndClose', 'TestNativeInfluxDataRejectsChangedObservation', 'TestInfluxDBNativeDataSharedGridAndOriginalExports']
     delete_tests = ['TestNativeInfluxDeleteOriginalTargets','TestNativeInfluxDeleteRejectsChangedAndAmbiguous','TestNativeInfluxDeleteOriginalLossCancellationAndPartial','TestNativeInfluxDeleteReadOnlyDenial','TestInfluxDBNativeDeleteSharedGridOriginalReceipts']
-    tests = (['TestNativeInfluxTLSCertificateAliasesAndFormats', 'TestNativeInfluxTLSRejectsInvalidCAAndIdentity', 'TestNativeInfluxTLSOriginalCertificateAndUnknownRecovery'] if args.tls_compat else []) + (['TestInfluxDBNativeBuiltinModesAndOriginalGeneration', 'TestInfluxDBNativePublicLanguageIdentityAndRestoration', 'TestInfluxDBNativePublicUnknownReceiptRejectsChangedMode', 'TestInfluxDBNativePublicChooserStorageGridAndRecovery'] if args.public else []) + (['TestInfluxDBNativeEditorURIStorageVaultProbeAndForms', 'TestInfluxDBNativeEditorCancelledModeProbeRetainsOriginal'] if args.editor else []) + (['TestNativeInfluxSavedProfileModes', 'TestNativeInfluxSavedProfileRejectsWrongAuthAndScope'] if args.profiles else []) + (delete_tests if args.data_delete else []) + (data_tests if args.data else []) + (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
+    create_tests = ['TestNativeInfluxExplicitExecutionWaitsForOriginalPreconnect','TestNativeInfluxDatabaseCreateOriginalTargets','TestNativeInfluxDatabaseCreateChangedObservationAndDenial','TestNativeInfluxDatabaseCreateLossCancellationAndClose'] + (['TestInfluxDBNativePublicDatabaseCreateOriginalReceipt'] if args.public else [])
+    tests = (create_tests if args.database_create else []) + (['TestNativeInfluxTLSCertificateAliasesAndFormats', 'TestNativeInfluxTLSRejectsInvalidCAAndIdentity', 'TestNativeInfluxTLSOriginalCertificateAndUnknownRecovery'] if args.tls_compat else []) + (['TestInfluxDBNativeBuiltinModesAndOriginalGeneration', 'TestInfluxDBNativePublicLanguageIdentityAndRestoration', 'TestInfluxDBNativePublicUnknownReceiptRejectsChangedMode', 'TestInfluxDBNativePublicChooserStorageGridAndRecovery'] if args.public else []) + (['TestInfluxDBNativeEditorURIStorageVaultProbeAndForms', 'TestInfluxDBNativeEditorCancelledModeProbeRetainsOriginal'] if args.editor else []) + (['TestNativeInfluxSavedProfileModes', 'TestNativeInfluxSavedProfileRejectsWrongAuthAndScope'] if args.profiles else []) + (delete_tests if args.data_delete else []) + (data_tests if args.data else []) + (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
     out = args.evidence.resolve()/('race-' if args.race else 'native-')
     out = out.with_name(out.name + secrets.token_hex(8)); out.mkdir(parents=True)
     print(out, flush=True)
     private = out/'private'; private.mkdir(mode=0o700)
     before = snapshot(); write(out/'source-before.json', before)
     owners = []; targets = {}; stop = threading.Event(); counts = {}; lock = threading.Lock()
+    create_counts = {}
     gateway = None; worker = None; tls_gateway = None; tls_worker = None
-    report = {'status': 'running', 'public_provider': args.public, 'real_tests': len(tests), 'tls_compat': args.tls_compat, 'editor': args.editor, 'profiles': args.profiles, 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'data': args.data, 'data_delete': args.data_delete, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
+    report = {'status': 'running', 'public_provider': args.public, 'real_tests': len(tests), 'tls_compat': args.tls_compat, 'database_create': args.database_create, 'editor': args.editor, 'profiles': args.profiles, 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'data': args.data, 'data_delete': args.data_delete, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
     def native(target, path, data=None, method=None, content_type='application/json', authorization=None):
         headers = {'Content-Type': content_type}
         auth = target['authorization'] if authorization is None else authorization
@@ -215,6 +218,18 @@ def main():
                 original=native(targets[('v2' if v2 else 'v1')+('tls' if secure else '')],path,body,self.command,self.headers.get('Content-Type','application/json'),self.headers.get('Authorization',''))
                 q=json.loads(body).get('query','')if body and self.headers.get('Content-Type','').startswith('application/json') else urllib.parse.parse_qs((body or b'').decode()).get('q',[''])[0]
                 mode=next((m for m in ['loss','cancel','close','timeout'] if q=='CREATE DATABASE "fault152_'+m+'"'),None)
+                if args.database_create:
+                    if q.startswith('CREATE DATABASE "create161_'):
+                        with lock:
+                            create_counts[q]=create_counts.get(q,0)+1
+                            write(out/'create161-forwarded.json',create_counts)
+                    fault=next((m for m in ['loss','cancel','close','disconnect','postloss'] if q=='CREATE DATABASE "create161_fault_'+m+'"'),None)
+                    if q=='CREATE DATABASE "create161_public_loss"':fault='public-loss'
+                    if fault:
+                        with lock:counts['create-forwarded-'+fault]=counts.get('create-forwarded-'+fault,0)+1
+                        if fault!='postloss':mode='create-'+fault
+                    if q=='SHOW DATABASES' and urllib.parse.parse_qs(urllib.parse.urlparse(path).query).get('create161')==['postloss'] and counts.get('create-forwarded-postloss') and not counts.get('create-postloss'):
+                        mode='create-postloss'
                 if args.tls_compat and secure:
                     if q=='CREATE DATABASE "tls160_unknown"':mode='tls160-influxql-loss'
                     if v2 and urllib.parse.urlparse(path).path=='/api/v2/query' and 'tls160_unknown_flux' in q:mode='tls160-flux-loss'
@@ -258,6 +273,18 @@ def main():
                                 write(out/'forward-delete-postrewrite.json',{'count':counts['delete-postrewrite'],'original_status':original[0],'rewrite_status':changed[0]})
                         if fault != 'postrewrite' and not fault.endswith('postloss') and (not fault.endswith('partial') or '1700000000000000002' in q): mode='delete-'+fault
                     if fault and fault.endswith('postloss') and q.startswith('SELECT ') and counts.get('delete-forwarded-'+fault,0):mode='delete-'+fault
+                prepare_mode=urllib.parse.parse_qs(urllib.parse.urlparse(path).query).get('prepare161',[''])[0]
+                if args.database_create and q=='SHOW DATABASES' and prepare_mode in ['run','cancel','release'] and (out/('prepare161-arm-'+prepare_mode)).exists() and not (out/('prepare161-started-'+prepare_mode)).exists():
+                    (out/('prepare161-started-'+prepare_mode)).write_text('original native probe completed')
+                    deadline=time.monotonic()+30
+                    while not (out/('prepare161-release-'+prepare_mode)).exists() and not stop.is_set() and time.monotonic()<deadline:
+                        stop.wait(.01)
+                public_create = q.removeprefix('CREATE DATABASE "').removesuffix('"') if args.database_create and q.startswith('CREATE DATABASE "create161_public_') else None
+                if public_create:
+                    write(out/('public-create161-started-'+public_create+'.json'),{'native_status':original[0],'native_body_sha256':hashlib.sha256(original[2]).hexdigest()})
+                    deadline=time.monotonic()+30
+                    while not (out/('public-create161-release-'+public_create)).exists() and not stop.is_set() and time.monotonic()<deadline:
+                        stop.wait(.01)
                 if mode:
                     assert original[0]==200
                     if not v2:assert not any(r.get('error')for r in json.loads(original[2])['results'])
@@ -268,10 +295,12 @@ def main():
                     self.close_connection=True
                     try: self.connection.shutdown(socket.SHUT_RDWR)
                     except OSError: pass
+                    if public_create:write(out/('public-create161-replied-'+public_create+'.json'),{'dropped_after_native_execution':True})
                     return
                 self.send_response(original[0]);self.send_header('Content-Type',original[1].get('Content-Type','application/json'));self.send_header('Content-Length',str(len(original[2])));self.end_headers()
                 try:self.wfile.write(original[2])
                 except (BrokenPipeError,ConnectionResetError):pass
+                if public_create:write(out/('public-create161-replied-'+public_create+'.json'),{'native_response_released':True})
         gateway=http.server.ThreadingHTTPServer(('127.0.0.1',0),Gateway);gateway.daemon_threads=True
         worker=threading.Thread(target=gateway.serve_forever,daemon=True);worker.start()
         fault={'Name':'prefix','Secret':targets['v1']['secret'],'Database':'original152','Config':{**targets['v1']['config'],'Endpoint':f'http://127.0.0.1:{gateway.server_port}','APIPath':'/owned/influx','URLParams':'epoch=ns'}}
@@ -287,11 +316,18 @@ def main():
                 target=targets['v'+str(version)+'tls']
                 fixture[key]={'Name':name,'Secret':target['secret'],'Database':target['database'],'Config':{**target['config'],'Endpoint':f'https://127.0.0.1:{tls_gateway.server_port}','APIPath':'/owned/tls/v'+str(version)}}
             fixture['UnrelatedCA']=str(private/'unrelated.pem')
+        if args.database_create:
+            denied_secret=secrets.token_hex(32)
+            status,_,raw=query(targets['v1'],"CREATE USER create_reader161 WITH PASSWORD '"+denied_secret+"'")
+            assert status==200 and not any(r.get('error')for r in json.loads(raw)['results'])
+            status,_,raw=query(targets['v1'],'GRANT READ ON original152 TO create_reader161')
+            assert status==200 and not any(r.get('error')for r in json.loads(raw)['results'])
+            fixture['CreateDenied']={'Name':'create-denied','Secret':denied_secret,'Database':'original152','Config':{**targets['v1']['config'],'Username':'create_reader161'}}
         config=private/'fixture.json';write(config,fixture);config.chmod(0o600)
-        cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^('+'|'.join(tests)+')$','./internal/services/influxdb']+(['./internal/ui/sqlworkspace']if args.workspace or args.public else[])+(['./internal/services/dbruntime','./internal/ui/shell']if args.public else[])+(['./internal/ui/connectioneditor']if args.editor else[])+(['./internal/ui/dataworkspace']if args.data else[])
+        cmd=['go','test','-v','-count=1','-timeout=600s']+(['-race']if args.race else[])+['-run','^('+'|'.join(tests)+')$','./internal/services/influxdb']+(['./internal/ui/sqlworkspace']if args.workspace or args.public else[])+(['./internal/services/dbruntime','./internal/ui/shell']if args.public else[])+(['./internal/ui/connectioneditor']if args.editor else[])+(['./internal/ui/dataworkspace']if args.data else[])
         report['command']=cmd
         with (out/'tests.log').open('w')as log:
-            p=subprocess.run(cmd,cwd=ROOT,env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_INFLUXDB_IT':'1','NYADB_INFLUXDB_FIXTURE':str(config)},stdout=log,stderr=subprocess.STDOUT,timeout=270)
+            p=subprocess.run(cmd,cwd=ROOT,env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_INFLUXDB_IT':'1','NYADB_INFLUXDB_FIXTURE':str(config)},stdout=log,stderr=subprocess.STDOUT,timeout=900)
         assert p.returncode==0,'native tests failed; inspect tests.log'
         if args.tls_compat:
             roots_test='TestNativeInfluxTLSAdditionalCAKeepsDefaultRoots'
@@ -316,6 +352,19 @@ def main():
         if args.tls_compat:
             from verify_influxdb_tls_evidence import verify_tls
             write(out/'independent-tls160-verification.json',verify_tls(out,independent))
+        if args.database_create:
+            from verify_influxdb_create_evidence import verify_create
+            buckets={}
+            for name in ['v2','v2tls']:
+                buckets[name]=[]
+                for offset in range(0,10000,100):
+                    status,_,raw=native(targets[name],'/api/v2/buckets?'+urllib.parse.urlencode({'org':'original org152','limit':100,'offset':offset}))
+                    assert status==200
+                    (out/f'create161-independent-{name}-buckets-{offset}.json').write_bytes(raw)
+                    page=json.loads(raw)['buckets'];buckets[name].extend(b['name']for b in page)
+                    if len(page)<100:break
+                else:raise AssertionError('independent bucket pagination did not finish')
+            write(out/'independent-create161-verification.json',verify_create(out,independent,buckets,args.public))
         if args.public:
             from verify_influxdb_public_evidence import verify_public
             write(out/'independent-public159-verification.json', verify_public(out, independent))
@@ -330,6 +379,13 @@ def main():
             write(out/'independent-metadata155-verification.json', verify_metadata(out, independent))
         expected={mode:1 for mode in ['loss','cancel','close','timeout']}
         if args.public:expected['public-language-loss']=1
+        if args.database_create:
+            expected.update({'create-'+m:1 for m in ['loss','cancel','close','disconnect','postloss']})
+            expected.update({'create-forwarded-'+m:1 for m in ['loss','cancel','close','disconnect','postloss']})
+            if args.public:expected.update({'create-public-loss':1,'create-forwarded-public-loss':1})
+            assert all(count==1 for count in create_counts.values())
+            assert create_counts.get('CREATE DATABASE "create161_prepared_run"')==1
+            assert 'CREATE DATABASE "create161_prepared_cancel"' not in create_counts and 'CREATE DATABASE "create161_prepared_release"' not in create_counts
         if args.tls_compat:expected.update({'tls160-influxql-loss':1,'tls160-flux-loss':1})
         if args.data:
             expected.update({'data-'+m:1 for m in ['loss','cancel','close','disconnect']})

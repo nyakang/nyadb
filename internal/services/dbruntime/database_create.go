@@ -147,7 +147,7 @@ func (l *databaseCreateDocumentLease) Snapshot(ctx context.Context) (contract.Da
 	if err != nil {
 		return contract.DatabaseCreateSnapshot{}, err
 	}
-	if out.Target != l.nativeTarget() || out.Revision == "" || out.Engine == "" || out.CreateSQL == "" {
+	if out.Target != l.nativeTarget() || out.Revision == "" || out.Engine == "" || out.CreateSQL == "" || out.NameOnly && (out.NativeID != "" || out.DDL != "") {
 		return contract.DatabaseCreateSnapshot{}, connections.ErrInvalid
 	}
 	if child.Err() != nil || !l.s.alive() {
@@ -194,7 +194,8 @@ func (l *databaseCreateDocumentLease) Create(ctx context.Context, before contrac
 		}
 		if out.Verified {
 			valid = valid && out.State == "committed" && out.Error == nil && out.Actual != nil && out.Actual.Target == native.Target &&
-				out.Actual.Exists && out.Actual.NativeID != "" && out.Actual.DDL != "" && out.Actual.Revision != "" && out.Actual.Engine == native.Engine && out.Actual.CreateSQL == native.CreateSQL
+				out.Actual.Exists && out.Actual.NameOnly == native.NameOnly &&
+				(out.Actual.NameOnly && out.Actual.NativeID == "" && out.Actual.DDL == "" || !out.Actual.NameOnly && out.Actual.NativeID != "" && out.Actual.DDL != "") && out.Actual.Revision != "" && out.Actual.Engine == native.Engine && out.Actual.CreateSQL == native.CreateSQL
 		} else {
 			valid = valid && out.Actual == nil
 		}

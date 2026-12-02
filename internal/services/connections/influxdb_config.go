@@ -19,6 +19,8 @@ type InfluxDBConfig struct {
 }
 
 func NormalizeInfluxDBConfig(c InfluxDBConfig) (InfluxDBConfig, error) {
+	// Reference CA paths ignore surrounding whitespace and blank-only values.
+	c.CAFile = strings.TrimSpace(c.CAFile)
 	for _, value := range []string{c.Endpoint, c.Auth, c.Username, c.Organization, c.Database, c.APIPath, c.URLParams, c.TLSMode, c.CAFile, c.ServerName} {
 		if len(value) > 4096 || !utf8.ValidString(value) || strings.IndexFunc(value, unicode.IsControl) >= 0 {
 			return c, ErrInvalid

@@ -21,6 +21,7 @@ type nativeCase struct {
 }
 type nativeSettings struct {
 	TLSFault, TLSFluxFault nativeCase
+	CreateDenied           nativeCase
 	UnrelatedCA            string
 	Cases                  []nativeCase
 	Fault                  nativeCase

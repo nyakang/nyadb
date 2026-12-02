@@ -28,13 +28,14 @@ type Session struct {
 	language, binding string
 	tlsConfig         *tls.Config
 
-	ctx       context.Context
-	cancel    context.CancelFunc
-	closed    bool
-	closeDone chan struct{}
-	work      sync.WaitGroup
-	leases    map[*queryLease]bool
-	documents map[*dataLease]bool
+	ctx                     context.Context
+	cancel                  context.CancelFunc
+	closed                  bool
+	closeDone               chan struct{}
+	work                    sync.WaitGroup
+	leases                  map[*queryLease]bool
+	documents               map[*dataLease]bool
+	databaseCreateDocuments map[string]*databaseCreateDocument
 }
 
 // OpenScopedSession binds a validated native target to its original profile.
@@ -153,7 +154,14 @@ func (s *Session) Close() error {
 	for document := range s.documents {
 		documents = append(documents, document)
 	}
+	creates := make([]*databaseCreateDocument, 0, len(s.databaseCreateDocuments))
+	for _, document := range s.databaseCreateDocuments {
+		creates = append(creates, document)
+	}
 	s.mu.Unlock()
+	for _, document := range creates {
+		document.Close()
+	}
 	for _, document := range documents {
 		document.Close()
 	}

@@ -9,12 +9,14 @@ def verify_tls(root, direct):
         for language in ['influxql'] + (['flux'] if name == 'v2tls' else []):
             catalog = 'mapped152' if name == 'v2tls' and language == 'influxql' else 'original152'
             for format_name in ['pem', 'der']:
-                for alias in ['literal', 'tilde', 'home', 'braced']:
+                for alias in ['literal', 'tilde', 'home', 'braced', 'padded-literal', 'padded-tilde', 'padded-home', 'padded-braced']:
                     item = load(root / f'tls160-{name}-{language}-{format_name}-{alias}.json')
                     assert item['target'] == name and item['language'] == language and item['format'] == format_name and item['alias'] == alias
                     assert item['reopened'] and item['profile']['InfluxDBOptions']['language'] == language
                     path = item['profile']['InfluxDBOptions']['ca_file']
-                    if alias != 'literal':assert path.startswith({'tilde':'~/','home':'$HOME/','braced':'${HOME}/'}[alias])
+                    assert path == path.strip()
+                    normalized_alias = alias.removeprefix('padded-')
+                    if normalized_alias != 'literal':assert path.startswith({'tilde':'~/','home':'$HOME/','braced':'${HOME}/'}[normalized_alias])
                     check_native_projection(item['result'], name, language, catalog, direct)
                     modes += 1
                     reads += 1
@@ -26,7 +28,7 @@ def verify_tls(root, direct):
         reads += 1
         for language in ['influxql'] + (['flux'] if name == 'v2tls' else []):
             catalog = 'mapped152' if name == 'v2tls' and language == 'influxql' else 'original152'
-            for mode in ['default', 'additional']:
+            for mode in ['default', 'additional', 'blank']:
                 item = load(root / f'tls160-{name}-{language}-{mode}-roots.json')
                 assert item['custom'] == (mode == 'additional') and item['native_default_root_retained']
                 check_native_projection(item['result'], name, language, catalog, direct)
@@ -45,5 +47,5 @@ def verify_tls(root, direct):
         blocked = json.loads(item['blocked']['NativeJSON'])
         assert not blocked['Current']['Submitted'] and blocked['Unknown'] == original['Unknown']
     return {'native_alias_format_modes': modes, 'negative_cases': rejections,
-            'independent_readbacks': reads, 'system_plus_custom_root_cases': 6,
+            'independent_readbacks': reads, 'system_plus_custom_root_cases': 9,
             'original_tls_write_recoveries': 2, 'no_replayed_writes': True}

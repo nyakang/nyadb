@@ -33,8 +33,11 @@ func (r DatabaseCreateDocumentRequest) Valid() bool {
 type DatabaseCreateSnapshot struct {
 	Target                           DatabaseCreateTarget
 	Engine, NativeID, DDL, CreateSQL string
-	Exists                           bool
-	Revision                         string
+	// NameOnly explicitly denotes native existence observations without a
+	// stable object ID or complete DDL. It is not an identity/CAS guarantee.
+	NameOnly bool
+	Exists   bool
+	Revision string
 }
 
 // A receipt preserves the original executor response separately from later

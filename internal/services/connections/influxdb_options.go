@@ -50,7 +50,7 @@ func NormalizeInfluxDBOptions(o InfluxDBOptions) (InfluxDBOptions, error) {
 	if err != nil {
 		return o, err
 	}
-	o.APIPath, o.URLParams = c.APIPath, c.URLParams
+	o.APIPath, o.URLParams, o.CAFile = c.APIPath, c.URLParams, c.CAFile
 	return o, nil
 }
 

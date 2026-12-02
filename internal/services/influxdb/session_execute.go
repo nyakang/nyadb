@@ -31,8 +31,8 @@ func (l *queryLease) ExecuteStream(ctx context.Context, namespace, source string
 	if e := l.s.checkNamespace(n); e != nil {
 		return out, e
 	}
-	if !l.ops.TryLock() {
-		return out, ErrBusy
+	if err := l.executionLock(ctx); err != nil {
+		return out, err
 	}
 	defer l.ops.Unlock()
 	ctx, done, e := l.request(ctx)

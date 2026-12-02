@@ -4,7 +4,7 @@
   "databaseCreateRead": "Read database again",
   "databaseCreateSQLPreview": "Database creation SQL preview",
   "databaseCreateOriginalReceipt": "Original database creation receipt",
-  "databaseCreateScope": "Create the database and verify its complete definition. Checks do not lock concurrent changes. A lost original receipt cannot be replayed; cancellation does not mean rollback.",
+  "databaseCreateScope": "Create the database and verify server state. Checks do not lock concurrent changes. A lost original receipt cannot be replayed; cancellation does not mean rollback.",
   "databaseCreateExists": "The target database already exists",
   "databaseCreateCompleted": "Original creation completed",
   "databaseCreateInvalidTarget": "The database name or original connection is unavailable",
@@ -4825,5 +4825,6 @@
   "influxInvalidCredential": "Check the InfluxDB credential",
   "influxSessionPassword": "InfluxDB session password",
   "influxSessionToken": "InfluxDB session token",
-  "queryNativeLanguageMismatch": "The query language differs from the original document. Restore the original connection mode or create a new query document."
+  "queryNativeLanguageMismatch": "The query language differs from the original document. Restore the original connection mode or create a new query document.",
+  "databaseCreateNameOnly": "Verify existence by name only; the server does not provide a stable object ID or complete definition."
 }

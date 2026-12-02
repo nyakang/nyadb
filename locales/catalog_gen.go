@@ -49127,3 +49127,13 @@ func QueryNativeLanguageMismatch() string { return In(i18n.Locale()).QueryNative
 func (msgs Messages) QueryNativeLanguageMismatch() string {
 	return Catalog.Format(msgs.locale, "queryNativeLanguageMismatch", nil)
 }
+
+// DatabaseCreateNameOnly says "仅按名称核验数据库是否存在；服务器不提供稳定对象 ID 或完整定义。"
+// in the language the app shows.
+func DatabaseCreateNameOnly() string { return In(i18n.Locale()).DatabaseCreateNameOnly() }
+
+// DatabaseCreateNameOnly says "仅按名称核验数据库是否存在；服务器不提供稳定对象 ID 或完整定义。"
+// in the language of msgs.
+func (msgs Messages) DatabaseCreateNameOnly() string {
+	return Catalog.Format(msgs.locale, "databaseCreateNameOnly", nil)
+}
