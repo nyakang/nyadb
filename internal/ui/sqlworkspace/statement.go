@@ -85,6 +85,12 @@ func sqlAtCaret(source string, cursor int) string {
 }
 
 func (s *State) statementAtCaret(d *Document) string {
+	if d.flux() {
+		return d.executionText(d.Editor.Buffer.String())
+	}
+	if d.commandDialect == "influxql" {
+		return sqltext.InfluxQLStatementAt(d.Editor.Buffer.String(), d.Editor.Cursor())
+	}
 	if d.cypher() || d.metricsQL() {
 		return strings.TrimSpace(d.Editor.Buffer.String())
 	}

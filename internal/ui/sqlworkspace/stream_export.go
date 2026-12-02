@@ -4,9 +4,9 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"strings"
 
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/db/sqlresult"
@@ -26,7 +26,7 @@ func (s *State) RunExport(d *Document) {
 		return
 	}
 	var owner Lease
-	if d.metricsQL() || d.influxDB3() {
+	if d.metricsQL() || d.influxDB3() || queryRecoverySupported(d.lease) {
 		owner = d.lease
 	}
 	var graphExecute func(context.Context, string, string) (contract.SQLResult, error)
@@ -42,7 +42,7 @@ func (s *State) RunExport(d *Document) {
 	if f.SavePath == nil || f.WriteStream == nil {
 		return
 	}
-	statement := strings.TrimSpace(d.Editor.SelectedText())
+	statement := d.executionText(d.Editor.SelectedText())
 	if statement == "" {
 		statement = s.statementAtCaret(d)
 	}
@@ -58,7 +58,10 @@ func (s *State) RunExport(d *Document) {
 	d.loading = true
 	d.cancelRequested = false
 	d.clearGraphVisual()
-	d.result = nil
+	if d.queryRecovery == nil {
+		d.result = nil
+	}
+	nativeInflux := d.influxDB()
 	invalidate := s.Invalidate
 	history := s.beginHistory(d, "export", statement)
 	go func() {
@@ -123,13 +126,30 @@ func (s *State) RunExport(d *Document) {
 				} else {
 					result, runErr = lease.ExecuteStream(ctx, db, statement, sink)
 				}
-				if runErr != nil {
+				if runErr != nil && !nativeInflux {
 					_ = archive.Close()
 					return runErr
 				}
 				for i, set := range result.Sets {
 					if i < len(manifest) {
 						manifest[i].AffectedRows = set.AffectedRows
+					}
+				}
+				if nativeInflux {
+					entry, e := archive.Create("execution.json")
+					if e != nil {
+						return errors.Join(runErr, e)
+					}
+					problem := ""
+					if runErr != nil {
+						problem = runErr.Error()
+					}
+					if e = json.NewEncoder(entry).Encode(struct {
+						Source string
+						Result contract.SQLResult
+						Error  string
+					}{statement, result, problem}); e != nil {
+						return errors.Join(runErr, e)
 					}
 				}
 				v, e := archive.Create("manifest.json")
@@ -145,7 +165,7 @@ func (s *State) RunExport(d *Document) {
 				if e = archive.Close(); e != nil {
 					return e
 				}
-				return ctx.Err()
+				return errors.Join(runErr, ctx.Err())
 			})
 		}
 		if e == nil && path == "" {

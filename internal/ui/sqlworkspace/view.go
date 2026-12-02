@@ -60,6 +60,10 @@ func (s *State) View(c *ui.Context, t *Document) {
 				ui.Toolbar(c, func() {
 					caption := locales.Text("运行当前语句")
 					runLabel, formatLabel := t.queryText("运行当前或选中 SQL"), t.queryText("格式化 SQL")
+					if t.flux() {
+						caption = locales.Text("运行 Flux 脚本")
+						runLabel = locales.Text("运行完整或选中 Flux 脚本")
+					}
 					if t.metricsQL() {
 						caption = locales.Text("运行 MetricsQL")
 						runLabel = locales.Text("运行完整或选中 MetricsQL 表达式")
@@ -83,7 +87,7 @@ func (s *State) View(c *ui.Context, t *Document) {
 						Disabled(!connected || t.queryBusy() || t.recoveryNeeded).Height(theme.RowHeight(c, theme.ControlHeight)).Clicked() {
 						s.Run(c.Services().Invalidate, t)
 					}
-					if !t.nativeCommands && !t.metricsQL() {
+					if !t.nativeCommands && !t.metricsQL() && !t.flux() {
 						theme.IconButton(c, "", "chevron-down").Label(t.queryText("选择 SQL 执行范围")).Disabled(!connected || t.queryBusy() || t.recoveryNeeded).Menu(func(m *ui.Menu) {
 							if m.Item(locales.Text("运行当前语句")).Chosen() {
 								s.RunCurrent(c.Services().Invalidate, t)
@@ -103,12 +107,12 @@ func (s *State) View(c *ui.Context, t *Document) {
 					s.sqlLayoutMenu(c, t)
 					s.graphOptionsView(c, t)
 					s.graphPropertyControls(c, t)
-					if !t.restRequests() && !t.cql() && !t.cypher() && !t.metricsQL() && !t.influxDB3() {
+					if !t.restRequests() && !t.cql() && !t.cypher() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() {
 						if ui.Button(c, formatLabel).Clicked() {
 							s.Format(t)
 						}
 					}
-					if !t.nativeCommands && !t.cql() && !t.cypher() && !t.metricsQL() && !t.influxDB3() {
+					if !t.nativeCommands && !t.cql() && !t.cypher() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() {
 						if ui.Button(c, "EXPLAIN").Disabled(t.Loading() || !connected || t.nativeCommands).Clicked() {
 							s.Explain(t)
 						}
@@ -134,7 +138,7 @@ func (s *State) View(c *ui.Context, t *Document) {
 					if ui.Button(c, locales.Text("另存为")).Clicked() {
 						s.Save(t, true, nil)
 					}
-					if !t.nativeCommands && !t.cql() && !t.cypher() && !t.metricsQL() && !t.influxDB3() {
+					if !t.nativeCommands && !t.cql() && !t.cypher() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() {
 						if ui.Button(c, locales.Text("AI SQL")).Label(locales.Text("打开 AI SQL 助手")).Disabled(!s.AIAvailable() || t.Loading()).Clicked() {
 							s.OpenAI(t)
 						}
@@ -321,6 +325,9 @@ func sqlResultSummary(t *Document) string {
 	if len(set.Columns) > 0 {
 		return fmt.Sprintf(locales.Text("%d 行 / %d 列 · %s"), len(set.Rows), len(set.Columns), duration)
 	}
+	if t.influxDB() {
+		return t.influxNotice() + " · " + duration
+	}
 	if t.influxDB3() {
 		return t.influxDB3Notice() + " · " + duration
 	}
@@ -417,7 +424,7 @@ func (s *State) resultContent(c *ui.Context, t *Document) {
 							state = locales.Text("结果不确定")
 						}
 						text := fmt.Sprintf("%d · %s", i+1, state)
-						if !t.metricsQL() && !t.influxDB3() && (step.State == "completed" || step.State == "executed") {
+						if !t.metricsQL() && !t.influxDB3() && !t.influxDB() && (step.State == "completed" || step.State == "executed") {
 							if step.AffectedRows < 0 {
 								text += " · " + locales.Text("服务器未报告影响行数")
 							} else {
@@ -443,6 +450,8 @@ func (s *State) resultContent(c *ui.Context, t *Document) {
 			ack := fmt.Sprintf(locales.Text("影响 %d 行"), set.AffectedRows)
 			if t.metricsQL() {
 				ack = t.metricsQLNotice()
+			} else if t.influxDB() {
+				ack = t.influxNotice()
 			} else if t.influxDB3() {
 				ack = t.influxDB3Notice()
 			} else if r.Graph != nil && !r.Graph.Completed {

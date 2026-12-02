@@ -65,7 +65,7 @@ func (s *State) pinResult(d *Document) bool {
 		d.err = locales.Text("每个查询最多保留 3 个结果快照，总计 16 MiB；请先移除旧快照")
 		return false
 	}
-	r := &contract.SQLResult{NativeJSON: d.result.NativeJSON, Steps: append([]contract.StatementOutcome(nil), d.result.Steps...), Duration: d.result.Duration, AffectedRows: d.result.AffectedRows, Truncated: d.result.Truncated}
+	r := &contract.SQLResult{Recovery: d.result.Recovery, NativeJSON: d.result.NativeJSON, Steps: append([]contract.StatementOutcome(nil), d.result.Steps...), Duration: d.result.Duration, AffectedRows: d.result.AffectedRows, Truncated: d.result.Truncated}
 	if d.result.Graph != nil {
 		graph := d.result.Graph.Clone()
 		r.Graph = &graph

@@ -12,6 +12,10 @@ import (
 )
 
 func (s *State) Format(d *Document) {
+	if d != nil && d.influxDB() {
+		d.err = locales.Text("InfluxDB 原生语言格式化暂不可用")
+		return
+	}
 	if d != nil && d.influxDB3() {
 		d.err = locales.Text("InfluxDB 3 SQL 格式化暂不可用")
 		return
@@ -56,7 +60,7 @@ func (s *State) completions(d *Document, r editor.CompletionRequest) {
 		s.cypherCompletions(d, r)
 		return
 	}
-	if d != nil && (d.nativeCommands || d.metricsQL()) {
+	if d != nil && (d.nativeCommands || d.metricsQL() || d.influxDB()) {
 		return
 	}
 	if d.closed || d.Editor == nil || d.Editor.Buffer.Version() != r.Version {
@@ -114,6 +118,10 @@ func (s *State) completions(d *Document, r editor.CompletionRequest) {
 	d.Editor.ShowCompletions(r.Offset-len(r.Prefix), items)
 }
 func (s *State) Explain(d *Document) {
+	if d != nil && d.influxDB() {
+		d.err = locales.Text("请显式运行当前 InfluxDB 版本支持的原生命令")
+		return
+	}
 	if d != nil && d.influxDB3() {
 		d.err = locales.Text("请显式运行 InfluxDB 3 原生 EXPLAIN")
 		return

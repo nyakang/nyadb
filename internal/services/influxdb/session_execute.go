@@ -43,6 +43,7 @@ func (l *queryLease) ExecuteStream(ctx context.Context, namespace, source string
 	if err = l.connect(ctx); err != nil {
 		return out, err
 	}
+	out.AffectedRows = -1
 	started := time.Now()
 	defer func() { out.Duration = time.Since(started); out.SetLegacyView() }()
 	receipt := Receipt{}
@@ -90,7 +91,7 @@ func (l *queryLease) ExecuteStream(ctx context.Context, namespace, source string
 	if l.s.language == InfluxQL && len(ql.Statements) > 0 {
 		for _, statement := range ql.Statements {
 			original, _ := json.Marshal(statement)
-			step := contract.StatementOutcome{SQL: source, State: "completed", NativeJSON: string(original)}
+			step := contract.StatementOutcome{AffectedRows: -1, SQL: source, State: "completed", NativeJSON: string(original)}
 			if statement.Error != "" {
 				step.State = "failed"
 				step.Error = statement.Error
@@ -98,7 +99,7 @@ func (l *queryLease) ExecuteStream(ctx context.Context, namespace, source string
 			out.Steps = append(out.Steps, step)
 		}
 	} else {
-		out.Steps = []contract.StatementOutcome{{SQL: source, State: "completed", NativeJSON: string(raw)}}
+		out.Steps = []contract.StatementOutcome{{AffectedRows: -1, SQL: source, State: "completed", NativeJSON: string(raw)}}
 	}
 	// Parsed native failures may coexist with successful result sets.
 	var business *QueryError
@@ -136,7 +137,7 @@ func (l *queryLease) ExecuteStream(ctx context.Context, namespace, source string
 				value.Kind = contract.Text
 			}
 		}
-		out.Sets = append(out.Sets, contract.ResultSet{Columns: []contract.Column{{Name: "HTTP status", DatabaseType: "integer"}, {Name: "original response", DatabaseType: receipt.ContentType}}, Rows: [][]contract.Cell{{{Kind: contract.Integer, Text: strconv.Itoa(receipt.Status)}, value}}})
+		out.Sets = append(out.Sets, contract.ResultSet{AffectedRows: -1, Columns: []contract.Column{{Name: "HTTP status", DatabaseType: "integer"}, {Name: "original response", DatabaseType: receipt.ContentType}}, Rows: [][]contract.Cell{{{Kind: contract.Integer, Text: strconv.Itoa(receipt.Status)}, value}}})
 	}
 	if nativeErr != nil {
 		err = l.lostError(err)

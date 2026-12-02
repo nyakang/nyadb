@@ -300,6 +300,9 @@ func (s *State) Save(d *Document, asFile bool, next func(ui.Services)) {
 		}
 		path := d.path
 		name := d.Name() + ".sql"
+		if d.influxDB() {
+			name = d.Name() + "." + d.commandDialect
+		}
 		if d.cypher() {
 			name = d.Name() + ".cypher"
 		}

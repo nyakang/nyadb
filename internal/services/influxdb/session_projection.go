@@ -37,7 +37,7 @@ func influxQLProjection(result InfluxQLResult) ([]contract.ResultSet, error) {
 	rows, cells := 0, 0
 	for _, statement := range result.Statements {
 		if len(statement.Series) == 0 {
-			sets = append(sets, contract.ResultSet{})
+			sets = append(sets, contract.ResultSet{AffectedRows: -1})
 		}
 		for _, series := range statement.Series {
 			tags := make([]string, 0, len(series.Tags))
@@ -48,7 +48,7 @@ func influxQLProjection(result InfluxQLResult) ([]contract.ResultSet, error) {
 			if len(series.Columns)+len(tags) > 256 {
 				return sets, ErrBounds
 			}
-			set := contract.ResultSet{}
+			set := contract.ResultSet{AffectedRows: -1}
 			for _, name := range series.Columns {
 				set.Columns = append(set.Columns, contract.Column{Name: name, DatabaseType: "native InfluxQL scalar", Nullable: true})
 			}
@@ -82,14 +82,14 @@ func influxQLProjection(result InfluxQLResult) ([]contract.ResultSet, error) {
 func fluxProjection(result FluxResult) ([]contract.ResultSet, error) {
 	sets := []contract.ResultSet{}
 	if len(result.Tables) == 0 {
-		sets = append(sets, contract.ResultSet{})
+		sets = append(sets, contract.ResultSet{AffectedRows: -1})
 	}
 	rows, cells := 0, 0
 	for _, table := range result.Tables {
 		if len(table.Columns) > 256 {
 			return sets, ErrBounds
 		}
-		set := contract.ResultSet{}
+		set := contract.ResultSet{AffectedRows: -1}
 		for i, name := range table.Columns {
 			set.Columns = append(set.Columns, contract.Column{Name: name, DatabaseType: table.Types[i], Nullable: true})
 		}

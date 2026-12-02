@@ -42,13 +42,15 @@ func (s *State) Run(invalidate func(), t *Document) {
 		s.report(t.err)
 		return
 	}
-	statement := strings.TrimSpace(t.Editor.SelectedText())
+	statement := t.executionText(t.Editor.SelectedText())
 	if statement == "" {
 		statement = s.statementAtCaret(t)
 	}
 	if statement == "" {
 		t.err = "请输入 SQL"
-		if t.metricsQL() {
+		if t.influxDB() {
+			t.err = t.queryText("请输入 SQL")
+		} else if t.metricsQL() {
 			t.err = locales.Text("请输入 MetricsQL")
 		} else if t.cypher() {
 			t.err = locales.Text("请输入 Cypher")
@@ -104,7 +106,7 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 	t.cancel = cancel
 	t.loading = true
 	t.cancelRequested = false
-	explaining := !t.cypher() && !t.metricsQL() && !t.influxDB3() && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(statement)), "EXPLAIN ")
+	explaining := !t.cypher() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(statement)), "EXPLAIN ")
 	if explaining {
 		if t.showOrdinary {
 			t.ordinaryReading = t.captureReading()
@@ -135,7 +137,7 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 	}
 	resultChan := make(chan executionResult, 1)
 	t.results = resultChan
-	s.report("正在执行 SQL")
+	s.report(t.queryText("正在执行 SQL"))
 	if t.metricsQL() {
 		s.report(locales.Text("正在执行 MetricsQL"))
 	} else if t.cypher() {
@@ -275,7 +277,9 @@ func (s *State) DisconnectProfile(profileID int64) {
 				t.result = nil
 			}
 			t.err = "连接已断开；SQL 文本已保留。请先连接原配置，再以新会话继续；事务、临时表与变量不能恢复"
-			if t.metricsQL() {
+			if t.influxDB() {
+				t.err = locales.Text("连接已断开；原文和回执已保留。请显式恢复原连接；不会自动执行请求")
+			} else if t.metricsQL() {
 				t.err = "连接已断开；MetricsQL 已保留。请连接原配置，再以新会话继续；不会自动执行查询"
 			} else if t.influxDB3() {
 				t.err = "连接已断开；InfluxDB 3 SQL 已保留。请连接原配置，再以新会话继续；不会自动执行查询"
@@ -467,6 +471,8 @@ func (s *State) Consume() {
 					} else {
 						s.report(fmt.Sprintf(locales.Text("原生请求已完成 · %d 条响应 · %s"), len(result.Rows), result.Duration))
 					}
+				} else if t.influxDB() {
+					s.report(t.influxNotice())
 				} else if t.influxDB3() && len(result.Columns) == 0 {
 					s.report(t.influxDB3Notice())
 				} else if sqlOutcomeNotice(result) != "" {

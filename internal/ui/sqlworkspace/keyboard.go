@@ -2,7 +2,6 @@ package sqlworkspace
 
 import (
 	"runtime"
-	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -22,7 +21,7 @@ func (s *State) RunCurrent(invalidate func(), d *Document) {
 	if d == nil || d.Editor == nil || d.closed || d.preview {
 		return
 	}
-	if text := strings.TrimSpace(s.statementAtCaret(d)); text != "" {
+	if text := d.executionText(s.statementAtCaret(d)); text != "" {
 		s.runStatement(invalidate, d, text)
 	}
 }
@@ -30,7 +29,7 @@ func (s *State) RunSelection(invalidate func(), d *Document) {
 	if d == nil || d.Editor == nil || d.closed || d.preview {
 		return
 	}
-	if text := strings.TrimSpace(d.Editor.SelectedText()); text != "" {
+	if text := d.executionText(d.Editor.SelectedText()); text != "" {
 		s.runStatement(invalidate, d, text)
 	}
 }
@@ -38,7 +37,7 @@ func (s *State) RunAll(invalidate func(), d *Document) {
 	if d == nil || d.Editor == nil || d.preview || d.closed || d.Loading() {
 		return
 	}
-	text := strings.TrimSpace(d.Editor.Buffer.String())
+	text := d.executionText(d.Editor.Buffer.String())
 	if text != "" {
 		s.runStatement(invalidate, d, text)
 	}

@@ -25,7 +25,7 @@ type graphLease interface {
 
 func (d *Document) cypher() bool { return d.commandDialect == "neo4j" }
 func (d *Document) nativeQuery() bool {
-	return d.nativeCommands || d.cql() || d.cypher() || d.metricsQL() || d.influxDB3()
+	return d.nativeCommands || d.cql() || d.cypher() || d.metricsQL() || d.influxDB3() || d.influxDB()
 }
 
 // Parameters remain a temporary document draft, separate from persisted query

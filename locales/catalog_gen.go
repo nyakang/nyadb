@@ -48343,3 +48343,357 @@ func Influx3URLParams() string { return In(i18n.Locale()).Influx3URLParams() }
 func (msgs Messages) Influx3URLParams() string {
 	return Catalog.Format(msgs.locale, "influx3URLParams", nil)
 }
+
+// InfluxWorkspace6000178d9f says "InfluxDB 执行未完整成功；请查看原始回执"
+// in the language the app shows.
+func InfluxWorkspace6000178d9f() string { return In(i18n.Locale()).InfluxWorkspace6000178d9f() }
+
+// InfluxWorkspace6000178d9f says "InfluxDB 执行未完整成功；请查看原始回执"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace6000178d9f() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace6000178d9f", nil)
+}
+
+// InfluxWorkspace29e4883bfe says "InfluxDB 请求尚未提交"
+// in the language the app shows.
+func InfluxWorkspace29e4883bfe() string { return In(i18n.Locale()).InfluxWorkspace29e4883bfe() }
+
+// InfluxWorkspace29e4883bfe says "InfluxDB 请求尚未提交"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace29e4883bfe() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace29e4883bfe", nil)
+}
+
+// InfluxWorkspace3b14290c7b says "InfluxDB 结果显示不完整；请查看原始回执"
+// in the language the app shows.
+func InfluxWorkspace3b14290c7b() string { return In(i18n.Locale()).InfluxWorkspace3b14290c7b() }
+
+// InfluxWorkspace3b14290c7b says "InfluxDB 结果显示不完整；请查看原始回执"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace3b14290c7b() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace3b14290c7b", nil)
+}
+
+// InfluxWorkspace9c3d022bc6 says "InfluxDB 原生执行已确认"
+// in the language the app shows.
+func InfluxWorkspace9c3d022bc6() string { return In(i18n.Locale()).InfluxWorkspace9c3d022bc6() }
+
+// InfluxWorkspace9c3d022bc6 says "InfluxDB 原生执行已确认"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace9c3d022bc6() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace9c3d022bc6", nil)
+}
+
+// InfluxWorkspace01518fde48 says "连接已断开；原文和回执已保留。请显式恢复原连接；不会自动执行请求"
+// in the language the app shows.
+func InfluxWorkspace01518fde48() string { return In(i18n.Locale()).InfluxWorkspace01518fde48() }
+
+// InfluxWorkspace01518fde48 says "连接已断开；原文和回执已保留。请显式恢复原连接；不会自动执行请求"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace01518fde48() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace01518fde48", nil)
+}
+
+// InfluxWorkspace45a69782cb says "InfluxDB 原生语言格式化暂不可用"
+// in the language the app shows.
+func InfluxWorkspace45a69782cb() string { return In(i18n.Locale()).InfluxWorkspace45a69782cb() }
+
+// InfluxWorkspace45a69782cb says "InfluxDB 原生语言格式化暂不可用"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace45a69782cb() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace45a69782cb", nil)
+}
+
+// InfluxWorkspace2f26e57942 says "请显式运行当前 InfluxDB 版本支持的原生命令"
+// in the language the app shows.
+func InfluxWorkspace2f26e57942() string { return In(i18n.Locale()).InfluxWorkspace2f26e57942() }
+
+// InfluxWorkspace2f26e57942 says "请显式运行当前 InfluxDB 版本支持的原生命令"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace2f26e57942() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace2f26e57942", nil)
+}
+
+// InfluxWorkspacec909504755 says "运行 Flux 脚本"
+// in the language the app shows.
+func InfluxWorkspacec909504755() string { return In(i18n.Locale()).InfluxWorkspacec909504755() }
+
+// InfluxWorkspacec909504755 says "运行 Flux 脚本"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspacec909504755() string {
+	return Catalog.Format(msgs.locale, "influxWorkspacec909504755", nil)
+}
+
+// InfluxWorkspace618276589b says "运行完整或选中 Flux 脚本"
+// in the language the app shows.
+func InfluxWorkspace618276589b() string { return In(i18n.Locale()).InfluxWorkspace618276589b() }
+
+// InfluxWorkspace618276589b says "运行完整或选中 Flux 脚本"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace618276589b() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace618276589b", nil)
+}
+
+// InfluxWorkspace8351b9df96 says "运行当前或选中 InfluxQL"
+// in the language the app shows.
+func InfluxWorkspace8351b9df96() string { return In(i18n.Locale()).InfluxWorkspace8351b9df96() }
+
+// InfluxWorkspace8351b9df96 says "运行当前或选中 InfluxQL"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace8351b9df96() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace8351b9df96", nil)
+}
+
+// InfluxWorkspacedf994f3c4e says "运行当前或选中 Flux"
+// in the language the app shows.
+func InfluxWorkspacedf994f3c4e() string { return In(i18n.Locale()).InfluxWorkspacedf994f3c4e() }
+
+// InfluxWorkspacedf994f3c4e says "运行当前或选中 Flux"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspacedf994f3c4e() string {
+	return Catalog.Format(msgs.locale, "influxWorkspacedf994f3c4e", nil)
+}
+
+// InfluxWorkspace1f6cd2e2d2 says "格式化 InfluxQL"
+// in the language the app shows.
+func InfluxWorkspace1f6cd2e2d2() string { return In(i18n.Locale()).InfluxWorkspace1f6cd2e2d2() }
+
+// InfluxWorkspace1f6cd2e2d2 says "格式化 InfluxQL"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace1f6cd2e2d2() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace1f6cd2e2d2", nil)
+}
+
+// InfluxWorkspacec4d77eb93d says "格式化 Flux"
+// in the language the app shows.
+func InfluxWorkspacec4d77eb93d() string { return In(i18n.Locale()).InfluxWorkspacec4d77eb93d() }
+
+// InfluxWorkspacec4d77eb93d says "格式化 Flux"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspacec4d77eb93d() string {
+	return Catalog.Format(msgs.locale, "influxWorkspacec4d77eb93d", nil)
+}
+
+// InfluxWorkspacecef4a77b75 says "打开 InfluxQL"
+// in the language the app shows.
+func InfluxWorkspacecef4a77b75() string { return In(i18n.Locale()).InfluxWorkspacecef4a77b75() }
+
+// InfluxWorkspacecef4a77b75 says "打开 InfluxQL"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspacecef4a77b75() string {
+	return Catalog.Format(msgs.locale, "influxWorkspacecef4a77b75", nil)
+}
+
+// InfluxWorkspace9ddf270f21 says "打开 Flux"
+// in the language the app shows.
+func InfluxWorkspace9ddf270f21() string { return In(i18n.Locale()).InfluxWorkspace9ddf270f21() }
+
+// InfluxWorkspace9ddf270f21 says "打开 Flux"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace9ddf270f21() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace9ddf270f21", nil)
+}
+
+// InfluxWorkspaceb5b4d60ef6 says "InfluxQL 历史"
+// in the language the app shows.
+func InfluxWorkspaceb5b4d60ef6() string { return In(i18n.Locale()).InfluxWorkspaceb5b4d60ef6() }
+
+// InfluxWorkspaceb5b4d60ef6 says "InfluxQL 历史"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspaceb5b4d60ef6() string {
+	return Catalog.Format(msgs.locale, "influxWorkspaceb5b4d60ef6", nil)
+}
+
+// InfluxWorkspacea8f0a2edb9 says "Flux 历史"
+// in the language the app shows.
+func InfluxWorkspacea8f0a2edb9() string { return In(i18n.Locale()).InfluxWorkspacea8f0a2edb9() }
+
+// InfluxWorkspacea8f0a2edb9 says "Flux 历史"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspacea8f0a2edb9() string {
+	return Catalog.Format(msgs.locale, "influxWorkspacea8f0a2edb9", nil)
+}
+
+// InfluxWorkspace61d5f6ab7b says "InfluxQL 执行操作"
+// in the language the app shows.
+func InfluxWorkspace61d5f6ab7b() string { return In(i18n.Locale()).InfluxWorkspace61d5f6ab7b() }
+
+// InfluxWorkspace61d5f6ab7b says "InfluxQL 执行操作"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace61d5f6ab7b() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace61d5f6ab7b", nil)
+}
+
+// InfluxWorkspace7119d22aa4 says "Flux 执行操作"
+// in the language the app shows.
+func InfluxWorkspace7119d22aa4() string { return In(i18n.Locale()).InfluxWorkspace7119d22aa4() }
+
+// InfluxWorkspace7119d22aa4 says "Flux 执行操作"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace7119d22aa4() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace7119d22aa4", nil)
+}
+
+// InfluxWorkspace8433d83bfe says "运行全部 InfluxQL（F5）"
+// in the language the app shows.
+func InfluxWorkspace8433d83bfe() string { return In(i18n.Locale()).InfluxWorkspace8433d83bfe() }
+
+// InfluxWorkspace8433d83bfe says "运行全部 InfluxQL（F5）"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace8433d83bfe() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace8433d83bfe", nil)
+}
+
+// InfluxWorkspace71888eb9f4 says "运行全部 Flux（F5）"
+// in the language the app shows.
+func InfluxWorkspace71888eb9f4() string { return In(i18n.Locale()).InfluxWorkspace71888eb9f4() }
+
+// InfluxWorkspace71888eb9f4 says "运行全部 Flux（F5）"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace71888eb9f4() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace71888eb9f4", nil)
+}
+
+// InfluxWorkspace3201618f39 says "选择 InfluxQL 执行范围"
+// in the language the app shows.
+func InfluxWorkspace3201618f39() string { return In(i18n.Locale()).InfluxWorkspace3201618f39() }
+
+// InfluxWorkspace3201618f39 says "选择 InfluxQL 执行范围"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace3201618f39() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace3201618f39", nil)
+}
+
+// InfluxWorkspace7b317b32c0 says "选择 Flux 执行范围"
+// in the language the app shows.
+func InfluxWorkspace7b317b32c0() string { return In(i18n.Locale()).InfluxWorkspace7b317b32c0() }
+
+// InfluxWorkspace7b317b32c0 says "选择 Flux 执行范围"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace7b317b32c0() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace7b317b32c0", nil)
+}
+
+// InfluxWorkspaced8dec5348a says "建立新物理会话（不执行现有 InfluxQL）"
+// in the language the app shows.
+func InfluxWorkspaced8dec5348a() string { return In(i18n.Locale()).InfluxWorkspaced8dec5348a() }
+
+// InfluxWorkspaced8dec5348a says "建立新物理会话（不执行现有 InfluxQL）"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspaced8dec5348a() string {
+	return Catalog.Format(msgs.locale, "influxWorkspaced8dec5348a", nil)
+}
+
+// InfluxWorkspacea85f3a718e says "建立新物理会话（不执行现有 Flux）"
+// in the language the app shows.
+func InfluxWorkspacea85f3a718e() string { return In(i18n.Locale()).InfluxWorkspacea85f3a718e() }
+
+// InfluxWorkspacea85f3a718e says "建立新物理会话（不执行现有 Flux）"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspacea85f3a718e() string {
+	return Catalog.Format(msgs.locale, "influxWorkspacea85f3a718e", nil)
+}
+
+// InfluxWorkspace8665e81223 says "运行选中 InfluxQL"
+// in the language the app shows.
+func InfluxWorkspace8665e81223() string { return In(i18n.Locale()).InfluxWorkspace8665e81223() }
+
+// InfluxWorkspace8665e81223 says "运行选中 InfluxQL"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace8665e81223() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace8665e81223", nil)
+}
+
+// InfluxWorkspacee544ce5aa9 says "运行选中 Flux"
+// in the language the app shows.
+func InfluxWorkspacee544ce5aa9() string { return In(i18n.Locale()).InfluxWorkspacee544ce5aa9() }
+
+// InfluxWorkspacee544ce5aa9 says "运行选中 Flux"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspacee544ce5aa9() string {
+	return Catalog.Format(msgs.locale, "influxWorkspacee544ce5aa9", nil)
+}
+
+// InfluxWorkspace83a2f1e888 says "执行 InfluxQL 文件"
+// in the language the app shows.
+func InfluxWorkspace83a2f1e888() string { return In(i18n.Locale()).InfluxWorkspace83a2f1e888() }
+
+// InfluxWorkspace83a2f1e888 says "执行 InfluxQL 文件"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace83a2f1e888() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace83a2f1e888", nil)
+}
+
+// InfluxWorkspace35057f1dc5 says "执行 Flux 文件"
+// in the language the app shows.
+func InfluxWorkspace35057f1dc5() string { return In(i18n.Locale()).InfluxWorkspace35057f1dc5() }
+
+// InfluxWorkspace35057f1dc5 says "执行 Flux 文件"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace35057f1dc5() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace35057f1dc5", nil)
+}
+
+// InfluxWorkspace8bd294c85d says "InfluxQL 编辑器"
+// in the language the app shows.
+func InfluxWorkspace8bd294c85d() string { return In(i18n.Locale()).InfluxWorkspace8bd294c85d() }
+
+// InfluxWorkspace8bd294c85d says "InfluxQL 编辑器"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspace8bd294c85d() string {
+	return Catalog.Format(msgs.locale, "influxWorkspace8bd294c85d", nil)
+}
+
+// InfluxWorkspacef74216964c says "Flux 编辑器"
+// in the language the app shows.
+func InfluxWorkspacef74216964c() string { return In(i18n.Locale()).InfluxWorkspacef74216964c() }
+
+// InfluxWorkspacef74216964c says "Flux 编辑器"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspacef74216964c() string {
+	return Catalog.Format(msgs.locale, "influxWorkspacef74216964c", nil)
+}
+
+// InfluxWorkspaceInfluxQLRequired says "请输入 InfluxQL"
+// in the language the app shows.
+func InfluxWorkspaceInfluxQLRequired() string {
+	return In(i18n.Locale()).InfluxWorkspaceInfluxQLRequired()
+}
+
+// InfluxWorkspaceInfluxQLRequired says "请输入 InfluxQL"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspaceInfluxQLRequired() string {
+	return Catalog.Format(msgs.locale, "influxWorkspaceInfluxQLRequired", nil)
+}
+
+// InfluxWorkspaceInfluxQLExecuting says "正在执行 InfluxQL"
+// in the language the app shows.
+func InfluxWorkspaceInfluxQLExecuting() string {
+	return In(i18n.Locale()).InfluxWorkspaceInfluxQLExecuting()
+}
+
+// InfluxWorkspaceInfluxQLExecuting says "正在执行 InfluxQL"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspaceInfluxQLExecuting() string {
+	return Catalog.Format(msgs.locale, "influxWorkspaceInfluxQLExecuting", nil)
+}
+
+// InfluxWorkspaceFluxRequired says "请输入 Flux"
+// in the language the app shows.
+func InfluxWorkspaceFluxRequired() string { return In(i18n.Locale()).InfluxWorkspaceFluxRequired() }
+
+// InfluxWorkspaceFluxRequired says "请输入 Flux"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspaceFluxRequired() string {
+	return Catalog.Format(msgs.locale, "influxWorkspaceFluxRequired", nil)
+}
+
+// InfluxWorkspaceFluxExecuting says "正在执行 Flux"
+// in the language the app shows.
+func InfluxWorkspaceFluxExecuting() string { return In(i18n.Locale()).InfluxWorkspaceFluxExecuting() }
+
+// InfluxWorkspaceFluxExecuting says "正在执行 Flux"
+// in the language of msgs.
+func (msgs Messages) InfluxWorkspaceFluxExecuting() string {
+	return Catalog.Format(msgs.locale, "influxWorkspaceFluxExecuting", nil)
+}

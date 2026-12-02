@@ -7,6 +7,13 @@ import (
 )
 
 func (d *Document) queryText(text string) string {
+	if d.influxDB() {
+		name := "InfluxQL"
+		if d.flux() {
+			name = "Flux"
+		}
+		text = strings.ReplaceAll(text, "SQL", name)
+	}
 	if d.metricsQL() {
 		text = strings.ReplaceAll(text, "SQL", "MetricsQL")
 	}
@@ -29,6 +36,14 @@ func (s *State) applyQueryDialect(d *Document, profile int64) {
 	}
 	d.commandDialect = s.deps.QueryDialect(profile)
 	d.nativeCommands = d.restRequests() || d.commandDialect == "mongodb" || d.commandDialect == "redis"
+	if d.influxDB() {
+		language := influxQLLanguage
+		if d.flux() {
+			language = fluxLanguage
+		}
+		d.Editor.Buffer.SetLanguage(language)
+		return
+	}
 	if d.metricsQL() {
 		d.Editor.Buffer.SetLanguage(metricsQLLanguage)
 		return
