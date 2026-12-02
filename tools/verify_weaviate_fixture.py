@@ -28,7 +28,11 @@ IMAGES = {
 TESTS = ['TestWeaviateNativeAuthenticationMetadataRESTAndGraphQL',
          'TestWeaviateNativeTenantIsolationAndNamedVectors',
          'TestWeaviateNativePartialWritesAndBusinessErrors',
-         'TestWeaviateNativeOriginalLossCancellationCloseAndRecovery']
+         'TestWeaviateNativeOriginalLossCancellationCloseAndRecovery',
+         'TestWeaviateNativeSessionMetadataProjectionAndBounds',
+         'TestWeaviateNativeQueryPartialReceiptRecoveryAndIsolation',
+         'TestWeaviateNativeQueryOriginalLossCancellationCloseAndDisconnect',
+         'TestWeaviateNativeQueryReadLossHasNoWriteUncertainty']
 
 
 def sha(path):
@@ -148,7 +152,7 @@ def run(args):
                     connection.request(self.command, self.path, body, {'Content-Type': 'application/json', 'Authorization': self.headers.get('Authorization', '')})
                     response = connection.getresponse()
                     raw, status = response.read(), response.status
-                    marker = next((x for x in ['fault130-loss', 'fault130-cancel', 'fault130-close'] if x.encode() in body), None)
+                    marker = next((x for x in ['fault130-loss', 'fault130-cancel', 'fault130-close', 'fault131-loss', 'fault131-cancel', 'fault131-close', 'fault131-disconnect'] if x.encode() in body), None)
                     if self.command == 'POST' and self.path == '/v1/objects' and marker:
                         assert 200 <= status < 300
                         with counts_lock:
@@ -159,13 +163,21 @@ def run(args):
                         pending = out / (marker + '.pending')
                         pending.write_text(json.dumps(value, ensure_ascii=False, indent=2))
                         pending.replace(out / (marker + '.json'))
-                        if marker != 'fault130-loss':
+                        if not marker.endswith('-loss'):
                             release.wait(60)
                         self.close_connection = True
                         try:
                             self.connection.shutdown(socket.SHUT_RDWR)
                         except OSError:
                             pass
+                        return
+                    if self.command == 'GET' and self.path.endswith('?fault131-read=1'):
+                        assert status == 200
+                        with counts_lock:
+                            counts['fault131-read'] = counts.get('fault131-read', 0) + 1
+                        (out / 'fault131-read.json').write_text(json.dumps({'original_status': status, 'original_response': json.loads(raw), 'forward_count': counts['fault131-read']}))
+                        self.close_connection = True
+                        self.connection.shutdown(socket.SHUT_RDWR)
                         return
                     self.send_response(status)
                     self.send_header('Content-Type', response.getheader('Content-Type', 'application/json'))
@@ -198,12 +210,21 @@ def run(args):
         assert len(partial) == 1 and partial[0]['id'] == '00000000-0000-4000-8000-000000000020'
         faults = native('GET', '/v1/objects?class=FaultObjects&limit=100')['objects']
         assert len(faults) == 3 and {x['properties']['text'] for x in faults} == {'fault130-loss', 'fault130-cancel', 'fault130-close'}
-        assert counts == {'fault130-loss': 1, 'fault130-cancel': 1, 'fault130-close': 1}
+        assert counts == {key: 1 for key in ['fault130-loss', 'fault130-cancel', 'fault130-close', 'fault131-loss', 'fault131-cancel', 'fault131-close', 'fault131-disconnect', 'fault131-read']}
         for tenant in ['tenantA', 'tenantB']:
             rows = native('GET', '/v1/objects?class=TenantObjects&tenant=' + tenant)['objects']
             assert len(rows) == 1 and rows[0]['properties']['text'] == tenant
         readback = {'native_numeric_rounding_preserved': True, 'partial_write_preserved': True, 'original_fault_writes_once': True,
                     'explicit_recovery_no_replay': True, 'tenants_isolated': True, 'native_object': obj, 'partial': partial, 'faults': faults}
+        query_partial = native('GET', '/v1/objects?class=QueryPartialObjects&limit=100')['objects']
+        assert len(query_partial) == 1 and query_partial[0]['properties']['text'] == 'good'
+        query_faults = native('GET', '/v1/objects?class=QueryFaultObjects&limit=100')['objects']
+        assert len(query_faults) == 4 and {x['properties']['text'] for x in query_faults} == {'fault131-loss', 'fault131-cancel', 'fault131-close', 'fault131-disconnect'}
+        query_objects = native('GET', '/v1/objects?class=QueryObjects&limit=100')['objects']
+        assert len(query_objects) == 2 and sum(x['properties']['text'] == 'sink-once' for x in query_objects) == 1
+        query_reads = native('GET', '/v1/objects?class=QueryReadObjects&limit=100')['objects']
+        assert len(query_reads) == 2 and {x['properties']['text'] for x in query_reads} == {'read-original', 'explicit-new-write'}
+        readback.update(query_partial_once=True, query_faults_once=True, query_recovery_no_replay=True, query_sink_write_once=True, read_failure_not_write_unknown=True)
         (out / 'independent-readback.json').write_text(json.dumps(readback, ensure_ascii=False, indent=2))
         report.update(status='passed', real_tests=len(TESTS), native_authentication_enforced=True, independent_readback=True)
     except Exception:
