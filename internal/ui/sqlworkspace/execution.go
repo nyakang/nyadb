@@ -104,7 +104,7 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 	t.cancel = cancel
 	t.loading = true
 	t.cancelRequested = false
-	explaining := !t.cypher() && !t.metricsQL() && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(statement)), "EXPLAIN ")
+	explaining := !t.cypher() && !t.metricsQL() && !t.influxDB3() && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(statement)), "EXPLAIN ")
 	if explaining {
 		if t.showOrdinary {
 			t.ordinaryReading = t.captureReading()
@@ -130,7 +130,7 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 	t.err = ""
 	profileID, database := t.profileID, t.database
 	var originalLease Lease
-	if (t.cypher() || t.metricsQL() || queryRecoverySupported(t.lease)) && s.Executor == nil {
+	if (t.cypher() || t.metricsQL() || t.influxDB3() || queryRecoverySupported(t.lease)) && s.Executor == nil {
 		originalLease = t.lease
 	}
 	resultChan := make(chan executionResult, 1)
@@ -198,6 +198,9 @@ func (s *State) RequestCancel(t *Document) {
 	if t.metricsQL() {
 		t.err = "已请求停止 MetricsQL 读取；等待原读取器结束"
 	}
+	if t.influxDB3() {
+		t.err = "已请求停止 InfluxDB 3 读取；等待原读取器结束"
+	}
 	if t.cancel != nil {
 		t.cancel()
 	}
@@ -245,7 +248,7 @@ func (s *State) dispose(t *Document) {
 func (s *State) DisconnectProfile(profileID int64) {
 	for _, t := range s.documents {
 		if t.profileID == profileID {
-			waiting := (t.metricsQL() || queryRecoverySupported(t.lease)) && t.results != nil
+			waiting := (t.metricsQL() || t.influxDB3() || queryRecoverySupported(t.lease)) && t.results != nil
 			if waiting {
 				t.disconnectingQuery = true
 				s.RequestCancel(t)
@@ -274,6 +277,8 @@ func (s *State) DisconnectProfile(profileID int64) {
 			t.err = "连接已断开；SQL 文本已保留。请先连接原配置，再以新会话继续；事务、临时表与变量不能恢复"
 			if t.metricsQL() {
 				t.err = "连接已断开；MetricsQL 已保留。请连接原配置，再以新会话继续；不会自动执行查询"
+			} else if t.influxDB3() {
+				t.err = "连接已断开；InfluxDB 3 SQL 已保留。请连接原配置，再以新会话继续；不会自动执行查询"
 			} else if t.cypher() {
 				t.err = locales.Text("连接已断开；Cypher 已保留。请连接原配置，再以新会话继续；不会自动执行 Cypher")
 			} else if t.cql() {
@@ -325,7 +330,7 @@ func (s *State) Consume() {
 		if t.results == nil {
 			continue
 		}
-		if (t.cypher() || t.metricsQL() || queryRecoverySupported(t.lease)) && !s.active(t) {
+		if (t.cypher() || t.metricsQL() || t.influxDB3() || queryRecoverySupported(t.lease)) && !s.active(t) {
 			continue
 		}
 		select {
@@ -411,6 +416,9 @@ func (s *State) Consume() {
 						t.err = "MetricsQL 读取已停止；请显式恢复原连接后再执行查询"
 					}
 				}
+				if t.influxDB3() && (canceled || lost || errors.Is(r.err, context.Canceled)) {
+					t.err = "InfluxDB 3 读取已停止；请显式恢复原连接后再执行查询"
+				}
 				if s.active(t) {
 					if t.nativeQuery() {
 						if hasEnqueued(r.data) {
@@ -436,6 +444,9 @@ func (s *State) Consume() {
 				if t.metricsQL() {
 					t.err = "原始 MetricsQL 读取已完成；保留完整响应"
 				}
+				if t.influxDB3() {
+					t.err = "原始 InfluxDB 3 读取已完成；保留完整响应"
+				}
 			} else {
 				t.err = ""
 			}
@@ -456,6 +467,8 @@ func (s *State) Consume() {
 					} else {
 						s.report(fmt.Sprintf(locales.Text("原生请求已完成 · %d 条响应 · %s"), len(result.Rows), result.Duration))
 					}
+				} else if t.influxDB3() && len(result.Columns) == 0 {
+					s.report(t.influxDB3Notice())
 				} else if sqlOutcomeNotice(result) != "" {
 					s.report(sqlOutcomeNotice(result))
 				} else if len(result.Columns) > 0 {

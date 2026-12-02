@@ -4726,5 +4726,15 @@
   "metricBrowseSelected": "浏览选中指标样本",
   "metricViewFields": "查看指标字段",
   "metricFieldsReadOnly": "指标字段（只读）",
-  "metricInformation": "指标信息"
+  "metricInformation": "指标信息",
+  "influx3ReadComplete": "InfluxDB 3 读取已完成",
+  "influx3ReadInterrupted": "InfluxDB 3 读取已中断；请查看原始回执",
+  "influx3ReadNotSubmitted": "InfluxDB 3 读取尚未提交",
+  "influx3ReadFailed": "InfluxDB 3 读取或结果处理失败；请查看原始回执",
+  "influx3ReadStopped": "InfluxDB 3 读取已停止；请显式恢复原连接后再执行查询",
+  "influx3ReadBeforeCancel": "原始 InfluxDB 3 读取已完成；保留完整响应",
+  "influx3SQLFormat": "InfluxDB 3 SQL 格式化暂不可用",
+  "influx3SQLExplain": "请显式运行 InfluxDB 3 原生 EXPLAIN",
+  "influx3CancelRequested": "已请求停止 InfluxDB 3 读取；等待原读取器结束",
+  "influx3Disconnected": "连接已断开；InfluxDB 3 SQL 已保留。请连接原配置，再以新会话继续；不会自动执行查询"
 }

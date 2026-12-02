@@ -26,7 +26,7 @@ func (s *State) RunExport(d *Document) {
 		return
 	}
 	var owner Lease
-	if d.metricsQL() {
+	if d.metricsQL() || d.influxDB3() {
 		owner = d.lease
 	}
 	var graphExecute func(context.Context, string, string) (contract.SQLResult, error)

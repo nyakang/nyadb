@@ -4,6 +4,7 @@ import argparse,base64,hashlib,http.server,json,os,secrets,socket,ssl,subprocess
 from pathlib import Path
 from decimal import Decimal
 from verify_influxdb3_session_evidence import verify_sessions
+from verify_influxdb3_workspace_evidence import verify_workspace
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'3.4.2':'influxdb@sha256:86c47dff61aa11be714432ed9dd906192818ffc86fe509c040efd5233b2d0ab8','3.5.0':'influxdb@sha256:28cb716470df458e81cf299ffe6a8f778452b0e648d19d23ba9162a224ed06cf'}
 QEMU_SHA256='307ec5c1c8461b380955ba437261e9e99e0994e5d8643a2a6e0321a1ce2bc4bb'
@@ -15,6 +16,7 @@ def snapshot():
  names=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=ROOT).decode().split('\0')
  return{n:sha(ROOT/n)for n in sorted(set(names))if n and(ROOT/n).is_file()}
 def run(args):
+ tests=TESTS+(['TestInfluxDB3NativeWorkspaceQueriesFilesAndExports','TestInfluxDB3NativeWorkspaceParkedRecoveryAndFileBounds']if args.workspace else[])
  nonce=secrets.token_hex(8);out=args.evidence.resolve()/(('race-'if args.race else'native-')+nonce);out.mkdir(parents=True);print(out,flush=True)
  private=out/'private';private.mkdir(mode=0o700);before=snapshot();write(out/'source-before.json',before);containers=[];gateway=None;worker=None;stop=threading.Event();counts={};lock=threading.Lock()
  qemu=Path(os.environ['NYADB_INFLUX3_QEMU']).resolve()if os.environ.get('NYADB_INFLUX3_QEMU')else None
@@ -71,7 +73,8 @@ def run(args):
    def do_POST(self):self.forward()
    def forward(self):
     body=self.rfile.read(int(self.headers.get('Content-Length',0)))if self.command=='POST'else None
-    query=json.loads(body).get('q','')if body else'';mode=next(('146-'+m for m in ['loss','cancel','close','timeout']if'fault146-'+m in query),None)or next(('147-'+m for m in ['loss','cancel','release','replace','disconnect']if'fault147-'+m in query),None)
+    query=json.loads(body).get('q','')if body else'';mode=next(('146-'+m for m in ['loss','cancel','close','timeout']if'fault146-'+m in query),None)or next(('147-'+m for m in ['loss','cancel','release','replace','disconnect']if'fault147-'+m in query),None)or next(('148-'+m for m in ['loss','cancel','disconnect','file','export']if'fault148-'+m in query),None)
+    assert 'must-not-replay148'not in query,'unsent editor text was replayed'
     original_path=self.path;path=original_path[len('/owned/influx'):]if original_path.startswith('/owned/influx/')else original_path
     status,headers,raw=native(targets['http'],self.command,path,body,authorization=self.headers.get('Authorization',''))
     if original_path!=path:write(out/'native146-prefix-forward.json',{'original_path':original_path,'native_path':path,'native_status':status,'original_body_sha256':hashlib.sha256(body or b'').hexdigest(),'credentials_forwarded':self.headers.get('Authorization')=='Bearer '+targets['http'][1]})
@@ -91,11 +94,11 @@ def run(args):
   gateway=http.server.ThreadingHTTPServer(('127.0.0.1',0),Gateway);gateway.daemon_threads=True;worker=threading.Thread(target=gateway.serve_forever,daemon=True);worker.start()
   env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=2','NYADB_INFLUXDB3_IT':'1','NYADB_INFLUX3_EVIDENCE':str(out),'NYADB_INFLUX3_CA':str(private/'server.pem'),'NYADB_INFLUX3_FAULT_ENDPOINT':f'http://127.0.0.1:{gateway.server_port}'}
   for mode,target in targets.items():env['NYADB_INFLUX3_'+mode.upper()+'_ENDPOINT']=target[0];env['NYADB_INFLUX3_'+mode.upper()+'_TOKEN']=target[1]or''
-  cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^TestInfluxDB3Native','./internal/services/influxdb3'];report['command']=cmd
+  cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^TestInfluxDB3Native','./internal/services/influxdb3']+(['./internal/ui/sqlworkspace']if args.workspace else[]);report['command']=cmd
   with(out/'tests.log').open('w')as log:p=subprocess.run(cmd,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=300)
   log=(out/'tests.log').read_text();assert p.returncode==0,'native tests failed;inspect tests.log'
-  assert'--- SKIP:'not in log and'WARNING: DATA RACE'not in log and all('--- PASS: '+name+' 'in log for name in TESTS)
-  assert counts=={mode:1 for mode in ['146-loss','146-cancel','146-close','146-timeout','147-loss','147-cancel','147-release','147-replace','147-disconnect']},counts
+  assert'--- SKIP:'not in log and'WARNING: DATA RACE'not in log and all('--- PASS: '+name+' 'in log for name in tests)
+  assert counts=={mode:1 for mode in ['146-loss','146-cancel','146-close','146-timeout','147-loss','147-cancel','147-release','147-replace','147-disconnect']+(['148-loss','148-cancel','148-disconnect','148-file','148-export']if args.workspace else[])},counts
   readbacks={}
   for mode,target in targets.items():
    result={}
@@ -113,7 +116,8 @@ def run(args):
   write(out/'independent-readback.json',readbacks)
   exact={mode:json.loads((out/('independent147-'+mode+'.json')).read_text(),parse_float=Decimal)for mode in targets}
   write(out/'independent-session147-verification.json',verify_sessions(out,exact))
-  report.update(status='passed',real_tests=len(TESTS),independent_readback=True,native_authentication=True,native_tls=True)
+  if args.workspace:write(out/'independent-workspace148-verification.json',verify_workspace(out,exact))
+  report.update(status='passed',workspace=args.workspace,real_tests=len(tests),independent_readback=True,native_authentication=True,native_tls=True)
  finally:
   stop.set()
   if gateway:gateway.shutdown();gateway.server_close()
@@ -130,4 +134,4 @@ def run(args):
   report['hashes']={str(p.relative_to(out)):sha(p)for p in out.rglob('*')if p.is_file()and p.name!='verification.json'};write(out/'verification.json',report)
  assert report['status']=='passed';print('Native InfluxDB3 passed;original containers,gateway and private certificates removed.',flush=True)
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--version',choices=IMAGES,default='3.5.0');p.add_argument('--race',action='store_true');p.add_argument('--evidence',type=Path,default=ROOT/'build/influxdb3');run(p.parse_args())
+ p=argparse.ArgumentParser();p.add_argument('--version',choices=IMAGES,default='3.5.0');p.add_argument('--race',action='store_true');p.add_argument('--workspace',action='store_true');p.add_argument('--evidence',type=Path,default=ROOT/'build/influxdb3');run(p.parse_args())

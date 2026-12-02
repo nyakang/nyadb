@@ -48133,3 +48133,103 @@ func MetricInformation() string { return In(i18n.Locale()).MetricInformation() }
 func (msgs Messages) MetricInformation() string {
 	return Catalog.Format(msgs.locale, "metricInformation", nil)
 }
+
+// Influx3ReadComplete says "InfluxDB 3 读取已完成"
+// in the language the app shows.
+func Influx3ReadComplete() string { return In(i18n.Locale()).Influx3ReadComplete() }
+
+// Influx3ReadComplete says "InfluxDB 3 读取已完成"
+// in the language of msgs.
+func (msgs Messages) Influx3ReadComplete() string {
+	return Catalog.Format(msgs.locale, "influx3ReadComplete", nil)
+}
+
+// Influx3ReadInterrupted says "InfluxDB 3 读取已中断；请查看原始回执"
+// in the language the app shows.
+func Influx3ReadInterrupted() string { return In(i18n.Locale()).Influx3ReadInterrupted() }
+
+// Influx3ReadInterrupted says "InfluxDB 3 读取已中断；请查看原始回执"
+// in the language of msgs.
+func (msgs Messages) Influx3ReadInterrupted() string {
+	return Catalog.Format(msgs.locale, "influx3ReadInterrupted", nil)
+}
+
+// Influx3ReadNotSubmitted says "InfluxDB 3 读取尚未提交"
+// in the language the app shows.
+func Influx3ReadNotSubmitted() string { return In(i18n.Locale()).Influx3ReadNotSubmitted() }
+
+// Influx3ReadNotSubmitted says "InfluxDB 3 读取尚未提交"
+// in the language of msgs.
+func (msgs Messages) Influx3ReadNotSubmitted() string {
+	return Catalog.Format(msgs.locale, "influx3ReadNotSubmitted", nil)
+}
+
+// Influx3ReadFailed says "InfluxDB 3 读取或结果处理失败；请查看原始回执"
+// in the language the app shows.
+func Influx3ReadFailed() string { return In(i18n.Locale()).Influx3ReadFailed() }
+
+// Influx3ReadFailed says "InfluxDB 3 读取或结果处理失败；请查看原始回执"
+// in the language of msgs.
+func (msgs Messages) Influx3ReadFailed() string {
+	return Catalog.Format(msgs.locale, "influx3ReadFailed", nil)
+}
+
+// Influx3ReadStopped says "InfluxDB 3 读取已停止；请显式恢复原连接后再执行查询"
+// in the language the app shows.
+func Influx3ReadStopped() string { return In(i18n.Locale()).Influx3ReadStopped() }
+
+// Influx3ReadStopped says "InfluxDB 3 读取已停止；请显式恢复原连接后再执行查询"
+// in the language of msgs.
+func (msgs Messages) Influx3ReadStopped() string {
+	return Catalog.Format(msgs.locale, "influx3ReadStopped", nil)
+}
+
+// Influx3ReadBeforeCancel says "原始 InfluxDB 3 读取已完成；保留完整响应"
+// in the language the app shows.
+func Influx3ReadBeforeCancel() string { return In(i18n.Locale()).Influx3ReadBeforeCancel() }
+
+// Influx3ReadBeforeCancel says "原始 InfluxDB 3 读取已完成；保留完整响应"
+// in the language of msgs.
+func (msgs Messages) Influx3ReadBeforeCancel() string {
+	return Catalog.Format(msgs.locale, "influx3ReadBeforeCancel", nil)
+}
+
+// Influx3SQLFormat says "InfluxDB 3 SQL 格式化暂不可用"
+// in the language the app shows.
+func Influx3SQLFormat() string { return In(i18n.Locale()).Influx3SQLFormat() }
+
+// Influx3SQLFormat says "InfluxDB 3 SQL 格式化暂不可用"
+// in the language of msgs.
+func (msgs Messages) Influx3SQLFormat() string {
+	return Catalog.Format(msgs.locale, "influx3SQLFormat", nil)
+}
+
+// Influx3SQLExplain says "请显式运行 InfluxDB 3 原生 EXPLAIN"
+// in the language the app shows.
+func Influx3SQLExplain() string { return In(i18n.Locale()).Influx3SQLExplain() }
+
+// Influx3SQLExplain says "请显式运行 InfluxDB 3 原生 EXPLAIN"
+// in the language of msgs.
+func (msgs Messages) Influx3SQLExplain() string {
+	return Catalog.Format(msgs.locale, "influx3SQLExplain", nil)
+}
+
+// Influx3CancelRequested says "已请求停止 InfluxDB 3 读取；等待原读取器结束"
+// in the language the app shows.
+func Influx3CancelRequested() string { return In(i18n.Locale()).Influx3CancelRequested() }
+
+// Influx3CancelRequested says "已请求停止 InfluxDB 3 读取；等待原读取器结束"
+// in the language of msgs.
+func (msgs Messages) Influx3CancelRequested() string {
+	return Catalog.Format(msgs.locale, "influx3CancelRequested", nil)
+}
+
+// Influx3Disconnected says "连接已断开；InfluxDB 3 SQL 已保留。请连接原配置，再以新会话继续；不会自动执行查询"
+// in the language the app shows.
+func Influx3Disconnected() string { return In(i18n.Locale()).Influx3Disconnected() }
+
+// Influx3Disconnected says "连接已断开；InfluxDB 3 SQL 已保留。请连接原配置，再以新会话继续；不会自动执行查询"
+// in the language of msgs.
+func (msgs Messages) Influx3Disconnected() string {
+	return Catalog.Format(msgs.locale, "influx3Disconnected", nil)
+}

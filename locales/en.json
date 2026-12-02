@@ -4726,5 +4726,15 @@
   "metricBrowseSelected": "Browse selected metric samples",
   "metricViewFields": "View metric fields",
   "metricFieldsReadOnly": "Metric fields (read-only)",
-  "metricInformation": "Metric info"
+  "metricInformation": "Metric info",
+  "influx3ReadComplete": "InfluxDB 3 read completed",
+  "influx3ReadInterrupted": "InfluxDB 3 read interrupted; inspect the original receipt",
+  "influx3ReadNotSubmitted": "InfluxDB 3 read not submitted",
+  "influx3ReadFailed": "InfluxDB 3 read or result processing failed; inspect the original receipt",
+  "influx3ReadStopped": "InfluxDB 3 read stopped; explicitly recover the original connection before querying",
+  "influx3ReadBeforeCancel": "The original InfluxDB 3 read completed; its full response is retained",
+  "influx3SQLFormat": "InfluxDB 3 SQL formatting is not available",
+  "influx3SQLExplain": "Run native InfluxDB 3 EXPLAIN explicitly",
+  "influx3CancelRequested": "InfluxDB 3 stop requested; waiting for the original reader",
+  "influx3Disconnected": "Disconnected; InfluxDB 3 SQL is retained. Connect the original profile, then explicitly recover without replaying the query"
 }

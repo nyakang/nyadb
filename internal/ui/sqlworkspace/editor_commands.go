@@ -12,6 +12,10 @@ import (
 )
 
 func (s *State) Format(d *Document) {
+	if d != nil && d.influxDB3() {
+		d.err = locales.Text("InfluxDB 3 SQL 格式化暂不可用")
+		return
+	}
 	if d != nil && d.metricsQL() {
 		d.err = locales.Text("MetricsQL 格式化暂不可用")
 		return
@@ -110,6 +114,10 @@ func (s *State) completions(d *Document, r editor.CompletionRequest) {
 	d.Editor.ShowCompletions(r.Offset-len(r.Prefix), items)
 }
 func (s *State) Explain(d *Document) {
+	if d != nil && d.influxDB3() {
+		d.err = locales.Text("请显式运行 InfluxDB 3 原生 EXPLAIN")
+		return
+	}
 	if d != nil && d.metricsQL() {
 		d.err = locales.Text("MetricsQL 不支持 SQL EXPLAIN")
 		return
