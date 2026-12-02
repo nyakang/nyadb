@@ -51,6 +51,10 @@ func (s *State) openSearchObject(services ui.Services, profile int64, generation
 	s.navigation.SuspendFilter()
 	s.revealNavigationNode(navigation.Node{Kind: "object", ProfileID: profile, Database: database, Object: entry.Object.Name, Category: entry.Object.Kind})
 	object := entry.Object
+	if s.sessions.Current().Kind == connections.VictoriaMetrics && object.Ref.Kind == "metric" {
+		s.openQualifiedData(services, generation, database, object.Ref)
+		return
+	}
 	if (s.sessions.Current().Kind == connections.ChromaDB || s.sessions.Current().Kind == connections.Weaviate) && object.Ref.Kind == "collection" || s.sessions.Current().Kind == connections.Neo4j && (object.Ref.Kind == "label" || object.Ref.Kind == "relationship") || s.sessions.Current().Kind.IsNativeKV() && object.Ref.Kind == "keyspace" {
 		s.openQualifiedData(services, generation, database, object.Ref)
 		return

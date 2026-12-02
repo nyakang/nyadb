@@ -216,6 +216,7 @@ func (s *State) BrowserView(c *ui.Context) {
 	documentEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "mongodb"
 	couchdbEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "couchdb"
 	graphEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "neo4j"
+	metricEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "victoriametrics"
 	chromaEngine := s.deps.Engine != nil && (s.deps.Engine(a.scope.profile) == "chromadb" || s.deps.Engine(a.scope.profile) == "weaviate")
 	qdrantEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "qdrant"
 	meilisearchEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "meilisearch"
@@ -236,6 +237,16 @@ func (s *State) BrowserView(c *ui.Context) {
 							item.label, item.accessible = "浏览图数据（只读）", "浏览选中图数据"
 						} else {
 							item.label, item.accessible = "查看定义（只读）", "查看 Neo4j 元数据"
+						}
+					}
+					if metricEngine {
+						if action.label == "设计表" {
+							continue
+						}
+						if action.label == "打开表" {
+							item.label, item.accessible = "浏览指标样本", "浏览选中指标样本"
+						} else {
+							item.label, item.accessible = "查看结构（只读）", "查看指标字段"
 						}
 					}
 					if chromaEngine {

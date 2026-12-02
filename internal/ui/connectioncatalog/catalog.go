@@ -63,6 +63,7 @@ var databaseCatalog = []catalogEntry{
 	{"Apache CouchDB", "Apache CouchDB", "", "全部", "database", "#e42528", connections.CouchDB},
 	{"Meilisearch", "Meilisearch", "", "全部", "database", "#ff5c8d", connections.Meilisearch},
 	{"Qdrant", "Qdrant", "", "全部", "database", "#dc244c", connections.Qdrant},
+	{"VictoriaMetrics", "VictoriaMetrics", "", "全部", "database", "#621773", connections.VictoriaMetrics},
 	{"Weaviate", "Weaviate", "", "全部", "database", "#00a88f", connections.Weaviate},
 	{"ChromaDB", "ChromaDB", "", "全部", "database", "#e5a52b", connections.ChromaDB},
 	{"Neo4j", "Neo4j", "", "全部", "database", "#008cc1", connections.Neo4j},
@@ -77,7 +78,7 @@ var databaseCatalog = []catalogEntry{
 	{"Manticore Search", "Manticore Search", "", "全部", "database", "#e27632", connections.ManticoreSearch},
 }
 
-var catalogEngines = []string{"Firebird", "MySQL", "PostgreSQL", "Apache Cloudberry", "OpenTenBase", "SQL Server", "Oracle", "SQLite", "DuckDB", "ClickHouse", "Apache Doris", "SelectDB", "StarRocks", "PrestoSQL", "Trino", "Databend", "MariaDB", "TiDB", "TDSQL", "PolarDB", "GreatSQL", "Dolt", "OceanBase", "CockroachDB", "openGauss", "GaussDB", "KingbaseES", "达梦", "MongoDB", "Redis", "Elasticsearch", "Easysearch", "Apache Solr", "Apache Cassandra", "Apache CouchDB", "Meilisearch", "Qdrant", "ChromaDB", "Weaviate", "Neo4j", "etcd", "Consul", "ZooKeeper", "Snowflake", "H2", "RQLite", "QuestDB", "TDengine", "Manticore Search"}
+var catalogEngines = []string{"Firebird", "MySQL", "PostgreSQL", "Apache Cloudberry", "OpenTenBase", "SQL Server", "Oracle", "SQLite", "DuckDB", "ClickHouse", "Apache Doris", "SelectDB", "StarRocks", "PrestoSQL", "Trino", "Databend", "MariaDB", "TiDB", "TDSQL", "PolarDB", "GreatSQL", "Dolt", "OceanBase", "CockroachDB", "openGauss", "GaussDB", "KingbaseES", "达梦", "MongoDB", "Redis", "Elasticsearch", "Easysearch", "Apache Solr", "Apache Cassandra", "Apache CouchDB", "Meilisearch", "Qdrant", "ChromaDB", "Weaviate", "VictoriaMetrics", "Neo4j", "etcd", "Consul", "ZooKeeper", "Snowflake", "H2", "RQLite", "QuestDB", "TDengine", "Manticore Search"}
 var catalogVendors = catalogTreeVendorOrder
 
 func catalogMatch(e catalogEntry, query string, engines, vendors map[string]bool) bool {

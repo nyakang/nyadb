@@ -73,6 +73,7 @@ type State struct {
 	neo4jProtocolChoice                                            string
 	neo4jTLSChoice                                                 string
 
+	victoriaMetricsAuthChoice   string
 	weaviateAuthChoice          string
 	chromaAuthChoice            string
 	qdrantAuthChoice            string
@@ -222,7 +223,7 @@ func (s *State) OpenProfile(profile connections.Profile) {
 	if profile.Kind.IsMySQLFamily() {
 		s.loadSavedConnectionPasswords()
 		s.loadTunnelSecrets()
-	} else if profile.Kind == connections.ManticoreSearch || profile.Kind == connections.PrestoSQL || profile.Kind == connections.Databend || profile.Kind == connections.Firebird || profile.Kind == connections.TDengine || profile.Kind == connections.QuestDB || profile.Kind == connections.RQLite || profile.Kind == connections.H2 || profile.Kind.IsPostgreSQLFamily() || profile.Kind == connections.ZooKeeper || profile.Kind == connections.Consul || profile.Kind == connections.Etcd || profile.Kind == connections.Neo4j || profile.Kind == connections.Weaviate || profile.Kind == connections.ChromaDB || profile.Kind == connections.Qdrant || profile.Kind == connections.Meilisearch || profile.Kind == connections.CouchDB || profile.Kind == connections.Cassandra || profile.Kind == connections.Solr || profile.Kind == connections.Elasticsearch || profile.Kind == connections.Easysearch || profile.Kind == connections.ClickHouse || profile.Kind == connections.Doris || profile.Kind == connections.SelectDB || profile.Kind == connections.StarRocks || profile.Kind == connections.Trino || profile.Kind == connections.SQLServer || profile.Kind == connections.Oracle || profile.Kind == connections.Dameng || profile.Kind == connections.MongoDB || profile.Kind == connections.Redis {
+	} else if profile.Kind == connections.ManticoreSearch || profile.Kind == connections.PrestoSQL || profile.Kind == connections.Databend || profile.Kind == connections.Firebird || profile.Kind == connections.TDengine || profile.Kind == connections.QuestDB || profile.Kind == connections.RQLite || profile.Kind == connections.H2 || profile.Kind.IsPostgreSQLFamily() || profile.Kind == connections.ZooKeeper || profile.Kind == connections.Consul || profile.Kind == connections.Etcd || profile.Kind == connections.Neo4j || profile.Kind == connections.VictoriaMetrics || profile.Kind == connections.Weaviate || profile.Kind == connections.ChromaDB || profile.Kind == connections.Qdrant || profile.Kind == connections.Meilisearch || profile.Kind == connections.CouchDB || profile.Kind == connections.Cassandra || profile.Kind == connections.Solr || profile.Kind == connections.Elasticsearch || profile.Kind == connections.Easysearch || profile.Kind == connections.ClickHouse || profile.Kind == connections.Doris || profile.Kind == connections.SelectDB || profile.Kind == connections.StarRocks || profile.Kind == connections.Trino || profile.Kind == connections.SQLServer || profile.Kind == connections.Oracle || profile.Kind == connections.Dameng || profile.Kind == connections.MongoDB || profile.Kind == connections.Redis {
 		s.loadSavedConnectionPasswords()
 	}
 	s.RefreshDriverPackages()
@@ -264,6 +265,9 @@ func (s *State) initializeInputs() {
 		s.neo4jAuthChoice = neo4jAuthCaption(s.connectionDraft.Neo4jOptions.Auth)
 		s.neo4jProtocolChoice = neo4jProtocolCaption(s.connectionDraft.Neo4jOptions.Protocol)
 		s.neo4jTLSChoice = neo4jTLSCaption(s.connectionDraft.TLSMode)
+	}
+	if s.connectionDraft.Kind == connections.VictoriaMetrics {
+		s.victoriaMetricsAuthChoice = victoriaMetricsAuthCaption(s.connectionDraft.VictoriaMetricsOptions.Auth)
 	}
 	if s.connectionDraft.Kind == connections.Weaviate {
 		s.weaviateAuthChoice = weaviateAuthCaption(s.connectionDraft.WeaviateOptions.Auth)
@@ -317,6 +321,7 @@ func (s *State) Close() {
 	s.h2CustomBase, s.h2CustomClass, s.h2CustomPaths = "", "", nil
 	s.etcdAuthChoice, s.etcdPrefixChoice, s.etcdTLSChoice = "", "", ""
 	s.neo4jAuthChoice, s.neo4jProtocolChoice, s.neo4jTLSChoice = "", "", ""
+	s.victoriaMetricsAuthChoice = ""
 	s.weaviateAuthChoice = ""
 	s.chromaAuthChoice = ""
 	s.qdrantAuthChoice = ""

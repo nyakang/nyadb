@@ -15,7 +15,7 @@ func (s *State) sqlNamespace(id int64, database string) contract.NamespaceRef {
 			continue
 		}
 		switch p.Kind {
-		case connections.Weaviate:
+		case connections.VictoriaMetrics, connections.Weaviate:
 			return contract.NamespaceRef{ProfileID: id}
 		case connections.ManticoreSearch:
 			return contract.NamespaceRef{ProfileID: id, Catalog: "Manticore"}

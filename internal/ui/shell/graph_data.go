@@ -55,6 +55,11 @@ func (s *State) openQualifiedData(services ui.Services, generation uint64, datab
 	caps := s.objectCapabilitiesFor(object.ProfileID)
 	kind := ""
 	switch w.Kind {
+	case connections.VictoriaMetrics:
+		if object.Kind != "metric" || !caps.Documents {
+			return
+		}
+		kind = "指标"
 	case connections.ChromaDB, connections.Weaviate:
 		if object.Kind != "collection" || !caps.Documents {
 			return

@@ -2,10 +2,11 @@
 """Run owned native VictoriaMetrics fixtures without publishing an entry."""
 import argparse,base64,hashlib,http.server,json,os,secrets,socket,ssl,subprocess,threading,time,urllib.error,urllib.parse,urllib.request
 from pathlib import Path
+from verify_victoriametrics_public_evidence import verify_public
 from verify_victoriametrics_profile_evidence import verify_profiles
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'1.102.1':'victoriametrics/victoria-metrics@sha256:8d34a7572df2ef57ef3e55257c112b1ba1c3ca0fecb138fea5cfed882c0cdb07','1.128.0':'victoriametrics/victoria-metrics@sha256:c27e736a8aff888cf30c4f20ec648b767358694993d87e89afc6bf80f28991da'}
-TESTS=['TestVictoriaMetricsNativeSavedProfilesRestartAndCapturedPolicy','TestVictoriaMetricsNativeAuthenticationAndCompatibilityVersion','TestVictoriaMetricsNativeMetadataAndSeriesCounts','TestVictoriaMetricsNativeQueryValuesAndLabelCollisions','TestVictoriaMetricsNativeBusinessErrorsAndPreflightBounds','TestVictoriaMetricsNativeTLSCapturedCAAndPrefix','TestVictoriaMetricsNativeOriginalLossCancelCloseAndRecovery','TestVictoriaMetricsNativeResponseAndProjectionBounds','TestVictoriaMetricsNativeSessionMetadataAndQueryProjection','TestVictoriaMetricsNativeSessionErrorReceiptBoundsAndSinkFailure','TestVictoriaMetricsNativeSessionOriginalCancellationAndReplacement','TestVictoriaMetricsNativeSessionCapturedTLSAndLeaseLimit','TestVictoriaMetricsNativeWorkspaceExpressionFilesReceiptsAndRecovery','TestVictoriaMetricsNativeWorkspaceParkCancelFileAndExport','TestVictoriaMetricsNativeQueryFileBoundsAndOriginalExpression','TestVictoriaMetricsNativeDataPagesSamplesAndOriginalFields','TestVictoriaMetricsNativeDataCancellationWaitsForOriginalRead','TestVictoriaMetricsNativeDataSharedGridOriginalFieldsAndGeneration','TestVictoriaMetricsNativeDataWindowExportsAndOriginalSelections','TestVictoriaMetricsNativeDataExportFilesAndOriginalDestinations','TestVictoriaMetricsNativeDataExportOriginalLossAndCancellation']
+TESTS=['TestVictoriaMetricsNativeBuiltinProfilesAndGenerations','TestVictoriaMetricsNativeEditorURIStorageVaultProbeAndLocalizedForms','TestVictoriaMetricsNativePublicChooserStorageGridDefinitionAndRecovery','TestVictoriaMetricsNativeSavedProfilesRestartAndCapturedPolicy','TestVictoriaMetricsNativeAuthenticationAndCompatibilityVersion','TestVictoriaMetricsNativeMetadataAndSeriesCounts','TestVictoriaMetricsNativeQueryValuesAndLabelCollisions','TestVictoriaMetricsNativeBusinessErrorsAndPreflightBounds','TestVictoriaMetricsNativeTLSCapturedCAAndPrefix','TestVictoriaMetricsNativeOriginalLossCancelCloseAndRecovery','TestVictoriaMetricsNativeResponseAndProjectionBounds','TestVictoriaMetricsNativeSessionMetadataAndQueryProjection','TestVictoriaMetricsNativeSessionErrorReceiptBoundsAndSinkFailure','TestVictoriaMetricsNativeSessionOriginalCancellationAndReplacement','TestVictoriaMetricsNativeSessionCapturedTLSAndLeaseLimit','TestVictoriaMetricsNativeWorkspaceExpressionFilesReceiptsAndRecovery','TestVictoriaMetricsNativeWorkspaceParkCancelFileAndExport','TestVictoriaMetricsNativeQueryFileBoundsAndOriginalExpression','TestVictoriaMetricsNativeDataPagesSamplesAndOriginalFields','TestVictoriaMetricsNativeDataCancellationWaitsForOriginalRead','TestVictoriaMetricsNativeDataSharedGridOriginalFieldsAndGeneration','TestVictoriaMetricsNativeDataWindowExportsAndOriginalSelections','TestVictoriaMetricsNativeDataExportFilesAndOriginalDestinations','TestVictoriaMetricsNativeDataExportOriginalLossAndCancellation']
 def sha(p):
  with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def snapshot():
@@ -15,7 +16,7 @@ def write(p,value):p.write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\
 def run(args):
  nonce=secrets.token_hex(8);out=args.evidence.resolve()/(('race-' if args.race else 'native-')+nonce);out.mkdir(parents=True);print(out,flush=True)
  before=snapshot();write(out/'source-before.json',before);secret=secrets.token_hex(32);containers=[];stop=threading.Event();gateway=None;worker=None
- private=out/'private';private.mkdir(mode=0o700);report={'status':'failed','image':IMAGES[args.version],'artifact_version':args.version,'public_provider':False,'product_complete':False}
+ private=out/'private';private.mkdir(mode=0o700);report={'status':'failed','image':IMAGES[args.version],'artifact_version':args.version,'public_provider':True,'product_complete':False}
  auth='Basic '+base64.b64encode(('fixture:'+secret).encode()).decode()
  def native(endpoint,path,data=None,content_type='application/x-www-form-urlencoded',context=None,authenticated=True):
   headers={'Content-Type':content_type}
@@ -84,6 +85,7 @@ def run(args):
     if 'fault142-page' in query and not query.startswith('sum(count_over_time('):mode='142-page'
     for export_mode in ['loss','cancel','close']:
      if 'fault143-'+export_mode in query:mode='143-'+export_mode
+    if 'must-not-replay145' in query:write(out/'unexpected145-replay.json',{'replayed':True})
     if 'must-not-replay141' in query:
      write(out/'unexpected141-replay.json',{'replayed':True})
     status,headers,raw=native(endpoint,self.path,body)
@@ -101,12 +103,13 @@ def run(args):
     except (BrokenPipeError,ConnectionResetError):pass
   gateway=http.server.ThreadingHTTPServer(('127.0.0.1',0),Gateway);gateway.daemon_threads=True;worker=threading.Thread(target=gateway.serve_forever,daemon=True);worker.start()
   env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=2','NYADB_VICTORIAMETRICS_IT':'1','NYADB_VM_ENDPOINT':endpoint,'NYADB_VM_ANONYMOUS_ENDPOINT':targets['anonymous'][0],'NYADB_VM_TLS_ENDPOINT':targets['tls'][0],'NYADB_VM_CA':str(private/'server.pem'),'NYADB_VM_CA_DER':str(private/'server.der'),'NYADB_VM_PASSWORD':secret,'NYADB_VM_EVIDENCE':str(out),'NYADB_VM_TIME':str(now+10),'NYADB_VM_MANY_TIME':str((many_start+800000)//1000)+'.123','NYADB_VM_FAULT_ENDPOINT':f'http://127.0.0.1:{gateway.server_port}'}
-  command=['go','test','-count=1','-v','-timeout=180s']+(['-race'] if args.race else [])+['-run','^TestVictoriaMetricsNative','./internal/services/victoriametrics','./internal/storage/localdb','./internal/ui/sqlworkspace','./internal/ui/dataworkspace'];report['command']=command
+  command=['go','test','-count=1','-v','-timeout=180s']+(['-race'] if args.race else [])+['-run','^TestVictoriaMetricsNative','./internal/services/victoriametrics','./internal/storage/localdb','./internal/services/dbruntime','./internal/ui/connectioneditor','./internal/ui/shell','./internal/ui/sqlworkspace','./internal/ui/dataworkspace'];report['command']=command
   with (out/'tests.log').open('w') as log:completed=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
   log=(out/'tests.log').read_text();assert completed.returncode==0,'native tests failed; inspect tests.log'
   assert '--- SKIP:' not in log and 'WARNING: DATA RACE' not in log and all('--- PASS: '+name+' ' in log for name in TESTS)
   assert counts=={name:1 for name in ['138-loss','138-cancel','138-close','138-timeout','139-loss','139-cancel','139-release','139-replace','139-disconnect','141-disconnect','141-loss','141-cancel','141-file','141-export','142-page','143-loss','143-cancel','143-close']},counts
   assert not (out/'unexpected141-replay.json').exists()
+  assert not (out/'unexpected145-replay.json').exists()
   readbacks={}
   for mode,(target,prefix,context,authenticated) in targets.items():
    form=urllib.parse.urlencode({'query':'native138_metric[1h]','time':str(now+10)}).encode();status,_,body=native(target,prefix+'/prometheus/api/v1/query',form,context=context,authenticated=authenticated);result=json.loads(body);assert status==200 and result['status']=='success';rows=result['data']['result']
@@ -148,6 +151,7 @@ def run(args):
     if window=='7d':assert values[0][1]=='11.25';profile_windows[mode]=result
   write(out/'independent-profile144-window.json',profile_windows)
   write(out/'independent-profile144-readback.json',verify_profiles(out,profile_windows))
+  write(out/'independent-public145-readback.json',verify_public(out,profile_windows))
   report.update(status='passed',real_tests=len(TESTS),independent_readback=True,native_tls=True,native_authentication_enforced=True)
  finally:
   stop.set()

@@ -77,12 +77,11 @@ func TestVictoriaMetricsProfileRejectsForeignPolicyAndImplicitAuthChanges(t *tes
 			t.Fatal("unaccepted profile options accepted")
 		}
 	}
-	// The internal profile boundary must not expose a partially wired chooser or
-	// generic URI route before runtime/editor/native-desktop acceptance.
-	if _, ok := connections.Describe(connections.VictoriaMetrics); ok {
-		t.Fatal("descriptor published before UI acceptance")
+	d, ok := connections.Describe(connections.VictoriaMetrics)
+	if !ok || d.Dialect != "victoriametrics" || !d.Capabilities.Documents || d.Capabilities.EditableTables || d.Capabilities.Import || d.Capabilities.JSONL {
+		t.Fatal("unsupported product capabilities")
 	}
-	if _, err := connections.ParseURI("victoriametrics://localhost"); err == nil {
-		t.Fatal("generic URI published before UI acceptance")
+	if _, err := connections.ParseURI("victoriametrics://localhost"); err != nil {
+		t.Fatal("public native URI unavailable", err)
 	}
 }

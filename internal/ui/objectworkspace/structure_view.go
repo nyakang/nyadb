@@ -113,8 +113,8 @@ func (s *State) View(c *ui.Context, t *Document) {
 		s.documentMappingView(c, t)
 		return
 	}
-	if s.keyspaceStructure(t) {
-		s.keyspaceStructureView(c, t)
+	if s.keyspaceStructure(t) || s.metricStructure(t) {
+		s.nativeFieldsStructureView(c, t)
 		return
 	}
 	session := s.session()
@@ -203,14 +203,22 @@ func (s *State) keyspaceStructure(d *Document) bool {
 	return d.data != nil && (d.data.Engine == "Consul" || d.data.Engine == "etcd")
 }
 
-func (s *State) keyspaceStructureView(c *ui.Context, d *Document) {
+func (s *State) metricStructure(d *Document) bool {
+	return d != nil && d.object.Kind == "metric" && s.deps.Engine != nil && s.deps.Engine(d.profileID) == "victoriametrics"
+}
+
+func (s *State) nativeFieldsStructureView(c *ui.Context, d *Document) {
 	palette := theme.Colors(c)
 	session := s.sessionFor(d.profileID)
 	ready := session.Connected && session.ProfileID == d.profileID && !d.loading
 	ui.Column(c).Fill().Background(palette.App).Children(func() {
 		ui.Row(c).Padding(3, 8).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, d.database+" / "+d.table).SingleLine().Grow(1).MinWidth(0)
-			ui.Text(c, locales.Text("只读")).TextColor(palette.Muted)
+			caption := "只读"
+			if s.metricStructure(d) {
+				caption = "指标字段（只读）"
+			}
+			ui.Text(c, locales.Text(caption)).TextColor(palette.Muted)
 			if ui.Button(c, locales.Text("刷新")).Label("刷新表结构：" + d.table).Disabled(!ready).Clicked() {
 				s.Load(d, c.Services().Invalidate, true)
 			}
@@ -228,6 +236,9 @@ func (s *State) keyspaceStructureView(c *ui.Context, d *Document) {
 			ui.Text(c, d.err).TextColor(palette.Error)
 		}
 		columns := []ui.TableColumn{{ID: "name", Title: locales.Text("名称"), Width: 152}, {ID: "type", Title: locales.Text("类型"), Width: 120}, {ID: "nullable", Title: locales.Text("允许 NULL"), Width: 100}, {ID: "generated", Title: locales.Text("生成字段"), Width: 100}}
+		if s.metricStructure(d) {
+			columns = columns[:3]
+		}
 		if d.data == nil || len(d.data.Columns) == 0 {
 			theme.EmptyTable(c, &d.columns, columns, locales.Text("没有已加载的表结构"))
 			return

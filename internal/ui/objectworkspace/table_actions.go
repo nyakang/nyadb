@@ -110,6 +110,9 @@ func (s *State) ContextMenu(services ui.Services, m *ui.Menu, profileID int64, d
 	if s.deps.Engine != nil && (s.deps.Engine(profileID) == "chromadb" || s.deps.Engine(profileID) == "weaviate") && kind == "集合" {
 		open, design = "打开文档", "查看定义（只读）"
 	}
+	if s.deps.Engine != nil && s.deps.Engine(profileID) == "victoriametrics" && kind == "指标" {
+		open, design = "浏览指标样本", "查看结构（只读）"
+	}
 	nativeKey := kind == "键" && s.deps.Engine != nil && (s.deps.Engine(profileID) == "etcd" || s.deps.Engine(profileID) == "consul")
 	if s.deps.Engine != nil && s.deps.Engine(profileID) == "solr" && (kind == "Core" || kind == "集合" || kind == "别名") {
 		open, design = "打开文档", "查看 Schema（只读）"

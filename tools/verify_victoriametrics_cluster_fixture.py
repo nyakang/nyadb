@@ -2,16 +2,17 @@
 """Verify owned native vmstorage/vminsert/vmselect tenant routes."""
 import argparse,base64,hashlib,json,os,secrets,ssl,subprocess,time,urllib.error,urllib.parse,urllib.request
 from pathlib import Path
+from verify_victoriametrics_public_evidence import verify_public
 from verify_victoriametrics_profile_evidence import verify_profiles
 from verify_victoriametrics_fixture import ROOT,sha,snapshot,write
 PINS={
  '1.102.1':{'storage':'victoriametrics/vmstorage@sha256:e0e8fd4d64231f478677fb5bad43efaa8cf5594af159c2e13b0d948e7ee32072','insert':'victoriametrics/vminsert@sha256:b48ef0720394bf44b2a51517d254b62b328cca7b23ceff695ec0c877cdcf57fd','select':'victoriametrics/vmselect@sha256:4f3b0ee34a8765b087a25fdf938c53606b9ad2288b8aea242cc8da5717704422'},
  '1.128.0':{'storage':'victoriametrics/vmstorage@sha256:d7ed0e92a028c3516d1e0df3a25ef604bda4f2237492c5e847864b5c732f2674','insert':'victoriametrics/vminsert@sha256:4d6271055d55256faf1acce990945409c756818e90dfc95097fbe8e70fcd95b3','select':'victoriametrics/vmselect@sha256:75e4836a4486f1f52e95f6ac5d7beb0bec88aea3b3fc4dde0d4d571d70754c7f'}}
-TESTS=['TestVictoriaMetricsClusterNativeSavedProfilesOriginalTenant','TestVictoriaMetricsClusterNativeTenantMetadataAndValues','TestVictoriaMetricsClusterNativeSessionLeasePrefixIsolation','TestVictoriaMetricsClusterNativeTLSAuthAndProjectRoute','TestVictoriaMetricsClusterNativeDataOriginalTenantAndTLS']
+TESTS=['TestVictoriaMetricsClusterNativeBuiltinTenantGenerations','TestVictoriaMetricsClusterNativeSavedProfilesOriginalTenant','TestVictoriaMetricsClusterNativeTenantMetadataAndValues','TestVictoriaMetricsClusterNativeSessionLeasePrefixIsolation','TestVictoriaMetricsClusterNativeTLSAuthAndProjectRoute','TestVictoriaMetricsClusterNativeDataOriginalTenantAndTLS']
 def run(args):
  nonce=secrets.token_hex(8);out=args.evidence.resolve()/(('race-' if args.race else 'native-')+nonce);out.mkdir(parents=True);print(out,flush=True)
  before=snapshot();write(out/'source-before.json',before);secret=secrets.token_hex(32);ids=[];network=None;private=out/'private';private.mkdir(mode=0o700)
- report={'status':'failed','version':args.version,'pins':PINS[args.version],'public_provider':False,'product_complete':False};auth='Basic '+base64.b64encode(('fixture:'+secret).encode()).decode()
+ report={'status':'failed','version':args.version,'pins':PINS[args.version],'public_provider':True,'product_complete':False};auth='Basic '+base64.b64encode(('fixture:'+secret).encode()).decode()
  def native(endpoint,path,data=None,context=None,auth_header=auth):
   headers={'Content-Type':'application/x-www-form-urlencoded'}
   if auth_header:headers['Authorization']=auth_header
@@ -52,7 +53,7 @@ def run(args):
    time.sleep(.3)
   assert native(endpoints['select'],'/select/42/prometheus/api/v1/status/buildinfo',auth_header=None)[0]==401
   env={**os.environ,'GOWORK':'off','GOFLAGS':'-p=2','GOMAXPROCS':'4','NYADB_VM_CLUSTER_IT':'1','NYADB_VM_CLUSTER_ENDPOINT':endpoints['select'],'NYADB_VM_CLUSTER_TLS_ENDPOINT':endpoints['tls'],'NYADB_VM_PASSWORD':secret,'NYADB_VM_EVIDENCE':str(out),'NYADB_VM_CA':str(private/'server.pem'),'NYADB_VM_TIME':str(now+10)}
-  command=['go','test','-count=1','-v','-timeout=120s']+(['-race']if args.race else [])+['-run','^TestVictoriaMetricsClusterNative','./internal/services/victoriametrics','./internal/storage/localdb'];report['command']=command
+  command=['go','test','-count=1','-v','-timeout=120s']+(['-race']if args.race else [])+['-run','^TestVictoriaMetricsClusterNative','./internal/services/victoriametrics','./internal/storage/localdb','./internal/services/dbruntime'];report['command']=command
   with (out/'tests.log').open('w')as log:result=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=180)
   log=(out/'tests.log').read_text();assert result.returncode==0,'native cluster tests failed;inspect tests.log';assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log and all('--- PASS: '+n+' 'in log for n in TESTS)
   readback={}
@@ -63,6 +64,7 @@ def run(args):
    readback[mode]=data
   write(out/'independent-readback.json',{'results':readback,'accounts_and_projects_isolated':True,'all_samples_unchanged':True,'original_vmselect_tls':True,'native_authentication':True})
   write(out/'independent-profile144-readback.json',verify_profiles(out,readback,cluster=True))
+  write(out/'independent-public145-readback.json',verify_public(out,readback,cluster=True))
   report.update(status='passed',real_tests=len(TESTS),independent_readback=True,native_tls=True,native_authentication=True)
  finally:
   removed=[]

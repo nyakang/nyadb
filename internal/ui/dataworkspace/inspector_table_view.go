@@ -39,6 +39,9 @@ func (s *inspectorState) header(c *ui.Context, t *Panel, fieldMode bool) {
 		ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Children(func() {
 			infoLabel := locales.Text("表信息")
 			if s.deps.Profile != nil {
+				if p, ok := s.deps.Profile(t.profileID); ok && p.Kind == connections.VictoriaMetrics {
+					infoLabel = locales.Text("指标信息")
+				}
 				if p, ok := s.deps.Profile(t.profileID); ok && p.Kind == connections.Redis {
 					infoLabel = locales.Text("键信息")
 				}
@@ -172,6 +175,8 @@ func (s *inspectorState) TableView(c *ui.Context, t *Panel) {
 				info := d.info
 				kind := "表"
 				switch info.Kind {
+				case "metric":
+					kind = "指标"
 				case "label":
 					kind = "图标签"
 				case "relationship":

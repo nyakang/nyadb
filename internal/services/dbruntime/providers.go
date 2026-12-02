@@ -36,6 +36,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/starrocks"
 	"github.com/nyakang/nyadb/internal/services/tdengine"
 	"github.com/nyakang/nyadb/internal/services/trino"
+	"github.com/nyakang/nyadb/internal/services/victoriametrics"
 	"github.com/nyakang/nyadb/internal/services/weaviate"
 	"github.com/nyakang/nyadb/internal/services/zookeeper"
 )
@@ -54,6 +55,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Etcd, ProviderFunc(etcd.OpenSession))
 	m.Register(connections.Consul, ProviderFunc(consul.OpenSession))
 	m.Register(connections.Neo4j, ProviderFunc(neo4j.OpenSession))
+	m.Register(connections.VictoriaMetrics, ProviderFunc(victoriametrics.OpenSession))
 	m.Register(connections.Weaviate, ProviderFunc(weaviate.OpenSession))
 	m.Register(connections.ChromaDB, ProviderFunc(chromadb.OpenSession))
 	m.Register(connections.Qdrant, ProviderFunc(qdrant.OpenSession))

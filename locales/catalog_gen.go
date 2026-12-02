@@ -47911,3 +47911,225 @@ func MetricsDataExportScope() string { return In(i18n.Locale()).MetricsDataExpor
 func (msgs Messages) MetricsDataExportScope() string {
 	return Catalog.Format(msgs.locale, "metricsDataExportScope", nil)
 }
+
+// VictoriaMetricsAuth says "VictoriaMetrics 认证方式"
+// in the language the app shows.
+func VictoriaMetricsAuth() string { return In(i18n.Locale()).VictoriaMetricsAuth() }
+
+// VictoriaMetricsAuth says "VictoriaMetrics 认证方式"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsAuth() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsAuth", nil)
+}
+
+// VictoriaMetricsPassword says "VictoriaMetrics 密码"
+// in the language the app shows.
+func VictoriaMetricsPassword() string { return In(i18n.Locale()).VictoriaMetricsPassword() }
+
+// VictoriaMetricsPassword says "VictoriaMetrics 密码"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsPassword() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsPassword", nil)
+}
+
+// VictoriaMetricsConnectTimeout says "VictoriaMetrics 连接超时"
+// in the language the app shows.
+func VictoriaMetricsConnectTimeout() string { return In(i18n.Locale()).VictoriaMetricsConnectTimeout() }
+
+// VictoriaMetricsConnectTimeout says "VictoriaMetrics 连接超时"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsConnectTimeout", nil)
+}
+
+// VictoriaMetricsRequestTimeout says "VictoriaMetrics 请求超时"
+// in the language the app shows.
+func VictoriaMetricsRequestTimeout() string { return In(i18n.Locale()).VictoriaMetricsRequestTimeout() }
+
+// VictoriaMetricsRequestTimeout says "VictoriaMetrics 请求超时"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsRequestTimeout() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsRequestTimeout", nil)
+}
+
+// VictoriaMetricsTimeoutInvalid says "请检查 VictoriaMetrics 超时设置"
+// in the language the app shows.
+func VictoriaMetricsTimeoutInvalid() string { return In(i18n.Locale()).VictoriaMetricsTimeoutInvalid() }
+
+// VictoriaMetricsTimeoutInvalid says "请检查 VictoriaMetrics 超时设置"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsTimeoutInvalid() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsTimeoutInvalid", nil)
+}
+
+// VictoriaMetricsTLSHelp says "VictoriaMetrics 默认端口 8428。require 模式仅加密，不验证服务器证书。"
+// in the language the app shows.
+func VictoriaMetricsTLSHelp() string { return In(i18n.Locale()).VictoriaMetricsTLSHelp() }
+
+// VictoriaMetricsTLSHelp says "VictoriaMetrics 默认端口 8428。require 模式仅加密，不验证服务器证书。"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsTLSHelp() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsTLSHelp", nil)
+}
+
+// VictoriaMetricsTLSMode says "VictoriaMetrics TLS 模式"
+// in the language the app shows.
+func VictoriaMetricsTLSMode() string { return In(i18n.Locale()).VictoriaMetricsTLSMode() }
+
+// VictoriaMetricsTLSMode says "VictoriaMetrics TLS 模式"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsTLSMode() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsTLSMode", nil)
+}
+
+// VictoriaMetricsCAFile says "VictoriaMetrics CA 证书"
+// in the language the app shows.
+func VictoriaMetricsCAFile() string { return In(i18n.Locale()).VictoriaMetricsCAFile() }
+
+// VictoriaMetricsCAFile says "VictoriaMetrics CA 证书"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsCAFile() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsCAFile", nil)
+}
+
+// VictoriaMetricsAPIPath says "VictoriaMetrics API 路径"
+// in the language the app shows.
+func VictoriaMetricsAPIPath() string { return In(i18n.Locale()).VictoriaMetricsAPIPath() }
+
+// VictoriaMetricsAPIPath says "VictoriaMetrics API 路径"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsAPIPath() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsAPIPath", nil)
+}
+
+// VictoriaMetricsLookback says "VictoriaMetrics 回看窗口"
+// in the language the app shows.
+func VictoriaMetricsLookback() string { return In(i18n.Locale()).VictoriaMetricsLookback() }
+
+// VictoriaMetricsLookback says "VictoriaMetrics 回看窗口"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsLookback() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsLookback", nil)
+}
+
+// MetricsAPIPathLabel says "API 路径："
+// in the language the app shows.
+func MetricsAPIPathLabel() string { return In(i18n.Locale()).MetricsAPIPathLabel() }
+
+// MetricsAPIPathLabel says "API 路径："
+// in the language of msgs.
+func (msgs Messages) MetricsAPIPathLabel() string {
+	return Catalog.Format(msgs.locale, "metricsAPIPathLabel", nil)
+}
+
+// MetricsLookbackLabel says "回看窗口："
+// in the language the app shows.
+func MetricsLookbackLabel() string { return In(i18n.Locale()).MetricsLookbackLabel() }
+
+// MetricsLookbackLabel says "回看窗口："
+// in the language of msgs.
+func (msgs Messages) MetricsLookbackLabel() string {
+	return Catalog.Format(msgs.locale, "metricsLookbackLabel", nil)
+}
+
+// MetricsLookbackInvalid says "请输入有效回看窗口，例如 1h 或 7d"
+// in the language the app shows.
+func MetricsLookbackInvalid() string { return In(i18n.Locale()).MetricsLookbackInvalid() }
+
+// MetricsLookbackInvalid says "请输入有效回看窗口，例如 1h 或 7d"
+// in the language of msgs.
+func (msgs Messages) MetricsLookbackInvalid() string {
+	return Catalog.Format(msgs.locale, "metricsLookbackInvalid", nil)
+}
+
+// VictoriaMetricsPathInvalid says "请检查 VictoriaMetrics API 路径和认证设置"
+// in the language the app shows.
+func VictoriaMetricsPathInvalid() string { return In(i18n.Locale()).VictoriaMetricsPathInvalid() }
+
+// VictoriaMetricsPathInvalid says "请检查 VictoriaMetrics API 路径和认证设置"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsPathInvalid() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsPathInvalid", nil)
+}
+
+// VictoriaMetricsTLSInvalid says "请检查 VictoriaMetrics 用户名和 TLS 设置"
+// in the language the app shows.
+func VictoriaMetricsTLSInvalid() string { return In(i18n.Locale()).VictoriaMetricsTLSInvalid() }
+
+// VictoriaMetricsTLSInvalid says "请检查 VictoriaMetrics 用户名和 TLS 设置"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsTLSInvalid() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsTLSInvalid", nil)
+}
+
+// VictoriaMetricsPasswordInvalid says "请检查 VictoriaMetrics 密码"
+// in the language the app shows.
+func VictoriaMetricsPasswordInvalid() string {
+	return In(i18n.Locale()).VictoriaMetricsPasswordInvalid()
+}
+
+// VictoriaMetricsPasswordInvalid says "请检查 VictoriaMetrics 密码"
+// in the language of msgs.
+func (msgs Messages) VictoriaMetricsPasswordInvalid() string {
+	return Catalog.Format(msgs.locale, "victoriaMetricsPasswordInvalid", nil)
+}
+
+// MetricCategory says "指标"
+// in the language the app shows.
+func MetricCategory() string { return In(i18n.Locale()).MetricCategory() }
+
+// MetricCategory says "指标"
+// in the language of msgs.
+func (msgs Messages) MetricCategory() string {
+	return Catalog.Format(msgs.locale, "metricCategory", nil)
+}
+
+// MetricBrowse says "浏览指标样本"
+// in the language the app shows.
+func MetricBrowse() string { return In(i18n.Locale()).MetricBrowse() }
+
+// MetricBrowse says "浏览指标样本"
+// in the language of msgs.
+func (msgs Messages) MetricBrowse() string {
+	return Catalog.Format(msgs.locale, "metricBrowse", nil)
+}
+
+// MetricBrowseSelected says "浏览选中指标样本"
+// in the language the app shows.
+func MetricBrowseSelected() string { return In(i18n.Locale()).MetricBrowseSelected() }
+
+// MetricBrowseSelected says "浏览选中指标样本"
+// in the language of msgs.
+func (msgs Messages) MetricBrowseSelected() string {
+	return Catalog.Format(msgs.locale, "metricBrowseSelected", nil)
+}
+
+// MetricViewFields says "查看指标字段"
+// in the language the app shows.
+func MetricViewFields() string { return In(i18n.Locale()).MetricViewFields() }
+
+// MetricViewFields says "查看指标字段"
+// in the language of msgs.
+func (msgs Messages) MetricViewFields() string {
+	return Catalog.Format(msgs.locale, "metricViewFields", nil)
+}
+
+// MetricFieldsReadOnly says "指标字段（只读）"
+// in the language the app shows.
+func MetricFieldsReadOnly() string { return In(i18n.Locale()).MetricFieldsReadOnly() }
+
+// MetricFieldsReadOnly says "指标字段（只读）"
+// in the language of msgs.
+func (msgs Messages) MetricFieldsReadOnly() string {
+	return Catalog.Format(msgs.locale, "metricFieldsReadOnly", nil)
+}
+
+// MetricInformation says "指标信息"
+// in the language the app shows.
+func MetricInformation() string { return In(i18n.Locale()).MetricInformation() }
+
+// MetricInformation says "指标信息"
+// in the language of msgs.
+func (msgs Messages) MetricInformation() string {
+	return Catalog.Format(msgs.locale, "metricInformation", nil)
+}

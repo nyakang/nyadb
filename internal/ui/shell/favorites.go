@@ -63,6 +63,8 @@ func (s *State) favoriteItems(entries []favorites.Entry) []favoritesworkspace.It
 }
 func favoriteObjectKind(kind string) string {
 	switch kind {
+	case "metric":
+		return "指标"
 	case "table":
 		return "表"
 	case "view":

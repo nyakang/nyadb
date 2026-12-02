@@ -2,6 +2,7 @@ package connectioneditor
 
 import (
 	"errors"
+	"net/url"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -47,6 +48,12 @@ func (s *State) parseURI(raw string) (connections.URIImport, error) {
 	if s.uriReturn && s.connectionDraft.Kind == connections.PrestoSQL && strings.HasPrefix(strings.ToLower(raw), "jdbc:presto:") {
 		return connections.ParsePrestoSQLURI(raw)
 	}
+	if s.uriReturn && s.connectionDraft.Kind == connections.VictoriaMetrics {
+		u, err := url.Parse(raw)
+		if err == nil && (strings.EqualFold(u.Scheme, "http") || strings.EqualFold(u.Scheme, "https")) {
+			return connections.ParseVictoriaMetricsURI(raw)
+		}
+	}
 	return connections.ParseURI(raw)
 }
 
@@ -59,6 +66,12 @@ func (s *State) ImportURI(raw string) error {
 	}
 	if _, registered := connections.Describe(parsed.Profile.Kind); !registered {
 		return connections.ErrURI
+	}
+	if s.uriReturn && s.connectionDraft.Kind == connections.VictoriaMetrics && parsed.Profile.Kind == connections.VictoriaMetrics {
+		u, _ := url.Parse(strings.TrimSpace(raw))
+		if u != nil && !u.Query().Has("lookback") {
+			parsed.Profile.VictoriaMetricsOptions.Lookback = s.connectionDraft.VictoriaMetricsOptions.Lookback
+		}
 	}
 	group := s.uriGroup
 	original, returning := s.connectionDraft, s.uriReturn
@@ -130,7 +143,7 @@ func (s *State) URIView(c *ui.Context, width, height float32, imported func()) {
 	}
 	ui.Column(c).Width(width).Height(height).Padding(20).Gap(12).Children(func() {
 		ui.Text(c, locales.Text("通过 URI 新建连接")).Bold()
-		ui.Text(c, locales.Text("支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant、ChromaDB 和 Weaviate URI；导入后检查配置，不会自动连接。"))
+		ui.Text(c, locales.Text("支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant、ChromaDB、Weaviate 和 VictoriaMetrics URI；导入后检查配置，不会自动连接。"))
 		uri := ui.TextInput(c, &s.uriText).Password().Label(locales.Text("连接 URI")).Placeholder("mysql://host:3306/database").FillWidth()
 		theme.BindNativeEdit(c, uri, "connection/uri", s.editFocus, s.editTarget, func() bool { return s.uriOpen }, true, true)
 		ui.Text(c, locales.Text("URI 输入隐藏，密码仅进入临时编辑器；是否保存到密钥环由连接表单决定。"))

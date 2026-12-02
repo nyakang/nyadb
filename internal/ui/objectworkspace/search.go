@@ -334,6 +334,8 @@ func searchObjectKind(kind string) string {
 		return "alias"
 	case "数据流":
 		return "data_stream"
+	case "指标":
+		return "metric"
 	case "集合":
 		return "collection"
 	case "键":

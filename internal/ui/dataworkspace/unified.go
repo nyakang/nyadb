@@ -29,6 +29,8 @@ func (s *State) OpenObject(id uint64, o contract.ObjectRef, c contract.Capabilit
 		kind = "视图"
 	}
 	switch o.Kind {
+	case "metric":
+		kind = "指标"
 	case "label":
 		kind = "图标签"
 	case "relationship":

@@ -356,6 +356,14 @@ func (s *State) toolBar(c *ui.Context) {
 						action.label = "数据流"
 					}
 				}
+				if kind == connections.VictoriaMetrics {
+					if action.label != "表" && action.label != "查询" {
+						continue
+					}
+					if action.label == "表" {
+						action.label = "指标"
+					}
+				}
 				if kind == connections.ChromaDB || kind == connections.Weaviate {
 					if action.label == "视图" || action.label == "函数" || action.label == "用户" || action.label == "其它" {
 						continue
