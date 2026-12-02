@@ -4,7 +4,7 @@ import argparse,base64,hashlib,http.server,json,os,secrets,socket,ssl,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'1.102.1':'victoriametrics/victoria-metrics@sha256:8d34a7572df2ef57ef3e55257c112b1ba1c3ca0fecb138fea5cfed882c0cdb07','1.128.0':'victoriametrics/victoria-metrics@sha256:c27e736a8aff888cf30c4f20ec648b767358694993d87e89afc6bf80f28991da'}
-TESTS=['TestVictoriaMetricsNativeAuthenticationAndCompatibilityVersion','TestVictoriaMetricsNativeMetadataAndSeriesCounts','TestVictoriaMetricsNativeQueryValuesAndLabelCollisions','TestVictoriaMetricsNativeBusinessErrorsAndPreflightBounds','TestVictoriaMetricsNativeTLSCapturedCAAndPrefix','TestVictoriaMetricsNativeOriginalLossCancelCloseAndRecovery','TestVictoriaMetricsNativeResponseAndProjectionBounds']
+TESTS=['TestVictoriaMetricsNativeAuthenticationAndCompatibilityVersion','TestVictoriaMetricsNativeMetadataAndSeriesCounts','TestVictoriaMetricsNativeQueryValuesAndLabelCollisions','TestVictoriaMetricsNativeBusinessErrorsAndPreflightBounds','TestVictoriaMetricsNativeTLSCapturedCAAndPrefix','TestVictoriaMetricsNativeOriginalLossCancelCloseAndRecovery','TestVictoriaMetricsNativeResponseAndProjectionBounds','TestVictoriaMetricsNativeSessionMetadataAndQueryProjection','TestVictoriaMetricsNativeSessionErrorReceiptBoundsAndSinkFailure','TestVictoriaMetricsNativeSessionOriginalCancellationAndReplacement','TestVictoriaMetricsNativeSessionCapturedTLSAndLeaseLimit']
 def sha(p):
  with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def snapshot():
@@ -62,6 +62,9 @@ def run(args):
     for chunk in many:
      status,_,_=native(endpoint,prefix+'/api/v1/import',chunk,'application/json',context,authenticated);assert status==204
    status,_,_=native(endpoint,prefix+'/internal/force_flush',context=context,authenticated=authenticated);assert status==200
+  medium=json.dumps({'metric':{'__name__':'native139_medium'},'values':[2.75]*20001,'timestamps':list(range((now-60)*1000,(now-60)*1000+20001))}).encode()+b'\n'
+  status,_,_=native(targets['http'][0],'/api/v1/import',medium,'application/json');assert status==204
+  status,_,_=native(targets['http'][0],'/internal/force_flush');assert status==200
   del many
   endpoint=targets['http'][0];bad,_,_=native(endpoint,'/prometheus/api/v1/status/buildinfo',authenticated=False);assert bad==401
   counts={};counts_lock=threading.Lock()
@@ -71,13 +74,13 @@ def run(args):
    def do_POST(self):self.forward()
    def forward(self):
     body=self.rfile.read(int(self.headers.get('Content-Length',0))) if self.command=='POST' else None
-    query=urllib.parse.parse_qs(body.decode() if body else '').get('query',[''])[0];mode=next((m for m in ['loss','cancel','close','timeout'] if 'fault138-'+m in query),None)
+    query=urllib.parse.parse_qs(body.decode() if body else '').get('query',[''])[0];mode=next((f'138-{m}' for m in ['loss','cancel','close','timeout'] if 'fault138-'+m in query),None) or next((f'139-{m}' for m in ['loss','cancel','release','replace','disconnect'] if 'fault139-'+m in query),None)
     status,headers,raw=native(endpoint,self.path,body)
     if mode:
      with counts_lock:
-      counts[mode]=counts.get(mode,0)+1;write(out/('fault138-'+mode+'.json'),{'original_status':status,'forward_count':counts[mode],'body_sha256':hashlib.sha256(raw).hexdigest(),'original_read_completed':True})
+      counts[mode]=counts.get(mode,0)+1;write(out/('fault'+mode+'.json'),{'original_status':status,'forward_count':counts[mode],'body_sha256':hashlib.sha256(raw).hexdigest(),'original_read_completed':True})
      assert status==200
-     if mode!='loss':stop.wait(10)
+     if not mode.endswith('-loss'):stop.wait(10)
      self.close_connection=True
      try:self.connection.shutdown(socket.SHUT_RDWR)
      except OSError:pass
@@ -91,7 +94,7 @@ def run(args):
   with (out/'tests.log').open('w') as log:completed=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
   log=(out/'tests.log').read_text();assert completed.returncode==0,'native tests failed; inspect tests.log'
   assert '--- SKIP:' not in log and 'WARNING: DATA RACE' not in log and all('--- PASS: '+name+' ' in log for name in TESTS)
-  assert counts=={name:1 for name in ['loss','cancel','close','timeout']},counts
+  assert counts=={name:1 for name in ['138-loss','138-cancel','138-close','138-timeout','139-loss','139-cancel','139-release','139-replace','139-disconnect']},counts
   readbacks={}
   for mode,(target,prefix,context,authenticated) in targets.items():
    form=urllib.parse.urlencode({'query':'native138_metric[1h]','time':str(now+10)}).encode();status,_,body=native(target,prefix+'/prometheus/api/v1/query',form,context=context,authenticated=authenticated);result=json.loads(body);assert status==200 and result['status']=='success';rows=result['data']['result']

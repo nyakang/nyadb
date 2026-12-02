@@ -84,6 +84,14 @@ func Open(ctx context.Context, config connections.VictoriaMetricsConfig, secret 
 	if e != nil {
 		return nil, e
 	}
+	return openCaptured(ctx, cfg, secret, security)
+}
+
+// openCaptured uses the session's original certificate bytes for every lease.
+func openCaptured(ctx context.Context, cfg connections.VictoriaMetricsConfig, secret string, security *tls.Config) (*Client, error) {
+	if security != nil {
+		security = security.Clone()
+	}
 	root, cancel := context.WithCancel(context.Background())
 	transport := &http.Transport{Proxy: nil, TLSClientConfig: security, TLSHandshakeTimeout: time.Duration(cfg.ConnectTimeoutSeconds) * time.Second, DialContext: (&net.Dialer{Timeout: time.Duration(cfg.ConnectTimeoutSeconds) * time.Second}).DialContext, DisableKeepAlives: true, MaxResponseHeaderBytes: 64 << 10}
 	c := &Client{config: cfg, secret: secret, ctx: root, cancel: cancel, http: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
