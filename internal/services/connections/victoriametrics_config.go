@@ -94,7 +94,25 @@ func NormalizeVictoriaMetricsConfig(c VictoriaMetricsConfig) (VictoriaMetricsCon
 	}
 	if c.APIPath != "/" {
 		c.APIPath = strings.TrimSuffix(c.APIPath, "/")
-		for _, segment := range strings.Split(c.APIPath[1:], "/") {
+		segments := strings.Split(c.APIPath[1:], "/")
+		for i, segment := range segments {
+			// Native cluster routes qualify an account and optional project.
+			if strings.Contains(segment, ":") {
+				if i == 0 || segments[i-1] != "select" || i+1 >= len(segments) || segments[i+1] != "prometheus" {
+					return c, ErrInvalid
+				}
+				ids := strings.Split(segment, ":")
+				if len(ids) != 2 {
+					return c, ErrInvalid
+				}
+				for _, id := range ids {
+					v, e := strconv.ParseUint(id, 10, 32)
+					if e != nil || strconv.FormatUint(v, 10) != id {
+						return c, ErrInvalid
+					}
+				}
+				continue
+			}
 			if segment == "" || segment == "." || segment == ".." {
 				return c, ErrInvalid
 			}
