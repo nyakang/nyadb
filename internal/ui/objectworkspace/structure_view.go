@@ -113,7 +113,7 @@ func (s *State) View(c *ui.Context, t *Document) {
 		s.documentMappingView(c, t)
 		return
 	}
-	if s.keyspaceStructure(t) || s.metricStructure(t) {
+	if s.keyspaceStructure(t) || s.metricStructure(t) || s.influxDB3Structure(t) {
 		s.nativeFieldsStructureView(c, t)
 		return
 	}
@@ -207,6 +207,10 @@ func (s *State) metricStructure(d *Document) bool {
 	return d != nil && d.object.Kind == "metric" && s.deps.Engine != nil && s.deps.Engine(d.profileID) == "victoriametrics"
 }
 
+func (s *State) influxDB3Structure(d *Document) bool {
+	return d != nil && d.object.Kind == "table" && s.deps.Engine != nil && s.deps.Engine(d.profileID) == "influxdb3"
+}
+
 func (s *State) nativeFieldsStructureView(c *ui.Context, d *Document) {
 	palette := theme.Colors(c)
 	session := s.sessionFor(d.profileID)
@@ -236,7 +240,7 @@ func (s *State) nativeFieldsStructureView(c *ui.Context, d *Document) {
 			ui.Text(c, d.err).TextColor(palette.Error)
 		}
 		columns := []ui.TableColumn{{ID: "name", Title: locales.Text("名称"), Width: 152}, {ID: "type", Title: locales.Text("类型"), Width: 120}, {ID: "nullable", Title: locales.Text("允许 NULL"), Width: 100}, {ID: "generated", Title: locales.Text("生成字段"), Width: 100}}
-		if s.metricStructure(d) {
+		if s.metricStructure(d) || s.influxDB3Structure(d) {
 			columns = columns[:3]
 		}
 		if d.data == nil || len(d.data.Columns) == 0 {

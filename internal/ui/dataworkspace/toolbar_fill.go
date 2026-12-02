@@ -19,7 +19,7 @@ type mysqlDataFillState struct {
 }
 
 func (s *State) dataFillMenu(c *ui.Context, t *Document, m *ui.Menu) {
-	if m.Item(locales.Text("填充所选单元格…")).Disabled(t.page == nil || t.selectedRow < 0 || t.loading || t.edit.Busy).Chosen() {
+	if m.Item(locales.Text("填充所选单元格…")).Disabled(t.page == nil || !t.editable() || t.selectedRow < 0 || t.loading || t.edit.Busy).Chosen() {
 		t.fill = mysqlDataFillState{Open: true, Mode: "值", Start: "1", Step: "1"}
 	}
 }
@@ -27,7 +27,7 @@ func (s *State) dataFillMenu(c *ui.Context, t *Document, m *ui.Menu) {
 // Filling is staged in the existing row drafts and is never an implicit write.
 // Validate all targets and all values before changing any preview.
 func (s *State) fillSelectedData(t *Document) error {
-	if t == nil || t.closed || t.page == nil || t.loading || t.edit.Busy || t.edit.Uncertain != nil || dataTransactionUnavailable(t) {
+	if t == nil || t.closed || t.page == nil || !t.editable() || t.loading || t.edit.Busy || t.edit.Uncertain != nil || dataTransactionUnavailable(t) {
 		return fmt.Errorf("%s", locales.Text("当前无法填充单元格"))
 	}
 	if t.edit.Editor != nil {

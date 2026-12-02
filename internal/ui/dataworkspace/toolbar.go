@@ -119,7 +119,7 @@ func (s *State) mysqlDataToolbar(c *ui.Context, t *Document) {
 			}
 		}
 		ui.Divider(c).Width(1).Height(18)
-		fillButton = mysqlDataToolbarButton(c, "填充", locales.Text("填充"), "star", page == nil).
+		fillButton = mysqlDataToolbarButton(c, "填充", locales.Text("填充"), "star", page == nil || !t.editable()).
 			Menu(func(m *ui.Menu) { s.dataFillMenu(c, t, m) })
 		if (t.object.ProfileID == 0 || t.capabilities.Analysis) && dataToolbarToggle(c, "数据分析", "chart", t.tools.analysisOpen, page == nil || disabled).Clicked() {
 			if t.tools.analysisOpen {

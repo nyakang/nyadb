@@ -30,7 +30,7 @@ func TestInfluxDB3NativeDataPagesAndCapturedFields(t *testing.T) {
 			l := influxDataLease(t, s, "cpu")
 			ctx := context.Background()
 			r := l.Runtime()
-			if r.Saver != nil || r.Importer != nil || r.Exporter != nil || r.Capabilities.EditableTables || r.Capabilities.Keyset {
+			if r.Saver != nil || r.Importer != nil || r.Exporter == nil || r.Capabilities.EditableTables || r.Capabilities.Keyset {
 				t.Fatal("unsupported capability")
 			}
 			options := contract.DataOptions{Object: l.object, Limit: 1}

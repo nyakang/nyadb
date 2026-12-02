@@ -4736,5 +4736,9 @@
   "influx3SQLFormat": "InfluxDB 3 SQL formatting is not available",
   "influx3SQLExplain": "Run native InfluxDB 3 EXPLAIN explicitly",
   "influx3CancelRequested": "InfluxDB 3 stop requested; waiting for the original reader",
-  "influx3Disconnected": "Disconnected; InfluxDB 3 SQL is retained. Connect the original profile, then explicitly recover without replaying the query"
+  "influx3Disconnected": "Disconnected; InfluxDB 3 SQL is retained. Connect the original profile, then explicitly recover without replaying the query",
+  "influx3LivePages": "Each page reads the current table independently; concurrent writes or equal timestamps may cause repeated or missing rows across pages.",
+  "influx3OriginalFields": "Field details use the original rows captured for this page; the server is not read again.",
+  "influx3FullExportScope": "Full export reads one native table query and fails if read limits are exceeded, without exporting truncated results. Page and selection exports use the original complete values.",
+  "influx3IndependentCount": "The count is read independently and may differ from the page response."
 }

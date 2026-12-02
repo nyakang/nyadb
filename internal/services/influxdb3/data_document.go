@@ -13,6 +13,8 @@ import (
 )
 
 const tableReadNotice = "每页独立读取当前表；并发写入或相同时间戳可能使翻页重复或遗漏行。"
+const tableExportNotice = "完整导出读取一次原生表查询；超出读取限制时失败，不导出截断结果。当前页和选区使用本页原始完整值。"
+
 const tableFieldNotice = "字段详情来自本页已捕获的原始行；不会重新读取服务器。"
 
 type dataLease struct {
@@ -33,7 +35,7 @@ type dataLease struct {
 }
 
 func dataCapabilities() contract.Capabilities {
-	return contract.Capabilities{Documents: true, Metadata: true, FieldChunks: true, Count: true}
+	return contract.Capabilities{Documents: true, Metadata: true, FieldChunks: true, Count: true, Export: true}
 }
 func (s *Session) DataDocumentCapabilities() contract.Capabilities { return dataCapabilities() }
 func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocumentLease, error) {
@@ -69,6 +71,7 @@ func (l *dataLease) Runtime() contract.DataRuntime {
 	return contract.DataRuntime{Capabilities: dataCapabilities(), PageFailureRequiresReopen: true, NativeFieldMetadata: true,
 		AdvancedLoader: l.page, RowReader: l.row, Chunk: l.chunk, CountObservation: l.count, TableMetadata: l.metadata, TableInfo: l.info,
 
+		Exporter: l.exportRows, ExportStream: l.exportStream, ExportFormats: []string{"csv", "tsv", "json"}, ExportScopeHint: tableExportNotice,
 		FilterColumns: []string{}, SortColumns: []string{}, ReadScopeHint: tableReadNotice, FieldReadScopeHint: tableFieldNotice,
 		ReadDescription: func(contract.DataOptions) string {
 			return "SELECT * FROM " + quoteIdentifier(l.object.Schema) + "." + quoteIdentifier(l.object.Name) + " ORDER BY \"time\" DESC"

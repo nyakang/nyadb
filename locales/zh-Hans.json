@@ -4736,5 +4736,9 @@
   "influx3SQLFormat": "InfluxDB 3 SQL 格式化暂不可用",
   "influx3SQLExplain": "请显式运行 InfluxDB 3 原生 EXPLAIN",
   "influx3CancelRequested": "已请求停止 InfluxDB 3 读取；等待原读取器结束",
-  "influx3Disconnected": "连接已断开；InfluxDB 3 SQL 已保留。请连接原配置，再以新会话继续；不会自动执行查询"
+  "influx3Disconnected": "连接已断开；InfluxDB 3 SQL 已保留。请连接原配置，再以新会话继续；不会自动执行查询",
+  "influx3LivePages": "每页独立读取当前表；并发写入或相同时间戳可能使翻页重复或遗漏行。",
+  "influx3OriginalFields": "字段详情来自本页已捕获的原始行；不会重新读取服务器。",
+  "influx3FullExportScope": "完整导出读取一次原生表查询；超出读取限制时失败，不导出截断结果。当前页和选区使用本页原始完整值。",
+  "influx3IndependentCount": "计数独立读取；可能与页面响应不同。"
 }

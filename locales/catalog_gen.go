@@ -48233,3 +48233,43 @@ func Influx3Disconnected() string { return In(i18n.Locale()).Influx3Disconnected
 func (msgs Messages) Influx3Disconnected() string {
 	return Catalog.Format(msgs.locale, "influx3Disconnected", nil)
 }
+
+// Influx3LivePages says "每页独立读取当前表；并发写入或相同时间戳可能使翻页重复或遗漏行。"
+// in the language the app shows.
+func Influx3LivePages() string { return In(i18n.Locale()).Influx3LivePages() }
+
+// Influx3LivePages says "每页独立读取当前表；并发写入或相同时间戳可能使翻页重复或遗漏行。"
+// in the language of msgs.
+func (msgs Messages) Influx3LivePages() string {
+	return Catalog.Format(msgs.locale, "influx3LivePages", nil)
+}
+
+// Influx3OriginalFields says "字段详情来自本页已捕获的原始行；不会重新读取服务器。"
+// in the language the app shows.
+func Influx3OriginalFields() string { return In(i18n.Locale()).Influx3OriginalFields() }
+
+// Influx3OriginalFields says "字段详情来自本页已捕获的原始行；不会重新读取服务器。"
+// in the language of msgs.
+func (msgs Messages) Influx3OriginalFields() string {
+	return Catalog.Format(msgs.locale, "influx3OriginalFields", nil)
+}
+
+// Influx3FullExportScope says "…"
+// in the language the app shows.
+func Influx3FullExportScope() string { return In(i18n.Locale()).Influx3FullExportScope() }
+
+// Influx3FullExportScope says "…"
+// in the language of msgs.
+func (msgs Messages) Influx3FullExportScope() string {
+	return Catalog.Format(msgs.locale, "influx3FullExportScope", nil)
+}
+
+// Influx3IndependentCount says "计数独立读取；可能与页面响应不同。"
+// in the language the app shows.
+func Influx3IndependentCount() string { return In(i18n.Locale()).Influx3IndependentCount() }
+
+// Influx3IndependentCount says "计数独立读取；可能与页面响应不同。"
+// in the language of msgs.
+func (msgs Messages) Influx3IndependentCount() string {
+	return Catalog.Format(msgs.locale, "influx3IndependentCount", nil)
+}
