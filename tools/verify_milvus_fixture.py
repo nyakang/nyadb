@@ -109,7 +109,7 @@ def run(args):
             def do_DELETE(self): self.forward()
             def forward(self):
                 body = self.rfile.read(int(self.headers.get('Content-Length', '0')))
-                if not self.path.startswith(('/prefix/', '/listloss/', '/anonymous/')):
+                if not self.path.startswith(('/prefix/', '/listloss/', '/anonymous/', '/prepare/')):
                     self.send_error(404); return
                 route = self.path.split('/', 2)[2]; route = '/'+route
                 anonymous_request = self.path.startswith('/anonymous/')
@@ -123,17 +123,25 @@ def run(args):
                     if route == '/v2/vectordb/entities/upsert' and name in ['fault162_'+x for x in ['loss', 'partial', 'cancel', 'close', 'timeout', 'redirect']]: mode = name.removeprefix('fault162_')
                     if route == '/v2/vectordb/entities/query' and name == 'fault162_readloss': mode = 'readloss'
                     if self.path.startswith('/listloss/') and route == '/v2/vectordb/databases/list': mode = 'listloss'
-                    record = {'method': self.command, 'route': route, 'request': base64.b64encode(body).decode(), 'status': status,
+                    series = None
+                    if args.sessions and name.startswith('session163_'):
+                        candidate = name.removeprefix('session163_')
+                        if route == '/v2/vectordb/entities/upsert' and candidate in ['loss','partial','cancel','release','close','timeout','redirect','security'] or route == '/v2/vectordb/entities/query' and candidate == 'readloss':
+                            mode, series = candidate, 'session163'
+                    if args.sessions and self.path.startswith('/prepare/') and route == '/v2/vectordb/collections/list' and (out/'prepare163-arm').exists() and not (out/'fault-started-prepare.json').exists(): mode = 'prepare'
+                    if args.sessions and route == '/v2/vectordb/databases/create' and value.get('dbName') == 'uncertain163': mode, series = 'global', 'session163'
+                    barrier = (series+'-' if series else '')+str(mode)
+                    record = {'series': series, 'method': self.command, 'route': route, 'request': base64.b64encode(body).decode(), 'status': status,
                               'response': base64.b64encode(raw).decode(), 'authenticated': self.headers.get('Authorization') == 'Bearer root:'+password,
-                              'authorization_present':bool(self.headers.get('Authorization')), 'target':'anonymous' if anonymous_request else 'auth', 'fault': mode}
+                              'session_user_authenticated':args.sessions and self.headers.get('Authorization') == 'Bearer session163_user:'+password+'a', 'authorization_present':bool(self.headers.get('Authorization')), 'target':'anonymous' if anonymous_request else 'auth', 'fault': mode}
                     with record_lock:
                         records.append(record); (out/'gateway-records.json').write_text(json.dumps(records, indent=2))
                     if mode:
                         native = json.loads(raw); assert status == 200 and native['code'] in (0, 200)
-                        (out/('fault-started-'+mode+'.json')).write_text(json.dumps(record, indent=2))
-                        if mode in ['cancel', 'close', 'timeout']:
+                        (out/('fault-started-'+barrier+'.json')).write_text(json.dumps(record, indent=2))
+                        if mode in ['cancel', 'release', 'close', 'timeout', 'prepare']:
                             until = time.monotonic()+30
-                            while not (out/('fault-release-'+mode)).exists() and not stopping.is_set():
+                            while not (out/('fault-release-'+barrier)).exists() and not stopping.is_set():
                                 if time.monotonic()>until: raise RuntimeError('native response barrier timed out')
                                 stopping.wait(.05)
                         if mode == 'redirect':
@@ -141,10 +149,11 @@ def run(args):
                         if mode == 'partial':
                             self.send_response(status); self.send_header('Content-Type', response.getheader('Content-Type', 'application/json'))
                             self.send_header('Content-Length', str(len(raw))); self.end_headers(); self.wfile.write(raw[:max(1,len(raw)//2)]); self.wfile.flush()
-                        self.close_connection = True
-                        try: self.connection.shutdown(socket.SHUT_RDWR)
-                        except OSError: pass
-                        return
+                        if mode != 'prepare':
+                            self.close_connection = True
+                            try: self.connection.shutdown(socket.SHUT_RDWR)
+                            except OSError: pass
+                            return
                     self.send_response(status); self.send_header('Content-Type', response.getheader('Content-Type', 'application/json'))
                     self.send_header('Content-Length', str(len(raw))); self.end_headers(); self.wfile.write(raw)
                 except (BrokenPipeError, ConnectionResetError): pass
@@ -161,21 +170,21 @@ def run(args):
             servers.append(server); thread=threading.Thread(target=server.serve_forever,daemon=True);threads.append(thread);thread.start()
             return ('https' if tls else 'http')+'://127.0.0.1:'+str(server.server_port)
 
-        config = {'Endpoint': endpoint, 'Anonymous': anonymous, 'Gateway': gateway(), 'TLS': gateway(True), 'MutualTLS': gateway(True,True),
+        config = {'Version':args.server_version, 'Endpoint': endpoint, 'Anonymous': anonymous, 'Gateway': gateway(), 'TLS': gateway(True), 'MutualTLS': gateway(True,True),
                   'Password': password, 'CA':str(private/'ca.pem'), 'ClientCert':str(private/'client.pem'), 'ClientKey':str(private/'client.key'),
                   'WrongCA':str(private/'wrong.pem'), 'Evidence':str(out)}
         fixture = private/'fixture.json';fixture.write_text(json.dumps(config));fixture.chmod(0o600)
-        command = ['go','test','-count=1','-v','-timeout=300s','-run','^TestMilvusNative','./internal/services/milvus']
+        command = ['go','test','-count=1','-v','-timeout=300s','-run','^TestMilvus(Native|Session)' if args.sessions else '^TestMilvusNative','./internal/services/milvus']
         if args.race: command.insert(2,'-race')
         with (out/'tests.log').open('w') as log:
             test = subprocess.run(command,cwd=ROOT,env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_MILVUS_IT':'1','NYADB_MILVUS_FIXTURE':str(fixture)},stdout=log,stderr=subprocess.STDOUT,timeout=600)
         assert test.returncode==0, 'native Go tests failed; see tests.log'
         log=(out/'tests.log').read_text();assert '--- SKIP:' not in log and 'WARNING: DATA RACE' not in log
-        passed=re.findall(r'^\s*--- PASS: (\S+)',log,re.M);assert sum('/'not in name for name in passed)==4
-        report['real_tests']=4;report['native_subcases']=sum('/'in name for name in passed)
+        passed=re.findall(r'^\s*--- PASS: (\S+)',log,re.M);assert sum('/'not in name for name in passed)==(8 if args.sessions else 4)
+        report['real_tests']=8 if args.sessions else 4;report['native_subcases']=sum('/'in name for name in passed)
         assert any(r['target']=='anonymous' for r in records)
         assert all(not r['authorization_present'] for r in records if r['target']=='anonymous')
-        assert all(r['authenticated'] for r in records if r['target']=='auth')
+        assert all(r['authenticated'] or r.get('session_user_authenticated', False) for r in records if r['target']=='auth')
         fallback=json.loads((out/'fallback162.json').read_text());assert fallback['list']=={'Names':['default'],'Complete':False} and not fallback['receipt']['ResponseComplete']
         failed=json.loads((out/'writeerror162.json').read_text());assert failed['WriteOutcomeUnknown'] and failed['ResponseComplete'] and json.loads(base64.b64decode(failed['Body']))['code'] not in (0,200)
         readbacks=[]
@@ -198,7 +207,7 @@ def run(args):
             assert (out/('fault162-'+mode+'.json')).exists()
             item=json.loads((out/('fault162-'+mode+'.json')).read_text());assert not item['replay_submitted'] and item['read_does_not_replace_original']
             original=item['original'];assert original['Submitted'] and original['ResponseComplete']==(mode=='redirect') and original['WriteOutcomeUnknown']==(mode!='readloss')
-            matching=[r for r in records if r['fault']==mode];assert len(matching)==1
+            matching=[r for r in records if r['fault']==mode and r['series'] is None];assert len(matching)==1
             if mode=='partial':
                 full=base64.b64decode(matching[0]['response']);partial=base64.b64decode(original['Body']);assert partial and partial==full[:len(partial)] and len(partial)<len(full)
             rows=direct(endpoint,'entities/query',{'dbName':'default','collectionName':'fault162_'+mode,'filter':'id == 17','limit':10,'outputFields':['*'],'consistencyLevel':'Strong'})
@@ -208,6 +217,34 @@ def run(args):
         assert count['data']==[{'count(*)':650}]
         absent=direct(endpoint,'databases/list',{});assert 'cancelled162' not in absent['data']
         readbacks.extend([{'bounded_native_count':count},{'cancelled_target_absent':absent}])
+        if args.sessions:
+            session_reads=[]
+            for mode in ['loss','partial','cancel','release','close','timeout','redirect','readloss','business','global']:
+                saved=json.loads((out/('session163-'+mode+'.json')).read_text())
+                first=json.loads(saved['first']['NativeJSON']);later=json.loads(saved['later']['NativeJSON'])
+                assert saved['original_unchanged'] and first.get('Unknown')==later.get('Unknown')
+                assert first['Namespace']['Catalog']==('' if mode=='global' else 'recovery163')
+                matching=[r for r in records if r['series']=='session163' and r['fault']==mode]
+                assert len(matching)==(0 if mode=='business' else 1)
+                rows=direct(endpoint,'entities/query',{'dbName':'recovery163','collectionName':'session163_'+mode,'filter':'id == 17','limit':10,'outputFields':['*'],'consistencyLevel':'Strong'})
+                assert len(rows['data'])==(0 if mode in ['business','global'] else 1)
+                session_reads.append({'mode':mode,'rows':rows,'forward_count':len(matching)})
+            if args.server_version=='2.5.10':
+                gap=json.loads((out/'session163-native-auth-gap.json').read_text());assert not gap['accepted_secondary_user'] and gap['native_code']==65535
+                native_auth=[json.loads(base64.b64decode(r['response'])) for r in records if r.get('session_user_authenticated')]
+                assert native_auth and all(v=={'code':65535,'message':'etcdserver: invalid auth token'} for v in native_auth)
+                report['secondary_user_metadata']='native2.5.10 embedded-etcd rejection; not accepted'
+            else: report['secondary_user_metadata']='native2.6.6 admin role accepted; foreign binding rejected'
+            security=json.loads((out/'session163-security.json').read_text())
+            assert json.loads(security['first']['NativeJSON'])['Unknown']==json.loads(security['later']['NativeJSON'])['Unknown']
+            assert len([r for r in records if r['series']=='session163' and r['fault']=='security'])==1
+            rows=direct(endpoint,'entities/query',{'dbName':'default','collectionName':'session163_security','filter':'id == 17','limit':10,'outputFields':['*'],'consistencyLevel':'Strong'})
+            assert len(rows['data'])==1
+            session_reads.append({'mode':'security','rows':rows,'forward_count':1})
+            namespace_names=direct(endpoint,'databases/list',{})['data'];assert 'replay_forbidden163' not in namespace_names and 'uncertain163' in namespace_names
+            assert len([r for r in records if r['fault']=='prepare'])==1
+            (out/'session-independent-readbacks.json').write_text(json.dumps(session_reads,indent=2))
+            report['session_independent_readbacks']=len(session_reads);report['session_independent_native_requests']=len(session_reads)+1
         (out/'independent-readbacks.json').write_text(json.dumps(readbacks,ensure_ascii=False,indent=2));report['independent_readbacks']=len(readbacks);report['independent_native_requests']=len(readbacks)+3
         report['anonymous_authorization_absent']=True;report['all_gateway_authentication_matches']=True
         report['status']='passed'
@@ -233,5 +270,5 @@ def run(args):
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
+    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--sessions',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
     run(parser.parse_args())

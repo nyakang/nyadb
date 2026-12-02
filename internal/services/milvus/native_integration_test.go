@@ -17,6 +17,7 @@ import (
 )
 
 type nativeFixture struct {
+	Version                                                string
 	Endpoint, Anonymous, Gateway, TLS, MutualTLS           string
 	Password, CA, ClientCert, ClientKey, WrongCA, Evidence string
 }
