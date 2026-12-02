@@ -4591,5 +4591,6 @@
   "structureHeaderReferencedTable": "被引用的表",
   "structureHeaderMethod": "方法",
   "structureNoForeignKeys": "此表没有外键",
-  "firebirdSQLTextEncoding": "Firebird 连接字符集无法无损表示 SQL；请修改字符或使用匹配的连接字符集"
+  "firebirdSQLTextEncoding": "Firebird 连接字符集无法无损表示 SQL；请修改字符或使用匹配的连接字符集",
+  "firebirdSQLFileRead": "Firebird SQL 文件读取失败；尚未执行任何语句"
 }

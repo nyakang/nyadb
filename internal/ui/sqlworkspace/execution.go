@@ -248,7 +248,11 @@ func (s *State) DisconnectProfile(profileID int64) {
 			t.profileID = 0
 			t.database = ""
 			t.rememberResultLayouts()
-			t.result = nil
+			// A disconnect cannot replace the original execution acknowledgement.
+			// Retain it through explicit recovery, as Recover does for session loss.
+			if t.result == nil || t.result.NativeJSON == "" {
+				t.result = nil
+			}
 			t.err = "连接已断开；SQL 文本已保留。请先连接原配置，再以新会话继续；事务、临时表与变量不能恢复"
 			if t.cypher() {
 				t.err = locales.Text("连接已断开；Cypher 已保留。请连接原配置，再以新会话继续；不会自动执行 Cypher")

@@ -4591,5 +4591,6 @@
   "structureHeaderReferencedTable": "Referenced table",
   "structureHeaderMethod": "Method",
   "structureNoForeignKeys": "No foreign keys",
-  "firebirdSQLTextEncoding": "The Firebird connection charset cannot represent this SQL without data loss. Change the characters or use a matching connection charset."
+  "firebirdSQLTextEncoding": "The Firebird connection charset cannot represent this SQL without data loss. Change the characters or use a matching connection charset.",
+  "firebirdSQLFileRead": "Could not read the Firebird SQL file. No statements were executed."
 }

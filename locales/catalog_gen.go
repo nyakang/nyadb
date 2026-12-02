@@ -46767,3 +46767,13 @@ func FirebirdSQLTextEncoding() string { return In(i18n.Locale()).FirebirdSQLText
 func (msgs Messages) FirebirdSQLTextEncoding() string {
 	return Catalog.Format(msgs.locale, "firebirdSQLTextEncoding", nil)
 }
+
+// FirebirdSQLFileRead says "Firebird SQL 文件读取失败；尚未执行任何语句"
+// in the language the app shows.
+func FirebirdSQLFileRead() string { return In(i18n.Locale()).FirebirdSQLFileRead() }
+
+// FirebirdSQLFileRead says "Firebird SQL 文件读取失败；尚未执行任何语句"
+// in the language of msgs.
+func (msgs Messages) FirebirdSQLFileRead() string {
+	return Catalog.Format(msgs.locale, "firebirdSQLFileRead", nil)
+}

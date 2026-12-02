@@ -22,7 +22,7 @@ IMAGES = {
     '5.0.0': 'firebirdsql/firebird@sha256:43359df12c18c334ee9577ce8f0bc265565a01564830dc0782e059d94e89445e',
 }
 LABEL = 'nyadb.firebird.fixture'
-REQUIRED = ['TestFirebirdNativeSQLWorkspaceEncodingRejectionAndRecovery', 'TestFirebirdNativeSQLTextEncodingRejectsLossBeforeExecution', 'TestFirebirdNativeObjectStructureLocale', 'TestFirebirdNativeObjectLegacyNumericMetadata', 'TestFirebirdNativeLegacyNumericDeclarationsRemainUnavailable', 'TestFirebirdNativeObjectDialectOneMetadataSnapshots', 'TestFirebirdNativeDialectOneMetadataAndOriginalWorkload', 'TestFirebirdNativeObjectDomainCreationSnapshots', 'TestFirebirdNativeDomainDependenciesReplay', 'TestFirebirdNativeObjectTableCommentSnapshots', 'TestFirebirdNativeSparseColumnsAndCompleteCommentsReplay', 'TestFirebirdNativeObjectIndexCreationSnapshots', 'TestFirebirdNativeIndependentIndexDeclarationsReplay', 'TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
+REQUIRED = ['TestFirebirdNativeSQLFileCancellationAndOriginalProcessLoss', 'TestFirebirdNativeSQLWorkspaceFilesKeepTextReceiptsAndRecovery', 'TestFirebirdNativeSQLFilesOriginalStatementsReceiptsAndBounds', 'TestFirebirdNativeSQLWorkspaceEncodingRejectionAndRecovery', 'TestFirebirdNativeSQLTextEncodingRejectsLossBeforeExecution', 'TestFirebirdNativeObjectStructureLocale', 'TestFirebirdNativeObjectLegacyNumericMetadata', 'TestFirebirdNativeLegacyNumericDeclarationsRemainUnavailable', 'TestFirebirdNativeObjectDialectOneMetadataSnapshots', 'TestFirebirdNativeDialectOneMetadataAndOriginalWorkload', 'TestFirebirdNativeObjectDomainCreationSnapshots', 'TestFirebirdNativeDomainDependenciesReplay', 'TestFirebirdNativeObjectTableCommentSnapshots', 'TestFirebirdNativeSparseColumnsAndCompleteCommentsReplay', 'TestFirebirdNativeObjectIndexCreationSnapshots', 'TestFirebirdNativeIndependentIndexDeclarationsReplay', 'TestFirebirdNativeManagedProviderExactValuesMetadataAndProcedures',
             'TestFirebirdNativeTransactionsAttachmentAffinityAndCancellation',
             'TestFirebirdNativeLegacyEncodingAndCompleteBinaryReadback',
             'TestFirebirdNativeOriginalProcessLossExplicitRecoveryAndBadAuth',
@@ -193,11 +193,13 @@ def run(args):
         (directory / legacy_sources.name).write_bytes(legacy_sources.read_bytes())
         dialect_sources = ROOT / 'tools/fixtures/FirebirdDialectReadback117.java'
         (directory / dialect_sources.name).write_bytes(dialect_sources.read_bytes())
+        file_sources = ROOT / 'tools/fixtures/FirebirdSQLFileReadback121.java'
+        (directory / file_sources.name).write_bytes(file_sources.read_bytes())
         encoding_sources = ROOT / 'tools/fixtures/FirebirdSQLEncodingReadback120.java'
         (directory / encoding_sources.name).write_bytes(encoding_sources.read_bytes())
         domain_sources = ROOT / 'tools/fixtures/FirebirdDomainDDLReadback.java'
         (directory / domain_sources.name).write_bytes(domain_sources.read_bytes())
-        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources), str(trigger_sources), str(package_view_sources), str(table_sources), str(index_sources), str(comment_sources), str(domain_sources), str(dialect_sources), str(legacy_sources), str(encoding_sources)], os.environ,
+        execute([str(java.parent / 'javac'), '-d', str(directory), str(sources), str(catalog_sources), str(sequence_sources), str(program_sources), str(ddl_sources), str(trigger_sources), str(package_view_sources), str(table_sources), str(index_sources), str(comment_sources), str(domain_sources), str(dialect_sources), str(legacy_sources), str(encoding_sources), str(file_sources)], os.environ,
                 directory / 'compile.log', 60)
         jdbc = [package / 'jaybird-6.0.7.jar', package / 'jspecify-1.0.0.jar']
         java_command = [str(java), '-cp', os.pathsep.join(map(str, [directory] + jdbc)), 'FirebirdFixture']
@@ -291,6 +293,12 @@ def run(args):
             execute(java_command[:-1] + ['FirebirdSQLEncodingReadback120'], env, directory / 'sql-encoding-readback120.log', 120)
         if not args.test or args.test == 'TestFirebirdNativeSQLWorkspaceEncodingRejectionAndRecovery':
             execute(java_command[:-1] + ['FirebirdSQLEncodingReadback120', 'ui'], env, directory / 'sql-ui-encoding-readback120.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeSQLFilesOriginalStatementsReceiptsAndBounds':
+            execute(java_command[:-1] + ['FirebirdSQLFileReadback121'], env, directory / 'sql-file-readback121.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeSQLWorkspaceFilesKeepTextReceiptsAndRecovery':
+            execute(java_command[:-1] + ['FirebirdSQLFileReadback121', 'ui'], env, directory / 'sql-ui-file-readback121.log', 120)
+        if not args.test or args.test == 'TestFirebirdNativeSQLFileCancellationAndOriginalProcessLoss':
+            execute(java_command[:-1] + ['FirebirdSQLFileReadback121', 'lifecycle'], env, directory / 'sql-file-lifecycle-readback121.log', 120)
         report.update(status='passed', real_tests=len(selected), independent_readback=not args.test, focused=bool(args.test))
     except BaseException as exc:
         report.update(status='failed', error=redact(repr(exc)))
