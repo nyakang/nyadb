@@ -7,6 +7,7 @@ from verify_influxdb3_session_evidence import verify_sessions
 from verify_influxdb3_workspace_evidence import verify_workspace
 from verify_influxdb3_data_evidence import verify_data
 from verify_influxdb3_grid_evidence import verify_grid
+from verify_influxdb3_public_evidence import verify_public
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'3.4.2':'influxdb@sha256:86c47dff61aa11be714432ed9dd906192818ffc86fe509c040efd5233b2d0ab8','3.5.0':'influxdb@sha256:28cb716470df458e81cf299ffe6a8f778452b0e648d19d23ba9162a224ed06cf'}
 QEMU_SHA256='307ec5c1c8461b380955ba437261e9e99e0994e5d8643a2a6e0321a1ce2bc4bb'
@@ -19,11 +20,14 @@ def snapshot():
  return{n:sha(ROOT/n)for n in sorted(set(names))if n and(ROOT/n).is_file()}
 def run(args):
  tests=TESTS+(['TestInfluxDB3NativeWorkspaceQueriesFilesAndExports','TestInfluxDB3NativeWorkspaceParkedRecoveryAndFileBounds']if args.workspace else[])+(['TestInfluxDB3NativeDataPagesAndCapturedFields','TestInfluxDB3NativeDataCancellationAndIndependentCount']if args.data else[])+(['TestInfluxDB3NativeDataTableExportsAndOriginalSelections','TestInfluxDB3NativeDataExportOriginalLossAndCancellation','TestInfluxDB3NativeDataSharedGridOriginalFieldsAndGeneration','TestInfluxDB3NativeDataExportFilesAndOriginalDestinations','TestInfluxDB3NativeReadOnlyStructureIdentityAndLifecycle','TestInfluxDB3NativeDataExportRejectsChangedMetadata']if args.grid else[])
+ if args.public:
+  assert args.grid,'public checks require --workspace --data --grid'
+  tests+=['TestInfluxDB3NativeBuiltinProfileNamespaceAndGeneration','TestInfluxDB3NativeEditorURIStorageVaultProbeAndLocalizedForms','TestInfluxDB3NativePublicChooserStorageGridSQLAndRecovery']
  if args.grid:assert args.data and args.workspace,'grid checks require --data --workspace'
  nonce=secrets.token_hex(8);out=args.evidence.resolve()/(('race-'if args.race else'native-')+nonce);out.mkdir(parents=True);print(out,flush=True)
  private=out/'private';private.mkdir(mode=0o700);before=snapshot();write(out/'source-before.json',before);containers=[];gateway=None;worker=None;stop=threading.Event();counts={};lock=threading.Lock()
  qemu=Path(os.environ['NYADB_INFLUX3_QEMU']).resolve()if os.environ.get('NYADB_INFLUX3_QEMU')else None
- report={'status':'failed','image':IMAGES[args.version],'artifact_version':args.version,'cpu_emulation':bool(qemu),'public_provider':False,'product_complete':False}
+ report={'status':'failed','image':IMAGES[args.version],'artifact_version':args.version,'cpu_emulation':bool(qemu),'public_provider':args.public,'product_complete':False}
  if qemu:assert sha(qemu)==QEMU_SHA256;report['qemu_sha256']=QEMU_SHA256
  def native(target,method,path,body=None,content='application/json',authenticated=True,authorization=None):
   endpoint,token,context=target;headers={'Content-Type':content}
@@ -92,7 +96,7 @@ def run(args):
    def forward(self):
     body=self.rfile.read(int(self.headers.get('Content-Length',0)))if self.command=='POST'else None
     query=json.loads(body).get('q','')if body else'';mode=next(('146-'+m for m in ['loss','cancel','close','timeout']if'fault146-'+m in query),None)or next(('147-'+m for m in ['loss','cancel','release','replace','disconnect']if'fault147-'+m in query),None)or next(('148-'+m for m in ['loss','cancel','disconnect','file','export']if'fault148-'+m in query),None)or('149-page'if'SELECT * FROM "iox"."fault149-page"'in query else None)or next(('150-'+m for m in ['loss','cancel','close']if('SELECT * FROM "iox"."fault150-'+m+'"')in query),None)
-    assert 'must-not-replay148'not in query,'unsent editor text was replayed'
+    assert 'must-not-replay148'not in query and 'must-not-replay151'not in query,'unsent editor text was replayed'
     original_path=self.path;path=original_path[len('/owned/influx'):]if original_path.startswith('/owned/influx/')else original_path
     status,headers,raw=native(targets['http'],self.command,path,body,authorization=self.headers.get('Authorization',''))
     if query=='SELECT * FROM "iox"."fault150-schema" ORDER BY "time" DESC':
@@ -117,7 +121,7 @@ def run(args):
   gateway=http.server.ThreadingHTTPServer(('127.0.0.1',0),Gateway);gateway.daemon_threads=True;worker=threading.Thread(target=gateway.serve_forever,daemon=True);worker.start()
   env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=2','NYADB_INFLUXDB3_IT':'1','NYADB_INFLUX3_EVIDENCE':str(out),'NYADB_INFLUX3_CA':str(private/'server.pem'),'NYADB_INFLUX3_FAULT_ENDPOINT':f'http://127.0.0.1:{gateway.server_port}'}
   for mode,target in targets.items():env['NYADB_INFLUX3_'+mode.upper()+'_ENDPOINT']=target[0];env['NYADB_INFLUX3_'+mode.upper()+'_TOKEN']=target[1]or''
-  cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^('+'|'.join(tests)+')$','./internal/services/influxdb3']+(['./internal/ui/sqlworkspace']if args.workspace else[])+(['./internal/ui/dataworkspace','./internal/ui/objectworkspace']if args.grid else[]);report['command']=cmd
+  cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^('+'|'.join(tests)+')$','./internal/services/influxdb3']+(['./internal/ui/sqlworkspace']if args.workspace else[])+(['./internal/ui/dataworkspace','./internal/ui/objectworkspace']if args.grid else[])+(['./internal/services/dbruntime','./internal/ui/connectioneditor','./internal/ui/shell']if args.public else[]);report['command']=cmd
   with(out/'tests.log').open('w')as log:p=subprocess.run(cmd,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=300)
   log=(out/'tests.log').read_text();assert p.returncode==0,'native tests failed;inspect tests.log'
   assert'--- SKIP:'not in log and'WARNING: DATA RACE'not in log and all('--- PASS: '+name+' 'in log for name in tests)
@@ -147,7 +151,8 @@ def run(args):
     return json.loads(raw,parse_float=Decimal)
    write(out/'independent-data149-verification.json',verify_data(out,direct_data))
   if args.grid:write(out/'independent-grid150-verification.json',verify_grid(out,direct_data))
-  report.update(status='passed',grid=args.grid,data=args.data,workspace=args.workspace,real_tests=len(tests),independent_readback=True,native_authentication=True,native_tls=True)
+  if args.public:write(out/'independent-public151-verification.json',verify_public(out,exact))
+  report.update(status='passed',public=args.public,grid=args.grid,data=args.data,workspace=args.workspace,real_tests=len(tests),independent_readback=True,native_authentication=True,native_tls=True)
  finally:
   stop.set()
   if gateway:gateway.shutdown();gateway.server_close()
@@ -164,4 +169,4 @@ def run(args):
   report['hashes']={str(p.relative_to(out)):sha(p)for p in out.rglob('*')if p.is_file()and p.name!='verification.json'};write(out/'verification.json',report)
  assert report['status']=='passed';print('Native InfluxDB3 passed;original containers,gateway and private certificates removed.',flush=True)
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--version',choices=IMAGES,default='3.5.0');p.add_argument('--race',action='store_true');p.add_argument('--workspace',action='store_true');p.add_argument('--data',action='store_true');p.add_argument('--grid',action='store_true');p.add_argument('--evidence',type=Path,default=ROOT/'build/influxdb3');run(p.parse_args())
+ p=argparse.ArgumentParser();p.add_argument('--version',choices=IMAGES,default='3.5.0');p.add_argument('--race',action='store_true');p.add_argument('--workspace',action='store_true');p.add_argument('--data',action='store_true');p.add_argument('--grid',action='store_true');p.add_argument('--public',action='store_true');p.add_argument('--evidence',type=Path,default=ROOT/'build/influxdb3');run(p.parse_args())

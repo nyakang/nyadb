@@ -4654,7 +4654,7 @@
   "chromaDefinitionJSON": "ChromaDB native JSON definition",
   "chromaViewDefinition": "View ChromaDB native definition",
   "chromaTenantLabel": "Tenant:",
-  "chromaURISupport": "Supports relational databases, MongoDB, Redis, Elasticsearch, Easysearch, Solr, CouchDB, Meilisearch, Qdrant, ChromaDB, Weaviate and VictoriaMetrics URIs. Review the imported settings before connecting.",
+  "chromaURISupport": "Supports relational databases, MongoDB, Redis, Elasticsearch, Easysearch, Solr, CouchDB, Meilisearch, Qdrant, ChromaDB, Weaviate, InfluxDB 3 and VictoriaMetrics URIs. Review the imported settings before connecting.",
   "weaviateDataReadScope": "Live pages can repeat or omit records; collection counts are read separately.",
   "weaviateAuth": "Weaviate authentication",
   "weaviateToken": "Weaviate token",
@@ -4740,5 +4740,12 @@
   "influx3LivePages": "Each page reads the current table independently; concurrent writes or equal timestamps may cause repeated or missing rows across pages.",
   "influx3OriginalFields": "Field details use the original rows captured for this page; the server is not read again.",
   "influx3FullExportScope": "Full export reads one native table query and fails if read limits are exceeded, without exporting truncated results. Page and selection exports use the original complete values.",
-  "influx3IndependentCount": "The count is read independently and may differ from the page response."
+  "influx3IndependentCount": "The count is read independently and may differ from the page response.",
+  "influx3TransportHint": "InfluxDB 3 HTTP uses port 8181 by default. The require mode encrypts without verifying the server certificate.",
+  "influx3InvalidTimeout": "Check the InfluxDB 3 timeout settings",
+  "influx3InvalidAuth": "Check the InfluxDB 3 authentication settings",
+  "influx3InvalidConnection": "Check the InfluxDB 3 connection and TLS settings",
+  "influx3InvalidToken": "Check the InfluxDB 3 token",
+  "influx3SessionToken": "InfluxDB 3 session token",
+  "influx3URLParams": "URL parameters"
 }

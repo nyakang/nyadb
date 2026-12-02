@@ -51,6 +51,7 @@ const (
 	Meilisearch     Kind = "meilisearch"
 	Qdrant          Kind = "qdrant"
 	VictoriaMetrics Kind = "victoriametrics"
+	InfluxDB3       Kind = "influxdb3"
 	Weaviate        Kind = "weaviate"
 	ChromaDB        Kind = "chromadb"
 	Neo4j           Kind = "neo4j"
@@ -128,6 +129,7 @@ type Profile struct {
 	Neo4jOptions           Neo4jOptions
 	QdrantOptions          QdrantOptions
 	VictoriaMetricsOptions VictoriaMetricsOptions
+	InfluxDB3Options       InfluxDB3Options
 	WeaviateOptions        WeaviateOptions
 	ChromaOptions          ChromaOptions
 	MeilisearchOptions     MeilisearchOptions

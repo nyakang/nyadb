@@ -12,6 +12,7 @@ import (
 // Keep the existing column and MySQL JSON format. Other engines use an
 // explicit versioned envelope; older empty records receive engine defaults.
 type engineOptionsEnvelope struct {
+	InfluxDB3       *connections.InfluxDB3Options       `json:"influxdb3,omitempty"`
 	VictoriaMetrics *connections.VictoriaMetricsOptions `json:"victoriametrics,omitempty"`
 	Weaviate        *connections.WeaviateOptions        `json:"weaviate,omitempty"`
 	Chroma          *connections.ChromaOptions          `json:"chromadb,omitempty"`
@@ -80,6 +81,8 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Neo4j: &p.Neo4jOptions}
 	case connections.VictoriaMetrics:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, VictoriaMetrics: &p.VictoriaMetricsOptions}
+	case connections.InfluxDB3:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, InfluxDB3: &p.InfluxDB3Options}
 	case connections.Weaviate:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Weaviate: &p.WeaviateOptions}
 	case connections.ChromaDB:
@@ -137,6 +140,9 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 func decodeEngineOptions(p *connections.Profile, raw string) error {
 	if p.Kind == connections.VictoriaMetrics {
 		return decodeVictoriaMetricsSavedOptions(p, raw)
+	}
+	if p.Kind == connections.InfluxDB3 {
+		return decodeInfluxDB3SavedOptions(p, raw)
 	}
 	if p.Kind == connections.Weaviate {
 		return decodeWeaviateSavedOptions(p, raw)

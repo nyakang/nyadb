@@ -4654,7 +4654,7 @@
   "chromaDefinitionJSON": "ChromaDB 原生 JSON 定义",
   "chromaViewDefinition": "查看 ChromaDB 原生定义",
   "chromaTenantLabel": "租户：",
-  "chromaURISupport": "支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant、ChromaDB、Weaviate 和 VictoriaMetrics URI；导入后检查配置，不会自动连接。",
+  "chromaURISupport": "支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant、ChromaDB、Weaviate、InfluxDB 3 和 VictoriaMetrics URI；导入后检查配置，不会自动连接。",
   "weaviateDataReadScope": "实时分页可能重复或遗漏记录；集合计数独立读取。",
   "weaviateAuth": "Weaviate 认证方式",
   "weaviateToken": "Weaviate Token",
@@ -4740,5 +4740,12 @@
   "influx3LivePages": "每页独立读取当前表；并发写入或相同时间戳可能使翻页重复或遗漏行。",
   "influx3OriginalFields": "字段详情来自本页已捕获的原始行；不会重新读取服务器。",
   "influx3FullExportScope": "完整导出读取一次原生表查询；超出读取限制时失败，不导出截断结果。当前页和选区使用本页原始完整值。",
-  "influx3IndependentCount": "计数独立读取；可能与页面响应不同。"
+  "influx3IndependentCount": "计数独立读取；可能与页面响应不同。",
+  "influx3TransportHint": "InfluxDB3 REST 默认端口 8181。require 模式仅加密，不验证服务器证书。",
+  "influx3InvalidTimeout": "请检查 InfluxDB3 超时设置",
+  "influx3InvalidAuth": "请检查 InfluxDB3 认证设置",
+  "influx3InvalidConnection": "请检查 InfluxDB3 连接和 TLS 设置",
+  "influx3InvalidToken": "请检查 InfluxDB3 Token",
+  "influx3SessionToken": "InfluxDB3 会话 Token",
+  "influx3URLParams": "URL 参数"
 }

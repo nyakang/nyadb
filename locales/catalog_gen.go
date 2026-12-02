@@ -48273,3 +48273,73 @@ func Influx3IndependentCount() string { return In(i18n.Locale()).Influx3Independ
 func (msgs Messages) Influx3IndependentCount() string {
 	return Catalog.Format(msgs.locale, "influx3IndependentCount", nil)
 }
+
+// Influx3TransportHint says "InfluxDB3 REST 默认端口 8181。require 模式仅加密，不验证服务器证书。"
+// in the language the app shows.
+func Influx3TransportHint() string { return In(i18n.Locale()).Influx3TransportHint() }
+
+// Influx3TransportHint says "InfluxDB3 REST 默认端口 8181。require 模式仅加密，不验证服务器证书。"
+// in the language of msgs.
+func (msgs Messages) Influx3TransportHint() string {
+	return Catalog.Format(msgs.locale, "influx3TransportHint", nil)
+}
+
+// Influx3InvalidTimeout says "请检查 InfluxDB3 超时设置"
+// in the language the app shows.
+func Influx3InvalidTimeout() string { return In(i18n.Locale()).Influx3InvalidTimeout() }
+
+// Influx3InvalidTimeout says "请检查 InfluxDB3 超时设置"
+// in the language of msgs.
+func (msgs Messages) Influx3InvalidTimeout() string {
+	return Catalog.Format(msgs.locale, "influx3InvalidTimeout", nil)
+}
+
+// Influx3InvalidAuth says "请检查 InfluxDB3 认证设置"
+// in the language the app shows.
+func Influx3InvalidAuth() string { return In(i18n.Locale()).Influx3InvalidAuth() }
+
+// Influx3InvalidAuth says "请检查 InfluxDB3 认证设置"
+// in the language of msgs.
+func (msgs Messages) Influx3InvalidAuth() string {
+	return Catalog.Format(msgs.locale, "influx3InvalidAuth", nil)
+}
+
+// Influx3InvalidConnection says "请检查 InfluxDB3 连接和 TLS 设置"
+// in the language the app shows.
+func Influx3InvalidConnection() string { return In(i18n.Locale()).Influx3InvalidConnection() }
+
+// Influx3InvalidConnection says "请检查 InfluxDB3 连接和 TLS 设置"
+// in the language of msgs.
+func (msgs Messages) Influx3InvalidConnection() string {
+	return Catalog.Format(msgs.locale, "influx3InvalidConnection", nil)
+}
+
+// Influx3InvalidToken says "请检查 InfluxDB3 Token"
+// in the language the app shows.
+func Influx3InvalidToken() string { return In(i18n.Locale()).Influx3InvalidToken() }
+
+// Influx3InvalidToken says "请检查 InfluxDB3 Token"
+// in the language of msgs.
+func (msgs Messages) Influx3InvalidToken() string {
+	return Catalog.Format(msgs.locale, "influx3InvalidToken", nil)
+}
+
+// Influx3SessionToken says "InfluxDB3 会话 Token"
+// in the language the app shows.
+func Influx3SessionToken() string { return In(i18n.Locale()).Influx3SessionToken() }
+
+// Influx3SessionToken says "InfluxDB3 会话 Token"
+// in the language of msgs.
+func (msgs Messages) Influx3SessionToken() string {
+	return Catalog.Format(msgs.locale, "influx3SessionToken", nil)
+}
+
+// Influx3URLParams says "URL 参数"
+// in the language the app shows.
+func Influx3URLParams() string { return In(i18n.Locale()).Influx3URLParams() }
+
+// Influx3URLParams says "URL 参数"
+// in the language of msgs.
+func (msgs Messages) Influx3URLParams() string {
+	return Catalog.Format(msgs.locale, "influx3URLParams", nil)
+}

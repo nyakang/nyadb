@@ -54,7 +54,7 @@ func (s *State) engineSessionToolbar(c *ui.Context) bool {
 			}
 			ui.TextInput(c, &draft.ExtraCredentials).Password().Label(locales.Text("PrestoSQL 会话附加凭据"))
 		}
-		if (p.Kind == connections.VictoriaMetrics && p.VictoriaMetricsOptions.Auth == "basic" || p.Kind == connections.Firebird || p.Kind == connections.Databend && p.DatabendOptions.Auth != "none" || p.Kind == connections.ZooKeeper && p.ZooKeeperOptions.Auth != "none" || p.Kind == connections.ManticoreSearch || p.Kind == connections.TDengine || p.Kind == connections.QuestDB || p.Kind == connections.RQLite && p.RQLiteOptions.Auth == "basic" || p.Kind == connections.H2 || p.Kind.IsPostgreSQLFamily() || p.Kind == connections.ClickHouse || p.Kind == connections.Doris || p.Kind == connections.SelectDB || p.Kind == connections.StarRocks || p.Kind == connections.Trino || p.Kind == connections.SQLServer || p.Kind == connections.Oracle || p.Kind == connections.Dameng || p.Kind.IsREST() || p.Kind == connections.MongoDB || p.Kind == connections.Redis || p.Kind == connections.Neo4j && p.Neo4jOptions.Auth == "basic" || p.Kind == connections.Cassandra && p.CassandraOptions.Auth == "password" || p.Kind == connections.Etcd && p.EtcdOptions.Auth == "basic" || p.Kind == connections.Consul && p.ConsulOptions.Auth == "token") && status != "已连接" && !(p.Kind == connections.Solr && p.SolrOptions.Auth == "none") && !(p.Kind == connections.CouchDB && p.CouchDBOptions.Auth == "none") && !(p.Kind == connections.Meilisearch && p.MeilisearchOptions.Auth == "none") && !(p.Kind == connections.Qdrant && p.QdrantOptions.Auth == "none") && !(p.Kind == connections.Weaviate && p.WeaviateOptions.Auth == "none") && !(p.Kind == connections.ChromaDB && p.ChromaOptions.Auth == "none") {
+		if (p.Kind == connections.InfluxDB3 && p.InfluxDB3Options.Auth == "token" || p.Kind == connections.VictoriaMetrics && p.VictoriaMetricsOptions.Auth == "basic" || p.Kind == connections.Firebird || p.Kind == connections.Databend && p.DatabendOptions.Auth != "none" || p.Kind == connections.ZooKeeper && p.ZooKeeperOptions.Auth != "none" || p.Kind == connections.ManticoreSearch || p.Kind == connections.TDengine || p.Kind == connections.QuestDB || p.Kind == connections.RQLite && p.RQLiteOptions.Auth == "basic" || p.Kind == connections.H2 || p.Kind.IsPostgreSQLFamily() || p.Kind == connections.ClickHouse || p.Kind == connections.Doris || p.Kind == connections.SelectDB || p.Kind == connections.StarRocks || p.Kind == connections.Trino || p.Kind == connections.SQLServer || p.Kind == connections.Oracle || p.Kind == connections.Dameng || p.Kind.IsREST() || p.Kind == connections.MongoDB || p.Kind == connections.Redis || p.Kind == connections.Neo4j && p.Neo4jOptions.Auth == "basic" || p.Kind == connections.Cassandra && p.CassandraOptions.Auth == "password" || p.Kind == connections.Etcd && p.EtcdOptions.Auth == "basic" || p.Kind == connections.Consul && p.ConsulOptions.Auth == "token") && status != "已连接" && !(p.Kind == connections.Solr && p.SolrOptions.Auth == "none") && !(p.Kind == connections.CouchDB && p.CouchDBOptions.Auth == "none") && !(p.Kind == connections.Meilisearch && p.MeilisearchOptions.Auth == "none") && !(p.Kind == connections.Qdrant && p.QdrantOptions.Auth == "none") && !(p.Kind == connections.Weaviate && p.WeaviateOptions.Auth == "none") && !(p.Kind == connections.ChromaDB && p.ChromaOptions.Auth == "none") {
 			label := locales.Text("PostgreSQL 会话密码")
 			if p.Kind == connections.ManticoreSearch {
 				label = fmt.Sprintf(locales.Text("本次 %s 会话密码"), "Manticore Search")
@@ -125,6 +125,9 @@ func (s *State) engineSessionToolbar(c *ui.Context) bool {
 			}
 			if p.Kind == connections.VictoriaMetrics {
 				label = fmt.Sprintf(locales.Text("本次 %s 会话密码"), "VictoriaMetrics")
+			}
+			if p.Kind == connections.InfluxDB3 {
+				label = locales.Text("InfluxDB3 会话 Token")
 			}
 			if p.Kind == connections.Weaviate {
 				label = locales.Text("Weaviate 会话 Token")
@@ -250,7 +253,7 @@ func (s *State) sqlFormat(id int64, source string) (string, error) {
 		if p.ID == id && p.Kind == connections.Databend {
 			return sqltext.FormatDatabend(source)
 		}
-		if p.ID == id && (p.Kind == connections.VictoriaMetrics || p.Kind == connections.Firebird || p.Kind == connections.Neo4j || p.Kind == connections.Cassandra) {
+		if p.ID == id && (p.Kind == connections.InfluxDB3 || p.Kind == connections.VictoriaMetrics || p.Kind == connections.Firebird || p.Kind == connections.Neo4j || p.Kind == connections.Cassandra) {
 			return "", contract.ErrUnsupported
 		}
 	}
@@ -298,7 +301,7 @@ func (s *State) sqlFormat(id int64, source string) (string, error) {
 
 func (s *State) sqlValidateExplain(id int64, source string) error {
 	for _, p := range s.navigation.Profiles() {
-		if p.ID == id && (p.Kind == connections.VictoriaMetrics || p.Kind == connections.Firebird || p.Kind == connections.Neo4j || p.Kind == connections.Cassandra) {
+		if p.ID == id && (p.Kind == connections.InfluxDB3 || p.Kind == connections.VictoriaMetrics || p.Kind == connections.Firebird || p.Kind == connections.Neo4j || p.Kind == connections.Cassandra) {
 			return contract.ErrUnsupported
 		}
 	}
