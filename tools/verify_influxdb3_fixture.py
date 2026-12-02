@@ -2,10 +2,12 @@
 """Run owned, pinned InfluxDB3; optional verified QEMU executes unmodified binaries."""
 import argparse,base64,hashlib,http.server,json,os,secrets,socket,ssl,subprocess,threading,time,urllib.error,urllib.request
 from pathlib import Path
+from decimal import Decimal
+from verify_influxdb3_session_evidence import verify_sessions
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'3.4.2':'influxdb@sha256:86c47dff61aa11be714432ed9dd906192818ffc86fe509c040efd5233b2d0ab8','3.5.0':'influxdb@sha256:28cb716470df458e81cf299ffe6a8f778452b0e648d19d23ba9162a224ed06cf'}
 QEMU_SHA256='307ec5c1c8461b380955ba437261e9e99e0994e5d8643a2a6e0321a1ce2bc4bb'
-TESTS=['TestInfluxDB3NativeMetadataQueryAndOriginalReceipts','TestInfluxDB3NativeAuthenticationTLSAndCapturedPolicy','TestInfluxDB3NativeBoundsAndOriginalHTTPFailures','TestInfluxDB3NativeOriginalReadLossCancelCloseAndRecovery']
+TESTS=['TestInfluxDB3NativeSessionQualifiedMetadataAndProjection','TestInfluxDB3NativeSessionErrorsBoundsSinkAndLeaseLifecycle','TestInfluxDB3NativeSessionOriginalCancellationAndReplacement','TestInfluxDB3NativeSessionCapturedTLSForLaterLeases','TestInfluxDB3NativeMetadataQueryAndOriginalReceipts','TestInfluxDB3NativeAuthenticationTLSAndCapturedPolicy','TestInfluxDB3NativeBoundsAndOriginalHTTPFailures','TestInfluxDB3NativeOriginalReadLossCancelCloseAndRecovery']
 def sha(p):
  with p.open('rb')as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def write(p,data):p.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
@@ -60,20 +62,23 @@ def run(args):
   for target in targets.values():
    assert native(target,'POST','/api/v3/configure/database',{'db':'original146'})[0]==200
    assert native(target,'POST','/api/v3/write_lp?db=original146&precision=nanosecond',seed,'text/plain')[0]==204
+   assert native(target,'POST','/api/v3/configure/database',{'db':'alternate147'})[0]==200
+   alternate=f'cpu,site=alternate value=33.75 {stamp}\n'.encode()
+   assert native(target,'POST','/api/v3/write_lp?db=alternate147&precision=nanosecond',alternate,'text/plain')[0]==204
   class Gateway(http.server.BaseHTTPRequestHandler):
    def log_message(self,*_):pass
    def do_GET(self):self.forward()
    def do_POST(self):self.forward()
    def forward(self):
     body=self.rfile.read(int(self.headers.get('Content-Length',0)))if self.command=='POST'else None
-    query=json.loads(body).get('q','')if body else'';mode=next((m for m in ['loss','cancel','close','timeout']if'fault146-'+m in query),None)
+    query=json.loads(body).get('q','')if body else'';mode=next(('146-'+m for m in ['loss','cancel','close','timeout']if'fault146-'+m in query),None)or next(('147-'+m for m in ['loss','cancel','release','replace','disconnect']if'fault147-'+m in query),None)
     original_path=self.path;path=original_path[len('/owned/influx'):]if original_path.startswith('/owned/influx/')else original_path
     status,headers,raw=native(targets['http'],self.command,path,body,authorization=self.headers.get('Authorization',''))
     if original_path!=path:write(out/'native146-prefix-forward.json',{'original_path':original_path,'native_path':path,'native_status':status,'original_body_sha256':hashlib.sha256(body or b'').hexdigest(),'credentials_forwarded':self.headers.get('Authorization')=='Bearer '+targets['http'][1]})
     if mode:
-     with lock:counts[mode]=counts.get(mode,0)+1;write(out/('fault146-'+mode+'.json'),{'original_status':status,'forward_count':counts[mode],'original_read_completed':True,'body_sha256':hashlib.sha256(raw).hexdigest()})
+     with lock:counts[mode]=counts.get(mode,0)+1;write(out/('fault'+mode+'.json'),{'original_status':status,'forward_count':counts[mode],'original_read_completed':True,'body_sha256':hashlib.sha256(raw).hexdigest()})
      assert status==200
-     if mode!='loss':stop.wait(10)
+     if not mode.endswith('-loss'):stop.wait(10)
      self.close_connection=True
      try:self.connection.shutdown(socket.SHUT_RDWR)
      except OSError:pass
@@ -90,7 +95,7 @@ def run(args):
   with(out/'tests.log').open('w')as log:p=subprocess.run(cmd,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=300)
   log=(out/'tests.log').read_text();assert p.returncode==0,'native tests failed;inspect tests.log'
   assert'--- SKIP:'not in log and'WARNING: DATA RACE'not in log and all('--- PASS: '+name+' 'in log for name in TESTS)
-  assert counts=={mode:1 for mode in ['loss','cancel','close','timeout']},counts
+  assert counts=={mode:1 for mode in ['146-loss','146-cancel','146-close','146-timeout','147-loss','147-cancel','147-release','147-replace','147-disconnect']},counts
   readbacks={}
   for mode,target in targets.items():
    result={}
@@ -102,7 +107,12 @@ def run(args):
    assert [{f['Name']:f['Value']for f in row}for row in data['nullable']]==result['nulls']
    assert data['databases']==[x['iox::database']for x in result['databases']]
    assert data['query_receipt']['ResponseComplete']and data['query_receipt']['Status']==200
+   for name,db,query in [('alternate','alternate147','SELECT * FROM cpu ORDER BY time'),('nested','original146','SELECT 1.25e-20 AS fraction, [1,2] AS numbers')]:
+    status,_,raw=native(target,'POST','/api/v3/query_sql',{'db':db,'q':query,'format':'json'});assert status==200;result[name]=json.loads(raw)
+   (out/('independent147-'+mode+'.json')).write_text(json.dumps(result,ensure_ascii=False))
   write(out/'independent-readback.json',readbacks)
+  exact={mode:json.loads((out/('independent147-'+mode+'.json')).read_text(),parse_float=Decimal)for mode in targets}
+  write(out/'independent-session147-verification.json',verify_sessions(out,exact))
   report.update(status='passed',real_tests=len(TESTS),independent_readback=True,native_authentication=True,native_tls=True)
  finally:
   stop.set()

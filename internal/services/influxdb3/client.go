@@ -88,6 +88,13 @@ func Open(ctx context.Context, config connections.InfluxDB3Config, secret string
 	if e != nil {
 		return nil, nil, e
 	}
+	return openCaptured(ctx, cfg, secret, security)
+}
+
+func openCaptured(ctx context.Context, cfg connections.InfluxDB3Config, secret string, security *tls.Config) (*Client, []Receipt, error) {
+	if security != nil {
+		security = security.Clone()
+	}
 	root, cancel := context.WithCancel(context.Background())
 	transport := &http.Transport{Proxy: nil, TLSClientConfig: security, TLSHandshakeTimeout: time.Duration(cfg.ConnectTimeoutSeconds) * time.Second, DialContext: (&net.Dialer{Timeout: time.Duration(cfg.ConnectTimeoutSeconds) * time.Second}).DialContext, DisableKeepAlives: true, MaxResponseHeaderBytes: 64 << 10}
 	c := &Client{config: cfg, secret: secret, ctx: root, cancel: cancel, http: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
