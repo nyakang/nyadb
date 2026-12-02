@@ -57,8 +57,9 @@ def main():
     parser.add_argument('--race', action='store_true')
     parser.add_argument('--sessions', action='store_true')
     parser.add_argument('--workspace', action='store_true')
+    parser.add_argument('--metadata-boundaries', action='store_true')
     args = parser.parse_args()
-    tests = TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
+    tests = (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
     out = args.evidence.resolve()/('race-' if args.race else 'native-')
     out = out.with_name(out.name + secrets.token_hex(8)); out.mkdir(parents=True)
     print(out, flush=True)
@@ -66,7 +67,7 @@ def main():
     before = snapshot(); write(out/'source-before.json', before)
     owners = []; targets = {}; stop = threading.Event(); counts = {}; lock = threading.Lock()
     gateway = None; worker = None
-    report = {'status': 'running', 'public_provider': False, 'real_tests': len(tests), 'sessions': args.sessions, 'workspace': args.workspace, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
+    report = {'status': 'running', 'public_provider': False, 'real_tests': len(tests), 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
     def native(target, path, data=None, method=None, content_type='application/json', authorization=None):
         headers = {'Content-Type': content_type}
         auth = target['authorization'] if authorization is None else authorization
@@ -86,16 +87,16 @@ def main():
             (out/(name+'.body')).write_bytes(response[2]); write(out/(name+'.json'), {'status': response[0], 'sha256': hashlib.sha256(response[2]).hexdigest()})
         return response
     def create(name, version, tls=False, anonymous=False):
-        args = ['docker', 'run', '-d', '--name', 'nyadb-influx152-'+secrets.token_hex(6), '--label', 'nyadb.fixture=round152', '-p', '127.0.0.1::8086']
+        docker_args = ['docker', 'run', '-d', '--name', 'nyadb-influx152-'+secrets.token_hex(6), '--label', 'nyadb.fixture=round152', '-p', '127.0.0.1::8086']
         if version.startswith('1.'):
-            args += ['-e', 'INFLUXDB_REPORTING_DISABLED=true', '-e', 'INFLUXDB_HTTP_AUTH_ENABLED='+str(not anonymous).lower()]
-            if tls: args += ['-e', 'INFLUXDB_HTTP_HTTPS_ENABLED=true', '-e', 'INFLUXDB_HTTP_HTTPS_CERTIFICATE=/native/server.pem', '-e', 'INFLUXDB_HTTP_HTTPS_PRIVATE_KEY=/native/server.key']
+            docker_args += ['-e', 'INFLUXDB_REPORTING_DISABLED=true', '-e', 'INFLUXDB_HTTP_AUTH_ENABLED='+str(not anonymous).lower()]
+            if tls: docker_args += ['-e', 'INFLUXDB_HTTP_HTTPS_ENABLED=true', '-e', 'INFLUXDB_HTTP_HTTPS_CERTIFICATE=/native/server.pem', '-e', 'INFLUXDB_HTTP_HTTPS_PRIVATE_KEY=/native/server.key']
         else:
-            args += ['-e', 'INFLUXD_REPORTING_DISABLED=true']
-        if tls: args += ['-v', str(private)+':/native:ro']
-        args += ['--entrypoint', 'influxd', IMAGES[version]]
-        if tls and version.startswith('2.'): args += ['--tls-cert=/native/server.pem', '--tls-key=/native/server.key']
-        container = command(*args); owners.append(container)
+            docker_args += ['-e', 'INFLUXD_REPORTING_DISABLED=true']
+        if tls: docker_args += ['-v', str(private)+':/native:ro']
+        docker_args += ['--entrypoint', 'influxd', IMAGES[version]]
+        if tls and version.startswith('2.'): docker_args += ['--tls-cert=/native/server.pem', '--tls-key=/native/server.key']
+        container = command(*docker_args); owners.append(container)
         owner = json.loads(command('docker', 'inspect', container))[0]; write(out/(name+'-owner.json'), owner)
         port = owner['NetworkSettings']['Ports']['8086/tcp'][0]['HostPort']
         target = {'endpoint': ('https' if tls else 'http')+'://127.0.0.1:'+port, 'authorization': '', 'version': version, 'name': name}
@@ -144,6 +145,15 @@ def main():
         if version.startswith('1.'):
             mixed=b'mixed152 value=1i 1262304000000000000\nmixed152 value="later" 1700000000000000000\n'
             status,_,raw=native(target,write_path,mixed,'POST','text/plain');assert status==204
+        if args.metadata_boundaries:
+            eras = {'min': -9223372036854775806, 'pre_epoch': -1000000000, 'future': 4102444800000000000, 'near_max': 9223372036854775805, 'max': 9223372036854775806}
+            seed = ''.join(f'{measurement},tag_{era}={era} field_{era}={i+1}i {stamp}\n'
+                           for i, (era, stamp) in enumerate(eras.items())
+                           for measurement in ['schema155_'+era, 'schema155_mixed']).encode()
+            status, _, raw = native(target, write_path, seed, 'POST', 'text/plain')
+            (out/(name+'-metadata155-seed.body')).write_bytes(raw)
+            write(out/(name+'-metadata155-seed.json'), {'status': status, 'lines': seed.decode()})
+            assert status == 204
         targets[name]=target
         return target
     try:
@@ -211,6 +221,9 @@ def main():
             (out/filename).write_bytes(raw)
             return json.loads(raw)
         result=verify(out,independent);write(out/'independent-verification.json',result)
+        if args.metadata_boundaries:
+            from verify_influxdb_metadata_evidence import verify_metadata
+            write(out/'independent-metadata155-verification.json', verify_metadata(out, independent))
         expected={mode:1 for mode in ['loss','cancel','close','timeout']}
         if args.sessions:
             expected.update({'session-'+mode:1 for mode in ['loss','cancel','release','replace','disconnect','read-loss','flux-loss']})

@@ -13,6 +13,14 @@ import (
 
 type Database struct{ Name, ID, OrganizationID string }
 
+// Schema discovery must include old and future shards. Both endpoints are
+// explicit: Flux otherwise defaults stop to now, even with an explicit start.
+// This is a schema range, not a guarantee that Flux reads every stored point:
+// InfluxDB 2.7.12 clamps storage end to MaxNanoTime before subtracting one for
+// an exclusive cursor end. Native value reads therefore omit MaxNanoTime,
+// although schema index queries include its measurement, tags and fields.
+const fluxSchemaTimeArguments = "start: time(v: -9223372036854775806), stop: time(v: 9223372036854775807)"
+
 // Column retains tag/field roles and every observed field type. Time and tags
 // are not advertised as a unique row identity; schema can vary across shards.
 type Column struct {
@@ -96,7 +104,7 @@ func (c *Client) columns(ctx context.Context, database, measurement string, flux
 			if role == "field" {
 				function = "measurementFieldKeys"
 			}
-			query := "import \"influxdata/influxdb/schema\"\nschema." + function + "(bucket: " + fluxString(database) + ", measurement: " + fluxString(measurement) + ", start: 0)"
+			query := "import \"influxdata/influxdb/schema\"\nschema." + function + "(bucket: " + fluxString(database) + ", measurement: " + fluxString(measurement) + ", " + fluxSchemaTimeArguments + ")"
 			result, receipt, err := c.Flux(ctx, query)
 			receipts = append(receipts, receipt.Clone())
 			if err != nil {
@@ -258,8 +266,8 @@ func fluxString(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "${", `\${`).Replace(s) + `"`
 }
 
-// Measurements uses explicit bucket/database identity. V2 schema queries use
-// epoch zero instead of the server's default recent-time window.
+// Measurements uses explicit bucket/database identity. V2 schema queries span
+// native time bounds rather than a recent, epoch-to-now or historical window.
 func (c *Client) Measurements(ctx context.Context, database string) ([]string, Receipt, error) {
 	if !validIdentity(database) {
 		return nil, Receipt{}, ErrInvalid
@@ -272,7 +280,7 @@ func (c *Client) Measurements(ctx context.Context, database string) ([]string, R
 		names, err := stringColumn(result, "name")
 		return names, receipt, err
 	}
-	result, receipt, err := c.Flux(ctx, "import \"influxdata/influxdb/schema\"\nschema.measurements(bucket: "+fluxString(database)+", start: 0)")
+	result, receipt, err := c.Flux(ctx, "import \"influxdata/influxdb/schema\"\nschema.measurements(bucket: "+fluxString(database)+", "+fluxSchemaTimeArguments+")")
 	if err != nil {
 		return nil, receipt, err
 	}
