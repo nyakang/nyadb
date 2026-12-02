@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Owned official InfluxDB1/2 fixtures, native receipts and independent reads.
+
+No public-provider acceptance is implied. Credentials/private keys are removed
+on every exit. Fault gateway forwards to the original real DB before dropping
+or holding the native response; it never synthesizes database responses.
+"""
+import argparse
+import base64
+import hashlib
+import http.server
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import ssl
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+IMAGES = {
+    '1.8.10': 'influxdb@sha256:299ebda2c7e308dbef42e26ac9b8fd1d9b3bcb8a0aee80c6509aa0219c1d0290',
+    '2.7.12': 'influxdb@sha256:b8d940ca9376f85118260f5b6bd236b8a00b1749c3350c5578d4cde8e27f31f2',
+}
+TESTS = ['TestNativeInfluxQLExactSeriesAndPartialErrors', 'TestNativeFluxTablesTypesAndMetadata', 'TestNativeInfluxOriginalMutationLossCancellationAndClose', 'TestNativeInfluxResponseAndRequestBounds']
+
+def write(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n')
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+def command(*args):
+    p = subprocess.run(args, capture_output=True, text=True)
+    if p.returncode:
+        raise RuntimeError(f'{args[0]} exited with code {p.returncode}')
+    return p.stdout.strip()
+
+def snapshot():
+    names = command('git', '-C', str(ROOT), 'ls-files', '--cached', '--others', '--exclude-standard', '-z').split('\0')
+    return {n: digest(ROOT/n) for n in sorted(set(names)) if n and (ROOT/n).is_file()}
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--evidence', type=Path, required=True)
+    parser.add_argument('--race', action='store_true')
+    args = parser.parse_args()
+    out = args.evidence.resolve()/('race-' if args.race else 'native-')
+    out = out.with_name(out.name + secrets.token_hex(8)); out.mkdir(parents=True)
+    print(out, flush=True)
+    private = out/'private'; private.mkdir(mode=0o700)
+    before = snapshot(); write(out/'source-before.json', before)
+    owners = []; targets = {}; stop = threading.Event(); counts = {}; lock = threading.Lock()
+    gateway = None; worker = None
+    report = {'status': 'running', 'public_provider': False, 'real_tests': len(TESTS), 'race': args.race, 'images': IMAGES, 'owned_removed': []}
+    def native(target, path, data=None, method=None, content_type='application/json', authorization=None):
+        headers = {'Content-Type': content_type}
+        auth = target['authorization'] if authorization is None else authorization
+        if auth: headers['Authorization'] = auth
+        request = urllib.request.Request(target['endpoint']+path, data=data, headers=headers, method=method)
+        try:
+            response = urllib.request.urlopen(request, context=target.get('ssl'), timeout=40)
+        except urllib.error.HTTPError as e:
+            response = e
+        with response:
+            return response.status, dict(response.headers.items()), response.read()
+    def query(target, q, db='', name=None):
+        form = {'q': q}
+        if db: form['db'] = db
+        response = native(target, '/query', urllib.parse.urlencode(form).encode(), 'POST', 'application/x-www-form-urlencoded')
+        if name:
+            (out/(name+'.body')).write_bytes(response[2]); write(out/(name+'.json'), {'status': response[0], 'sha256': hashlib.sha256(response[2]).hexdigest()})
+        return response
+    def create(name, version, tls=False, anonymous=False):
+        args = ['docker', 'run', '-d', '--name', 'nyadb-influx152-'+secrets.token_hex(6), '--label', 'nyadb.fixture=round152', '-p', '127.0.0.1::8086']
+        if version.startswith('1.'):
+            args += ['-e', 'INFLUXDB_REPORTING_DISABLED=true', '-e', 'INFLUXDB_HTTP_AUTH_ENABLED='+str(not anonymous).lower()]
+            if tls: args += ['-e', 'INFLUXDB_HTTP_HTTPS_ENABLED=true', '-e', 'INFLUXDB_HTTP_HTTPS_CERTIFICATE=/native/server.pem', '-e', 'INFLUXDB_HTTP_HTTPS_PRIVATE_KEY=/native/server.key']
+        else:
+            args += ['-e', 'INFLUXD_REPORTING_DISABLED=true']
+        if tls: args += ['-v', str(private)+':/native:ro']
+        args += ['--entrypoint', 'influxd', IMAGES[version]]
+        if tls and version.startswith('2.'): args += ['--tls-cert=/native/server.pem', '--tls-key=/native/server.key']
+        container = command(*args); owners.append(container)
+        owner = json.loads(command('docker', 'inspect', container))[0]; write(out/(name+'-owner.json'), owner)
+        port = owner['NetworkSettings']['Ports']['8086/tcp'][0]['HostPort']
+        target = {'endpoint': ('https' if tls else 'http')+'://127.0.0.1:'+port, 'authorization': '', 'version': version, 'name': name}
+        if tls: target['ssl'] = ssl.create_default_context(cafile=str(private/'server.pem'))
+        deadline = time.monotonic()+90
+        while True:
+            try:
+                if native(target, '/ping' if version.startswith('1.') else '/health')[0] in (200, 204): break
+            except (OSError, urllib.error.URLError): pass
+            if time.monotonic()>deadline: raise RuntimeError('owned native server readiness timed out')
+            time.sleep(.25)
+        product = command('docker', 'exec', container, 'influxd', 'version'); assert version in product
+        (out/(name+'-version.txt')).write_text(product+'\n')
+        secret = secrets.token_hex(32)
+        cfg = {'Endpoint': target['endpoint'], 'Version': int(version[0]), 'Database': 'original152', 'ConnectTimeoutSeconds': 10, 'RequestTimeoutSeconds': 20, 'TLSMode': 'verify-full' if tls else 'disable'}
+        if tls: cfg.update(CAFile=str(private/'server.pem'), ServerName='influx.native')
+        if version.startswith('1.'):
+            if not anonymous:
+                status, _, raw = query(target, "CREATE USER researcher WITH PASSWORD '"+secret+"' WITH ALL PRIVILEGES")
+                assert status==200 and not any(r.get('error') for r in json.loads(raw)['results'])
+                target['authorization'] = 'Basic '+base64.b64encode(('researcher:'+secret).encode()).decode()
+                cfg.update(Auth='basic', Username='researcher')
+            else: secret=''; cfg['Auth']='none'
+            status, _, raw = query(target, 'CREATE DATABASE original152'); assert status==200 and not any(r.get('error') for r in json.loads(raw)['results'])
+            db = 'original152'; write_path='/write?db=original152&precision=ns'
+        else:
+            setup = json.dumps({'username':'researcher','password':secrets.token_hex(24),'org':'original org152','bucket':'original152','token':secret}).encode()
+            status, _, raw = native(target, '/api/v2/setup', setup, 'POST'); assert status==201
+            created = json.loads(raw); target['authorization']='Token '+secret; cfg.update(Auth='token', Organization='original org152')
+            mapping = {'orgID':created['org']['id'],'bucketID':created['bucket']['id'],'database':'mapped152','retention_policy':'autogen','default':True}
+            assert native(target,'/api/v2/dbrps',json.dumps(mapping).encode(),'POST')[0]==201
+            for i in range(100):
+                bucket={'orgID':created['org']['id'],'name':'page152_'+str(i).zfill(3),'retentionRules':[]}
+                assert native(target,'/api/v2/buckets',json.dumps(bucket).encode(),'POST')[0]==201
+            db='mapped152'; write_path='/api/v2/write?'+urllib.parse.urlencode({'org':'original org152','bucket':'original152','precision':'ns'})
+        target.update(config=cfg, secret=secret, database=db, write_path=write_path)
+        seed = ('cpu,site=original integer=9007199254740993i,value=2.75,note="original 中文",enabled=true,unsigned=18446744073709551615u,negative=-9223372036854775807i 1700000000123456789\n'
+                'cpu,site=second integer=9223372036854775807i,value=3.5,note="second",enabled=false,unsigned=7u,negative=-1i 1700000001123456789\n').encode()
+        if version.startswith('1.'):
+            unsigned=native(target,write_path,b'unsigned_probe value=18446744073709551615u 1700000000000000000\n','POST','text/plain')
+            (out/(name+'-unsigned-probe.body')).write_bytes(unsigned[2]);write(out/(name+'-unsigned-probe.json'),{'status':unsigned[0]})
+            seed=seed.replace(b',unsigned=18446744073709551615u',b'').replace(b',unsigned=7u',b'')
+        seeded=native(target,write_path,seed,'POST','text/plain')
+        (out/(name+'-seed.body')).write_bytes(seeded[2]);write(out/(name+'-seed.json'),{'status':seeded[0]})
+        assert seeded[0]==204
+        if version.startswith('1.'):
+            mixed=b'mixed152 value=1i 1262304000000000000\nmixed152 value="later" 1700000000000000000\n'
+            status,_,raw=native(target,write_path,mixed,'POST','text/plain');assert status==204
+        targets[name]=target
+        return target
+    try:
+        with (out/'certificate-generation.log').open('w') as log:
+            subprocess.run(['openssl','req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:P-256','-nodes','-keyout',str(private/'server.key'),'-out',str(private/'server.pem'),'-days','2','-subj','/CN=influx.native','-addext','subjectAltName=DNS:influx.native,IP:127.0.0.1','-addext','basicConstraints=critical,CA:TRUE'],check=True,stdout=log,stderr=log)
+        (out/'public-ca.pem').write_bytes((private/'server.pem').read_bytes())
+        for name,version,tls,anon in [('v1','1.8.10',False,False),('anonymous','1.8.10',False,True),('v1tls','1.8.10',True,False),('v2','2.7.12',False,False),('v2tls','2.7.12',True,False)]: create(name,version,tls,anon)
+        # A real oversized native response exercises the transport bound.
+        for base in range(0,1100,100):
+            seed=''.join('bounds152,site=large note="'+('x'*16384)+'" '+str(1700000000000000000+i)+'\n' for i in range(base,base+100)).encode()
+            assert native(targets['v1'],targets['v1']['write_path'],seed,'POST','text/plain')[0]==204
+        class Gateway(http.server.BaseHTTPRequestHandler):
+            def log_message(self,*_): pass
+            def do_GET(self): self.forward()
+            def do_POST(self): self.forward()
+            def forward(self):
+                body=self.rfile.read(int(self.headers.get('Content-Length',0))) if self.command=='POST' else None
+                path=self.path.removeprefix('/owned/influx')
+                original=native(targets['v1'],path,body,self.command,self.headers.get('Content-Type','application/json'),self.headers.get('Authorization',''))
+                q=urllib.parse.parse_qs((body or b'').decode()).get('q',[''])[0]
+                mode=next((m for m in ['loss','cancel','close','timeout'] if q=='CREATE DATABASE "fault152_'+m+'"'),None)
+                if mode:
+                    assert original[0]==200 and not any(r.get('error')for r in json.loads(original[2])['results'])
+                    with lock:
+                        counts[mode]=counts.get(mode,0)+1
+                        write(out/('forward-'+mode+'.json'),{'count':counts[mode],'native_status':original[0],'native_complete':True,'sha256':hashlib.sha256(original[2]).hexdigest(),'query':q})
+                    if mode!='loss': stop.wait(6)
+                    self.close_connection=True
+                    try: self.connection.shutdown(socket.SHUT_RDWR)
+                    except OSError: pass
+                    return
+                self.send_response(original[0]);self.send_header('Content-Type',original[1].get('Content-Type','application/json'));self.send_header('Content-Length',str(len(original[2])));self.end_headers()
+                try:self.wfile.write(original[2])
+                except (BrokenPipeError,ConnectionResetError):pass
+        gateway=http.server.ThreadingHTTPServer(('127.0.0.1',0),Gateway);gateway.daemon_threads=True
+        worker=threading.Thread(target=gateway.serve_forever,daemon=True);worker.start()
+        fault={'Name':'prefix','Secret':targets['v1']['secret'],'Database':'original152','Config':{**targets['v1']['config'],'Endpoint':f'http://127.0.0.1:{gateway.server_port}','APIPath':'/owned/influx','URLParams':'epoch=ns'}}
+        cases=[{'Name':name,'Secret':t['secret'],'Database':t['database'],'Config':t['config']}for name,t in targets.items()]+[fault]
+        config=private/'fixture.json';write(config,{'Cases':cases,'Fault':fault,'Evidence':str(out)});config.chmod(0o600)
+        cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^('+'|'.join(TESTS)+')$','./internal/services/influxdb']
+        report['command']=cmd
+        with (out/'tests.log').open('w')as log:
+            p=subprocess.run(cmd,cwd=ROOT,env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_INFLUXDB_IT':'1','NYADB_INFLUXDB_FIXTURE':str(config)},stdout=log,stderr=subprocess.STDOUT,timeout=270)
+        log=(out/'tests.log').read_text();assert p.returncode==0,'native tests failed; inspect tests.log'
+        assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log and all('--- PASS: '+name+' 'in log for name in TESTS)
+        from verify_influxdb_evidence import verify
+        def independent(name,q,db):
+            target=targets['v1' if name=='prefix' else name]
+            path='/query?epoch=ns'if name=='prefix'else'/query'
+            status,_,raw=native(target,path,urllib.parse.urlencode({'q':q,'db':db}).encode(),'POST','application/x-www-form-urlencoded')
+            assert status==200
+            filename='independent-'+name+'-'+hashlib.sha256((db+'\0'+q).encode()).hexdigest()[:16]+'.json'
+            (out/filename).write_bytes(raw)
+            return json.loads(raw)
+        result=verify(out,independent);write(out/'independent-verification.json',result)
+        assert counts=={mode:1 for mode in ['loss','cancel','close','timeout']}
+        status,_,raw=query(targets['v1'],'SHOW DATABASES',name='independent-databases');assert status==200
+        names=[row[0]for statement in json.loads(raw)['results']for series in statement.get('series',[])for row in series['values']]
+        assert all('fault152_'+mode in names for mode in counts)
+        report.update(status='passed',independent_readback=True,exact_mutation_count=counts,unknown_mutations_exist=True)
+    except Exception as e:
+        report.update(status='failed',error_type=type(e).__name__)
+        raise
+    finally:
+        stop.set()
+        if gateway:gateway.shutdown();gateway.server_close();worker.join(timeout=5)
+        report['gateway_stopped']=not worker or not worker.is_alive()
+        for owner in owners:
+            command('docker','rm','-f','-v',owner)
+            assert subprocess.run(['docker','inspect',owner],capture_output=True).returncode!=0
+            report['owned_removed'].append(owner)
+        shutil.rmtree(private);report['private_removed']=not private.exists()
+        after=snapshot();write(out/'source-after.json',after);report['source_unchanged']=before==after
+        if not report['source_unchanged']:report['status']='failed'
+        report['hashes']={str(p.relative_to(out)):digest(p)for p in out.rglob('*')if p.is_file()and p.name!='verification.json'}
+        write(out/'verification.json',report)
+    assert report['status']=='passed'
+    print('Native InfluxDB1/2 passed; owned containers and private credentials removed.',flush=True)
+
+if __name__=='__main__': main()
