@@ -6,7 +6,7 @@ import (
 )
 
 func TestWeaviateNativeTargetRejectsEmbeddedSecretsAndUnsupportedTransport(t *testing.T) {
-	for _, endpoint := range []string{"https://localhost:8080", "http://user:secret@localhost:8080", "http://localhost:0", "http://localhost:65536", "http://localhost:8080/path", "http://localhost:8080?token=secret", "http://localhost:8080#fragment"} {
+	for _, endpoint := range []string{"http://user:secret@localhost:8080", "http://localhost:0", "http://localhost:65536", "http://localhost:8080/path", "http://localhost:8080?token=secret", "http://localhost:8080#fragment"} {
 		if _, e := connections.NormalizeWeaviateConfig(connections.WeaviateConfig{Endpoint: endpoint}); e == nil {
 			t.Fatal(endpoint)
 		}
@@ -22,5 +22,25 @@ func TestWeaviateNativeTargetRejectsEmbeddedSecretsAndUnsupportedTransport(t *te
 	}
 	if e = connections.ValidateWeaviateCredential(c, "native-token"); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestWeaviateTLSRejectsAmbiguousPolicies(t *testing.T) {
+	base := connections.WeaviateConfig{Endpoint: "https://localhost:8443"}
+	c, e := connections.NormalizeWeaviateConfig(base)
+	if e != nil || c.TLSMode != "verify-full" {
+		t.Fatal(c, e)
+	}
+	for _, c := range []connections.WeaviateConfig{
+		{Endpoint: "http://localhost", TLSMode: "verify-full"},
+		{Endpoint: "https://localhost", TLSMode: "disable"},
+		{Endpoint: "https://localhost", TLSMode: "require", CAFile: "ca.pem"},
+		{Endpoint: "https://localhost", ClientCertFile: "client.pem"},
+		{Endpoint: "https://localhost", ServerName: "bad name"},
+		{Endpoint: "http://localhost", CAFile: "ca.pem"},
+	} {
+		if _, e := connections.NormalizeWeaviateConfig(c); e == nil {
+			t.Fatal(c)
+		}
 	}
 }

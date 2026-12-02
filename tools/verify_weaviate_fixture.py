@@ -4,6 +4,8 @@
 The gateway forwards once to the real server and captures its reply before
 withholding it. No successful database response is simulated.
 """
+from weaviate_tls_fixture import TLSFixture
+
 import argparse
 import hashlib
 import http.client
@@ -34,7 +36,10 @@ TESTS = ['TestWeaviateNativeAuthenticationMetadataRESTAndGraphQL',
          'TestWeaviateNativeQueryOriginalLossCancellationCloseAndDisconnect',
          'TestWeaviateNativeQueryReadLossHasNoWriteUncertainty',
          'TestWeaviateNativeWorkspaceParkedDisconnectOriginalEvidenceAndRecovery',
-         'TestWeaviateNativeRuntimeGenerationRecoveryEvidence']
+         'TestWeaviateNativeRuntimeGenerationRecoveryEvidence',
+         'TestWeaviateNativeTLSAndMutualTLSAuthentication',
+         'TestWeaviateNativeTLSCapturedPolicyAndRecovery',
+         'TestWeaviateNativeTLSOriginalCancellationAndClose']
 
 
 def sha(path):
@@ -56,6 +61,7 @@ def run(args):
     (out / 'runner.py').write_bytes(Path(__file__).read_bytes())
     container, anonymous_container, gateway, thread = None, None, None, None
     release = threading.Event()
+    tls_fixture = None
     report = {'status': 'running', 'image': IMAGES[args.server_version], 'expected_version': args.server_version,
               'public_provider': False, 'product_complete': False}
     print(out, flush=True)
@@ -133,6 +139,8 @@ def run(args):
                 if time.monotonic() >= until:
                     raise
                 time.sleep(.25)
+        tls_fixture = TLSFixture(out, IMAGES[args.server_version], version, token, nonce)
+        tls_environment = tls_fixture.start()
         counts, counts_lock = {}, threading.Lock()
 
         class Gateway(http.server.BaseHTTPRequestHandler):
@@ -194,7 +202,7 @@ def run(args):
         gateway = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Gateway)
         thread = threading.Thread(target=gateway.serve_forever, daemon=True)
         thread.start()
-        env = {**os.environ, 'GOWORK': 'off', 'GOMAXPROCS': '4', 'GOFLAGS': '-p=2',
+        env = {**os.environ, **tls_environment, 'GOWORK': 'off', 'GOMAXPROCS': '4', 'GOFLAGS': '-p=2',
                'NYADB_WEAVIATE_IT': '1', 'NYADB_WEAVIATE_ENDPOINT': endpoint, 'NYADB_WEAVIATE_TOKEN': token,
                'NYADB_WEAVIATE_EVIDENCE': str(out), 'NYADB_WEAVIATE_VERSION': version,
                'NYADB_WEAVIATE_ANONYMOUS_ENDPOINT': anonymous_endpoint, 'NYADB_WEAVIATE_FAULT_ENDPOINT': f'http://127.0.0.1:{gateway.server_port}'}
@@ -232,6 +240,7 @@ def run(args):
         assert workspace_objects[0]['properties']['exact'] == 9007199254740992 and workspace_objects[0]['properties']['text'] == 'fault132-disconnect'
         readback.update(workspace_parked_original_once=True, workspace_recovery_no_replay=True, workspace_blocked_write_not_submitted=True)
         (out / 'independent-readback.json').write_text(json.dumps(readback, ensure_ascii=False, indent=2))
+        tls_fixture.verify()
         report.update(status='passed', real_tests=len(TESTS), native_authentication_enforced=True, independent_readback=True)
     except Exception:
         report['status'] = 'failed'
@@ -255,6 +264,8 @@ def run(args):
             (out / 'anonymous-server.log').write_text(redact(logs.stdout + logs.stderr))
             subprocess.run(['docker', 'rm', '-f', anonymous_container], check=True, stdout=subprocess.DEVNULL)
             report['owned_anonymous_container_removed'] = subprocess.run(['docker', 'inspect', anonymous_container], capture_output=True).returncode != 0
+        if tls_fixture:
+            report['tls_cleanup'] = tls_fixture.close()
         after = snapshot()
         (out / 'source-after.json').write_text(json.dumps(after, indent=2))
         report['source_unchanged'] = before == after

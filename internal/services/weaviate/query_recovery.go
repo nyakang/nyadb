@@ -8,11 +8,11 @@ import (
 // Unexported values hold deep original copies; caller-visible accessors do not
 // expose mutable receipts, credentials, requests or replay authority.
 type queryRecovery struct {
-	namespace contract.NamespaceRef
-	document  uint64
-	endpoint  string
-	auth      string
-	unknown   Receipt
+	namespace       contract.NamespaceRef
+	document        uint64
+	endpoint        string
+	securityBinding string
+	unknown         Receipt
 }
 
 func (e *queryRecovery) QueryRecoveryScope() contract.NamespaceRef { return e.namespace }
@@ -20,7 +20,7 @@ func (e *queryRecovery) QueryRecoveryDocument() uint64             { return e.do
 func (e *queryRecovery) QueryRecoveryBlocksWrites() bool           { return true }
 func (l *queryLease) RestoreQueryRecovery(evidence contract.QueryRecoveryEvidence) error {
 	e, ok := evidence.(*queryRecovery)
-	if !ok || e == nil || e.namespace != l.s.namespace() || e.document != l.document || e.endpoint != l.s.config.Endpoint || e.auth != l.s.config.Auth || !e.unknown.WriteOutcomeUnknown {
+	if !ok || e == nil || e.namespace != l.s.namespace() || e.document != l.document || e.endpoint != l.s.config.Endpoint || e.securityBinding != l.s.securityBinding || !e.unknown.WriteOutcomeUnknown {
 		return ErrInvalid
 	}
 	if !l.ops.TryLock() {

@@ -1,6 +1,7 @@
 package connections
 
 import (
+	"net"
 	"net/url"
 	"strconv"
 	"strings"
@@ -8,30 +9,74 @@ import (
 	"unicode/utf8"
 )
 
-// WeaviateConfig is an internal native HTTP target. Authentication secrets are
-// passed separately; public profiles and TLS policies are not published here.
+// WeaviateConfig is a normalized native HTTP(S) target without credentials.
 type WeaviateConfig struct {
-	Endpoint, Auth                               string
-	ConnectTimeoutSeconds, RequestTimeoutSeconds int
+	Endpoint, Auth                                             string
+	TLSMode, CAFile, ClientCertFile, ClientKeyFile, ServerName string
+	ConnectTimeoutSeconds, RequestTimeoutSeconds               int
 }
 
 func NormalizeWeaviateConfig(c WeaviateConfig) (WeaviateConfig, error) {
-	if len(c.Endpoint) > 4096 || !utf8.ValidString(c.Endpoint) || strings.IndexFunc(c.Endpoint, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
-		return c, ErrInvalid
+	for _, value := range []string{c.Endpoint, c.Auth, c.TLSMode, c.CAFile, c.ClientCertFile, c.ClientKeyFile, c.ServerName} {
+		if len(value) > 4096 || !utf8.ValidString(value) || strings.IndexFunc(value, unicode.IsControl) >= 0 {
+			return c, ErrInvalid
+		}
 	}
 	u, e := url.Parse(c.Endpoint)
-	if e != nil || u.Scheme != "http" || u.Hostname() == "" || u.User != nil || u.Opaque != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" || u.RawPath != "" || (u.Path != "" && u.Path != "/") {
+	// Certificate validation is explicit; an https endpoint defaults to verify-full.
+	if e != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.Opaque != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" || u.RawPath != "" || strings.IndexFunc(c.Endpoint, unicode.IsSpace) >= 0 {
 		return c, ErrInvalid
 	}
-	if p := u.Port(); p != "" {
-		n, e := strconv.Atoi(p)
+	if port := u.Port(); port != "" {
+		n, e := strconv.Atoi(port)
 		if e != nil || n < 1 || n > 65535 {
 			return c, ErrInvalid
 		}
 	} else if strings.HasSuffix(u.Host, ":") {
 		return c, ErrInvalid
 	}
+	if u.Path != "" && u.Path != "/" {
+		return c, ErrInvalid
+	}
 	c.Endpoint = strings.TrimRight(c.Endpoint, "/")
+	if c.TLSMode == "" {
+		if u.Scheme == "https" {
+			c.TLSMode = "verify-full"
+		} else {
+			c.TLSMode = "disable"
+		}
+	}
+	switch c.TLSMode {
+	case "disable":
+		if u.Scheme != "http" || c.CAFile != "" || c.ClientCertFile != "" || c.ClientKeyFile != "" || c.ServerName != "" {
+			return c, ErrInvalid
+		}
+	case "verify-full", "require":
+		if u.Scheme != "https" || (c.ClientCertFile == "") != (c.ClientKeyFile == "") {
+			return c, ErrInvalid
+		}
+		if c.TLSMode == "require" && (c.CAFile != "" || c.ServerName != "") {
+			return c, ErrInvalid
+		}
+	default:
+		return c, ErrInvalid
+	}
+	if c.ServerName != "" && net.ParseIP(c.ServerName) == nil {
+		if len(c.ServerName) > 253 {
+			return c, ErrInvalid
+		}
+		for _, label := range strings.Split(c.ServerName, ".") {
+			if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+				return c, ErrInvalid
+			}
+			for _, ch := range label {
+				if !(ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9' || ch == '-') {
+					return c, ErrInvalid
+				}
+			}
+		}
+	}
+
 	if c.Auth == "" {
 		c.Auth = "none"
 	}
@@ -54,8 +99,8 @@ func ValidateWeaviateCredential(c WeaviateConfig, secret string) error {
 	if c.Auth != "none" && c.Auth != "token" || len(secret) > 4096 || c.Auth == "none" && secret != "" || c.Auth == "token" && secret == "" {
 		return ErrInvalid
 	}
-	for _, r := range secret {
-		if r < 33 || r > 126 {
+	for _, ch := range secret {
+		if ch < 33 || ch > 126 {
 			return ErrInvalid
 		}
 	}
