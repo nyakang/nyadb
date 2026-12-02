@@ -49347,3 +49347,33 @@ func MilvusNativeWriteReceiptScope() string { return In(i18n.Locale()).MilvusNat
 func (msgs Messages) MilvusNativeWriteReceiptScope() string {
 	return Catalog.Format(msgs.locale, "milvusNativeWriteReceiptScope", nil)
 }
+
+// MilvusAutoIDScope says "此集合自动生成主键。新增省略主键；Upsert …"
+// in the language the app shows.
+func MilvusAutoIDScope() string { return In(i18n.Locale()).MilvusAutoIDScope() }
+
+// MilvusAutoIDScope says "此集合自动生成主键。新增省略主键；Upsert …"
+// in the language of msgs.
+func (msgs Messages) MilvusAutoIDScope() string {
+	return Catalog.Format(msgs.locale, "milvusAutoIDScope", nil)
+}
+
+// MilvusAutoIDCreate says "新增实体（服务端生成主键）"
+// in the language the app shows.
+func MilvusAutoIDCreate() string { return In(i18n.Locale()).MilvusAutoIDCreate() }
+
+// MilvusAutoIDCreate says "新增实体（服务端生成主键）"
+// in the language of msgs.
+func (msgs Messages) MilvusAutoIDCreate() string {
+	return Catalog.Format(msgs.locale, "milvusAutoIDCreate", nil)
+}
+
+// MilvusAutoIDUpdate says "替换原始实体并生成新主键"
+// in the language the app shows.
+func MilvusAutoIDUpdate() string { return In(i18n.Locale()).MilvusAutoIDUpdate() }
+
+// MilvusAutoIDUpdate says "替换原始实体并生成新主键"
+// in the language of msgs.
+func (msgs Messages) MilvusAutoIDUpdate() string {
+	return Catalog.Format(msgs.locale, "milvusAutoIDUpdate", nil)
+}

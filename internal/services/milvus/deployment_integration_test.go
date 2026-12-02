@@ -99,6 +99,7 @@ func TestMilvusDeploymentNativeTLSAndSecondaryUser(t *testing.T) {
 			named := cfg
 			named.Database = "deployment165"
 			named.Username = "  deployment165_user  "
+			deploymentSecondaryReady(t, f, name, named)
 			session, e := OpenScopedSession(ctx, 165, named, f.Password+"a")
 			if e != nil {
 				t.Fatal("native external-etcd secondary user", e)
@@ -343,5 +344,36 @@ func TestMilvusDeploymentIndependentReadback(t *testing.T) {
 			}
 			deploymentEvidence(t, f, name+"-independent-readback", results)
 		})
+	}
+}
+
+// Native role assignment can acknowledge before the proxy's role cache is
+// updated. Probe only a read before the one-attempt session/operation tests;
+// retain every native observation, including denied responses, in evidence.
+func deploymentSecondaryReady(t *testing.T, f deploymentFixture, name string, cfg connections.MilvusConfig) {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	observed := []map[string]any{}
+	for {
+		c, e := Open(t.Context(), cfg, f.Password+"a")
+		var receipt Receipt
+		if e == nil {
+			receipt, e = c.native(t.Context(), "entities/query", map[string]any{"dbName": "deployment165", "collectionName": "rows", "filter": "", "limit": 1, "outputFields": []string{"id"}, "consistencyLevel": "Strong"})
+			c.Close()
+		}
+		entry := map[string]any{"receipt": receipt}
+		if e != nil {
+			entry["error"] = e.Error()
+		}
+		observed = append(observed, entry)
+		if e == nil {
+			deploymentEvidence(t, f, name+"-secondary-ready", observed)
+			return
+		}
+		if time.Now().After(deadline) {
+			deploymentEvidence(t, f, name+"-secondary-ready", observed)
+			t.Fatal("native secondary-role propagation did not settle", e)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }

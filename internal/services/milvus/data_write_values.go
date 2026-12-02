@@ -11,22 +11,29 @@ import (
 	"github.com/nyakang/nyadb/internal/db/contract"
 )
 
-// Native entity editing excludes generated and unaccepted scalar schemas.
+// Native entity editing binds accepted scalar and generated schema modes.
 // Each supported vector has separate observed and input representations.
 func writableCollection(c Collection) bool {
-	var schema struct {
-		AutoID    bool
-		Functions []json.RawMessage
-	}
-	if decode(c.Schema, &schema) != nil || schema.AutoID || len(schema.Functions) > 0 {
+	outputs, valid := bm25Outputs(c)
+	if !valid {
 		return false
 	}
 	for _, f := range c.Fields {
-		if f.AutoID || f.FunctionOutput {
+		if f.FunctionOutput {
+			if _, ok := outputs[f.Name]; !ok {
+				return false
+			}
+			continue
+		}
+		if f.AutoID && !f.PrimaryKey {
 			return false
 		}
 		switch f.Type {
 		case "Bool", "Int8", "Int16", "Int32", "Int64", "Float", "Double", "JSON":
+		case "Array":
+			if _, _, ok := arrayElement(f); !ok {
+				return false
+			}
 		case "VarChar":
 			if n, ok := writeFieldLimit(f, "max_length"); !ok || n == 0 {
 				return false
@@ -133,6 +140,12 @@ func writeValue(f *Field, v contract.DataValue) (any, error) {
 		kind = f.Type
 	}
 	switch kind {
+	case "Array":
+		var value any
+		if strictWriteJSON(v.Text, &value) != nil {
+			return nil, ErrInvalid
+		}
+		return arrayInput(*f, value)
 	case "VarChar":
 		limit, ok := writeFieldLimit(*f, "max_length")
 		if !ok || limit == 0 {
@@ -213,6 +226,17 @@ func completeWriteEntity(c Collection, original json.RawMessage, edit contract.D
 	// those schema fields; dynamic strings remain ordinary strings.
 	if original != nil {
 		for _, field := range c.Fields {
+			if field.FunctionOutput {
+				delete(entity, field.Name)
+				continue
+			}
+			if field.Type == "Array" && entity[field.Name] != nil {
+				value, e := arrayObservationInput(field, entity[field.Name])
+				if e != nil {
+					return nil, e
+				}
+				entity[field.Name] = value
+			}
 			if supportedVector(field) && entity[field.Name] != nil {
 				value, e := vectorObservationInput(field, entity[field.Name])
 				if e != nil {
@@ -248,6 +272,9 @@ func completeWriteEntity(c Collection, original json.RawMessage, edit contract.D
 		if f, ok := fields[name]; ok {
 			field = &f
 		}
+		if field != nil && (field.FunctionOutput || field.PrimaryKey && collectionAutoID(c)) {
+			return nil, contract.ErrUnsupported
+		}
 		if field == nil && !collectionDynamicFields(c) {
 			return nil, contract.ErrUnsupported
 		}
@@ -271,6 +298,9 @@ func completeWriteEntity(c Collection, original json.RawMessage, edit contract.D
 		entity[name] = value
 	}
 	for _, f := range c.Fields {
+		if f.FunctionOutput || f.PrimaryKey && collectionAutoID(c) && original == nil {
+			continue
+		}
 		if _, ok := entity[f.Name]; !ok && (f.PrimaryKey || !f.Nullable && !f.HasDefault) {
 			return nil, ErrInvalid
 		}

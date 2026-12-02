@@ -4847,5 +4847,8 @@
   "milvusMutationDelete": "删除原始实体",
   "milvusNativeWriteReceipt": "Milvus 原生写入回执",
   "milvusNativeWriteReceiptJSON": "Milvus 原生写入回执 JSON",
-  "milvusNativeWriteReceiptScope": "每条请求独立确认；已确认的写入不会回滚。不确定回执禁止重放，后续读取不能替代原始确认。"
+  "milvusNativeWriteReceiptScope": "每条请求独立确认；已确认的写入不会回滚。不确定回执禁止重放，后续读取不能替代原始确认。",
+  "milvusAutoIDScope": "此集合自动生成主键。新增省略主键；Upsert 使用原主键定位实体，但会删除旧主键并生成新主键。每条请求独立执行；请核对原始回执中的新主键，未知结果禁止重放。",
+  "milvusAutoIDCreate": "新增实体（服务端生成主键）",
+  "milvusAutoIDUpdate": "替换原始实体并生成新主键"
 }

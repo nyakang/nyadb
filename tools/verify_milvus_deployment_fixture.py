@@ -23,6 +23,7 @@ ETCD = 'gcr.io/etcd-development/etcd@sha256:a9a88f52af136ac171fda89952280f7ec1c7
 
 
 def run(args):
+    if args.generated:assert args.types, "--generated requires --types"
     if args.types:assert args.data and args.vector and args.write, "--types requires --data --vector --write"
     nonce, password = secrets.token_hex(8), secrets.token_hex(24)
     out = args.evidence.resolve()/(('race-' if args.race else 'native-')+args.server_version+'-'+nonce)
@@ -33,12 +34,12 @@ def run(args):
     report = {'status':'running','version':args.server_version,'milvus_image':IMAGES[args.server_version], 'etcd_image':ETCD,
               'race':args.race,'public_provider':False,'product_complete':False,'owned_removed':[]}
     containers, network = [], None
-    label = 'nyadb.milvus.deployment'
+    ownership_label = 'nyadb.milvus.deployment'
     def save(): (out/'verification.json').write_text(json.dumps(report,indent=2)+'\n')
     def docker(*cmd): return subprocess.check_output(['docker',*cmd],text=True)
     def owner(cid):
         v=json.loads(docker('inspect',cid))[0]
-        assert v['Id']==cid and v['Config']['Labels'][label]==nonce
+        assert v['Id']==cid and v['Config']['Labels'][ownership_label]==nonce
         return v
     def openssl(*cmd):
         with (private/'openssl.log').open('a') as log:
@@ -52,9 +53,9 @@ def run(args):
         openssl('req','-x509','-newkey','rsa:2048','-nodes','-keyout','ca.key','-out','ca.pem','-days','2','-subj','/CN=NyaDB native Milvus CA')
         openssl('req','-x509','-newkey','rsa:2048','-nodes','-keyout','wrong.key','-out','wrong.pem','-days','2','-subj','/CN=NyaDB unrelated CA')
         cert('server','serverAuth'); cert('client','clientAuth')
-        network=docker('network','create','--label',label+'='+nonce,'nyadb-milvus-deployment-'+nonce).strip()
+        network=docker('network','create','--label',ownership_label+'='+nonce,'nyadb-milvus-deployment-'+nonce).strip()
         etcd=docker('create','--name','nyadb-milvus-deployment-'+nonce+'-etcd','--network',network,'--network-alias','etcd',
-                    '--label',label+'='+nonce,'--memory=512m',ETCD,'/usr/local/bin/etcd','--data-dir=/etcd-data',
+                    '--label',ownership_label+'='+nonce,'--memory=512m',ETCD,'/usr/local/bin/etcd','--data-dir=/etcd-data',
                     '--listen-client-urls=http://0.0.0.0:2379','--advertise-client-urls=http://etcd:2379',
                     '--listen-peer-urls=http://0.0.0.0:2380','--initial-advertise-peer-urls=http://etcd:2380',
                     '--initial-cluster=default=http://etcd:2380').strip()
@@ -65,7 +66,7 @@ def run(args):
             config=private/(name+'.yaml')
             config.write_text('common:\n  security:\n    authorizationEnabled: true\n    defaultRootPassword: '+password+'\n    tlsMode: '+str(mode)+'\netcd:\n  endpoints:\n    - etcd:2379\n  rootPath: deployment165_'+nonce+'_'+name+'\nproxy:\n  http:\n    port: 19540\ntls:\n  serverPemPath: /milvus/configs/server.pem\n  serverKeyPath: /milvus/configs/server.key\n  caPemPath: /milvus/configs/ca.pem\n')
             config.chmod(0o600)
-            cid=docker('create','--name','nyadb-milvus-deployment-'+nonce+'-'+name,'--network',network,'--label',label+'='+nonce,
+            cid=docker('create','--name','nyadb-milvus-deployment-'+nonce+'-'+name,'--network',network,'--label',ownership_label+'='+nonce,
                        '--memory=4g','--cpus=2','-e','ETCD_USE_EMBED=false','-e','ETCD_ENDPOINTS=etcd:2379',
                        '-e','COMMON_STORAGETYPE=local','-e','DEPLOY_MODE=STANDALONE','-p','127.0.0.1::19540',
                        IMAGES[args.server_version],'milvus','run','standalone').strip()
@@ -82,6 +83,7 @@ def run(args):
         if args.vector:env['NYADB_MILVUS_VECTOR_IT']='1'
         if args.write:env['NYADB_MILVUS_WRITE_IT']='1'
         if args.types:env['NYADB_MILVUS_TYPES_IT']='1'
+        if args.generated:env['NYADB_MILVUS_GENERATED_IT']='1'
         tests=[]
         for phase,pattern in [('native','^TestMilvusDeploymentNativeTLSAndSecondaryUser$'),('independent','^TestMilvusDeploymentIndependentReadback$')]:
             if args.data:pattern='^TestMilvus(DeploymentNativeTLSAndSecondaryUser|DataNativeDocuments|DataNativeCancellation|DataSharedGridOriginalRowsAndLifecycle)$' if phase=='native' else '^TestMilvus(DeploymentIndependentReadback|DataIndependentReadback)$'
@@ -91,16 +93,18 @@ def run(args):
             if args.write and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusDataWriteIndependentReadback)$'
             if args.types and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusVectorNativeTypeInputs|TestMilvusVectorTypesSharedGrid)$'
             if args.types and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusVectorTypesIndependentReadback)$'
-            command=['go','test','-count=1','-v','-timeout=360s','-run',pattern,'./internal/services/milvus']
+            if args.generated and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusGeneratedNativeSchemas|TestMilvusGeneratedNativeUncertainty|TestMilvusGeneratedSharedGrid)$'
+            if args.generated and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusGeneratedIndependentReadback)$'
+            command=['go','test','-count=1','-v','-timeout=900s','-run',pattern,'./internal/services/milvus']
             if (args.data or args.vector or args.write) and phase=='native':command.append('./internal/ui/dataworkspace')
             if args.race:command.insert(2,'-race')
             with (out/(phase+'-tests.log')).open('w') as log:
-                p=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=480)
+                p=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=1200)
             assert p.returncode==0,phase+' deployment tests failed; see log'
             log=(out/(phase+'-tests.log')).read_text();assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log
             tests.extend(re.findall(r'^\s*--- PASS: (\S+)',log,re.M))
         report['real_tests']=sum('/'not in name for name in tests);report['native_subcases']=sum('/'in name for name in tests)
-        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0)+(3 if args.types else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)+((9 if args.server_version=='2.5.10' else 10) if args.types else 0)
+        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0)+(3 if args.types else 0)+(4 if args.generated else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)+((9 if args.server_version=='2.5.10' else 10) if args.types else 0)+(38 if args.generated else 0)
         for name,mode in [('tls',1),('mtls',2)]:
             observed=json.loads((out/(name+'-native.json')).read_text());assert observed['native_tls'] and observed['external_etcd']
             assert len(observed['secondary_user_objects'])==1 and observed['secondary_user_structure']['Incarnation']
@@ -196,6 +200,28 @@ def run(args):
             if args.server_version=='2.5.10':
                 rejected=json.loads((out/'types169-unsupported-int8.json').read_text());assert json.loads(base64.b64decode(rejected['Body']))['code']==1100
             report.update(type_independent_readback_groups=len(vector_types),type_independent_native_requests=4*len(vector_types),type_screenshots=20*len(vector_types),type_original_vectors_preserved=True,type_ui_unknown_no_replay=True)
+        if args.generated:
+            names=['bool','int8','int16','int32','int64','float','double','varchar','bm25','autoidint64','autoidvarchar']
+            requests=0
+            for name in names:
+                observation=json.loads((out/('generated170-'+name+'-independent.json')).read_text());requests+=len(observation)
+                assert len(observation)==(2 if name.startswith('autoid') else 4)
+                for value in observation.values():assert value['status']==200 and value['verified_chains']>0 and value['raw']['code']==0 and len(value['raw']['data'])==1
+                adapter=json.loads((out/('generated170-'+name+'.json')).read_text());assert adapter['no_replay'] and adapter['foreign_plan_rejected']
+                for result in [adapter['preserved'],adapter['final']]:assert result['Applied']==1 and not result['Incomplete'] and not result['CommitUncertain']
+                ui=json.loads((out/('generated170-ui-'+name+'.json')).read_text());assert ui['writes']==4 and not ui['native_desktop']
+                assert all(ui[k] for k in ['cancel_no_write','parked_original_preview','parked_original_write','insert_delete_confirmed','original_receipt_copy_export','generation_did_not_resolve','explicit_reopen_no_replay','declared_json_preserved'])
+                if name.startswith('autoid'):assert ui['original_id']!=ui['updated_id']
+            for kind in ['int64','varchar']:
+                for mode in ['loss','partial','cancel','document_close','session_close','prefix','business']:
+                    label='generated170-fault-'+kind+'-'+mode
+                    value=json.loads((out/(label+'.json')).read_text());r=value['result'];prefix=1 if mode=='prefix' else 0
+                    assert r['CommitUncertain'] and r['Incomplete'] and not r['CommitConfirmed'] and value['no_replay'] and r['Applied']==prefix
+                    assert r['Sequential']['Statements'][prefix]['State']=='unknown' and value['native_write_requests']==prefix+1
+                    observed=json.loads((out/(label+'-independent.json')).read_text());assert observed['status']==200 and observed['verified_chains']>0 and observed['raw']['code']==0
+                    requests+=1
+            images=list(out.glob('generated170-ui-*.png'));assert len(images)==212 and requests==54
+            report.update(generated_independent_groups=25,generated_independent_requests=requests,generated_screenshots=len(images),generated_original_fields_preserved=True,generated_unknown_no_replay=True)
         report.update(status='passed',native_tls_endpoints=2,independent_readback_groups=2,independent_native_requests=6,
                       secondary_users_accepted=True,captured_native_tls_files=True,negative_cases=13)
     finally:
@@ -207,7 +233,7 @@ def run(args):
             else:report['etcd_version_observed']='3.5.35'in content
             docker('rm','-f',cid);report['owned_removed'].append(cid)
         if network:
-            v=json.loads(docker('network','inspect',network))[0];assert v['Labels'][label]==nonce
+            v=json.loads(docker('network','inspect',network))[0];assert v['Labels'][ownership_label]==nonce
             docker('network','rm',network);report['network_removed']=network
         shutil.rmtree(private);report['private_removed']=not private.exists()
         source_after=snapshot();(out/'source-after.json').write_text(json.dumps(source_after,indent=2));report['source_unchanged']=source_before==source_after
@@ -220,5 +246,6 @@ def run(args):
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--vector',action='store_true');parser.add_argument('--write',action='store_true');parser.add_argument('--types',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
+    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--vector',action='store_true');parser.add_argument('--write',action='store_true');parser.add_argument('--generated',action='store_true')
+    parser.add_argument('--types',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
     run(parser.parse_args())

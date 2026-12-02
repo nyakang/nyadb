@@ -17,3 +17,11 @@ func writeReceiptPresentation() *contract.NativeWriteReceiptPresentation {
 		ExportFilename: "milvus-write-receipt.json",
 	}
 }
+
+func autoIDWritePresentation() *contract.DataMutationPresentation {
+	p := writePresentation()
+	p.Hint = "此集合自动生成主键。新增省略主键；Upsert 使用原主键定位实体，但会删除旧主键并生成新主键。每条请求独立执行；请核对原始回执中的新主键，未知结果禁止重放。"
+	p.CreateLabel = "新增实体（服务端生成主键）"
+	p.UpdateLabel = "替换原始实体并生成新主键"
+	return p
+}

@@ -147,10 +147,12 @@ func (l *dataLease) original(c *Client, ctx context.Context) (Collection, Receip
 		return actual, r, ErrProtocol
 	}
 	canonical, e := json.Marshal(struct {
-		ID      string
-		Fields  []Field
-		Dynamic bool
-	}{actual.NativeID, actual.Fields, collectionDynamicFields(actual)})
+		ID        string
+		Fields    []Field
+		Dynamic   bool
+		AutoID    bool
+		Functions json.RawMessage
+	}{actual.NativeID, actual.Fields, collectionDynamicFields(actual), collectionAutoID(actual), collectionFunctions(actual)})
 	if e != nil {
 		return actual, r, ErrProtocol
 	}

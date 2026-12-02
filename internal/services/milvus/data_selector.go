@@ -172,14 +172,26 @@ func (s dataSelection) request(collection Collection, o contract.DataOptions) (s
 				}
 			}
 		}
+		outputs, _ := bm25Outputs(collection)
 		found := false
 		for _, f := range collection.Fields {
-			if f.Name == fieldName && supportedVector(f) {
+			input, generated := outputs[f.Name]
+			if f.Name == fieldName && (supportedVector(f) || generated) {
 				var vectors []any
 				if decode(s.fields["data"], &vectors) != nil || len(vectors) != 1 {
 					return "", nil, ErrInvalid
 				}
-				value, e := vectorInput(f, vectors[0])
+				var value any
+				var e error
+				if generated {
+					text, ok := vectors[0].(string)
+					if !ok || text == "" {
+						return "", nil, ErrInvalid
+					}
+					value, e = writeValue(&input, contract.DataValue{Kind: contract.Text, Text: text})
+				} else {
+					value, e = vectorInput(f, vectors[0])
+				}
 				if e != nil {
 					return "", nil, e
 				}

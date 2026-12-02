@@ -51,11 +51,11 @@ func dataColumns(collection Collection, names []string) []contract.StructureColu
 			if f.Name == name {
 				out[i].Type = f.Type
 				out[i].DataType = f.Type
-				if f.Type == "JSON" || supportedVector(f) {
+				if f.Type == "JSON" || f.Type == "Array" || supportedVector(f) {
 					out[i].ValueKind = contract.JSON
 				}
 				out[i].Nullable = f.Nullable
-				out[i].Generated = f.AutoID || f.FunctionOutput
+				out[i].Generated = f.AutoID || f.FunctionOutput || f.PrimaryKey && collectionAutoID(collection)
 				out[i].Extra = string(f.Native)
 				if f.PrimaryKey {
 					out[i].Key = "PRI"
@@ -92,6 +92,10 @@ func parseDataRecords(raw []byte, collection Collection, names []string, limit i
 	if names == nil {
 		seen := map[string]bool{}
 		for _, f := range collection.Fields {
+			seen[f.Name] = true
+			if f.FunctionOutput {
+				continue
+			}
 			names = append(names, f.Name)
 			seen[f.Name] = true
 		}
@@ -137,6 +141,9 @@ func parseDataRecords(raw []byte, collection Collection, names []string, limit i
 		record := dataRecord{raw: canonical, id: id, digest: hex.EncodeToString(digest[:]), values: make([]contract.Cell, len(names))}
 		for j, name := range names {
 			v, e := dataCell(row[name])
+			if fields[name].Type == "Array" && row[name] != nil {
+				v, e = arrayCell(fields[name], row[name])
+			}
 			if supportedVector(fields[name]) && row[name] != nil {
 				v, e = vectorCell(fields[name], row[name])
 			}

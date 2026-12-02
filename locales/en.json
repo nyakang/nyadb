@@ -4847,5 +4847,8 @@
   "milvusMutationDelete": "Delete original entity",
   "milvusNativeWriteReceipt": "Native Milvus write receipt",
   "milvusNativeWriteReceiptJSON": "Native Milvus write receipt JSON",
-  "milvusNativeWriteReceiptScope": "Each request is acknowledged independently; acknowledged writes are not rolled back. Unknown receipts cannot be replayed, and later reads cannot replace the original acknowledgement."
+  "milvusNativeWriteReceiptScope": "Each request is acknowledged independently; acknowledged writes are not rolled back. Unknown receipts cannot be replayed, and later reads cannot replace the original acknowledgement.",
+  "milvusAutoIDScope": "This collection generates primary keys. Inserts omit the key; upsert targets the original key, deletes it and generates a new key. Each request runs independently. Check the new key in the original receipt; unknown outcomes cannot be replayed.",
+  "milvusAutoIDCreate": "Insert entity with a server-generated key",
+  "milvusAutoIDUpdate": "Replace original entity and generate a new key"
 }

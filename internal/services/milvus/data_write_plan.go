@@ -86,6 +86,9 @@ func (l *dataLease) checkedWriteOriginal(ctx context.Context, c *Client, origina
 	return record, nil
 }
 func (l *dataLease) checkInsertAbsent(ctx context.Context, c *Client, collection Collection, entity map[string]any, observations *[]Receipt) error {
+	if collectionAutoID(collection) {
+		return nil
+	}
 	key := ""
 	for _, f := range collection.Fields {
 		if f.PrimaryKey {
@@ -159,6 +162,9 @@ func (l *dataLease) previewEdits(ctx context.Context, id int64, db, name string,
 	if !writableCollection(collection) {
 		return nil, contract.ErrUnsupported
 	}
+	if collectionAutoID(collection) {
+		captured.Presentation = autoIDWritePresentation()
+	}
 	observations := []Receipt{before.Clone()}
 	requests := make([]Request, 0, len(edits))
 	seen := map[string]bool{}
@@ -221,12 +227,18 @@ func (l *dataLease) previewEdits(ctx context.Context, id int64, db, name string,
 					entityID = value.Text
 				}
 			}
+			if edit.Kind == "insert" && collectionAutoID(collection) {
+				operation = "entities/insert"
+				entityID = ""
+			}
 			body["data"] = []any{entity}
 		}
-		if entityID == "" || seen[entityID] {
-			return nil, ErrInvalid
+		if operation != "entities/insert" {
+			if entityID == "" || seen[entityID] {
+				return nil, ErrInvalid
+			}
+			seen[entityID] = true
 		}
-		seen[entityID] = true
 		raw, e := json.Marshal(body)
 		if e != nil || len(raw) > contract.DataEditMaxBytes {
 			return nil, ErrBounds

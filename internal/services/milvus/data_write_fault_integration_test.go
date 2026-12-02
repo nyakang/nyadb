@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -23,14 +24,29 @@ import (
 // All acknowledgements are obtained from native Milvus. The gateway only
 // withholds/truncates original bytes after the real database has responded.
 func TestMilvusDataNativeWriteUncertainty(t *testing.T) {
-	f := deployment(t)
 	if os.Getenv("NYADB_MILVUS_WRITE_IT") != "1" {
 		t.Skip("owned native write fixture required")
 	}
+	milvusNativeWriteUncertainty(t, "fault168", "write168", "")
+}
+func TestMilvusGeneratedNativeUncertainty(t *testing.T) {
+	if os.Getenv("NYADB_MILVUS_GENERATED_IT") != "1" {
+		t.Skip("owned native generated fixture required")
+	}
+	for _, kind := range []string{"Int64", "VarChar"} {
+		t.Run(kind, func(t *testing.T) {
+			name := strings.ToLower(kind)
+			milvusNativeWriteUncertainty(t, "genfault170_"+name, "generated170-fault-"+name, kind)
+		})
+	}
+}
+func milvusNativeWriteUncertainty(t *testing.T, database, label, autoID string) {
+	t.Helper()
+	f := deployment(t)
 	target := f.Targets[0]
 	cfg := f.config(target.Mode, target.Endpoint)
 	admin := deploymentReady(t, cfg, f.Password)
-	nativeCall(t, admin, "databases/create", map[string]any{"dbName": "fault168"})
+	nativeCall(t, admin, "databases/create", map[string]any{"dbName": database})
 	pem, e := os.ReadFile(f.CA)
 	if e != nil {
 		t.Fatal(e)
@@ -42,12 +58,22 @@ func TestMilvusDataNativeWriteUncertainty(t *testing.T) {
 	for _, mode := range []string{"loss", "partial", "cancel", "document_close", "session_close", "prefix", "business"} {
 		t.Run(mode, func(t *testing.T) {
 			name := "fault_" + mode
-			createCollection(t, admin, "fault168", name)
+			if autoID == "" {
+				createCollection(t, admin, database, name)
+			} else {
+				fields := []any{map[string]any{"fieldName": "id", "dataType": autoID, "isPrimary": true, "elementTypeParams": map[string]any{"max_length": "128"}}, map[string]any{"fieldName": "vector", "dataType": "FloatVector", "elementTypeParams": map[string]any{"dim": "2"}}, map[string]any{"fieldName": "title", "dataType": "VarChar", "elementTypeParams": map[string]any{"max_length": "128"}}}
+				nativeCall(t, admin, "collections/create", map[string]any{"dbName": database, "collectionName": name, "schema": map[string]any{"autoId": true, "fields": fields}, "indexParams": []any{map[string]any{"fieldName": "vector", "indexType": "AUTOINDEX", "metricType": "COSINE"}}, "params": map[string]any{"consistencyLevel": "Strong"}})
+			}
 			rows := []any{map[string]any{"id": 1, "vector": []int{1, 0}, "title": "before"}}
 			if mode == "prefix" {
 				rows = append(rows, map[string]any{"id": 2, "vector": []int{0, 1}, "title": "before"})
 			}
-			nativeCall(t, admin, "entities/insert", map[string]any{"dbName": "fault168", "collectionName": name, "data": rows})
+			if autoID != "" {
+				for _, row := range rows {
+					delete(row.(map[string]any), "id")
+				}
+			}
+			nativeCall(t, admin, "entities/insert", map[string]any{"dbName": database, "collectionName": name, "data": rows})
 			transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: "milvus.fixture", MinVersion: tls.VersionTLS12}}
 			defer transport.CloseIdleConnections()
 			client := &http.Client{Transport: transport, Timeout: 15 * time.Second}
@@ -68,7 +94,7 @@ func TestMilvusDataNativeWriteUncertainty(t *testing.T) {
 				req.Header.Set("Authorization", r.Header.Get("Authorization"))
 				req.Header.Set("Content-Type", "application/json")
 				if mode == "business" && strings.HasSuffix(r.URL.Path, "entities/upsert") {
-					_, dropErr := admin.native(r.Context(), "collections/drop", map[string]any{"dbName": "fault168", "collectionName": name})
+					_, dropErr := admin.native(r.Context(), "collections/drop", map[string]any{"dbName": database, "collectionName": name})
 					if dropErr != nil {
 						http.Error(w, "native fixture drop", 502)
 						return
@@ -125,21 +151,25 @@ func TestMilvusDataNativeWriteUncertainty(t *testing.T) {
 			config.CAFile = ""
 			config.ServerName = ""
 			session := scopedSession(t, 168, config, f.Password)
-			document, e := session.ReserveDataDocument(session.Namespace("fault168").Object("table", name))
+			document, e := session.ReserveDataDocument(session.Namespace(database).Object("table", name))
 			if e != nil {
 				t.Fatal(e)
 			}
 			defer document.Close()
 			l := document.(*dataLease)
-			page, e := l.page(t.Context(), 168, "fault168", name, contract.DataOptions{Object: l.object, Limit: 10})
+			page, e := l.page(t.Context(), 168, database, name, contract.DataOptions{Object: l.object, Limit: 10})
 			if e != nil || len(page.RowSnapshots) != len(rows) {
 				t.Fatal("original native rows", e)
+			}
+			originalIDs := []contract.Cell{}
+			for _, ref := range page.RowRefs {
+				originalIDs = append(originalIDs, ref.TypedValues[0])
 			}
 			var edits []contract.DataEdit
 			for _, original := range page.RowSnapshots {
 				edits = append(edits, contract.DataEdit{Kind: "update", Original: original, Values: map[string]contract.DataValue{"title": {Kind: contract.Text, Text: "after"}}})
 			}
-			plan, e := l.previewEdits(t.Context(), 168, "fault168", name, edits)
+			plan, e := l.previewEdits(t.Context(), 168, database, name, edits)
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -150,7 +180,7 @@ func TestMilvusDataNativeWriteUncertainty(t *testing.T) {
 				Err    error
 			}
 			done := make(chan completion, 1)
-			go func() { result, e := l.submitEdits(ctx, 168, "fault168", name, plan); done <- completion{result, e} }()
+			go func() { result, e := l.submitEdits(ctx, 168, database, name, plan); done <- completion{result, e} }()
 			var native []byte
 			select {
 			case native = <-observed:
@@ -205,7 +235,7 @@ func TestMilvusDataNativeWriteUncertainty(t *testing.T) {
 			}
 			var read Receipt
 			if mode == "business" {
-				list, r, e := admin.Collections(t.Context(), "fault168")
+				list, r, e := admin.Collections(t.Context(), database)
 				read = r
 				if e != nil {
 					t.Fatal(e)
@@ -216,12 +246,23 @@ func TestMilvusDataNativeWriteUncertainty(t *testing.T) {
 					}
 				}
 			} else {
-				read = nativeCall(t, admin, "entities/query", map[string]any{"dbName": "fault168", "collectionName": name, "filter": "", "limit": 10, "outputFields": []string{"*"}, "consistencyLevel": "Strong"})
+				read = nativeCall(t, admin, "entities/query", map[string]any{"dbName": database, "collectionName": name, "filter": "", "limit": 10, "outputFields": []string{"*"}, "consistencyLevel": "Strong"})
 				actual := nativeRows(t, read)
 				if len(actual) != len(rows) {
 					t.Fatal("native writes missing")
 				}
 				for _, row := range actual {
+					if autoID != "" {
+						id, e := dataCell(row["id"])
+						if e != nil {
+							t.Fatal(e)
+						}
+						for _, old := range originalIDs {
+							if reflect.DeepEqual(id, old) {
+								t.Fatal("AutoID write kept old key")
+							}
+						}
+					}
 					if row["title"] != "after" {
 						t.Fatal("native write was not applied")
 					}
@@ -229,22 +270,22 @@ func TestMilvusDataNativeWriteUncertainty(t *testing.T) {
 			}
 
 			if mode != "document_close" && mode != "session_close" && mode != "business" {
-				page, e = l.page(t.Context(), 168, "fault168", name, contract.DataOptions{Object: l.object, Limit: 10})
+				page, e = l.page(t.Context(), 168, database, name, contract.DataOptions{Object: l.object, Limit: 10})
 				if e != nil {
 					t.Fatal("independent later read", e)
 				}
 				next := []contract.DataEdit{{Kind: "update", Original: page.RowSnapshots[0], Values: map[string]contract.DataValue{"title": {Kind: contract.Text, Text: "replay"}}}}
-				if _, e = l.previewEdits(t.Context(), 168, "fault168", name, next); !errors.Is(e, contract.ErrDataCommitUncertain) {
+				if _, e = l.previewEdits(t.Context(), 168, database, name, next); !errors.Is(e, contract.ErrDataCommitUncertain) {
 					t.Fatal("later read unblocked unknown write", e)
 				}
 			}
-			if _, e = l.submitEdits(t.Context(), 168, "fault168", name, plan); e == nil {
+			if _, e = l.submitEdits(t.Context(), 168, database, name, plan); e == nil {
 				t.Fatal("unknown plan replayed")
 			}
 			if writes.Load() != int32(len(rows)) || result.Result.NativeJSON != saved {
 				t.Fatal("receipt changed or replayed")
 			}
-			deploymentEvidence(t, f, "write168-"+mode, map[string]any{"result": result.Result, "native_original_response": json.RawMessage(native), "native_after": read, "applied_native_despite_unknown": mode != "business", "no_replay": true, "native_write_requests": writes.Load()})
+			deploymentEvidence(t, f, label+"-"+mode, map[string]any{"result": result.Result, "native_original_response": json.RawMessage(native), "native_after": read, "applied_native_despite_unknown": mode != "business", "no_replay": true, "native_write_requests": writes.Load(), "original_ids": originalIDs, "auto_id": autoID})
 		})
 	}
 }

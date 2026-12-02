@@ -31,6 +31,9 @@ func writeAcknowledged(r Receipt, request Request) (int64, error) {
 		return 0, ErrProtocol
 	}
 	key := "upsertCount"
+	if request.Path == "/v2/vectordb/entities/insert" {
+		key = "insertCount"
+	}
 	if request.Path == "/v2/vectordb/entities/delete" {
 		key = "deleteCount"
 	}
@@ -42,9 +45,13 @@ func writeAcknowledged(r Receipt, request Request) (int64, error) {
 	if e != nil || n != 1 {
 		return 0, ErrProtocol
 	}
-	if key == "upsertCount" {
+	if key != "deleteCount" {
+		idKey := "upsertIds"
+		if key == "insertCount" {
+			idKey = "insertIds"
+		}
 		var ids []any
-		if decode(data["upsertIds"], &ids) != nil || len(ids) != 1 {
+		if decode(data[idKey], &ids) != nil || len(ids) != 1 {
 			return 0, ErrProtocol
 		}
 	}
@@ -141,14 +148,44 @@ func (l *dataLease) submitEdits(ctx context.Context, id int64, db, name string, 
 			}
 			if edit.Kind != "delete" {
 				body, _ := envelope(receipt.Body)
-				var data struct{ UpsertIDs []any }
-				if decode(body["data"], &data) != nil || len(data.UpsertIDs) != 1 {
+				var data map[string]json.RawMessage
+				if decode(body["data"], &data) != nil {
 					return ErrProtocol
 				}
-				returned, e := dataCell(data.UpsertIDs[0])
-				if e != nil || returned.Text != snapshot.Items[i].EntityID {
+				idKey := "upsertIds"
+				if request.Path == "/v2/vectordb/entities/insert" {
+					idKey = "insertIds"
+				}
+				var ids []any
+				if decode(data[idKey], &ids) != nil || len(ids) != 1 {
 					return ErrProtocol
 				}
+				returned, e := dataCell(ids[0])
+				if e != nil {
+					return ErrProtocol
+				}
+				for _, f := range collection.Fields {
+					if f.PrimaryKey {
+						expected := contract.Integer
+						if f.Type == "VarChar" {
+							expected = contract.Text
+						}
+						if returned.Kind != expected || returned.Text == "" {
+							return ErrProtocol
+						}
+						if expected == contract.Integer {
+							if _, e := json.Number(returned.Text).Int64(); e != nil {
+								return ErrProtocol
+							}
+						}
+					}
+				}
+				if !collectionAutoID(collection) && returned.Text != snapshot.Items[i].EntityID {
+					return ErrProtocol
+				}
+				// Returned generated IDs retain their native numeric/string type in
+				// the original statement receipt. Refresh obtains a new row ref;
+				// no fabricated saved snapshot or int64-only GeneratedID is used.
 			}
 			statement.State, statement.AffectedRows = contract.DataWriteAcknowledged, count
 			result.Applied++
