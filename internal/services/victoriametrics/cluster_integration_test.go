@@ -190,7 +190,22 @@ func TestVictoriaMetricsClusterNativeDataOriginalTenantAndTLS(t *testing.T) {
 		if _, e = runtime.AdvancedLoader(context.Background(), 1424, "metrics", object.Name, contract.DataOptions{Object: object, Limit: 3}); !errors.Is(e, ErrInvalid) {
 			t.Fatal("foreign profile data accepted", e)
 		}
-		results[mode] = map[string]any{"page": page, "count": count}
+		var exported []contract.DataExportRecord
+		request := contract.DataExportRequest{Object: object, Options: contract.DataOptions{Object: object}}
+		if e = runtime.ExportStream(context.Background(), request, func(record contract.DataExportRecord) error { exported = append(exported, record); return nil }); e != nil || len(exported) != 1 || exported[0].Values[3].Text != tenant {
+			t.Fatal("cross tenant export", e, exported)
+		}
+		request.Rows = page.RowSnapshots
+		if e = runtime.ExportStream(context.Background(), request, func(record contract.DataExportRecord) error {
+			if record.Values[3].Text != tenant {
+				t.Fatal("selected tenant changed")
+			}
+			return nil
+		}); e != nil {
+			t.Fatal(e)
+		}
+		results[mode] = map[string]any{"page": page, "count": count, "exported": exported}
+
 	}
 	evidence(t, "cluster142-data.json", map[string]any{"tenant_data_isolated": true, "original_tls_route": true, "readbacks": results})
 }

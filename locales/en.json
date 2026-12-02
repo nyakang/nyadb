@@ -4703,5 +4703,6 @@
   "metricsDataReadScope": "Each page rereads the lookback window; samples may repeat or be missed across pages. Series counts are not sample counts.",
   "metricsDataFieldScope": "Field details come from this page’s captured sample response; the server is not read again.",
   "metricsSampleCount": "Samples in lookback window",
-  "metricsSampleCountScope": "Sample count is read separately and may differ from the page response."
+  "metricsSampleCountScope": "Sample count is read separately and may differ from the page response.",
+  "metricsDataExportScope": "Full export reads the configured lookback window. Page and selection exports preserve the original page samples; they do not include all historical data."
 }

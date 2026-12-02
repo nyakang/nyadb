@@ -63,7 +63,7 @@ func TestVictoriaMetricsNativeDataSharedGridOriginalFieldsAndGeneration(t *testi
 			t.Fatal("SQL sort offered")
 		}
 	}
-	if len(s.filterColumns(a, a.page.Columns)) != 0 || a.capabilities.EditableTables || a.capabilities.Import || a.capabilities.Export || a.capabilities.JSONL {
+	if len(s.filterColumns(a, a.page.Columns)) != 0 || a.capabilities.EditableTables || a.capabilities.Import || !a.capabilities.Export || a.capabilities.JSONL {
 		t.Fatal("unverified tools offered")
 	}
 	s.changeMySQLDataPage(ui.Services{}, a, 2)

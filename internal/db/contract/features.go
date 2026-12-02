@@ -119,6 +119,7 @@ type DataRuntime struct {
 	InsertOmittedValues bool
 	ReserveDocument     func(ObjectRef) (DataDocumentLease, error)
 	ExportFormats       []string // nil preserves existing providers' format availability.
+	ExportScopeHint     string   // Optional localized scope of full and selected exports.
 	ImportDialect       string
 	ImportAtomicBatches bool
 	Selector            DataSelector

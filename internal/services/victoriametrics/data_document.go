@@ -14,6 +14,7 @@ import (
 
 const metricReadNotice = "每页重新读取回看窗口内的样本；翻页期间可能重复或遗漏样本，系列数不是样本行数。"
 const metricFieldNotice = "字段详情来自本页已捕获的原始样本响应；不会重新读取服务器。"
+const metricExportNotice = "完整导出读取配置的回看窗口；当前页和选区导出保留本页原始样本，不包含全部历史数据。"
 
 type dataLease struct {
 	s                *Session
@@ -29,10 +30,11 @@ type dataLease struct {
 	observation      uint64
 	columns          []contract.StructureColumn
 	rows             [][]contract.Cell
+	pageReceipt      Receipt
 }
 
 func dataCapabilities() contract.Capabilities {
-	return contract.Capabilities{Documents: true, Metadata: true, FieldChunks: true, Count: true}
+	return contract.Capabilities{Documents: true, Metadata: true, FieldChunks: true, Count: true, Export: true}
 }
 func (s *Session) DataDocumentCapabilities() contract.Capabilities { return dataCapabilities() }
 func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocumentLease, error) {
@@ -67,7 +69,9 @@ func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocume
 func (l *dataLease) Runtime() contract.DataRuntime {
 	return contract.DataRuntime{Capabilities: dataCapabilities(), PageFailureRequiresReopen: true, NativeFieldMetadata: true,
 		AdvancedLoader: l.page, RowReader: l.row, Chunk: l.chunk, CountObservation: l.count, TableMetadata: l.metadata, TableInfo: l.info,
-		FilterColumns: []string{}, SortColumns: []string{}, ReadScopeHint: metricReadNotice, FieldReadScopeHint: metricFieldNotice,
+		Exporter: l.exportRows, ExportStream: l.exportStream, ExportFormats: []string{"csv", "tsv", "json"},
+		ExportScopeHint: metricExportNotice,
+		FilterColumns:   []string{}, SortColumns: []string{}, ReadScopeHint: metricReadNotice, FieldReadScopeHint: metricFieldNotice,
 		ReadDescription: func(contract.DataOptions) string {
 			selector, _ := MetricSelector(l.object.Name)
 			return selector + "[" + l.s.config.Lookback + "]"
@@ -130,6 +134,7 @@ func (l *dataLease) Close() error {
 	clear(l.key[:])
 	l.columns = nil
 	l.rows = nil
+	l.pageReceipt = Receipt{}
 	l.mu.Unlock()
 	l.s.mu.Lock()
 	delete(l.s.documents, l)

@@ -4,7 +4,7 @@ import argparse,base64,hashlib,http.server,json,os,secrets,socket,ssl,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'1.102.1':'victoriametrics/victoria-metrics@sha256:8d34a7572df2ef57ef3e55257c112b1ba1c3ca0fecb138fea5cfed882c0cdb07','1.128.0':'victoriametrics/victoria-metrics@sha256:c27e736a8aff888cf30c4f20ec648b767358694993d87e89afc6bf80f28991da'}
-TESTS=['TestVictoriaMetricsNativeAuthenticationAndCompatibilityVersion','TestVictoriaMetricsNativeMetadataAndSeriesCounts','TestVictoriaMetricsNativeQueryValuesAndLabelCollisions','TestVictoriaMetricsNativeBusinessErrorsAndPreflightBounds','TestVictoriaMetricsNativeTLSCapturedCAAndPrefix','TestVictoriaMetricsNativeOriginalLossCancelCloseAndRecovery','TestVictoriaMetricsNativeResponseAndProjectionBounds','TestVictoriaMetricsNativeSessionMetadataAndQueryProjection','TestVictoriaMetricsNativeSessionErrorReceiptBoundsAndSinkFailure','TestVictoriaMetricsNativeSessionOriginalCancellationAndReplacement','TestVictoriaMetricsNativeSessionCapturedTLSAndLeaseLimit','TestVictoriaMetricsNativeWorkspaceExpressionFilesReceiptsAndRecovery','TestVictoriaMetricsNativeWorkspaceParkCancelFileAndExport','TestVictoriaMetricsNativeQueryFileBoundsAndOriginalExpression','TestVictoriaMetricsNativeDataPagesSamplesAndOriginalFields','TestVictoriaMetricsNativeDataCancellationWaitsForOriginalRead','TestVictoriaMetricsNativeDataSharedGridOriginalFieldsAndGeneration']
+TESTS=['TestVictoriaMetricsNativeAuthenticationAndCompatibilityVersion','TestVictoriaMetricsNativeMetadataAndSeriesCounts','TestVictoriaMetricsNativeQueryValuesAndLabelCollisions','TestVictoriaMetricsNativeBusinessErrorsAndPreflightBounds','TestVictoriaMetricsNativeTLSCapturedCAAndPrefix','TestVictoriaMetricsNativeOriginalLossCancelCloseAndRecovery','TestVictoriaMetricsNativeResponseAndProjectionBounds','TestVictoriaMetricsNativeSessionMetadataAndQueryProjection','TestVictoriaMetricsNativeSessionErrorReceiptBoundsAndSinkFailure','TestVictoriaMetricsNativeSessionOriginalCancellationAndReplacement','TestVictoriaMetricsNativeSessionCapturedTLSAndLeaseLimit','TestVictoriaMetricsNativeWorkspaceExpressionFilesReceiptsAndRecovery','TestVictoriaMetricsNativeWorkspaceParkCancelFileAndExport','TestVictoriaMetricsNativeQueryFileBoundsAndOriginalExpression','TestVictoriaMetricsNativeDataPagesSamplesAndOriginalFields','TestVictoriaMetricsNativeDataCancellationWaitsForOriginalRead','TestVictoriaMetricsNativeDataSharedGridOriginalFieldsAndGeneration','TestVictoriaMetricsNativeDataWindowExportsAndOriginalSelections','TestVictoriaMetricsNativeDataExportFilesAndOriginalDestinations','TestVictoriaMetricsNativeDataExportOriginalLossAndCancellation']
 def sha(p):
  with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def snapshot():
@@ -80,6 +80,8 @@ def run(args):
     body=self.rfile.read(int(self.headers.get('Content-Length',0))) if self.command=='POST' else None
     query=urllib.parse.parse_qs(body.decode() if body else '').get('query',[''])[0];mode=next((f'138-{m}' for m in ['loss','cancel','close','timeout'] if 'fault138-'+m in query),None) or next((f'139-{m}' for m in ['loss','cancel','release','replace','disconnect'] if 'fault139-'+m in query),None) or next((f'141-{m}' for m in ['disconnect','loss','cancel','file','export'] if 'fault141-'+m in query),None)
     if 'fault142-page' in query and not query.startswith('sum(count_over_time('):mode='142-page'
+    for export_mode in ['loss','cancel','close']:
+     if 'fault143-'+export_mode in query:mode='143-'+export_mode
     if 'must-not-replay141' in query:
      write(out/'unexpected141-replay.json',{'replayed':True})
     status,headers,raw=native(endpoint,self.path,body)
@@ -101,7 +103,7 @@ def run(args):
   with (out/'tests.log').open('w') as log:completed=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
   log=(out/'tests.log').read_text();assert completed.returncode==0,'native tests failed; inspect tests.log'
   assert '--- SKIP:' not in log and 'WARNING: DATA RACE' not in log and all('--- PASS: '+name+' ' in log for name in TESTS)
-  assert counts=={name:1 for name in ['138-loss','138-cancel','138-close','138-timeout','139-loss','139-cancel','139-release','139-replace','139-disconnect','141-disconnect','141-loss','141-cancel','141-file','141-export','142-page']},counts
+  assert counts=={name:1 for name in ['138-loss','138-cancel','138-close','138-timeout','139-loss','139-cancel','139-release','139-replace','139-disconnect','141-disconnect','141-loss','141-cancel','141-file','141-export','142-page','143-loss','143-cancel','143-close']},counts
   assert not (out/'unexpected141-replay.json').exists()
   readbacks={}
   for mode,(target,prefix,context,authenticated) in targets.items():
@@ -116,6 +118,25 @@ def run(args):
   status,_,body=native(endpoint,'/prometheus/api/v1/query',count_query);native_count=json.loads(body);assert status==200 and native_count['data']['result'][0]['value'][1]=='20001'
   write(out/'independent-data142-readback.json',{'original_long_label':native_large,'sample_count':native_count,'native_sample_count_not_series':True,'full_native_label_preserved':True})
   write(out/'independent-readback.json',{'results':readbacks,'original_samples_unchanged':True,'native_authentication_enforced':True,'native_tls':True,'numeric_rounding_preserved':True,'original_faults_once':True})
+  import csv,decimal
+  form=urllib.parse.urlencode({'query':'native139_medium[1h]','time':str(now+10)}).encode()
+  status,_,body=native(endpoint,'/prometheus/api/v1/query',form);assert status==200
+  original=json.loads(body,parse_float=decimal.Decimal)['data']['result'];assert len(original)==1
+  expected=[(str(stamp),sample,'native139_medium') for stamp,sample in original[0]['values']];assert len(expected)==20001
+  exported=json.loads((out/'native143-window-records.json').read_text())
+  def field(v):return v.get('Text',v.get('text',''))
+  actual=[tuple(field(v) for v in row['Values']) for row in exported];assert actual==expected
+  with (out/'native143-ui-window.csv').open(newline='') as stream:table=list(csv.reader(stream))
+  assert [tuple(row)for row in table[1:]]==expected
+  ui143=json.loads((out/'native143-ui.json').read_text());assert ui143['window_rows']==20001 and all(ui143[k]for k in ['parked_export_retained','selection_original_values','stale_destination_preserved','cancel_destination_preserved','failed_receipt_retained'])
+  assert (out/'native143-ui-stale.csv').read_text()=='original destination'
+  for format in ['csv','tsv','json']:assert '猫😀'*1100 in (out/('native143-ui-page.'+format)).read_text()
+  small=json.loads((out/'native143-small-records.json').read_text());original_small=readbacks['http']['data']['result']
+  from collections import Counter
+  expected_small=Counter((str(stamp),sample,series['metric']['site'])for series in original_small for stamp,sample in series['values'])
+  actual_small=Counter((field(row['Values'][0]),field(row['Values'][1]),field(row['Values'][5]))for row in small)
+  assert actual_small==expected_small
+  write(out/'independent-export143-readback.json',{'all20001samples_match':True,'ui_csv_exact':True,'long_original_fields':True,'small_native_values':True,'atomic_destination_preserved':True})
   report.update(status='passed',real_tests=len(TESTS),independent_readback=True,native_tls=True,native_authentication_enforced=True)
  finally:
   stop.set()

@@ -57,6 +57,9 @@ func (s *State) dataTransferWizard(c *ui.Context, t *Document, available bool, t
 			ui.Scroll(c).Grow(1).FillWidth().Children(func() {
 				ui.Column(c).Gap(9).FillWidth().Children(func() {
 					if tr.Kind == "export" {
+						if hint := s.runtimeFor(t).ExportScopeHint; hint != "" {
+							ui.Text(c, locales.Text(hint)).TextColor(theme.Colors(c).Muted)
+						}
 						s.dataExportWizardPage(c, t)
 					} else {
 						s.dataImportWizardPage(c, t)

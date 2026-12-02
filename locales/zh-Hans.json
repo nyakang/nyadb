@@ -4703,5 +4703,6 @@
   "metricsDataReadScope": "每页重新读取回看窗口内的样本；翻页期间可能重复或遗漏样本，系列数不是样本行数。",
   "metricsDataFieldScope": "字段详情来自本页已捕获的原始样本响应；不会重新读取服务器。",
   "metricsSampleCount": "回看窗口样本数",
-  "metricsSampleCountScope": "样本计数独立读取；可能与页面响应不同。"
+  "metricsSampleCountScope": "样本计数独立读取；可能与页面响应不同。",
+  "metricsDataExportScope": "完整导出读取配置的回看窗口；当前页和选区导出保留本页原始样本，不包含全部历史数据。"
 }

@@ -129,6 +129,7 @@ func (l *dataLease) page(ctx context.Context, id int64, db, name string, o contr
 	l.observation++
 	l.columns = columns
 	l.rows = rows
+	l.pageReceipt = receipt.Clone()
 	budget := ResponseLimit
 	for i, row := range rows {
 		preview, snapshot, e := l.previewLocked(i, row, db, &budget)

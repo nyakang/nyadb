@@ -29,7 +29,7 @@ func TestVictoriaMetricsNativeDataPagesSamplesAndOriginalFields(t *testing.T) {
 	lease := nativeDataLease(t, session, "native138_metric")
 	ctx := context.Background()
 	runtime := lease.Runtime()
-	if runtime.Capabilities.EditableTables || runtime.Capabilities.Keyset || runtime.Saver != nil || runtime.Importer != nil || runtime.Exporter != nil || runtime.Capabilities.Export {
+	if runtime.Capabilities.EditableTables || runtime.Capabilities.Keyset || runtime.Saver != nil || runtime.Importer != nil || runtime.Exporter == nil || !runtime.Capabilities.Export {
 		t.Fatal("unsupported capability")
 	}
 	options := contract.DataOptions{Object: lease.object, Limit: 2}

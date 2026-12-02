@@ -287,6 +287,11 @@ func (s *State) transferModals(c *ui.Context, t *Document) {
 			}
 			ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Children(func() {
 				ui.Column(c).Gap(10).FillWidth().Children(func() {
+					if tr.Kind == "export" {
+						if hint := s.runtimeFor(t).ExportScopeHint; hint != "" {
+							ui.Text(c, locales.Text(hint)).TextColor(colors.Muted)
+						}
+					}
 					ui.Row(c).Gap(8).Children(func() {
 						ui.Text(c, locales.Text("文件格式"))
 						choices := mysqlDataTransferFormatChoices(tr.Kind)

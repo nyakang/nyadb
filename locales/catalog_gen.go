@@ -47901,3 +47901,13 @@ func MetricsSampleCountScope() string { return In(i18n.Locale()).MetricsSampleCo
 func (msgs Messages) MetricsSampleCountScope() string {
 	return Catalog.Format(msgs.locale, "metricsSampleCountScope", nil)
 }
+
+// MetricsDataExportScope says "…"
+// in the language the app shows.
+func MetricsDataExportScope() string { return In(i18n.Locale()).MetricsDataExportScope() }
+
+// MetricsDataExportScope says "…"
+// in the language of msgs.
+func (msgs Messages) MetricsDataExportScope() string {
+	return Catalog.Format(msgs.locale, "metricsDataExportScope", nil)
+}
