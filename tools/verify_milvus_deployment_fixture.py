@@ -75,9 +75,12 @@ def run(args):
                  'ClientCert':str(private/'client.pem'),'ClientKey':str(private/'client.key'),'Evidence':str(out),'Targets':targets}
         path=private/'fixture.json';path.write_text(json.dumps(fixture));path.chmod(0o600)
         env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_MILVUS_DEPLOYMENT_IT':'1','NYADB_MILVUS_DEPLOYMENT_FIXTURE':str(path)}
+        if args.data:env['NYADB_MILVUS_DATA_IT']='1'
         tests=[]
         for phase,pattern in [('native','^TestMilvusDeploymentNativeTLSAndSecondaryUser$'),('independent','^TestMilvusDeploymentIndependentReadback$')]:
+            if args.data:pattern='^TestMilvus(DeploymentNativeTLSAndSecondaryUser|DataNativeDocuments|DataNativeCancellation|DataSharedGridOriginalRowsAndLifecycle)$' if phase=='native' else '^TestMilvus(DeploymentIndependentReadback|DataIndependentReadback)$'
             command=['go','test','-count=1','-v','-timeout=360s','-run',pattern,'./internal/services/milvus']
+            if args.data and phase=='native':command.append('./internal/ui/dataworkspace')
             if args.race:command.insert(2,'-race')
             with (out/(phase+'-tests.log')).open('w') as log:
                 p=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=480)
@@ -85,7 +88,7 @@ def run(args):
             log=(out/(phase+'-tests.log')).read_text();assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log
             tests.extend(re.findall(r'^\s*--- PASS: (\S+)',log,re.M))
         report['real_tests']=sum('/'not in name for name in tests);report['native_subcases']=sum('/'in name for name in tests)
-        assert report['real_tests']==2 and report['native_subcases']==23
+        assert report['real_tests']==(6 if args.data else 2) and report['native_subcases']==(34 if args.data else 23)
         for name,mode in [('tls',1),('mtls',2)]:
             observed=json.loads((out/(name+'-native.json')).read_text());assert observed['native_tls'] and observed['external_etcd']
             assert len(observed['secondary_user_objects'])==1 and observed['secondary_user_structure']['Incarnation']
@@ -99,6 +102,17 @@ def run(args):
             for case in ['valid','encrypted-only']:
                 value=json.loads((out/(name+'-'+case+'.json')).read_text());assert value['list']['Complete'] and 'deployment165'in value['list']['Names']
             assert json.loads((out/(name+'-captured-files.json')).read_text())['Sets'][0]['Rows']
+        if args.data:
+            value=json.loads((out/'data166-independent-readback.json').read_text());assert value['status']==200 and value['verified_chains']>0 and value['raw']['data'][0]['id']==9007199254740993
+            report['data_document_native_readback']=True
+            for readback_label in ['data166','data166-varchar','data166-ui','data166-fault']:
+                value=json.loads((out/(readback_label+'-independent-readback.json')).read_text());assert value['status']==200 and value['verified_chains']>0 and len(value['raw']['data'])==1
+            for mode in ['cancel','document-close','session-close']:
+                value=json.loads((out/('data166-'+mode+'.json')).read_text());assert value['count_independent'] and value['original_read_retired'] and value['native_response']['data'][0]['id']==166
+            ui=json.loads((out/'data166-ui.json').read_text());assert not ui['native_desktop'] and all(ui[k]for k in ['shared_grid','parked_completion_original','generation_mismatch_preserves_cache','close_releases_lease','original_receipt_clipboard_export'])
+            images=list(out.glob('data166-*.png'));assert len(images)==8
+            assert json.loads((out/'data166-ui-read-receipt.json').read_text())['Object']==ui['object']
+            report.update(data_independent_readback_groups=4,data_independent_native_requests=4,data_screenshots=len(images))
         report.update(status='passed',native_tls_endpoints=2,independent_readback_groups=2,independent_native_requests=6,
                       secondary_users_accepted=True,captured_native_tls_files=True,negative_cases=13)
     finally:
@@ -123,5 +137,5 @@ def run(args):
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
+    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
     run(parser.parse_args())
