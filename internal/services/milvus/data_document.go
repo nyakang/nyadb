@@ -60,8 +60,15 @@ func (l *dataLease) Runtime() contract.DataRuntime {
 	return contract.DataRuntime{Capabilities: dataCapabilities(), PageFailureRequiresReopen: true, NativeFieldMetadata: true,
 		AdvancedLoader: l.page, RowReader: l.row, Chunk: l.chunk, CountObservation: l.count, TableMetadata: l.metadata, TableInfo: l.info,
 		FilterColumns: []string{}, SortColumns: []string{}, ExportFormats: []string{},
-		ReadDescription: func(contract.DataOptions) string { return "POST /v2/vectordb/entities/query" },
-		ReadScopeHint:   "实时分页可能重复或遗漏记录；集合计数独立读取。", FieldReadScopeHint: "字段续读校验原始记录；记录变化时请重新加载页面。"}
+		Selector: contract.DataSelector{Dialect: "milvus", Column: "_milvus_request", Mode: "milvus_native", Validate: validateDataSelection},
+		ReadDescription: func(o contract.DataOptions) string {
+			selection, e := selectionOptions(o)
+			if e == nil && selection.search {
+				return "POST /v2/vectordb/entities/search"
+			}
+			return "POST /v2/vectordb/entities/query"
+		},
+		ReadScopeHint: "实时分页可能重复或遗漏记录；集合计数独立读取。", FieldReadScopeHint: "字段续读校验原始记录；记录变化时请重新加载页面。"}
 }
 
 func (l *dataLease) identity(id int64, db, name string) error {

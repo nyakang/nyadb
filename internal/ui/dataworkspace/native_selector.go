@@ -17,6 +17,8 @@ type nativeSelectorLabels struct {
 
 func selectorLabels(dialect string) (nativeSelectorLabels, bool) {
 	switch dialect {
+	case "milvus":
+		return nativeSelectorLabels{"Milvus", "Milvus 搜索", "Milvus 原生读取 JSON", "输入 filter 浏览实体；加入单个查询向量 data、annsField 和 limit 执行向量搜索。集合计数独立读取，搜索行不作为原始实体。", "应用 Milvus 读取", "清除 Milvus 读取", "收起 Milvus 读取", "请输入有效的 Milvus 读取 JSON；仅允许 filter、data、annsField、limit、searchParams 和 partitionNames", "Milvus 读取已恢复；请点击应用 Milvus 读取执行"}, true
 	case "chromadb":
 		return nativeSelectorLabels{"ChromaDB", "ChromaDB 过滤", "ChromaDB 过滤 JSON", "输入 where 和 where_document 原生条件；按偏移翻页。集合计数不包含过滤条件，翻页期间数据变化可能导致重复或遗漏。", "应用 ChromaDB 过滤", "清除 ChromaDB 过滤", "收起 ChromaDB 过滤", "请输入仅包含 where 或 where_document 对象的有效 JSON", "ChromaDB 过滤已恢复；请点击应用 ChromaDB 过滤执行"}, true
 	case "qdrant":
@@ -64,10 +66,10 @@ func (s *State) applyDataSelector(services ui.Services, d *Document) {
 	d.mainFilterDisabled = false
 	d.filterColumnDraft, d.filterValueDraft, d.ruleError = "选择字段", "", ""
 	d.filterColumn, d.filterMode, d.filterValue = f.Column, f.Mode, raw
-	if f.Dialect == "meilisearch" || f.Dialect == "qdrant" || f.Dialect == "chromadb" {
+	if f.Dialect == "meilisearch" || f.Dialect == "qdrant" || f.Dialect == "chromadb" || f.Dialect == "milvus" {
 		d.sortColumn, d.sortDescending, d.sortRules, d.sortDraft, d.sort = "", false, nil, nil, ui.SortOrder{}
 	}
-	if d.selectorHistory && f.Dialect != "meilisearch" && f.Dialect != "qdrant" && f.Dialect != "chromadb" {
+	if d.selectorHistory && f.Dialect != "meilisearch" && f.Dialect != "qdrant" && f.Dialect != "chromadb" && f.Dialect != "milvus" {
 		d.sortColumn, d.sortDescending = "", false
 		d.sortRules = slices.Clone(d.selectorHistorySorts)
 		d.sort = ui.SortOrder{}

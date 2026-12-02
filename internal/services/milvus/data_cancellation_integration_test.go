@@ -152,7 +152,11 @@ func TestMilvusDataNativeCancellation(t *testing.T) {
 			if mode == "cancel" && !errors.Is(nextErr, ErrRetired) || mode != "cancel" && !errors.Is(nextErr, contract.ErrRevoked) {
 				t.Fatal("old read reused", nextErr)
 			}
-			deploymentEvidence(t, f, "data166-"+mode, map[string]any{"native_response": json.RawMessage(raw), "executor_error": e.Error(), "count_independent": true, "original_read_retired": true})
+			var failure *contract.DataReadError
+			if !errors.As(e, &failure) || failure.Object != object || failure.NativeJSON == "" {
+				t.Fatal("cancelled original read receipt lost")
+			}
+			deploymentEvidence(t, f, "data166-"+mode, map[string]any{"native_response": json.RawMessage(raw), "original_failed_read": json.RawMessage(failure.NativeJSON), "executor_error": e.Error(), "count_independent": true, "original_read_retired": true})
 		})
 	}
 }

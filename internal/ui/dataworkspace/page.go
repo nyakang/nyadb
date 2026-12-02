@@ -242,6 +242,10 @@ func (s *State) consumePages(services ui.Services) {
 				t.err = "原数据库会话已失效，请刷新表数据"
 				continue
 			}
+			var readFailure *contract.DataReadError
+			if errors.As(result.err, &readFailure) && readFailure.Object == t.object && readFailure.NativeJSON != "" && t.nativeReadFailure.JSON == "" {
+				t.nativeReadFailure.JSON = readFailure.NativeJSON
+			}
 			if stopping && s.runtimeFor(t).PageCancellationAcknowledged && !s.runtimeFor(t).PageFailureRequiresReopen {
 				t.readInfo.Canceled = true
 				continue
@@ -351,6 +355,10 @@ func (s *State) Close(t *Document) {
 		t.nativeReadReceipt.Cancel()
 	}
 	t.nativeReadReceipt = nativeWriteReceiptState{}
+	if t.nativeReadFailure.Cancel != nil {
+		t.nativeReadFailure.Cancel()
+	}
+	t.nativeReadFailure = nativeWriteReceiptState{}
 	if t.nativeExportReceipt.Cancel != nil {
 		t.nativeExportReceipt.Cancel()
 	}

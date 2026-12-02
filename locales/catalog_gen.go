@@ -49137,3 +49137,113 @@ func DatabaseCreateNameOnly() string { return In(i18n.Locale()).DatabaseCreateNa
 func (msgs Messages) DatabaseCreateNameOnly() string {
 	return Catalog.Format(msgs.locale, "databaseCreateNameOnly", nil)
 }
+
+// MilvusDataSelector says "Milvus 搜索"
+// in the language the app shows.
+func MilvusDataSelector() string { return In(i18n.Locale()).MilvusDataSelector() }
+
+// MilvusDataSelector says "Milvus 搜索"
+// in the language of msgs.
+func (msgs Messages) MilvusDataSelector() string {
+	return Catalog.Format(msgs.locale, "milvusDataSelector", nil)
+}
+
+// MilvusDataSelectorJSON says "Milvus 原生读取 JSON"
+// in the language the app shows.
+func MilvusDataSelectorJSON() string { return In(i18n.Locale()).MilvusDataSelectorJSON() }
+
+// MilvusDataSelectorJSON says "Milvus 原生读取 JSON"
+// in the language of msgs.
+func (msgs Messages) MilvusDataSelectorJSON() string {
+	return Catalog.Format(msgs.locale, "milvusDataSelectorJSON", nil)
+}
+
+// MilvusDataSelectorHint says "输入 filter 浏览实体；加入单个查询向量 data、annsField 和 limit …"
+// in the language the app shows.
+func MilvusDataSelectorHint() string { return In(i18n.Locale()).MilvusDataSelectorHint() }
+
+// MilvusDataSelectorHint says "输入 filter 浏览实体；加入单个查询向量 data、annsField 和 limit …"
+// in the language of msgs.
+func (msgs Messages) MilvusDataSelectorHint() string {
+	return Catalog.Format(msgs.locale, "milvusDataSelectorHint", nil)
+}
+
+// MilvusDataSelectorApply says "应用 Milvus 读取"
+// in the language the app shows.
+func MilvusDataSelectorApply() string { return In(i18n.Locale()).MilvusDataSelectorApply() }
+
+// MilvusDataSelectorApply says "应用 Milvus 读取"
+// in the language of msgs.
+func (msgs Messages) MilvusDataSelectorApply() string {
+	return Catalog.Format(msgs.locale, "milvusDataSelectorApply", nil)
+}
+
+// MilvusDataSelectorClear says "清除 Milvus 读取"
+// in the language the app shows.
+func MilvusDataSelectorClear() string { return In(i18n.Locale()).MilvusDataSelectorClear() }
+
+// MilvusDataSelectorClear says "清除 Milvus 读取"
+// in the language of msgs.
+func (msgs Messages) MilvusDataSelectorClear() string {
+	return Catalog.Format(msgs.locale, "milvusDataSelectorClear", nil)
+}
+
+// MilvusDataSelectorCollapse says "收起 Milvus 读取"
+// in the language the app shows.
+func MilvusDataSelectorCollapse() string { return In(i18n.Locale()).MilvusDataSelectorCollapse() }
+
+// MilvusDataSelectorCollapse says "收起 Milvus 读取"
+// in the language of msgs.
+func (msgs Messages) MilvusDataSelectorCollapse() string {
+	return Catalog.Format(msgs.locale, "milvusDataSelectorCollapse", nil)
+}
+
+// MilvusDataSelectorInvalid says "请输入有效的 Milvus 读取 JSON；仅允许 filter、data、annsField、limit、searchParams 和 partitionNames"
+// in the language the app shows.
+func MilvusDataSelectorInvalid() string { return In(i18n.Locale()).MilvusDataSelectorInvalid() }
+
+// MilvusDataSelectorInvalid says "请输入有效的 Milvus 读取 JSON；仅允许 filter、data、annsField、limit、searchParams 和 partitionNames"
+// in the language of msgs.
+func (msgs Messages) MilvusDataSelectorInvalid() string {
+	return Catalog.Format(msgs.locale, "milvusDataSelectorInvalid", nil)
+}
+
+// MilvusDataSelectorRestored says "Milvus 读取已恢复；请点击应用 Milvus 读取执行"
+// in the language the app shows.
+func MilvusDataSelectorRestored() string { return In(i18n.Locale()).MilvusDataSelectorRestored() }
+
+// MilvusDataSelectorRestored says "Milvus 读取已恢复；请点击应用 Milvus 读取执行"
+// in the language of msgs.
+func (msgs Messages) MilvusDataSelectorRestored() string {
+	return Catalog.Format(msgs.locale, "milvusDataSelectorRestored", nil)
+}
+
+// MilvusSearchObservationScope says "搜索结果中的 distance …"
+// in the language the app shows.
+func MilvusSearchObservationScope() string { return In(i18n.Locale()).MilvusSearchObservationScope() }
+
+// MilvusSearchObservationScope says "搜索结果中的 distance …"
+// in the language of msgs.
+func (msgs Messages) MilvusSearchObservationScope() string {
+	return Catalog.Format(msgs.locale, "milvusSearchObservationScope", nil)
+}
+
+// MilvusDataSelectorApplied says "Milvus 读取已应用"
+// in the language the app shows.
+func MilvusDataSelectorApplied() string { return In(i18n.Locale()).MilvusDataSelectorApplied() }
+
+// MilvusDataSelectorApplied says "Milvus 读取已应用"
+// in the language of msgs.
+func (msgs Messages) MilvusDataSelectorApplied() string {
+	return Catalog.Format(msgs.locale, "milvusDataSelectorApplied", nil)
+}
+
+// NativeDataReadFailureReceipt says "原始读取失败回执"
+// in the language the app shows.
+func NativeDataReadFailureReceipt() string { return In(i18n.Locale()).NativeDataReadFailureReceipt() }
+
+// NativeDataReadFailureReceipt says "原始读取失败回执"
+// in the language of msgs.
+func (msgs Messages) NativeDataReadFailureReceipt() string {
+	return Catalog.Format(msgs.locale, "nativeDataReadFailureReceipt", nil)
+}

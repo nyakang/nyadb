@@ -698,6 +698,7 @@ func (s *State) consumeEdits(services ui.Services) {
 			consumeDataNativeEvidence(&t.prefixSetSelectedReceipt)
 			s.consumeNativeWriteReceipt(t)
 			consumeDataNativeEvidence(&t.nativeReadReceipt)
+			consumeDataNativeEvidence(&t.nativeReadFailure)
 			consumeDataNativeEvidence(&t.nativeExportReceipt)
 		}
 		if t.closed || t.edit.Results == nil || !s.consumeFor(t) {
@@ -1109,6 +1110,7 @@ func (s *State) Modals(c *ui.Context) {
 		s.asyncDataEvidenceModal(c, t)
 		s.nativeWriteReceiptModal(c, t)
 		s.nativeReadReceiptModal(c, t)
+		s.nativeDataEvidenceModal(c, t, &t.nativeReadFailure, "原始读取失败回执", "保留原始来源、返回字段和诊断；后续读取不会修改此回执。", "failed-read-receipt.json")
 		s.nativeExportReceiptModal(c, t)
 		s.dataMutationModal(c, t)
 		s.keyPrefixEvidenceModal(c, t)

@@ -110,6 +110,7 @@ type Document struct {
 	graphEndpoints              *dataGraphEndpointChoice
 	nativeReceipt               nativeWriteReceiptState
 	nativeReadReceipt           nativeWriteReceiptState
+	nativeReadFailure           nativeWriteReceiptState
 	nativeExportReceipt         nativeWriteReceiptState
 	transaction                 dataTransactionState
 	export                      mysqlDataExportState

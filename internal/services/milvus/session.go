@@ -65,7 +65,9 @@ func (s *Session) ProfileID() int64 { return s.profileID }
 // Generation is contextual; public generations belong to dbruntime.
 func (s *Session) Generation() uint64 { return 1 }
 func (s *Session) Capabilities() contract.Capabilities {
-	return contract.Capabilities{Query: true, Metadata: true, Objects: true}
+	c := dataCapabilities()
+	c.Query, c.Objects = true, true
+	return c
 }
 func (s *Session) Alive() bool { s.mu.Lock(); defer s.mu.Unlock(); return !s.closed }
 func (s *Session) Namespace(database string) contract.NamespaceRef {

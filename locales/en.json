@@ -4826,5 +4826,16 @@
   "influxSessionPassword": "InfluxDB session password",
   "influxSessionToken": "InfluxDB session token",
   "queryNativeLanguageMismatch": "The query language differs from the original document. Restore the original connection mode or create a new query document.",
-  "databaseCreateNameOnly": "Verify existence by name only; the server does not provide a stable object ID or complete definition."
+  "databaseCreateNameOnly": "Verify existence by name only; the server does not provide a stable object ID or complete definition.",
+  "milvusDataSelector": "Milvus search",
+  "milvusDataSelectorJSON": "Milvus native read JSON",
+  "milvusDataSelectorHint": "Enter filter to browse entities; add one query vector in data, annsField and limit to search. Collection counts are read separately; search rows are not original entities.",
+  "milvusDataSelectorApply": "Apply Milvus read",
+  "milvusDataSelectorClear": "Clear Milvus read",
+  "milvusDataSelectorCollapse": "Collapse Milvus read",
+  "milvusDataSelectorInvalid": "Enter valid Milvus read JSON using only filter, data, annsField, limit, searchParams and partitionNames",
+  "milvusDataSelectorRestored": "Milvus read restored; click Apply Milvus read to execute",
+  "milvusSearchObservationScope": "In search results, distance is the search score, not the entity field with that name. Search rows cannot be edited or used for field continuation. Collection counts are read separately.",
+  "milvusDataSelectorApplied": "Milvus read applied",
+  "nativeDataReadFailureReceipt": "Original failed read receipt"
 }

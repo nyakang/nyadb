@@ -8,22 +8,17 @@ import (
 	"github.com/nyakang/nyadb/internal/db/contract"
 )
 
-func validateDataReadOptions(o contract.DataOptions) error {
-	if o.After != nil || o.UseKeyset || o.Condition != nil || len(o.Filters) != 0 || len(o.Sorts) != 0 || o.SortColumn != "" || o.SortDescending || o.FilterColumn != "" || o.FilterMode != "" || o.FilterValue != "" {
-		return contract.ErrUnsupported
-	}
-	return nil
-}
 func (l *dataLease) page(ctx context.Context, id int64, db, name string, o contract.DataOptions) (page *contract.DataPage, err error) {
 	if e := l.identity(id, db, name); e != nil {
 		return nil, e
 	}
-	// Reserve one native lookahead row; Milvus bounds offset+limit at 16384.
-	if o.Object != l.object || o.Offset < 0 || o.Limit < 1 || o.Limit > contract.DataMaxPageSize || o.Offset > 16384-int64(o.Limit)-1 {
-		return nil, ErrBounds
-	}
-	if e := validateDataReadOptions(o); e != nil {
+	selection, e := selectionOptions(o)
+	if e != nil {
 		return nil, e
+	}
+	// Browse reserves one native lookahead row; search fetches a bounded prefix.
+	if o.Object != l.object || o.Offset < 0 || o.Offset >= 16384 || o.Limit < 1 || o.Limit > contract.DataMaxPageSize || (!selection.search && o.Offset > 16384-int64(o.Limit)-1) {
+		return nil, ErrBounds
 	}
 	if !l.pageMu.TryLock() {
 		return nil, ErrBusy
@@ -55,20 +50,50 @@ func (l *dataLease) page(ctx context.Context, id int64, db, name string, o contr
 		return nil, e
 	}
 	defer closeClient()
+	var observations []Receipt
+	defer func() {
+		if err == nil {
+			return
+		}
+		submitted := false
+		for _, r := range observations {
+			submitted = submitted || r.Submitted
+		}
+		if !submitted {
+			return
+		}
+		raw, e := json.Marshal(struct {
+			Object   contract.ObjectRef
+			Requests []Receipt
+		}{l.object, observations})
+		if e == nil {
+			err = &contract.DataReadError{Object: l.object, NativeJSON: string(raw), Err: err}
+		}
+	}()
 	collection, metadata, e := l.original(c, ctx)
+	observations = append(observations, metadata.Clone())
+	if e != nil {
+		return nil, e
+	}
+	operation, body, e := selection.request(collection, o)
 	if e != nil {
 		return nil, e
 	}
 	start := time.Now()
-	receipt, e := c.native(ctx, "entities/query", map[string]any{"dbName": l.object.Catalog, "collectionName": name, "filter": "", "limit": o.Limit + 1, "offset": o.Offset, "outputFields": []string{"*"}, "consistencyLevel": "Strong"})
+	receipt, e := c.native(ctx, operation, body)
+	observations = append(observations, receipt.Clone())
 	if e != nil {
 		return nil, e
+	}
+	if selection.search {
+		return l.searchPage(ctx, c, collection, metadata, receipt, o, db, start, body["limit"].(int), &observations)
 	}
 	records, names, e := parseDataRecords(receipt.Body, collection, nil, o.Limit+1)
 	if e != nil {
 		return nil, e
 	}
 	_, after, e := l.original(c, ctx)
+	observations = append(observations, after.Clone())
 	if e != nil {
 		return nil, e
 	}

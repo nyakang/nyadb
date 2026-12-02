@@ -76,11 +76,14 @@ def run(args):
         path=private/'fixture.json';path.write_text(json.dumps(fixture));path.chmod(0o600)
         env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_MILVUS_DEPLOYMENT_IT':'1','NYADB_MILVUS_DEPLOYMENT_FIXTURE':str(path)}
         if args.data:env['NYADB_MILVUS_DATA_IT']='1'
+        if args.vector:env['NYADB_MILVUS_VECTOR_IT']='1'
         tests=[]
         for phase,pattern in [('native','^TestMilvusDeploymentNativeTLSAndSecondaryUser$'),('independent','^TestMilvusDeploymentIndependentReadback$')]:
             if args.data:pattern='^TestMilvus(DeploymentNativeTLSAndSecondaryUser|DataNativeDocuments|DataNativeCancellation|DataSharedGridOriginalRowsAndLifecycle)$' if phase=='native' else '^TestMilvus(DeploymentIndependentReadback|DataIndependentReadback)$'
+            if args.vector and phase=='native':pattern=pattern[:-2]+'|VectorNativeMetricsAndOriginalEntities|VectorNativePrimaryKeyNames|VectorNativeDataSelector|VectorSharedGridSearchAndOriginalRows)$' if args.data else '^TestMilvus(DeploymentNativeTLSAndSecondaryUser|VectorNativeMetricsAndOriginalEntities|VectorNativePrimaryKeyNames|VectorNativeDataSelector|VectorSharedGridSearchAndOriginalRows)$'
+            if args.vector and phase=='independent':pattern=pattern[:-2]+'|VectorIndependentReadback)$' if args.data else '^TestMilvus(DeploymentIndependentReadback|VectorIndependentReadback)$'
             command=['go','test','-count=1','-v','-timeout=360s','-run',pattern,'./internal/services/milvus']
-            if args.data and phase=='native':command.append('./internal/ui/dataworkspace')
+            if (args.data or args.vector) and phase=='native':command.append('./internal/ui/dataworkspace')
             if args.race:command.insert(2,'-race')
             with (out/(phase+'-tests.log')).open('w') as log:
                 p=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=480)
@@ -88,7 +91,7 @@ def run(args):
             log=(out/(phase+'-tests.log')).read_text();assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log
             tests.extend(re.findall(r'^\s*--- PASS: (\S+)',log,re.M))
         report['real_tests']=sum('/'not in name for name in tests);report['native_subcases']=sum('/'in name for name in tests)
-        assert report['real_tests']==(6 if args.data else 2) and report['native_subcases']==(34 if args.data else 23)
+        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)
         for name,mode in [('tls',1),('mtls',2)]:
             observed=json.loads((out/(name+'-native.json')).read_text());assert observed['native_tls'] and observed['external_etcd']
             assert len(observed['secondary_user_objects'])==1 and observed['secondary_user_structure']['Incarnation']
@@ -113,6 +116,28 @@ def run(args):
             images=list(out.glob('data166-*.png'));assert len(images)==8
             assert json.loads((out/'data166-ui-read-receipt.json').read_text())['Object']==ui['object']
             report.update(data_independent_readback_groups=4,data_independent_native_requests=4,data_screenshots=len(images))
+        if args.vector:
+            for metric in ['cosine','ip','l2','primary-pk','primary-distance','ui']:
+                observed=json.loads((out/('vector167-'+metric+'-independent.json')).read_text())
+                if metric=='primary-distance':assert observed['query']['raw']['data'][0]['distance']==9007199254740993
+                elif metric!='primary-pk':assert observed['query']['raw']['data'][0]['distance']==12345
+                assert observed['search']['raw']['data'][0]['distance']==(0 if metric=='l2' else 1)
+                assert all(v['verified_chains']>0 and v['status']==200 for v in observed.values())
+            ui=json.loads((out/'vector167-ui.json').read_text())
+            assert not ui['native_desktop'] and all(ui[k] for k in ['invalid_no_dispatch','history_no_replay','search_not_entity','original_receipt_copy_export','parked_completion_original','generation_mismatch_preserves_cache','close_releases_lease','native_failure_copy_export','failure_no_replay'])
+            assert ui['entity']['Values']['distance']['Text']=='12345'
+            for metric in ['cosine','ip','l2']:
+                selected=json.loads((out/('vector167-selector-'+metric+'.json')).read_text())
+                first,second=selected['search_first'],selected['search_second']
+                assert not first['RowRefs'] and not first['RowSnapshots'] and first['HasMore'] and not second['HasMore']
+                assert first['Rows'][0][first['Columns'].index('id')]['Text']=='9007199254740993'
+                assert second['Rows'][0][second['Columns'].index('id')]['Text']=='2' and selected['count']['Value']==3
+            for filename in ['vector167-failed-read.json','vector167-ui-failed-read-receipt.json']:
+                failure=json.loads((out/filename).read_text());assert failure['Object']['ProfileID']==167
+                assert len(failure['Requests'])==2 and failure['Requests'][-1]['Submitted'] and failure['Requests'][-1]['ResponseComplete']
+            assert json.loads((out/'vector167-ui-search-receipt.json').read_text())['Object']==ui['object']
+            images=list(out.glob('vector167-*.png'));assert len(images)==16
+            report.update(vector_independent_readback_groups=6,vector_independent_native_requests=12,vector_search_entity_distinction=True,vector_screenshots=len(images),vector_failed_receipt_copy_export=True)
         report.update(status='passed',native_tls_endpoints=2,independent_readback_groups=2,independent_native_requests=6,
                       secondary_users_accepted=True,captured_native_tls_files=True,negative_cases=13)
     finally:
@@ -137,5 +162,5 @@ def run(args):
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
+    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--vector',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
     run(parser.parse_args())

@@ -4826,5 +4826,16 @@
   "influxSessionPassword": "InfluxDB 会话密码",
   "influxSessionToken": "InfluxDB 会话 Token",
   "queryNativeLanguageMismatch": "查询语言与原文档不一致；请恢复原连接模式，或新建查询文档。",
-  "databaseCreateNameOnly": "仅按名称核验数据库是否存在；服务器不提供稳定对象 ID 或完整定义。"
+  "databaseCreateNameOnly": "仅按名称核验数据库是否存在；服务器不提供稳定对象 ID 或完整定义。",
+  "milvusDataSelector": "Milvus 搜索",
+  "milvusDataSelectorJSON": "Milvus 原生读取 JSON",
+  "milvusDataSelectorHint": "输入 filter 浏览实体；加入单个查询向量 data、annsField 和 limit 执行向量搜索。集合计数独立读取，搜索行不作为原始实体。",
+  "milvusDataSelectorApply": "应用 Milvus 读取",
+  "milvusDataSelectorClear": "清除 Milvus 读取",
+  "milvusDataSelectorCollapse": "收起 Milvus 读取",
+  "milvusDataSelectorInvalid": "请输入有效的 Milvus 读取 JSON；仅允许 filter、data、annsField、limit、searchParams 和 partitionNames",
+  "milvusDataSelectorRestored": "Milvus 读取已恢复；请点击应用 Milvus 读取执行",
+  "milvusSearchObservationScope": "搜索结果中的 distance 是搜索分数，不代表实体同名字段；搜索行不可用于编辑或字段续读。集合计数独立读取。",
+  "milvusDataSelectorApplied": "Milvus 读取已应用",
+  "nativeDataReadFailureReceipt": "原始读取失败回执"
 }

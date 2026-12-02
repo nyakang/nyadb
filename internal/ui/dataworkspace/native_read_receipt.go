@@ -11,6 +11,9 @@ func (s *State) nativeDataReadNotice(c *ui.Context, d *Document) {
 	if d.nativeExportReceipt.JSON != "" && ui.Button(c, locales.Text("原始导出失败回执")).Clicked() {
 		d.nativeExportReceipt.Open = true
 	}
+	if d.nativeReadFailure.JSON != "" && ui.Button(c, locales.Text("原始读取失败回执")).Clicked() {
+		d.nativeReadFailure.Open = true
+	}
 	if d.page == nil {
 		return
 	}
