@@ -46757,3 +46757,13 @@ func StructureNoForeignKeys() string { return In(i18n.Locale()).StructureNoForei
 func (msgs Messages) StructureNoForeignKeys() string {
 	return Catalog.Format(msgs.locale, "structureNoForeignKeys", nil)
 }
+
+// FirebirdSQLTextEncoding says "Firebird 连接字符集无法无损表示 SQL；请修改字符或使用匹配的连接字符集"
+// in the language the app shows.
+func FirebirdSQLTextEncoding() string { return In(i18n.Locale()).FirebirdSQLTextEncoding() }
+
+// FirebirdSQLTextEncoding says "Firebird 连接字符集无法无损表示 SQL；请修改字符或使用匹配的连接字符集"
+// in the language of msgs.
+func (msgs Messages) FirebirdSQLTextEncoding() string {
+	return Catalog.Format(msgs.locale, "firebirdSQLTextEncoding", nil)
+}

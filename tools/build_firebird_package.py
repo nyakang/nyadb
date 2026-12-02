@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PINS = ROOT / 'tools/firebird_package_pins.json'
 MODIFICATION = ROOT / 'tools/fixtures/firebird_binary_values.java.inc'
 SNAPSHOT_MODIFICATION = ROOT / 'tools/fixtures/firebird_metadata_snapshot.java.inc'
+SQL_ENCODING_MODIFICATION = ROOT / 'tools/fixtures/firebird_sql_encoding.java.inc'
 MAIN = 'com.dbx.agent.firebird.FirebirdAgent'
 AGENT_SOURCE = 'agents/drivers/firebird/src/main/java/com/dbx/agent/firebird/FirebirdAgent.java'
 EPOCH = (2026, 11, 29, 0, 0, 0)
@@ -127,7 +128,7 @@ def build(dbx, java, base, version, cache, offline=False):
     jdk_files = [jdk / 'release', *(jdk / 'bin' / n for n in ['java', 'javac', 'jar', 'jlink'])]
     jdk_files += sorted((jdk / 'jmods').glob('*.jmod'))
     identity = {p.relative_to(jdk).as_posix(): sha(p) for p in jdk_files}
-    inputs = [PINS, MODIFICATION, SNAPSHOT_MODIFICATION, Path(__file__)]
+    inputs = [PINS, MODIFICATION, SNAPSHOT_MODIFICATION, SQL_ENCODING_MODIFICATION, Path(__file__)]
     build_inputs = {str(p.relative_to(ROOT)): sha(p) for p in inputs}
     base.mkdir(parents=True, exist_ok=False)
     print('Building Firebird managed package: ' + str(base), flush=True)
@@ -148,7 +149,7 @@ def build(dbx, java, base, version, cache, offline=False):
     snapshot_role = '        dataCharset = LegacyTextDecoder.charsetFromUrl(super.buildJdbcUrl(params));'
     if original.count(snapshot_field) != 1 or original.count(snapshot_role) != 1:
         raise RuntimeError('Firebird metadata session initialization changed')
-    original = original.replace(snapshot_field, snapshot_field + SNAPSHOT_MODIFICATION.read_text())
+    original = original.replace(snapshot_field, snapshot_field + SNAPSHOT_MODIFICATION.read_text() + SQL_ENCODING_MODIFICATION.read_text())
     original = original.replace(snapshot_role, snapshot_role + '\n        metadataSnapshot = "metadata".equals(params.getSessionRole()) || params.isNyaDBReadSnapshot();\n        writeSnapshot = params.isNyaDBWriteSnapshot();\n        if (metadataSnapshot && writeSnapshot) throw new IllegalArgumentException("Conflicting snapshot modes");')
     anchor = '    protected Object resultValue(ResultSet resultSet, int index, int sqlType) {\n'
     if original.count(anchor) != 1:
@@ -249,7 +250,8 @@ def build(dbx, java, base, version, cache, offline=False):
     params_modified.write_text('// Modified by NyaDB: independent Firebird workload snapshot modes. See NYADB-CHANGES.\n' + params.replace(before, before + '\n    private boolean nyadbReadSnapshot;\n    private boolean nyadbWriteSnapshot;\n    public boolean isNyaDBReadSnapshot() { return nyadbReadSnapshot; }\n    public boolean isNyaDBWriteSnapshot() { return nyadbWriteSnapshot; }'))
     shutil.copy2(MODIFICATION, provenance / MODIFICATION.name)
     shutil.copy2(SNAPSHOT_MODIFICATION, provenance / SNAPSHOT_MODIFICATION.name)
-    (package / 'NYADB-CHANGES').write_text('NyaDB changes FirebirdAgent.resultValue to encode binary JDBC values as hexadecimal before JSON, retain text BLOBs and reject unknown BLOB subtypes. The Firebird bundle retains JDBC binary/array type-code identity when projecting result type names. A default-off AbstractJdbcAgent hook, enabled only by FirebirdAgent, preserves the physical attachment across explicit transaction completion. On owner close it rolls back an outstanding manual transaction and resets auto-commit, then restores metadata read-only and isolation attributes on the idle owning proxy before physical eviction, preventing concurrent transaction cleanup by Hikari and Jaybird. Metadata attachments and explicitly requested workload read snapshots establish a read-only repeatable-read transaction on their actual retained connection before the first query. In this Firebird bundle StandardJdbcMetadata escapes column lookup patterns and filters by the original exact table identity. The bundled pool uses Hikari exception override only for Jaybird FBDriverNotCapableException with SQLSTATE 0A000, zero vendor code, and no chained exception or cause; all other errors retain normal pool eviction policy. Independent ConnectParams flags request read-only or writable repeatable-read workload snapshots; mutually exclusive modes preserve workload admission and metadata reserve, and ordinary query defaults remain unchanged. The Jaybird and Hikari drivers are unchanged. Original and modified agent sources are included under provenance/.\n')
+    shutil.copy2(SQL_ENCODING_MODIFICATION, provenance / SQL_ENCODING_MODIFICATION.name)
+    (package / 'NYADB-CHANGES').write_text('NyaDB changes FirebirdAgent.resultValue to encode binary JDBC values as hexadecimal before JSON, retain text BLOBs and reject unknown BLOB subtypes. The Firebird bundle retains JDBC binary/array type-code identity when projecting result type names. A default-off AbstractJdbcAgent hook, enabled only by FirebirdAgent, preserves the physical attachment across explicit transaction completion. On owner close it rolls back an outstanding manual transaction and resets auto-commit, then restores metadata read-only and isolation attributes on the idle owning proxy before physical eviction, preventing concurrent transaction cleanup by Hikari and Jaybird. Metadata attachments and explicitly requested workload read snapshots establish a read-only repeatable-read transaction on their actual retained connection before the first query. In this Firebird bundle StandardJdbcMetadata escapes column lookup patterns and filters by the original exact table identity. The bundled pool uses Hikari exception override only for Jaybird FBDriverNotCapableException with SQLSTATE 0A000, zero vendor code, and no chained exception or cause; all other errors retain normal pool eviction policy. Independent ConnectParams flags request read-only or writable repeatable-read workload snapshots; mutually exclusive modes preserve workload admission and metadata reserve, and ordinary query defaults remain unchanged. SQL query, cursor/table-read and one-shot transaction entry points reject text that cannot round-trip through the original physical Jaybird connection encoding before preparing statements. Entire transaction batches are checked before starting execution; errors preserve the original connection and do not log SQL text. The Jaybird and Hikari drivers are unchanged. Original and modified agent sources are included under provenance/.\n')
     classes = base / 'classes'
     classes.mkdir()
     replacements = {AGENT_SOURCE: modified, common_path: common_modified, metadata_path: metadata_modified, executor_path: executor_modified, pool_path: pool_modified, params_path: params_modified}
@@ -345,7 +347,7 @@ if __name__ == '__main__':
     parser.add_argument('--java', type=Path, default=shutil.which('java'))
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cache', type=Path, default=ROOT / 'build/firebird/package-cache')
-    parser.add_argument('--version', default='jaybird-6.0.7-agent-54ca3e6-typed4')
+    parser.add_argument('--version', default='jaybird-6.0.7-agent-54ca3e6-typed5')
     parser.add_argument('--offline', action='store_true')
     args = parser.parse_args()
     result = build(args.dbx.resolve(), args.java.resolve(), args.output.resolve(), args.version, args.cache.resolve(), args.offline)

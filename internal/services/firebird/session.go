@@ -69,7 +69,7 @@ func (p Provider) OpenManaged(ctx context.Context, profileID int64, config conne
 	})
 	if err == nil {
 		s.queries, err = agentbridge.NewQueryPool(process.runtime.Client, map[string]any{}, agentbridge.QueryConfig{
-			InitializeSQL: pinAttachment, MaxLeases: 32, MaxRows: 10000, TimeoutSeconds: c.QueryTimeoutSeconds, Split: sqltext.SplitFirebird, Decoder: DecodeValue, RetainUnsentSteps: true,
+			InitializeSQL: pinAttachment, MaxLeases: 32, MaxRows: 10000, TimeoutSeconds: c.QueryTimeoutSeconds, Split: sqltext.SplitFirebird, Decoder: DecodeValue, RetainUnsentSteps: true, RetainOriginalReceipts: true,
 			OpenConnection: func(child context.Context) (*agentbridge.Session, func(), error) {
 				original, receipts, e := process.OpenSession(child, false)
 				dispatched := false
@@ -171,7 +171,11 @@ func (q *queryLease) ExecuteStream(ctx context.Context, database, source string,
 	if database != "" && database != q.owner.config.Database {
 		return contract.SQLResult{}, connections.ErrInvalid
 	}
-	return q.original.ExecuteStream(ctx, "", source, sink)
+	result, err := q.original.ExecuteStream(ctx, "", source, sink)
+	if len(result.Steps) == 0 {
+		return result, err
+	}
+	return translateQueryEncodingError(result, err)
 }
 
 var _ contract.Session = (*Session)(nil)

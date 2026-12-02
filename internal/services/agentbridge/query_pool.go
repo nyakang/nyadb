@@ -27,6 +27,10 @@ type QueryConfig struct {
 	// RetainUnsentSteps preserves the captured suffix after an executor/sink
 	// failure. These steps are local non-dispatch evidence, never native success.
 	RetainUnsentSteps bool
+	// RetainOriginalReceipts returns complete response envelopes alongside their
+	// safe receipt metadata. Capture on the owning execution before releasing its
+	// gate so close or the next request cannot replace these original responses.
+	RetainOriginalReceipts bool
 	// AcquireConnection admits a physical workload lease in the adapter's
 	// shared pool. The returned release waits until the original session closes.
 	// A waiting acquisition must honor ctx without dispatching native work.
@@ -334,7 +338,13 @@ func (l *queryLease) ExecuteStream(ctx context.Context, schema, source string, s
 		if observe := l.pool.config.ObserveStatement; observe != nil {
 			observe(statement, r.Clone())
 		}
-		if len(r.Result) > 0 {
+		if l.pool.config.RetainOriginalReceipts {
+			raw, _ := json.Marshal(struct {
+				Receipt  Receipt
+				Original json.RawMessage
+			}{r, r.OriginalResponse()})
+			native = append(native, raw)
+		} else if len(r.Result) > 0 {
 			native = append(native, append(json.RawMessage(nil), r.Result...))
 		}
 		step := contract.StatementOutcome{SQL: statement, State: "uncertain"}
