@@ -196,6 +196,9 @@ func (s *State) openQuery() {
 			if p.Kind.IsREST() {
 				initial = "GET /"
 			}
+			if p.Kind == connections.ChromaDB {
+				initial = "GET /api/v2/version"
+			}
 			if p.Kind == connections.Solr {
 				initial = "GET /admin/info/system?wt=json"
 			}

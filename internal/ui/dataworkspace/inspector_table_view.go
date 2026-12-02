@@ -192,7 +192,7 @@ func (s *inspectorState) TableView(c *ui.Context, t *Panel) {
 				if info.Kind == "KEYSPACE" || info.Kind == "keyspace" || info.Kind == "键" {
 					kind = "键"
 				}
-				if info.Kind == "COLLECTION" {
+				if info.Kind == "COLLECTION" || info.Kind == "collection" {
 					kind = "集合"
 				}
 				if info.Kind == "VIEW" || info.Kind == "view" {

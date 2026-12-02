@@ -50,6 +50,7 @@ const (
 	CouchDB         Kind = "couchdb"
 	Meilisearch     Kind = "meilisearch"
 	Qdrant          Kind = "qdrant"
+	ChromaDB        Kind = "chromadb"
 	Neo4j           Kind = "neo4j"
 	SQLServer       Kind = "sqlserver"
 	DuckDB          Kind = "duckdb"
@@ -87,7 +88,7 @@ func (k Kind) IsRESTSearch() bool { return k == Elasticsearch || k == Easysearch
 
 // IsREST selects native request presentation while preserving product families.
 func (k Kind) IsREST() bool {
-	return k.IsRESTSearch() || k == CouchDB || k == Meilisearch || k == Qdrant
+	return k.IsRESTSearch() || k == CouchDB || k == Meilisearch || k == Qdrant || k == ChromaDB
 }
 
 var (
@@ -124,6 +125,7 @@ type Profile struct {
 	EtcdOptions          EtcdOptions
 	Neo4jOptions         Neo4jOptions
 	QdrantOptions        QdrantOptions
+	ChromaOptions        ChromaOptions
 	MeilisearchOptions   MeilisearchOptions
 	CouchDBOptions       CouchDBOptions
 	CassandraOptions     CassandraOptions

@@ -83,6 +83,8 @@ func ParseURI(raw string) (URIImport, error) {
 		return ParseEtcdURI(raw)
 	case "bolt", "bolt+s", "bolt+ssc", "neo4j", "neo4j+s", "neo4j+ssc":
 		return ParseNeo4jURI(raw)
+	case "chromadb":
+		return ParseChromaURI(raw)
 	case "qdrant":
 		return ParseQdrantURI(raw)
 	case "meilisearch":

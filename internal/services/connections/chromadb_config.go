@@ -9,8 +9,8 @@ import (
 	"unicode/utf8"
 )
 
-// ChromaConfig is an internal HTTP(S) API v2 target, without credentials. It does
-// not register a product. Tenant/database names remain original native names.
+// ChromaConfig is a normalized HTTP(S) API v2 target without credentials.
+// Tenant/database names remain original native names.
 type ChromaConfig struct {
 	Endpoint, Tenant, Database, Auth                           string
 	TLSMode, CAFile, ClientCertFile, ClientKeyFile, ServerName string

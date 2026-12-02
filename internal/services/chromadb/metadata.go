@@ -69,7 +69,7 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 	}
 	out := make([]contract.DBObject, 0, len(rows))
 	for _, v := range rows {
-		out = append(out, contract.DBObject{Ref: n.Object("collection", v.ID), Name: v.Name, Kind: "collection", Engine: "ChromaDB", Definition: string(v.Original)})
+		out = append(out, contract.DBObject{Ref: n.Object("collection", v.ID), Name: v.Name, Kind: "集合", Engine: "ChromaDB", Definition: string(v.Original)})
 	}
 	return out, nil
 }

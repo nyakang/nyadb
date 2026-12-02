@@ -55,6 +55,11 @@ func (s *State) openQualifiedData(services ui.Services, generation uint64, datab
 	caps := s.objectCapabilitiesFor(object.ProfileID)
 	kind := ""
 	switch w.Kind {
+	case connections.ChromaDB:
+		if object.Kind != "collection" || !caps.Documents {
+			return
+		}
+		kind = "集合"
 	case connections.Etcd, connections.Consul:
 		if object.Kind != "keyspace" || object.Name != "keys" || !caps.KeyValues {
 			return
@@ -76,9 +81,11 @@ func (s *State) openQualifiedData(services ui.Services, generation uint64, datab
 		return
 	}
 	found := false
+	label := object.Name
 	for _, item := range w.Cache[database] {
-		if item.Ref == object && item.Kind == kind && item.Name == object.Name {
+		if item.Ref == object && item.Kind == kind && (w.Kind == connections.ChromaDB || item.Name == object.Name) {
 			found = true
+			label = item.Name
 			break
 		}
 	}
@@ -94,7 +101,7 @@ func (s *State) openQualifiedData(services ui.Services, generation uint64, datab
 	if doc == nil {
 		return
 	}
-	s.tabs = append(s.tabs, &tab{id: s.nextTabID, kind: tabMySQLData, title: database + "." + object.Name + " · " + locales.Text(kind) + " · " + locales.Text("数据"), data: doc})
+	s.tabs = append(s.tabs, &tab{id: s.nextTabID, kind: tabMySQLData, title: database + "." + label + " · " + locales.Text(kind) + " · " + locales.Text("数据"), data: doc})
 	s.activeTab = len(s.tabs) - 1
 	s.dataWorkspace.Load(services, doc, false)
 }

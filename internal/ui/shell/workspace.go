@@ -323,11 +323,25 @@ func (s *State) openMySQLStructure(services ui.Services, database, table string,
 		return
 	}
 	kind := s.objectKindFor(profileID, database, table)
+	object := s.runtime.Namespace(profileID, database).Object(neutralObjectKind(kind), table)
+	identityName := table
+	if s.sessions.Current().Kind == connections.ChromaDB {
+		found := false
+		for _, item := range s.sessions.CacheFor(profileID)[database] {
+			if item.Name == table && item.Kind == "集合" && item.Ref.Namespace() == object.Namespace() && item.Ref.Kind == "collection" && item.Ref.Name != "" {
+				object, identityName, found = item.Ref, item.Ref.Name, true
+				break
+			}
+		}
+		if !found {
+			return
+		}
+	}
 	if kind == "任务" {
 		s.openTasks(services, profileID, database)
 		return
 	}
-	if t := s.findDocument(tabStructure, profileID, database, kind, table); t != nil {
+	if t := s.findDocument(tabStructure, profileID, database, kind, identityName); t != nil {
 		if len(design) > 0 && design[0] && s.objectWorkspace.CanEditDesign(t.object) {
 			if !t.object.DesignMode() {
 				s.objectWorkspace.BeginDesign(t.object, services)
@@ -339,7 +353,7 @@ func (s *State) openMySQLStructure(services ui.Services, database, table string,
 	}
 	s.nextTabID++
 	t := &tab{id: s.nextTabID, kind: tabStructure, title: database + "." + table,
-		object: s.objectWorkspace.OpenQualifiedStructure(s.nextTabID, s.runtime.Namespace(profileID, database).Object(neutralObjectKind(kind), table), kind)}
+		object: s.objectWorkspace.OpenQualifiedStructure(s.nextTabID, object, kind)}
 	s.tabs = append(s.tabs, t)
 	s.activeTab = len(s.tabs) - 1
 	if len(design) > 0 && design[0] && s.objectWorkspace.CanEditDesign(t.object) {

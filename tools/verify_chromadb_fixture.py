@@ -54,7 +54,7 @@ def run(args):
     release = threading.Event()
     report = {'status': 'running', 'artifact_tag': args.server_version, 'image': image,
               'expected_reported_version': version, 'native_token_auth_enforced': enforced,
-              'public_provider': False, 'product_complete': False}
+              'public_provider_candidate': True, 'product_complete': False}
     print(out, flush=True)
 
     def redact(text):
@@ -183,14 +183,14 @@ def run(args):
                'NYADB_CHROMA_REPORTED_VERSION': version, 'NYADB_CHROMA_AUTH_ENFORCED': '1' if enforced else '0',
                'NYADB_CHROMA_FAULT_ENDPOINT': f'http://127.0.0.1:{gateway.server_port}'}
         cmd = ['go', 'test', '-count=1', '-v', '-timeout=300s'] + (['-race'] if args.race else []) + [
-            '-run', '^TestChromaNative', './internal/services/chromadb', './internal/ui/sqlworkspace', './internal/services/dbruntime', './internal/ui/dataworkspace']
+            '-run', '^TestChromaNative', './internal/services/chromadb', './internal/ui/sqlworkspace', './internal/services/dbruntime', './internal/ui/dataworkspace', './internal/ui/connectioneditor', './internal/ui/shell']
         report['command'] = cmd
         with (out / 'tests.log').open('w') as log:
             result = subprocess.run(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=360)
         log = (out / 'tests.log').read_text()
         (out / 'tests.log').write_text(redact(log))
         assert result.returncode == 0 and '--- SKIP:' not in log and 'WARNING: DATA RACE' not in log
-        tests = ['TestChromaNativeOriginalScopesRequestsAndExactReceipts', 'TestChromaNativeOriginalWriteLossCancellationAndExplicitRecovery', 'TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds', 'TestChromaNativeQueryOriginalLossCancellationCloseAndRecovery', 'TestChromaNativeWorkspaceParkedDisconnectOriginalEvidenceAndRecovery', 'TestChromaNativeRuntimeGenerationRecoveryEvidence', 'TestChromaNativeDataUUIDPagingExactFieldsAndReplacement', 'TestChromaNativeDataOriginalCancellationAndIndependentReads', 'TestChromaNativeDataSharedGridSelectorInspectorParkGenerationAndClose', 'TestChromaNativeDataCompleteExportsFiltersAndOriginalIdentity', 'TestChromaNativeTLSOriginalWorkloadTrustAndClientCertificates', 'TestChromaNativeTLSOriginalUnknownRecoveryKeepsTrustPolicy', 'TestChromaNativeTLSCancellationAndCloseWaitOriginalExecutor']
+        tests = ['TestChromaNativeOriginalScopesRequestsAndExactReceipts', 'TestChromaNativeOriginalWriteLossCancellationAndExplicitRecovery', 'TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds', 'TestChromaNativeQueryOriginalLossCancellationCloseAndRecovery', 'TestChromaNativeWorkspaceParkedDisconnectOriginalEvidenceAndRecovery', 'TestChromaNativeRuntimeGenerationRecoveryEvidence', 'TestChromaNativeDataUUIDPagingExactFieldsAndReplacement', 'TestChromaNativeDataOriginalCancellationAndIndependentReads', 'TestChromaNativeDataSharedGridSelectorInspectorParkGenerationAndClose', 'TestChromaNativeDataCompleteExportsFiltersAndOriginalIdentity', 'TestChromaNativeTLSOriginalWorkloadTrustAndClientCertificates', 'TestChromaNativeTLSOriginalUnknownRecoveryKeepsTrustPolicy', 'TestChromaNativeTLSCancellationAndCloseWaitOriginalExecutor', 'TestChromaNativeBuiltinPublicProfileTLSAndGeneration', 'TestChromaNativeEditorURIStorageVaultProbeAndLocalizedForms', 'TestChromaNativePublicChooserStorageUUIDGridDefinitionAndRecovery']
         assert all('--- PASS: ' + test + ' ' in log for test in tests)
         main = native('GET', prefix + '/native123-renamed')
         rows = native('POST', prefix + '/' + main['id'] + '/get', {'include': ['documents', 'metadatas', 'embeddings']})
@@ -261,8 +261,21 @@ def run(args):
         assert native('GET', prefix + '/native127-replacement')['id'] == replacement127['replacement']['id'] != replacement127['original']['id']
         assert native('POST', prefix + '/' + replacement127['replacement']['id'] + '/get', {'include': ['documents']})['ids'] == []
         (out / 'export127-independent-readback.json').write_text(json.dumps({'records': len(expected127), 'all_exact_native_values': True, 'filtered_records': len(filtered127), 'full_UI_ignores_filter': True, 'original_replacement_untouched': True}, indent=2))
+        public129 = json.loads((out / 'native129-shell.json').read_text())
+        replacement129 = native('GET', prefix + '/native129-ui')
+        assert replacement129['id'] == public129['replacement']['id'] != public129['original']['id']
+        assert native('POST', prefix + '/' + replacement129['id'] + '/get', {'include': ['documents']})['ids'] == []
+        for transport in ['http', 'tls', 'mtls']:
+            reader = tls_fixture.request if transport == 'tls' else native
+            original129 = reader('GET', prefix + '/native129-runtime-' + transport)
+            rows129 = reader('POST', prefix + '/' + original129['id'] + '/get', {'include': ['documents', 'metadatas']})
+            assert rows129['ids'] == ['public-original'] and rows129['documents'] == ['public original 中文']
+            assert rows129['metadatas'][0]['big'] == 9007199254740993
+        (out / 'public129-independent-readback.json').write_text(json.dumps({'all_public_transport_values_exact': True,
+            'replacement_empty_and_recovery_no_replay': True, 'original_scope': public129['original_scope'],
+            'public_entry_candidate': True, 'product_complete': False}, ensure_ascii=False, indent=2))
         tls_fixture.verify()
-        report.update(status='passed', real_tests=13, independent_readback=True, tls_backend=tls_fixture.backend_kind)
+        report.update(status='passed', real_tests=16, independent_readback=True, tls_backend=tls_fixture.backend_kind)
     except BaseException as error:
         report.update(status='failed', error=redact(repr(error)))
         (out / 'exception.log').write_text(redact(traceback.format_exc()))

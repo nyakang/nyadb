@@ -34,6 +34,8 @@ func profileBrand(kind connections.Kind, p theme.Palette) (asset, fallback strin
 		return "", "database", ui.Hex("#419eda")
 	case connections.Neo4j:
 		return "", "database", ui.Hex("#008cc1")
+	case connections.ChromaDB:
+		return "", "database", ui.Hex("#e5a52b")
 	case connections.Qdrant:
 		return "", "database", ui.Hex("#dc244c")
 	case connections.Dameng:

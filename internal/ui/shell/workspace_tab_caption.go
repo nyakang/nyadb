@@ -2,6 +2,7 @@ package shell
 
 import (
 	"fmt"
+	"github.com/nyakang/nyadb/internal/services/connections"
 	"github.com/nyakang/nyadb/locales"
 	"strings"
 )
@@ -25,6 +26,17 @@ func (s *State) workspaceTabCaption(t *tab) string {
 		return name
 	}
 	key := t.identity()
+	if s.sessions.EngineKind(key.profileID) == connections.ChromaDB && (t.data != nil || t.object != nil) {
+		for _, item := range s.sessions.CacheFor(key.profileID)[key.database] {
+			if item.Ref.Name == key.name && item.Ref.Catalog == key.catalog && item.Ref.Schema == key.schema && item.Ref.Kind == "collection" {
+				if t.object != nil {
+					return item.Name + " · " + locales.Text("定义")
+				}
+				return item.Name
+			}
+		}
+		return t.title
+	}
 	if t.object != nil && t.object.GraphSchemaManagementMode() {
 		caption := key.catalog + " · " + locales.Text("图索引与约束管理")
 		for _, other := range s.tabs {

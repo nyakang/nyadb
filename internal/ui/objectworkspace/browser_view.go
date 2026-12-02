@@ -216,6 +216,7 @@ func (s *State) BrowserView(c *ui.Context) {
 	documentEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "mongodb"
 	couchdbEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "couchdb"
 	graphEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "neo4j"
+	chromaEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "chromadb"
 	qdrantEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "qdrant"
 	meilisearchEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "meilisearch"
 	canOpen, canProgram := a.canOpen, a.canProgram
@@ -235,6 +236,16 @@ func (s *State) BrowserView(c *ui.Context) {
 							item.label, item.accessible = "浏览图数据（只读）", "浏览选中图数据"
 						} else {
 							item.label, item.accessible = "查看定义（只读）", "查看 Neo4j 元数据"
+						}
+					}
+					if chromaEngine {
+						if action.label == "设计表" {
+							continue
+						}
+						if action.label == "打开表" {
+							item.label, item.accessible = "打开文档", "打开选中对象文档"
+						} else {
+							item.label, item.accessible = "查看定义（只读）", "查看 ChromaDB 原生定义"
 						}
 					}
 					if qdrantEngine {
@@ -348,7 +359,7 @@ func (s *State) BrowserView(c *ui.Context) {
 					}
 				}
 				canCreate := a.canCreate
-				if !documentEngine && !keyEngine && !searchEngine && !couchdbEngine && !meilisearchEngine && !qdrantEngine && (s.deps.Engine == nil || s.deps.Engine(a.scope.profile) != "neo4j") {
+				if !documentEngine && !keyEngine && !searchEngine && !couchdbEngine && !meilisearchEngine && !qdrantEngine && !chromaEngine && (s.deps.Engine == nil || s.deps.Engine(a.scope.profile) != "neo4j") {
 					if ui.Button(c, "").Label(locales.Text("新建表")).Tooltip(locales.Text("新建表")).
 						Disabled(!canCreate).Padding(2, 4).Height(theme.RowHeight(c, 25)).Children(func() {
 						ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
@@ -367,6 +378,9 @@ func (s *State) BrowserView(c *ui.Context) {
 					}
 				}
 				kinds := []string{"全部", "表", "视图"}
+				if chromaEngine {
+					kinds = []string{"全部", "集合"}
+				}
 				if s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "neo4j" {
 					kinds = []string{"全部", "图标签", "关系类型", "图索引", "图约束", "图过程", "图函数"}
 				}

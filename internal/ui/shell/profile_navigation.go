@@ -73,6 +73,15 @@ func (s *State) setProfileStarred(id int64, starred bool) {
 
 func (s *State) activeTabObject() (int64, string, string, bool) {
 	t := s.currentTab()
+	key := t.identity()
+	if s.sessions.EngineKind(key.profileID) == connections.ChromaDB && (t.data != nil || t.object != nil) {
+		for _, item := range s.sessions.CacheFor(key.profileID)[key.database] {
+			if item.Ref.Name == key.name && item.Ref.Catalog == key.catalog && item.Ref.Schema == key.schema && item.Ref.Kind == "collection" {
+				return key.profileID, key.database, item.Name, true
+			}
+		}
+		return 0, "", "", false
+	}
 	switch t.kind {
 
 	case tabMySQLData:

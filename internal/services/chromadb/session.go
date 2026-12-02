@@ -27,7 +27,7 @@ type Session struct {
 	documents       map[*dataLease]bool
 }
 
-// OpenScopedSession is internal; a public profile/provider is a separate gate.
+// OpenScopedSession binds a validated native target to its original profile.
 func OpenScopedSession(ctx context.Context, profileID int64, cfg connections.ChromaConfig, secret string) (*Session, error) {
 	if ctx == nil || profileID <= 0 {
 		return nil, ErrInvalid
@@ -161,3 +161,22 @@ func (s *Session) Close() error {
 var _ contract.Session = (*Session)(nil)
 var _ contract.QueryProvider = (*Session)(nil)
 var _ contract.MetadataProvider = (*Session)(nil)
+
+func OpenSession(ctx context.Context, p connections.Profile, secret string) (contract.Session, error) {
+	p, e := connections.NormalizeProfile(p)
+	if e != nil {
+		return nil, e
+	}
+	if p.Kind != connections.ChromaDB || p.ID <= 0 {
+		return nil, connections.ErrInvalid
+	}
+	cfg, e := connections.ChromaProfileConfig(p)
+	if e != nil {
+		return nil, e
+	}
+	session, err := OpenScopedSession(ctx, p.ID, cfg, secret)
+	if err != nil {
+		return nil, err
+	}
+	return session, nil
+}

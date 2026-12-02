@@ -114,6 +114,8 @@ func (s *State) databaseChildren(key string) []string {
 			switch s.deps.Engine(n.ProfileID) {
 			case connections.Neo4j:
 				categories = []string{"图标签", "关系类型", "图索引", "图约束", "图过程", "图函数", "查询"}
+			case connections.ChromaDB:
+				categories = []string{"集合", "查询"}
 			case connections.Qdrant:
 				categories = []string{"集合信息", "向量点", "集合别名", "查询"}
 			case connections.Meilisearch:

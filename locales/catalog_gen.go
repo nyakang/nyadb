@@ -47187,3 +47187,213 @@ func ChromaDataExportScope() string { return In(i18n.Locale()).ChromaDataExportS
 func (msgs Messages) ChromaDataExportScope() string {
 	return Catalog.Format(msgs.locale, "chromaDataExportScope", nil)
 }
+
+// ChromaTenant says "ChromaDB 租户"
+// in the language the app shows.
+func ChromaTenant() string { return In(i18n.Locale()).ChromaTenant() }
+
+// ChromaTenant says "ChromaDB 租户"
+// in the language of msgs.
+func (msgs Messages) ChromaTenant() string {
+	return Catalog.Format(msgs.locale, "chromaTenant", nil)
+}
+
+// ChromaDatabase says "ChromaDB 数据库"
+// in the language the app shows.
+func ChromaDatabase() string { return In(i18n.Locale()).ChromaDatabase() }
+
+// ChromaDatabase says "ChromaDB 数据库"
+// in the language of msgs.
+func (msgs Messages) ChromaDatabase() string {
+	return Catalog.Format(msgs.locale, "chromaDatabase", nil)
+}
+
+// ChromaAuth says "ChromaDB 认证方式"
+// in the language the app shows.
+func ChromaAuth() string { return In(i18n.Locale()).ChromaAuth() }
+
+// ChromaAuth says "ChromaDB 认证方式"
+// in the language of msgs.
+func (msgs Messages) ChromaAuth() string {
+	return Catalog.Format(msgs.locale, "chromaAuth", nil)
+}
+
+// ChromaToken says "ChromaDB Token"
+// in the language the app shows.
+func ChromaToken() string { return In(i18n.Locale()).ChromaToken() }
+
+// ChromaToken says "ChromaDB Token"
+// in the language of msgs.
+func (msgs Messages) ChromaToken() string {
+	return Catalog.Format(msgs.locale, "chromaToken", nil)
+}
+
+// ChromaConnectTimeout says "ChromaDB 连接超时"
+// in the language the app shows.
+func ChromaConnectTimeout() string { return In(i18n.Locale()).ChromaConnectTimeout() }
+
+// ChromaConnectTimeout says "ChromaDB 连接超时"
+// in the language of msgs.
+func (msgs Messages) ChromaConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "chromaConnectTimeout", nil)
+}
+
+// ChromaRequestTimeout says "ChromaDB 请求超时"
+// in the language the app shows.
+func ChromaRequestTimeout() string { return In(i18n.Locale()).ChromaRequestTimeout() }
+
+// ChromaRequestTimeout says "ChromaDB 请求超时"
+// in the language of msgs.
+func (msgs Messages) ChromaRequestTimeout() string {
+	return Catalog.Format(msgs.locale, "chromaRequestTimeout", nil)
+}
+
+// ChromaTimeoutInvalid says "请检查 ChromaDB 超时设置"
+// in the language the app shows.
+func ChromaTimeoutInvalid() string { return In(i18n.Locale()).ChromaTimeoutInvalid() }
+
+// ChromaTimeoutInvalid says "请检查 ChromaDB 超时设置"
+// in the language of msgs.
+func (msgs Messages) ChromaTimeoutInvalid() string {
+	return Catalog.Format(msgs.locale, "chromaTimeoutInvalid", nil)
+}
+
+// ChromaAuthInvalid says "请检查 ChromaDB 认证设置"
+// in the language the app shows.
+func ChromaAuthInvalid() string { return In(i18n.Locale()).ChromaAuthInvalid() }
+
+// ChromaAuthInvalid says "请检查 ChromaDB 认证设置"
+// in the language of msgs.
+func (msgs Messages) ChromaAuthInvalid() string {
+	return Catalog.Format(msgs.locale, "chromaAuthInvalid", nil)
+}
+
+// ChromaTokenInvalid says "请检查 ChromaDB Token"
+// in the language the app shows.
+func ChromaTokenInvalid() string { return In(i18n.Locale()).ChromaTokenInvalid() }
+
+// ChromaTokenInvalid says "请检查 ChromaDB Token"
+// in the language of msgs.
+func (msgs Messages) ChromaTokenInvalid() string {
+	return Catalog.Format(msgs.locale, "chromaTokenInvalid", nil)
+}
+
+// ChromaTLSInvalid says "请检查 ChromaDB TLS 和客户端证书设置"
+// in the language the app shows.
+func ChromaTLSInvalid() string { return In(i18n.Locale()).ChromaTLSInvalid() }
+
+// ChromaTLSInvalid says "请检查 ChromaDB TLS 和客户端证书设置"
+// in the language of msgs.
+func (msgs Messages) ChromaTLSInvalid() string {
+	return Catalog.Format(msgs.locale, "chromaTLSInvalid", nil)
+}
+
+// ChromaTLSMode says "ChromaDB TLS 模式"
+// in the language the app shows.
+func ChromaTLSMode() string { return In(i18n.Locale()).ChromaTLSMode() }
+
+// ChromaTLSMode says "ChromaDB TLS 模式"
+// in the language of msgs.
+func (msgs Messages) ChromaTLSMode() string {
+	return Catalog.Format(msgs.locale, "chromaTLSMode", nil)
+}
+
+// ChromaCA says "ChromaDB CA 证书"
+// in the language the app shows.
+func ChromaCA() string { return In(i18n.Locale()).ChromaCA() }
+
+// ChromaCA says "ChromaDB CA 证书"
+// in the language of msgs.
+func (msgs Messages) ChromaCA() string {
+	return Catalog.Format(msgs.locale, "chromaCA", nil)
+}
+
+// ChromaCert says "ChromaDB 客户端证书"
+// in the language the app shows.
+func ChromaCert() string { return In(i18n.Locale()).ChromaCert() }
+
+// ChromaCert says "ChromaDB 客户端证书"
+// in the language of msgs.
+func (msgs Messages) ChromaCert() string {
+	return Catalog.Format(msgs.locale, "chromaCert", nil)
+}
+
+// ChromaKey says "ChromaDB 客户端私钥"
+// in the language the app shows.
+func ChromaKey() string { return In(i18n.Locale()).ChromaKey() }
+
+// ChromaKey says "ChromaDB 客户端私钥"
+// in the language of msgs.
+func (msgs Messages) ChromaKey() string {
+	return Catalog.Format(msgs.locale, "chromaKey", nil)
+}
+
+// ChromaTLSHelp says "ChromaDB API v2 默认端口 8000。require 模式仅加密，不验证服务器证书。"
+// in the language the app shows.
+func ChromaTLSHelp() string { return In(i18n.Locale()).ChromaTLSHelp() }
+
+// ChromaTLSHelp says "ChromaDB API v2 默认端口 8000。require 模式仅加密，不验证服务器证书。"
+// in the language of msgs.
+func (msgs Messages) ChromaTLSHelp() string {
+	return Catalog.Format(msgs.locale, "chromaTLSHelp", nil)
+}
+
+// ChromaSessionToken says "ChromaDB 会话 Token"
+// in the language the app shows.
+func ChromaSessionToken() string { return In(i18n.Locale()).ChromaSessionToken() }
+
+// ChromaSessionToken says "ChromaDB 会话 Token"
+// in the language of msgs.
+func (msgs Messages) ChromaSessionToken() string {
+	return Catalog.Format(msgs.locale, "chromaSessionToken", nil)
+}
+
+// ChromaDefinition says "ChromaDB 原生定义（只读）"
+// in the language the app shows.
+func ChromaDefinition() string { return In(i18n.Locale()).ChromaDefinition() }
+
+// ChromaDefinition says "ChromaDB 原生定义（只读）"
+// in the language of msgs.
+func (msgs Messages) ChromaDefinition() string {
+	return Catalog.Format(msgs.locale, "chromaDefinition", nil)
+}
+
+// ChromaDefinitionJSON says "ChromaDB 原生 JSON 定义"
+// in the language the app shows.
+func ChromaDefinitionJSON() string { return In(i18n.Locale()).ChromaDefinitionJSON() }
+
+// ChromaDefinitionJSON says "ChromaDB 原生 JSON 定义"
+// in the language of msgs.
+func (msgs Messages) ChromaDefinitionJSON() string {
+	return Catalog.Format(msgs.locale, "chromaDefinitionJSON", nil)
+}
+
+// ChromaViewDefinition says "查看 ChromaDB 原生定义"
+// in the language the app shows.
+func ChromaViewDefinition() string { return In(i18n.Locale()).ChromaViewDefinition() }
+
+// ChromaViewDefinition says "查看 ChromaDB 原生定义"
+// in the language of msgs.
+func (msgs Messages) ChromaViewDefinition() string {
+	return Catalog.Format(msgs.locale, "chromaViewDefinition", nil)
+}
+
+// ChromaTenantLabel says "租户："
+// in the language the app shows.
+func ChromaTenantLabel() string { return In(i18n.Locale()).ChromaTenantLabel() }
+
+// ChromaTenantLabel says "租户："
+// in the language of msgs.
+func (msgs Messages) ChromaTenantLabel() string {
+	return Catalog.Format(msgs.locale, "chromaTenantLabel", nil)
+}
+
+// ChromaURISupport says "支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant 和 Chro…"
+// in the language the app shows.
+func ChromaURISupport() string { return In(i18n.Locale()).ChromaURISupport() }
+
+// ChromaURISupport says "支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant 和 Chro…"
+// in the language of msgs.
+func (msgs Messages) ChromaURISupport() string {
+	return Catalog.Format(msgs.locale, "chromaURISupport", nil)
+}
