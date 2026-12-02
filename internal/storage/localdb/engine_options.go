@@ -12,42 +12,43 @@ import (
 // Keep the existing column and MySQL JSON format. Other engines use an
 // explicit versioned envelope; older empty records receive engine defaults.
 type engineOptionsEnvelope struct {
-	Weaviate      *connections.WeaviateOptions      `json:"weaviate,omitempty"`
-	Chroma        *connections.ChromaOptions        `json:"chromadb,omitempty"`
-	Manticore     *connections.ManticoreOptions     `json:"manticoresearch,omitempty"`
-	PrestoSQL     *connections.PrestoSQLOptions     `json:"prestosql,omitempty"`
-	Firebird      *connections.FirebirdOptions      `json:"firebird,omitempty"`
-	Databend      *connections.DatabendOptions      `json:"databend,omitempty"`
-	ZooKeeper     *connections.ZooKeeperOptions     `json:"zookeeper,omitempty"`
-	TDengine      *connections.TDengineOptions      `json:"tdengine,omitempty"`
-	QuestDB       *connections.QuestDBOptions       `json:"questdb,omitempty"`
-	RQLite        *connections.RQLiteOptions        `json:"rqlite,omitempty"`
-	H2            *connections.H2Options            `json:"h2,omitempty"`
-	SelectDB      *connections.SelectDBOptions      `json:"selectdb,omitempty"`
-	Consul        *connections.ConsulOptions        `json:"consul,omitempty"`
-	Etcd          *connections.EtcdOptions          `json:"etcd,omitempty"`
-	Neo4j         *connections.Neo4jOptions         `json:"neo4j,omitempty"`
-	Qdrant        *connections.QdrantOptions        `json:"qdrant,omitempty"`
-	Meilisearch   *connections.MeilisearchOptions   `json:"meilisearch,omitempty"`
-	CouchDB       *connections.CouchDBOptions       `json:"couchdb,omitempty"`
-	Cassandra     *connections.CassandraOptions     `json:"cassandra,omitempty"`
-	Solr          *connections.SolrOptions          `json:"solr,omitempty"`
-	Easysearch    *connections.EasysearchOptions    `json:"easysearch,omitempty"`
-	Elasticsearch *connections.ElasticsearchOptions `json:"elasticsearch,omitempty"`
-	Trino         *connections.TrinoOptions         `json:"trino,omitempty"`
-	StarRocks     *connections.StarRocksOptions     `json:"starrocks,omitempty"`
-	Doris         *connections.DorisOptions         `json:"doris,omitempty"`
-	Dameng        *connections.DamengOptions        `json:"dameng,omitempty"`
-	GaussDB       *connections.GaussDBOptions       `json:"gaussdb,omitempty"`
-	Redis         *connections.RedisOptions         `json:"redis,omitempty"`
-	MongoDB       *connections.MongoDBOptions       `json:"mongodb,omitempty"`
-	Oracle        *connections.OracleOptions        `json:"oracle,omitempty"`
-	DuckDB        *connections.DuckDBOptions        `json:"duckdb,omitempty"`
-	SQLServer     *connections.SQLServerOptions     `json:"sqlserver,omitempty"`
-	Version       int                               `json:"version"`
-	Kind          connections.Kind                  `json:"kind"`
-	PostgreSQL    *connections.PostgreSQLOptions    `json:"postgresql,omitempty"`
-	SQLite        *connections.SQLiteOptions        `json:"sqlite,omitempty"`
+	VictoriaMetrics *connections.VictoriaMetricsOptions `json:"victoriametrics,omitempty"`
+	Weaviate        *connections.WeaviateOptions        `json:"weaviate,omitempty"`
+	Chroma          *connections.ChromaOptions          `json:"chromadb,omitempty"`
+	Manticore       *connections.ManticoreOptions       `json:"manticoresearch,omitempty"`
+	PrestoSQL       *connections.PrestoSQLOptions       `json:"prestosql,omitempty"`
+	Firebird        *connections.FirebirdOptions        `json:"firebird,omitempty"`
+	Databend        *connections.DatabendOptions        `json:"databend,omitempty"`
+	ZooKeeper       *connections.ZooKeeperOptions       `json:"zookeeper,omitempty"`
+	TDengine        *connections.TDengineOptions        `json:"tdengine,omitempty"`
+	QuestDB         *connections.QuestDBOptions         `json:"questdb,omitempty"`
+	RQLite          *connections.RQLiteOptions          `json:"rqlite,omitempty"`
+	H2              *connections.H2Options              `json:"h2,omitempty"`
+	SelectDB        *connections.SelectDBOptions        `json:"selectdb,omitempty"`
+	Consul          *connections.ConsulOptions          `json:"consul,omitempty"`
+	Etcd            *connections.EtcdOptions            `json:"etcd,omitempty"`
+	Neo4j           *connections.Neo4jOptions           `json:"neo4j,omitempty"`
+	Qdrant          *connections.QdrantOptions          `json:"qdrant,omitempty"`
+	Meilisearch     *connections.MeilisearchOptions     `json:"meilisearch,omitempty"`
+	CouchDB         *connections.CouchDBOptions         `json:"couchdb,omitempty"`
+	Cassandra       *connections.CassandraOptions       `json:"cassandra,omitempty"`
+	Solr            *connections.SolrOptions            `json:"solr,omitempty"`
+	Easysearch      *connections.EasysearchOptions      `json:"easysearch,omitempty"`
+	Elasticsearch   *connections.ElasticsearchOptions   `json:"elasticsearch,omitempty"`
+	Trino           *connections.TrinoOptions           `json:"trino,omitempty"`
+	StarRocks       *connections.StarRocksOptions       `json:"starrocks,omitempty"`
+	Doris           *connections.DorisOptions           `json:"doris,omitempty"`
+	Dameng          *connections.DamengOptions          `json:"dameng,omitempty"`
+	GaussDB         *connections.GaussDBOptions         `json:"gaussdb,omitempty"`
+	Redis           *connections.RedisOptions           `json:"redis,omitempty"`
+	MongoDB         *connections.MongoDBOptions         `json:"mongodb,omitempty"`
+	Oracle          *connections.OracleOptions          `json:"oracle,omitempty"`
+	DuckDB          *connections.DuckDBOptions          `json:"duckdb,omitempty"`
+	SQLServer       *connections.SQLServerOptions       `json:"sqlserver,omitempty"`
+	Version         int                                 `json:"version"`
+	Kind            connections.Kind                    `json:"kind"`
+	PostgreSQL      *connections.PostgreSQLOptions      `json:"postgresql,omitempty"`
+	SQLite          *connections.SQLiteOptions          `json:"sqlite,omitempty"`
 }
 
 func encodeProfileOptions(p connections.Profile) (string, error) {
@@ -77,6 +78,8 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Etcd: &p.EtcdOptions}
 	case connections.Neo4j:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Neo4j: &p.Neo4jOptions}
+	case connections.VictoriaMetrics:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, VictoriaMetrics: &p.VictoriaMetricsOptions}
 	case connections.Weaviate:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Weaviate: &p.WeaviateOptions}
 	case connections.ChromaDB:
@@ -132,6 +135,9 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 	return string(raw), err
 }
 func decodeEngineOptions(p *connections.Profile, raw string) error {
+	if p.Kind == connections.VictoriaMetrics {
+		return decodeVictoriaMetricsSavedOptions(p, raw)
+	}
 	if p.Kind == connections.Weaviate {
 		return decodeWeaviateSavedOptions(p, raw)
 	}
@@ -185,7 +191,7 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 			return connections.ErrInvalid
 		}
 		for key := range fields {
-			if strings.EqualFold(key, "weaviate") || strings.EqualFold(key, "chromadb") || strings.EqualFold(key, "manticoresearch") || strings.EqualFold(key, "prestosql") || strings.EqualFold(key, "databend") || strings.EqualFold(key, "questdb") || strings.EqualFold(key, "tdengine") || strings.EqualFold(key, "zookeeper") {
+			if strings.EqualFold(key, "victoriametrics") || strings.EqualFold(key, "weaviate") || strings.EqualFold(key, "chromadb") || strings.EqualFold(key, "manticoresearch") || strings.EqualFold(key, "prestosql") || strings.EqualFold(key, "databend") || strings.EqualFold(key, "questdb") || strings.EqualFold(key, "tdengine") || strings.EqualFold(key, "zookeeper") {
 				return connections.ErrInvalid
 			}
 		}

@@ -50,6 +50,7 @@ const (
 	CouchDB         Kind = "couchdb"
 	Meilisearch     Kind = "meilisearch"
 	Qdrant          Kind = "qdrant"
+	VictoriaMetrics Kind = "victoriametrics"
 	Weaviate        Kind = "weaviate"
 	ChromaDB        Kind = "chromadb"
 	Neo4j           Kind = "neo4j"
@@ -112,55 +113,56 @@ type ConnectionVariant struct {
 }
 
 type Profile struct {
-	ManticoreOptions     ManticoreOptions
-	PrestoSQLOptions     PrestoSQLOptions
-	DatabendOptions      DatabendOptions
-	FirebirdOptions      FirebirdOptions
-	ZooKeeperOptions     ZooKeeperOptions
-	TDengineOptions      TDengineOptions
-	QuestDBOptions       QuestDBOptions
-	RQLiteOptions        RQLiteOptions
-	H2Options            H2Options
-	SelectDBOptions      SelectDBOptions
-	ConsulOptions        ConsulOptions
-	EtcdOptions          EtcdOptions
-	Neo4jOptions         Neo4jOptions
-	QdrantOptions        QdrantOptions
-	WeaviateOptions      WeaviateOptions
-	ChromaOptions        ChromaOptions
-	MeilisearchOptions   MeilisearchOptions
-	CouchDBOptions       CouchDBOptions
-	CassandraOptions     CassandraOptions
-	SolrOptions          SolrOptions
-	EasysearchOptions    EasysearchOptions
-	ElasticsearchOptions ElasticsearchOptions
-	TrinoOptions         TrinoOptions
-	StarRocksOptions     StarRocksOptions
-	DorisOptions         DorisOptions
-	DamengOptions        DamengOptions
-	GaussDBOptions       GaussDBOptions
-	RedisOptions         RedisOptions
-	MongoDBOptions       MongoDBOptions
-	OracleOptions        OracleOptions
-	SQLServerOptions     SQLServerOptions
-	DuckDBOptions        DuckDBOptions
-	PostgreSQLOptions    PostgreSQLOptions
-	SQLiteOptions        SQLiteOptions
-	ID                   int64
-	Name                 string
-	GroupName            string // Optional virtual navigation group; never a database name.
-	Color                string // Local fixed-palette accent; never sent to a database.
-	Starred              bool   // Local navigation favorite; never sent to a database.
-	Kind                 Kind
-	Host                 string
-	Port                 uint16
-	Database             string
-	Username             string
-	TLSMode              string
-	MySQLAdvanced        MySQLAdvanced
-	Notes                string
-	Variants             []ConnectionVariant
-	ActiveVariant        string // Empty selects the primary configuration.
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
+	ManticoreOptions       ManticoreOptions
+	PrestoSQLOptions       PrestoSQLOptions
+	DatabendOptions        DatabendOptions
+	FirebirdOptions        FirebirdOptions
+	ZooKeeperOptions       ZooKeeperOptions
+	TDengineOptions        TDengineOptions
+	QuestDBOptions         QuestDBOptions
+	RQLiteOptions          RQLiteOptions
+	H2Options              H2Options
+	SelectDBOptions        SelectDBOptions
+	ConsulOptions          ConsulOptions
+	EtcdOptions            EtcdOptions
+	Neo4jOptions           Neo4jOptions
+	QdrantOptions          QdrantOptions
+	VictoriaMetricsOptions VictoriaMetricsOptions
+	WeaviateOptions        WeaviateOptions
+	ChromaOptions          ChromaOptions
+	MeilisearchOptions     MeilisearchOptions
+	CouchDBOptions         CouchDBOptions
+	CassandraOptions       CassandraOptions
+	SolrOptions            SolrOptions
+	EasysearchOptions      EasysearchOptions
+	ElasticsearchOptions   ElasticsearchOptions
+	TrinoOptions           TrinoOptions
+	StarRocksOptions       StarRocksOptions
+	DorisOptions           DorisOptions
+	DamengOptions          DamengOptions
+	GaussDBOptions         GaussDBOptions
+	RedisOptions           RedisOptions
+	MongoDBOptions         MongoDBOptions
+	OracleOptions          OracleOptions
+	SQLServerOptions       SQLServerOptions
+	DuckDBOptions          DuckDBOptions
+	PostgreSQLOptions      PostgreSQLOptions
+	SQLiteOptions          SQLiteOptions
+	ID                     int64
+	Name                   string
+	GroupName              string // Optional virtual navigation group; never a database name.
+	Color                  string // Local fixed-palette accent; never sent to a database.
+	Starred                bool   // Local navigation favorite; never sent to a database.
+	Kind                   Kind
+	Host                   string
+	Port                   uint16
+	Database               string
+	Username               string
+	TLSMode                string
+	MySQLAdvanced          MySQLAdvanced
+	Notes                  string
+	Variants               []ConnectionVariant
+	ActiveVariant          string // Empty selects the primary configuration.
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
 }

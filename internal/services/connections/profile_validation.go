@@ -48,6 +48,9 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	if p.Kind != Neo4j && p.Neo4jOptions != (Neo4jOptions{}) {
 		return p, fmt.Errorf("%w: Neo4j options on another engine", ErrInvalid)
 	}
+	if p.Kind != VictoriaMetrics && p.VictoriaMetricsOptions != (VictoriaMetricsOptions{}) {
+		return p, ErrInvalid
+	}
 	if p.Kind != Weaviate && p.WeaviateOptions != (WeaviateOptions{}) {
 		return p, ErrInvalid
 	}
@@ -172,10 +175,10 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	}
 	p.Host = strings.TrimSpace(p.Host)
 	if p.Kind != Dameng {
-		if p.Kind != ManticoreSearch && p.Kind != PrestoSQL && p.Kind != Firebird && p.Kind != Databend && p.Kind != H2 && p.Kind != ZooKeeper && p.Kind != Consul && p.Kind != Etcd && p.Kind != Cassandra && p.Kind != Qdrant && p.Kind != ChromaDB && p.Kind != Weaviate && p.Kind != Neo4j {
+		if p.Kind != ManticoreSearch && p.Kind != PrestoSQL && p.Kind != Firebird && p.Kind != Databend && p.Kind != H2 && p.Kind != ZooKeeper && p.Kind != Consul && p.Kind != Etcd && p.Kind != Cassandra && p.Kind != Qdrant && p.Kind != ChromaDB && p.Kind != Weaviate && p.Kind != VictoriaMetrics && p.Kind != Neo4j {
 			p.Database = strings.TrimSpace(p.Database)
 		}
-		if p.Kind != ManticoreSearch && p.Kind != PrestoSQL && p.Kind != Firebird && p.Kind != Databend && p.Kind != RQLite && p.Kind != H2 && p.Kind != ZooKeeper && p.Kind != Consul && p.Kind != Etcd && p.Kind != Qdrant && p.Kind != ChromaDB && p.Kind != Weaviate && p.Kind != Meilisearch && p.Kind != CouchDB && p.Kind != Solr && p.Kind != Cassandra && p.Kind != Neo4j {
+		if p.Kind != ManticoreSearch && p.Kind != PrestoSQL && p.Kind != Firebird && p.Kind != Databend && p.Kind != RQLite && p.Kind != H2 && p.Kind != ZooKeeper && p.Kind != Consul && p.Kind != Etcd && p.Kind != Qdrant && p.Kind != ChromaDB && p.Kind != Weaviate && p.Kind != VictoriaMetrics && p.Kind != Meilisearch && p.Kind != CouchDB && p.Kind != Solr && p.Kind != Cassandra && p.Kind != Neo4j {
 			p.Username = strings.TrimSpace(p.Username)
 		}
 	}
@@ -217,6 +220,8 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		return normalizeEtcdProfile(p)
 	case Neo4j:
 		return normalizeNeo4jProfile(p)
+	case VictoriaMetrics:
+		return normalizeVictoriaMetricsProfile(p)
 	case Weaviate:
 		return normalizeWeaviateProfile(p)
 	case ChromaDB:
