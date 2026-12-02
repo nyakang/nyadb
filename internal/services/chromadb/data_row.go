@@ -56,6 +56,9 @@ func (l *dataLease) snapshot(record dataRecord) (*contract.RowSnapshot, error) {
 		return nil, ErrBounds
 	}
 	snapshot := &contract.RowSnapshot{Mode: "fingerprints", Columns: slices.Clone(dataNames), Ref: contract.RowRef{Object: l.object, Database: l.object.Schema, Table: l.object.Name, Columns: []string{"_chroma_record_identity"}, Values: [][]byte{raw}, TypedValues: []contract.Cell{identity.ID}}}
+	// The native row has fixed columns, independent of collection metadata.
+	// Bind both preview and complete values to this document's column schema.
+	snapshot.Metadata = l.sign(dataColumns())
 	for i, hash := range hashes {
 		if record.values[i].Kind == contract.Null {
 			snapshot.Fingerprints = append(snapshot.Fingerprints, nil)
@@ -158,8 +161,12 @@ func (l *dataLease) row(ctx context.Context, id int64, db, name string, ref cont
 	if e != nil {
 		return nil, e
 	}
-	snapshot.Mode, snapshot.Fingerprints, snapshot.Original = "values", nil, slices.Clone(record.values)
-	out := &contract.DataRow{Columns: dataColumns(), Snapshot: snapshot, Values: map[string]contract.DataValue{}}
+	preview, e := l.snapshot(record)
+	if e != nil {
+		return nil, e
+	}
+	snapshot.Mode, snapshot.Original = "values", slices.Clone(record.values)
+	out := &contract.DataRow{Columns: dataColumns(), Snapshot: snapshot, PreviewSnapshot: preview, Values: map[string]contract.DataValue{}}
 	for i, v := range record.values {
 		out.Values[dataNames[i]] = contract.DataValue{Kind: v.Kind, Text: v.Text, Null: v.Kind == contract.Null}
 	}

@@ -8,6 +8,7 @@ successful database response. The newer artifact does not enforce legacy auth.
 from chromadb_tls_fixture import TLSFixture
 
 import argparse
+import csv
 import hashlib
 import http.client
 import http.server
@@ -191,6 +192,7 @@ def run(args):
         (out / 'tests.log').write_text(redact(log))
         assert result.returncode == 0 and '--- SKIP:' not in log and 'WARNING: DATA RACE' not in log
         tests = ['TestChromaNativeOriginalScopesRequestsAndExactReceipts', 'TestChromaNativeOriginalWriteLossCancellationAndExplicitRecovery', 'TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds', 'TestChromaNativeQueryOriginalLossCancellationCloseAndRecovery', 'TestChromaNativeWorkspaceParkedDisconnectOriginalEvidenceAndRecovery', 'TestChromaNativeRuntimeGenerationRecoveryEvidence', 'TestChromaNativeDataUUIDPagingExactFieldsAndReplacement', 'TestChromaNativeDataOriginalCancellationAndIndependentReads', 'TestChromaNativeDataSharedGridSelectorInspectorParkGenerationAndClose', 'TestChromaNativeDataCompleteExportsFiltersAndOriginalIdentity', 'TestChromaNativeTLSOriginalWorkloadTrustAndClientCertificates', 'TestChromaNativeTLSOriginalUnknownRecoveryKeepsTrustPolicy', 'TestChromaNativeTLSCancellationAndCloseWaitOriginalExecutor', 'TestChromaNativeBuiltinPublicProfileTLSAndGeneration', 'TestChromaNativeEditorURIStorageVaultProbeAndLocalizedForms', 'TestChromaNativePublicChooserStorageUUIDGridDefinitionAndRecovery']
+        tests.append('TestChromaNativeDataCompletePageExportAndStaleDestination')
         assert all('--- PASS: ' + test + ' ' in log for test in tests)
         main = native('GET', prefix + '/native123-renamed')
         rows = native('POST', prefix + '/' + main['id'] + '/get', {'include': ['documents', 'metadatas', 'embeddings']})
@@ -274,8 +276,22 @@ def run(args):
         (out / 'public129-independent-readback.json').write_text(json.dumps({'all_public_transport_values_exact': True,
             'replacement_empty_and_recovery_no_replay': True, 'original_scope': public129['original_scope'],
             'public_entry_candidate': True, 'product_complete': False}, ensure_ascii=False, indent=2))
+        complete136 = native('GET', prefix + '/native136-complete')
+        rows136 = native('POST', prefix + '/' + complete136['id'] + '/get', {'include': ['documents', 'metadatas', 'embeddings', 'uris']})
+        assert rows136['ids'] == ['original'] and rows136['documents'] == ['猫😀' * 1100 + 'changed suffix']
+        with (out / 'native136-ui-complete.csv').open(newline='') as stream:
+            exported136 = list(csv.DictReader(stream))
+        assert len(exported136) == 1 and exported136[0]['id'] == rows136['ids'][0]
+        assert exported136[0]['document'] == '猫😀' * 1100
+        assert json.loads(exported136[0]['metadata']) == rows136['metadatas'][0] == {'big': 9007199254740993}
+        assert json.loads(exported136[0]['embedding']) == rows136['embeddings'][0] == [1, 0]
+        assert exported136[0]['uri'] == r'\N' and rows136['uris'] == [None]
+        assert (out / 'native136-ui-stale.csv').read_text() == 'preserve original destination'
+        (out / 'complete136-independent-readback.json').write_text(json.dumps({'original_collection': complete136,
+            'native_rows': rows136, 'complete_original_values': True, 'native_suffix_changed': True,
+            'stale_destination_preserved': True}, ensure_ascii=False, indent=2))
         tls_fixture.verify()
-        report.update(status='passed', real_tests=16, independent_readback=True, tls_backend=tls_fixture.backend_kind)
+        report.update(status='passed', real_tests=len(tests), independent_readback=True, tls_backend=tls_fixture.backend_kind)
     except BaseException as error:
         report.update(status='failed', error=redact(repr(error)))
         (out / 'exception.log').write_text(redact(traceback.format_exc()))

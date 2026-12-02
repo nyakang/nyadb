@@ -74,6 +74,13 @@ func TestChromaNativeDataUUIDPagingExactFieldsAndReplacement(t *testing.T) {
 	if e != nil || row.Values["document"].Text != memo || row.Values["id"].Text != "one" || row.Snapshot.Mode != "values" || len(row.Snapshot.Original) != 5 {
 		t.Fatal("complete original row lost", e)
 	}
+	if !reflect.DeepEqual(row.PreviewSnapshot, one.RowSnapshots[0]) || row.Snapshot.Metadata == "" || row.Snapshot.Metadata != row.PreviewSnapshot.Metadata || !reflect.DeepEqual(row.Snapshot.Fingerprints, row.PreviewSnapshot.Fingerprints) || !reflect.DeepEqual(row.Snapshot.Ref, row.PreviewSnapshot.Ref) {
+		t.Fatal("complete original row lost preview validation")
+	}
+	empty, e := l.row(context.Background(), object.ProfileID, object.Schema, object.Name, *seen["empty"].RowRefs[0])
+	if e != nil || !reflect.DeepEqual(empty.PreviewSnapshot, seen["empty"].RowSnapshots[0]) || empty.Snapshot.Fingerprints[1] != nil || empty.Snapshot.Fingerprints[2] != nil || empty.Snapshot.Original[1].Kind != contract.Null || !empty.Values["document"].Null {
+		t.Fatal("complete original null validation lost", e)
+	}
 	chunk, e := l.chunk(context.Background(), object.ProfileID, object.Schema, object.Name, "document", ref, 1024, 1024)
 	if e != nil || chunk.NextOffset != 2048 || !chunk.HasMore || chunk.TotalUnits != 2200 || chunk.Text != string([]rune(memo)[1024:2048]) {
 		t.Fatal("bounded Unicode chunk lost", e)
