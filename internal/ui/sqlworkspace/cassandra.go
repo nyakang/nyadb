@@ -34,7 +34,15 @@ func (s *State) applyQueryDialect(d *Document, profile int64) {
 	if s.deps.QueryDialect == nil || d == nil || d.Editor == nil {
 		return
 	}
-	d.commandDialect = s.deps.QueryDialect(profile)
+	s.applyDocumentDialect(d, s.deps.QueryDialect(profile))
+}
+
+func (s *State) applyDocumentDialect(d *Document, dialect string) {
+	d.commandDialect = dialect
+	d.queryLanguage = ""
+	if d.influxDB() {
+		d.queryLanguage = dialect
+	}
 	d.nativeCommands = d.restRequests() || d.commandDialect == "mongodb" || d.commandDialect == "redis"
 	if d.influxDB() {
 		language := influxQLLanguage

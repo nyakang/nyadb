@@ -141,6 +141,9 @@ func (s *State) sqlWorkspaceDependencies() sqlworkspace.Dependencies {
 		AIDialect: func(id int64) string {
 			for _, profile := range s.navigation.Profiles() {
 				if profile.ID == id {
+					if profile.Kind == connections.InfluxDB {
+						return profile.InfluxDBOptions.Language
+					}
 					if descriptor, ok := connections.Describe(profile.Kind); ok {
 						return descriptor.Dialect
 					}

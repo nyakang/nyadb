@@ -189,13 +189,16 @@ func (s *State) InspectorView(c *ui.Context, d *Document) {
 			}
 			return
 		}
-		if s.keyspaceStructure(d) || s.metricStructure(d) {
+		if s.keyspaceStructure(d) || s.metricStructure(d) || s.influxDBStructure(d) {
 			theme.Property(c, "允许 NULL", keyspaceYesNo(field.Nullable))
-			if !s.metricStructure(d) {
+			if s.keyspaceStructure(d) {
 				theme.Property(c, "生成字段", keyspaceYesNo(field.Generated))
 			}
 			if field.Comment != "" {
 				theme.Property(c, "说明", field.Comment)
+			}
+			if s.influxDBStructure(d) && field.Extra != "" {
+				theme.Property(c, "附加属性", field.Extra)
 			}
 			return
 		}

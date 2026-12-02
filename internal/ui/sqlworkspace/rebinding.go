@@ -17,6 +17,11 @@ func (s *State) Rebind(d *Document, profile int64) {
 	if d == nil || d.closed || d.queryBusy() || !d.recoveryNeeded || !s.profileExists(profile) {
 		return
 	}
+	if d.queryLanguage != "" && s.deps.QueryDialect != nil && s.deps.QueryDialect(profile) != d.queryLanguage {
+		d.err = queryLanguageMismatch().Error()
+		s.report(d.err)
+		return
+	}
 	s.dispose(d)
 	d.profileID, d.catalog, d.namespaceSchema = 0, "", ""
 	d.recoveryProfile = profile
@@ -26,6 +31,9 @@ func (s *State) Rebind(d *Document, profile int64) {
 		n := s.deps.Namespace(profile, d.recoverySchema)
 		d.recoveryCatalog, d.recoveryNamespaceSchema = n.Catalog, n.Schema
 	}
-	d.result, d.plan, d.ordinaryReading, d.explainReading = nil, nil, nil, nil
+	if d.queryRecovery == nil {
+		d.result = nil
+	}
+	d.plan, d.ordinaryReading, d.explainReading = nil, nil, nil
 	d.err = ""
 }

@@ -54,6 +54,13 @@ func (s *State) startMySQLConnectionTest(services ui.Services) {
 		s.connectionError = err.Error()
 		return
 	}
+	if p.Kind == connections.InfluxDB {
+		cfg, e := connections.InfluxDBProfileConfig(p)
+		if e != nil || connections.ValidateInfluxDBCredential(cfg, s.connectionSecret) != nil {
+			s.validationError(fieldError("InfluxDB Token", "常规", "请检查 InfluxDB 凭据"))
+			return
+		}
+	}
 	if p.Kind == connections.Etcd {
 		cfg, e := connections.EtcdProfileConfig(p)
 		if e != nil || connections.ValidateEtcdCredential(cfg, s.connectionSecret, true) != nil {

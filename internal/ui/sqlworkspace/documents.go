@@ -143,6 +143,7 @@ func (s *State) RestoreDocument(snapshot queries.Document) *Document {
 	d.namedRevision = snapshot.NamedRevision
 	d.recoveryProfile, d.recoverySchema = snapshot.ProfileID, snapshot.Database
 	s.applyQueryDialect(d, snapshot.ProfileID)
+	s.restoreQueryLanguage(d, snapshot.QueryLanguage)
 	d.recoveryCatalog, d.recoveryNamespaceSchema = snapshot.Catalog, snapshot.Schema
 	if snapshot.Catalog == "" && snapshot.Schema == "" {
 		d.recoveryNamespaceSchema = snapshot.Database
@@ -182,7 +183,7 @@ func (s *State) Snapshot(active uint64, order []uint64) queries.Workspace {
 		presentation, _ := json.Marshal(resultPresentation{Version: 1, Layouts: d.resultLayouts, Preferences: d.resultPreferences})
 		selection := d.Editor.Selection()
 		n := d.Namespace()
-		w.Documents = append(w.Documents, queries.Document{Catalog: n.Catalog, Schema: n.Schema, Presentation: presentation, ID: id, QueryID: d.queryID, Name: d.name, Path: d.path, Text: d.text, SavedText: d.savedText, ProfileID: profile, Database: db, Cursor: selection.Head, Anchor: selection.Anchor, Revision: d.revision, NamedRevision: d.namedRevision})
+		w.Documents = append(w.Documents, queries.Document{QueryLanguage: d.queryLanguage, Catalog: n.Catalog, Schema: n.Schema, Presentation: presentation, ID: id, QueryID: d.queryID, Name: d.name, Path: d.path, Text: d.text, SavedText: d.savedText, ProfileID: profile, Database: db, Cursor: selection.Head, Anchor: selection.Anchor, Revision: d.revision, NamedRevision: d.namedRevision})
 	}
 	return w
 }
@@ -341,7 +342,7 @@ func (s *State) Save(d *Document, asFile bool, next func(ui.Services)) {
 		}
 		return
 	}
-	n := queries.Named{ID: d.queryID, Name: d.name, Text: text, ProfileID: d.profileID, Database: d.database, Revision: d.namedRevision + 1}
+	n := queries.Named{QueryLanguage: d.queryLanguage, ID: d.queryID, Name: d.name, Text: text, ProfileID: d.profileID, Database: d.database, Revision: d.namedRevision + 1}
 	if d.recoveryNeeded {
 		n.ProfileID, n.Database = d.recoveryProfile, d.recoverySchema
 	}
@@ -359,12 +360,14 @@ func (s *State) OpenNamed(d *Document, n queries.Named) {
 		s.GuardLeave(d, func(_ ui.Services) { s.OpenNamed(d, n) })
 		return
 	}
+	originalLanguage := d.queryLanguage
 	d.Editor.Select(0, d.Editor.Buffer.Len())
 	d.Editor.Insert(n.Text)
 	d.name, d.queryID, d.savedText, d.path = n.Name, n.ID, n.Text, ""
 	s.applyQueryDialect(d, n.ProfileID)
+	s.restoreQueryLanguage(d, n.QueryLanguage)
 	d.namedRevision = n.Revision
-	if d.profileID != n.ProfileID || d.database != n.Database || d.recoveryNeeded {
+	if d.profileID != n.ProfileID || d.database != n.Database || d.recoveryNeeded || originalLanguage != d.queryLanguage {
 		s.dispose(d)
 		d.profileID, d.database = 0, ""
 		d.recoveryProfile, d.recoverySchema = n.ProfileID, n.Database
@@ -374,7 +377,9 @@ func (s *State) OpenNamed(d *Document, n queries.Named) {
 			d.recoveryCatalog, d.recoveryNamespaceSchema = ns.Catalog, ns.Schema
 		}
 		d.recoveryNeeded = true
-		d.result = nil
+		if d.queryRecovery == nil {
+			d.result = nil
+		}
 	}
 }
 func (s *State) Named(profile int64) []queries.Named {

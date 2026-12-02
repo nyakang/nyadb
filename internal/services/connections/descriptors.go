@@ -38,6 +38,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "Neo4j", "neo4j", "server", "cypher", 7687, contract.Capabilities{GraphExchange: true, EditableTables: true, Import: true, Query: true, Metadata: true, Documents: true, Keyset: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case VictoriaMetrics:
 		return Descriptor{kind, "VictoriaMetrics", "victoriametrics", "server", "victoriametrics", 8428, contract.Capabilities{Query: true, Metadata: true, Objects: true, Documents: true, Count: true, FieldChunks: true, Export: true}}, true
+	case InfluxDB:
+		return Descriptor{kind, "InfluxDB", "influxdb", "server", "influxql", 8086, contract.Capabilities{Query: true, Metadata: true, Objects: true, Documents: true, Count: true, FieldChunks: true, Export: true}}, true
 	case InfluxDB3:
 		return Descriptor{kind, "InfluxDB 3", "influxdb3", "server", "influxdb3", 8181, contract.Capabilities{Query: true, Metadata: true, Objects: true, Documents: true, Count: true, FieldChunks: true, Export: true}}, true
 	case Weaviate:

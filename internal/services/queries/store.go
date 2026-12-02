@@ -45,6 +45,7 @@ type KeyProvider interface {
 	Set([]byte) error
 }
 type Document struct {
+	QueryLanguage                        string `json:",omitempty"`
 	NamedRevision                        uint64
 	Presentation                         json.RawMessage
 	ID                                   uint64
@@ -73,6 +74,7 @@ type Workspace struct {
 	Revision        uint64
 }
 type Named struct {
+	QueryLanguage  string `json:",omitempty"`
 	ID, Name, Text string
 	ProfileID      int64
 	Database       string

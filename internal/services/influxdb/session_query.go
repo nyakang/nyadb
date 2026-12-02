@@ -150,3 +150,6 @@ func (l *queryLease) Preconnect(ctx context.Context) error {
 	defer done()
 	return l.connect(ctx)
 }
+
+// QueryLanguage is captured by the original session and never follows profile edits.
+func (l *queryLease) QueryLanguage() string { return l.s.language }

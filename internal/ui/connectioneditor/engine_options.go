@@ -343,6 +343,10 @@ func (s *State) initEngineOptionsInputs() {
 		a := s.connectionDraft.VictoriaMetricsOptions
 		s.engineNumbers[0], s.engineNumbers[1] = strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.RequestTimeoutSeconds)
 	}
+	if s.connectionDraft.Kind == connections.InfluxDB {
+		a := s.connectionDraft.InfluxDBOptions
+		s.engineNumbers[0], s.engineNumbers[1] = strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.RequestTimeoutSeconds)
+	}
 	if s.connectionDraft.Kind == connections.InfluxDB3 {
 		a := s.connectionDraft.InfluxDB3Options
 		s.engineNumbers[0], s.engineNumbers[1] = strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.RequestTimeoutSeconds)
@@ -469,6 +473,9 @@ func (s *State) advanceEngineOptions(p *connections.Profile) error {
 	}
 	if p.Kind == connections.VictoriaMetrics {
 		return s.advanceVictoriaMetricsOptions(p)
+	}
+	if p.Kind == connections.InfluxDB {
+		return s.advanceInfluxDBOptions(p)
 	}
 	if p.Kind == connections.InfluxDB3 {
 		return s.advanceInfluxDB3Options(p)
@@ -631,6 +638,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.etcdOptions(c, width, tab)
 	case connections.VictoriaMetrics:
 		return s.victoriaMetricsOptions(c, width, tab)
+	case connections.InfluxDB:
+		return s.influxDBOptions(c, width, tab)
 	case connections.InfluxDB3:
 		return s.influxDB3Options(c, width, tab)
 	case connections.Weaviate:

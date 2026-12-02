@@ -48817,3 +48817,313 @@ func InfluxdbDeleteJSON() string { return In(i18n.Locale()).InfluxdbDeleteJSON()
 func (msgs Messages) InfluxdbDeleteJSON() string {
 	return Catalog.Format(msgs.locale, "influxdbDeleteJSON", nil)
 }
+
+// InfluxVersionCaption says "服务器版本："
+// in the language the app shows.
+func InfluxVersionCaption() string { return In(i18n.Locale()).InfluxVersionCaption() }
+
+// InfluxVersionCaption says "服务器版本："
+// in the language of msgs.
+func (msgs Messages) InfluxVersionCaption() string {
+	return Catalog.Format(msgs.locale, "influxVersionCaption", nil)
+}
+
+// InfluxVersionLabel says "InfluxDB 服务器版本"
+// in the language the app shows.
+func InfluxVersionLabel() string { return In(i18n.Locale()).InfluxVersionLabel() }
+
+// InfluxVersionLabel says "InfluxDB 服务器版本"
+// in the language of msgs.
+func (msgs Messages) InfluxVersionLabel() string {
+	return Catalog.Format(msgs.locale, "influxVersionLabel", nil)
+}
+
+// InfluxLanguageCaption says "查询语言："
+// in the language the app shows.
+func InfluxLanguageCaption() string { return In(i18n.Locale()).InfluxLanguageCaption() }
+
+// InfluxLanguageCaption says "查询语言："
+// in the language of msgs.
+func (msgs Messages) InfluxLanguageCaption() string {
+	return Catalog.Format(msgs.locale, "influxLanguageCaption", nil)
+}
+
+// InfluxLanguageLabel says "InfluxDB 查询语言"
+// in the language the app shows.
+func InfluxLanguageLabel() string { return In(i18n.Locale()).InfluxLanguageLabel() }
+
+// InfluxLanguageLabel says "InfluxDB 查询语言"
+// in the language of msgs.
+func (msgs Messages) InfluxLanguageLabel() string {
+	return Catalog.Format(msgs.locale, "influxLanguageLabel", nil)
+}
+
+// InfluxOrgCaption says "组织："
+// in the language the app shows.
+func InfluxOrgCaption() string { return In(i18n.Locale()).InfluxOrgCaption() }
+
+// InfluxOrgCaption says "组织："
+// in the language of msgs.
+func (msgs Messages) InfluxOrgCaption() string {
+	return Catalog.Format(msgs.locale, "influxOrgCaption", nil)
+}
+
+// InfluxOrgLabel says "InfluxDB 组织"
+// in the language the app shows.
+func InfluxOrgLabel() string { return In(i18n.Locale()).InfluxOrgLabel() }
+
+// InfluxOrgLabel says "InfluxDB 组织"
+// in the language of msgs.
+func (msgs Messages) InfluxOrgLabel() string {
+	return Catalog.Format(msgs.locale, "influxOrgLabel", nil)
+}
+
+// InfluxBucketCaption says "初始 bucket："
+// in the language the app shows.
+func InfluxBucketCaption() string { return In(i18n.Locale()).InfluxBucketCaption() }
+
+// InfluxBucketCaption says "初始 bucket："
+// in the language of msgs.
+func (msgs Messages) InfluxBucketCaption() string {
+	return Catalog.Format(msgs.locale, "influxBucketCaption", nil)
+}
+
+// InfluxBucketLabel says "InfluxDB bucket"
+// in the language the app shows.
+func InfluxBucketLabel() string { return In(i18n.Locale()).InfluxBucketLabel() }
+
+// InfluxBucketLabel says "InfluxDB bucket"
+// in the language of msgs.
+func (msgs Messages) InfluxBucketLabel() string {
+	return Catalog.Format(msgs.locale, "influxBucketLabel", nil)
+}
+
+// InfluxDBRPCaption says "DBRP 数据库："
+// in the language the app shows.
+func InfluxDBRPCaption() string { return In(i18n.Locale()).InfluxDBRPCaption() }
+
+// InfluxDBRPCaption says "DBRP 数据库："
+// in the language of msgs.
+func (msgs Messages) InfluxDBRPCaption() string {
+	return Catalog.Format(msgs.locale, "influxDBRPCaption", nil)
+}
+
+// InfluxDBRPLabel says "InfluxDB DBRP 数据库"
+// in the language the app shows.
+func InfluxDBRPLabel() string { return In(i18n.Locale()).InfluxDBRPLabel() }
+
+// InfluxDBRPLabel says "InfluxDB DBRP 数据库"
+// in the language of msgs.
+func (msgs Messages) InfluxDBRPLabel() string {
+	return Catalog.Format(msgs.locale, "influxDBRPLabel", nil)
+}
+
+// InfluxAuthLabel says "InfluxDB 认证方式"
+// in the language the app shows.
+func InfluxAuthLabel() string { return In(i18n.Locale()).InfluxAuthLabel() }
+
+// InfluxAuthLabel says "InfluxDB 认证方式"
+// in the language of msgs.
+func (msgs Messages) InfluxAuthLabel() string {
+	return Catalog.Format(msgs.locale, "influxAuthLabel", nil)
+}
+
+// InfluxPasswordLabel says "InfluxDB 密码"
+// in the language the app shows.
+func InfluxPasswordLabel() string { return In(i18n.Locale()).InfluxPasswordLabel() }
+
+// InfluxPasswordLabel says "InfluxDB 密码"
+// in the language of msgs.
+func (msgs Messages) InfluxPasswordLabel() string {
+	return Catalog.Format(msgs.locale, "influxPasswordLabel", nil)
+}
+
+// InfluxTokenLabel says "InfluxDB Token"
+// in the language the app shows.
+func InfluxTokenLabel() string { return In(i18n.Locale()).InfluxTokenLabel() }
+
+// InfluxTokenLabel says "InfluxDB Token"
+// in the language of msgs.
+func (msgs Messages) InfluxTokenLabel() string {
+	return Catalog.Format(msgs.locale, "influxTokenLabel", nil)
+}
+
+// InfluxModeChangeHint says "切换版本或查询语言后，请重新选择数据库或 bucket。"
+// in the language the app shows.
+func InfluxModeChangeHint() string { return In(i18n.Locale()).InfluxModeChangeHint() }
+
+// InfluxModeChangeHint says "切换版本或查询语言后，请重新选择数据库或 bucket。"
+// in the language of msgs.
+func (msgs Messages) InfluxModeChangeHint() string {
+	return Catalog.Format(msgs.locale, "influxModeChangeHint", nil)
+}
+
+// InfluxConnectTimeoutLabel says "InfluxDB 连接超时"
+// in the language the app shows.
+func InfluxConnectTimeoutLabel() string { return In(i18n.Locale()).InfluxConnectTimeoutLabel() }
+
+// InfluxConnectTimeoutLabel says "InfluxDB 连接超时"
+// in the language of msgs.
+func (msgs Messages) InfluxConnectTimeoutLabel() string {
+	return Catalog.Format(msgs.locale, "influxConnectTimeoutLabel", nil)
+}
+
+// InfluxRequestTimeoutLabel says "InfluxDB 请求超时"
+// in the language the app shows.
+func InfluxRequestTimeoutLabel() string { return In(i18n.Locale()).InfluxRequestTimeoutLabel() }
+
+// InfluxRequestTimeoutLabel says "InfluxDB 请求超时"
+// in the language of msgs.
+func (msgs Messages) InfluxRequestTimeoutLabel() string {
+	return Catalog.Format(msgs.locale, "influxRequestTimeoutLabel", nil)
+}
+
+// InfluxInvalidTimeout says "请检查 InfluxDB 超时设置"
+// in the language the app shows.
+func InfluxInvalidTimeout() string { return In(i18n.Locale()).InfluxInvalidTimeout() }
+
+// InfluxInvalidTimeout says "请检查 InfluxDB 超时设置"
+// in the language of msgs.
+func (msgs Messages) InfluxInvalidTimeout() string {
+	return Catalog.Format(msgs.locale, "influxInvalidTimeout", nil)
+}
+
+// InfluxAPIPathLabel says "InfluxDB API 路径"
+// in the language the app shows.
+func InfluxAPIPathLabel() string { return In(i18n.Locale()).InfluxAPIPathLabel() }
+
+// InfluxAPIPathLabel says "InfluxDB API 路径"
+// in the language of msgs.
+func (msgs Messages) InfluxAPIPathLabel() string {
+	return Catalog.Format(msgs.locale, "influxAPIPathLabel", nil)
+}
+
+// InfluxURLParamsLabel says "InfluxDB URL 参数"
+// in the language the app shows.
+func InfluxURLParamsLabel() string { return In(i18n.Locale()).InfluxURLParamsLabel() }
+
+// InfluxURLParamsLabel says "InfluxDB URL 参数"
+// in the language of msgs.
+func (msgs Messages) InfluxURLParamsLabel() string {
+	return Catalog.Format(msgs.locale, "influxURLParamsLabel", nil)
+}
+
+// InfluxTLSHint says "InfluxDB REST 默认端口 8086。require 模式仅加密，不验证服务器证书。"
+// in the language the app shows.
+func InfluxTLSHint() string { return In(i18n.Locale()).InfluxTLSHint() }
+
+// InfluxTLSHint says "InfluxDB REST 默认端口 8086。require 模式仅加密，不验证服务器证书。"
+// in the language of msgs.
+func (msgs Messages) InfluxTLSHint() string {
+	return Catalog.Format(msgs.locale, "influxTLSHint", nil)
+}
+
+// InfluxTLSModeLabel says "InfluxDB TLS 模式"
+// in the language the app shows.
+func InfluxTLSModeLabel() string { return In(i18n.Locale()).InfluxTLSModeLabel() }
+
+// InfluxTLSModeLabel says "InfluxDB TLS 模式"
+// in the language of msgs.
+func (msgs Messages) InfluxTLSModeLabel() string {
+	return Catalog.Format(msgs.locale, "influxTLSModeLabel", nil)
+}
+
+// InfluxCALabel says "InfluxDB CA 证书"
+// in the language the app shows.
+func InfluxCALabel() string { return In(i18n.Locale()).InfluxCALabel() }
+
+// InfluxCALabel says "InfluxDB CA 证书"
+// in the language of msgs.
+func (msgs Messages) InfluxCALabel() string {
+	return Catalog.Format(msgs.locale, "influxCALabel", nil)
+}
+
+// InfluxInvalidVersion says "请选择 InfluxDB 服务器版本"
+// in the language the app shows.
+func InfluxInvalidVersion() string { return In(i18n.Locale()).InfluxInvalidVersion() }
+
+// InfluxInvalidVersion says "请选择 InfluxDB 服务器版本"
+// in the language of msgs.
+func (msgs Messages) InfluxInvalidVersion() string {
+	return Catalog.Format(msgs.locale, "influxInvalidVersion", nil)
+}
+
+// InfluxInvalidLanguage says "请选择兼容的 InfluxDB 查询语言"
+// in the language the app shows.
+func InfluxInvalidLanguage() string { return In(i18n.Locale()).InfluxInvalidLanguage() }
+
+// InfluxInvalidLanguage says "请选择兼容的 InfluxDB 查询语言"
+// in the language of msgs.
+func (msgs Messages) InfluxInvalidLanguage() string {
+	return Catalog.Format(msgs.locale, "influxInvalidLanguage", nil)
+}
+
+// InfluxMissingOrg says "请输入 InfluxDB 组织"
+// in the language the app shows.
+func InfluxMissingOrg() string { return In(i18n.Locale()).InfluxMissingOrg() }
+
+// InfluxMissingOrg says "请输入 InfluxDB 组织"
+// in the language of msgs.
+func (msgs Messages) InfluxMissingOrg() string {
+	return Catalog.Format(msgs.locale, "influxMissingOrg", nil)
+}
+
+// InfluxInvalidOptions says "请检查 InfluxDB 认证和连接选项"
+// in the language the app shows.
+func InfluxInvalidOptions() string { return In(i18n.Locale()).InfluxInvalidOptions() }
+
+// InfluxInvalidOptions says "请检查 InfluxDB 认证和连接选项"
+// in the language of msgs.
+func (msgs Messages) InfluxInvalidOptions() string {
+	return Catalog.Format(msgs.locale, "influxInvalidOptions", nil)
+}
+
+// InfluxInvalidTransport says "请检查 InfluxDB 连接和 TLS 设置"
+// in the language the app shows.
+func InfluxInvalidTransport() string { return In(i18n.Locale()).InfluxInvalidTransport() }
+
+// InfluxInvalidTransport says "请检查 InfluxDB 连接和 TLS 设置"
+// in the language of msgs.
+func (msgs Messages) InfluxInvalidTransport() string {
+	return Catalog.Format(msgs.locale, "influxInvalidTransport", nil)
+}
+
+// InfluxInvalidCredential says "请检查 InfluxDB 凭据"
+// in the language the app shows.
+func InfluxInvalidCredential() string { return In(i18n.Locale()).InfluxInvalidCredential() }
+
+// InfluxInvalidCredential says "请检查 InfluxDB 凭据"
+// in the language of msgs.
+func (msgs Messages) InfluxInvalidCredential() string {
+	return Catalog.Format(msgs.locale, "influxInvalidCredential", nil)
+}
+
+// InfluxSessionPassword says "InfluxDB 会话密码"
+// in the language the app shows.
+func InfluxSessionPassword() string { return In(i18n.Locale()).InfluxSessionPassword() }
+
+// InfluxSessionPassword says "InfluxDB 会话密码"
+// in the language of msgs.
+func (msgs Messages) InfluxSessionPassword() string {
+	return Catalog.Format(msgs.locale, "influxSessionPassword", nil)
+}
+
+// InfluxSessionToken says "InfluxDB 会话 Token"
+// in the language the app shows.
+func InfluxSessionToken() string { return In(i18n.Locale()).InfluxSessionToken() }
+
+// InfluxSessionToken says "InfluxDB 会话 Token"
+// in the language of msgs.
+func (msgs Messages) InfluxSessionToken() string {
+	return Catalog.Format(msgs.locale, "influxSessionToken", nil)
+}
+
+// QueryNativeLanguageMismatch says "查询语言与原文档不一致；请恢复原连接模式，或新建查询文档。"
+// in the language the app shows.
+func QueryNativeLanguageMismatch() string { return In(i18n.Locale()).QueryNativeLanguageMismatch() }
+
+// QueryNativeLanguageMismatch says "查询语言与原文档不一致；请恢复原连接模式，或新建查询文档。"
+// in the language of msgs.
+func (msgs Messages) QueryNativeLanguageMismatch() string {
+	return Catalog.Format(msgs.locale, "queryNativeLanguageMismatch", nil)
+}

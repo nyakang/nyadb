@@ -116,7 +116,7 @@ func (s *State) databaseChildren(key string) []string {
 			switch s.deps.Engine(n.ProfileID) {
 			case connections.Neo4j:
 				categories = []string{"图标签", "关系类型", "图索引", "图约束", "图过程", "图函数", "查询"}
-			case connections.InfluxDB3:
+			case connections.InfluxDB, connections.InfluxDB3:
 				categories = []string{"表", "查询"}
 			case connections.VictoriaMetrics:
 				categories = []string{"指标", "查询"}

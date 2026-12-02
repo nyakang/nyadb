@@ -84,6 +84,7 @@ type Document struct {
 	graphPropertyRecord           int
 	nativeCommands                bool
 	commandDialect                string
+	queryLanguage                 string
 	snapshotOwner                 *Document
 	cachedExport                  cachedExportDraft
 	layoutMode                    string
@@ -255,6 +256,11 @@ func (s *State) Prepare(d *Document) {
 		return
 	}
 	lease, err := runtime.Reserve(d.profileID, d.id)
+	if err == nil {
+		if err = d.validateQueryLanguage(lease); err != nil {
+			lease.Release()
+		}
+	}
 	if err != nil {
 		d.err = "SQL 会话预留失败：" + err.Error()
 		if d.nativeQuery() {

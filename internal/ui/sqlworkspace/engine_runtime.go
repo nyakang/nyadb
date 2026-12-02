@@ -119,3 +119,10 @@ func (l *engineLease) RestoreQueryRecovery(evidence contract.QueryRecoveryEviden
 	}
 	return p.RestoreQueryRecovery(evidence)
 }
+
+func (l *engineLease) QueryLanguage() string {
+	if p, ok := l.QueryLease.(contract.QueryLanguageLease); ok {
+		return p.QueryLanguage()
+	}
+	return ""
+}

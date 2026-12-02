@@ -85,6 +85,8 @@ func ParseURI(raw string) (URIImport, error) {
 		return ParseNeo4jURI(raw)
 	case "victoriametrics", "victoriametricss":
 		return ParseVictoriaMetricsURI(raw)
+	case "influxdb":
+		return ParseInfluxDBURI(raw)
 	case "influxdb3":
 		return ParseInfluxDB3URI(raw)
 	case "weaviate":

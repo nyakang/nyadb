@@ -22,6 +22,11 @@ func (s *State) RunFile(d *Document) {
 		d.err = "当前会话不支持 SQL 文件执行"
 		return
 	}
+	if err := d.validateQueryLanguage(d.lease); err != nil {
+		d.err = err.Error()
+		s.report(d.err)
+		return
+	}
 	owner := d.lease
 	var graphExecute func(context.Context, string, string) (contract.SQLResult, error)
 	if d.cypher() {

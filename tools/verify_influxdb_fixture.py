@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Owned official InfluxDB1/2 fixtures, native receipts and independent reads.
 
-No public-provider acceptance is implied. Credentials/private keys are removed
+Public-provider tests require --public. Credentials/private keys are removed
 on every exit. Fault gateway forwards to the original real DB before dropping
 or holding the native response; it never synthesizes database responses.
 """
@@ -56,6 +56,8 @@ def main():
     parser.add_argument('--evidence', type=Path, required=True)
     parser.add_argument('--race', action='store_true')
     parser.add_argument('--profiles', action='store_true')
+    parser.add_argument('--editor', action='store_true')
+    parser.add_argument('--public', action='store_true')
     parser.add_argument('--sessions', action='store_true')
     parser.add_argument('--workspace', action='store_true')
     parser.add_argument('--metadata-boundaries', action='store_true')
@@ -64,7 +66,7 @@ def main():
     args = parser.parse_args()
     data_tests = ['TestNativeInfluxDataPagesFieldsAndMixedTypes', 'TestNativeInfluxDataCountAndExports', 'TestNativeInfluxDataOriginalCancellationAndClose', 'TestNativeInfluxDataRejectsChangedObservation', 'TestInfluxDBNativeDataSharedGridAndOriginalExports']
     delete_tests = ['TestNativeInfluxDeleteOriginalTargets','TestNativeInfluxDeleteRejectsChangedAndAmbiguous','TestNativeInfluxDeleteOriginalLossCancellationAndPartial','TestNativeInfluxDeleteReadOnlyDenial','TestInfluxDBNativeDeleteSharedGridOriginalReceipts']
-    tests = (['TestNativeInfluxSavedProfileModes', 'TestNativeInfluxSavedProfileRejectsWrongAuthAndScope'] if args.profiles else []) + (delete_tests if args.data_delete else []) + (data_tests if args.data else []) + (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
+    tests = (['TestInfluxDBNativeBuiltinModesAndOriginalGeneration', 'TestInfluxDBNativePublicLanguageIdentityAndRestoration', 'TestInfluxDBNativePublicUnknownReceiptRejectsChangedMode', 'TestInfluxDBNativePublicChooserStorageGridAndRecovery'] if args.public else []) + (['TestInfluxDBNativeEditorURIStorageVaultProbeAndForms', 'TestInfluxDBNativeEditorCancelledModeProbeRetainsOriginal'] if args.editor else []) + (['TestNativeInfluxSavedProfileModes', 'TestNativeInfluxSavedProfileRejectsWrongAuthAndScope'] if args.profiles else []) + (delete_tests if args.data_delete else []) + (data_tests if args.data else []) + (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
     out = args.evidence.resolve()/('race-' if args.race else 'native-')
     out = out.with_name(out.name + secrets.token_hex(8)); out.mkdir(parents=True)
     print(out, flush=True)
@@ -72,7 +74,7 @@ def main():
     before = snapshot(); write(out/'source-before.json', before)
     owners = []; targets = {}; stop = threading.Event(); counts = {}; lock = threading.Lock()
     gateway = None; worker = None
-    report = {'status': 'running', 'public_provider': False, 'real_tests': len(tests), 'profiles': args.profiles, 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'data': args.data, 'data_delete': args.data_delete, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
+    report = {'status': 'running', 'public_provider': args.public, 'real_tests': len(tests), 'editor': args.editor, 'profiles': args.profiles, 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'data': args.data, 'data_delete': args.data_delete, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
     def native(target, path, data=None, method=None, content_type='application/json', authorization=None):
         headers = {'Content-Type': content_type}
         auth = target['authorization'] if authorization is None else authorization
@@ -207,6 +209,7 @@ def main():
                 original=native(targets['v2' if v2 else 'v1'],path,body,self.command,self.headers.get('Content-Type','application/json'),self.headers.get('Authorization',''))
                 q=json.loads(body).get('query','')if body and self.headers.get('Content-Type','').startswith('application/json') else urllib.parse.parse_qs((body or b'').decode()).get('q',[''])[0]
                 mode=next((m for m in ['loss','cancel','close','timeout'] if q=='CREATE DATABASE "fault152_'+m+'"'),None)
+                if args.public and q=='CREATE DATABASE "fault159_language"':mode='public-language-loss'
                 if args.sessions:
                     mode=mode or next(('session-'+m for m in ['loss','cancel','release','replace','disconnect'] if q=='CREATE DATABASE "fault153_'+m+'"'),None)
                     if q=="SELECT * FROM \"cpu\" WHERE site = 'fault153_read_loss'":mode='session-read-loss'
@@ -266,7 +269,7 @@ def main():
         cases=[{'Name':name,'Secret':t['secret'],'Database':t['database'],'Config':t['config']}for name,t in targets.items()]+[fault]
         flux_fault={'Name':'flux-prefix','Secret':targets['v2']['secret'],'Database':'mapped152','Config':{**targets['v2']['config'],'Endpoint':f'http://127.0.0.1:{gateway.server_port}','APIPath':'/owned/v2'}}
         config=private/'fixture.json';write(config,{'Cases':cases,'Fault':fault,'FluxFault':flux_fault,'Evidence':str(out)});config.chmod(0o600)
-        cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^('+'|'.join(tests)+')$','./internal/services/influxdb']+(['./internal/ui/sqlworkspace']if args.workspace else[])+(['./internal/ui/dataworkspace']if args.data else[])
+        cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^('+'|'.join(tests)+')$','./internal/services/influxdb']+(['./internal/ui/sqlworkspace']if args.workspace or args.public else[])+(['./internal/services/dbruntime','./internal/ui/shell']if args.public else[])+(['./internal/ui/connectioneditor']if args.editor else[])+(['./internal/ui/dataworkspace']if args.data else[])
         report['command']=cmd
         with (out/'tests.log').open('w')as log:
             p=subprocess.run(cmd,cwd=ROOT,env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_INFLUXDB_IT':'1','NYADB_INFLUXDB_FIXTURE':str(config)},stdout=log,stderr=subprocess.STDOUT,timeout=270)
@@ -282,6 +285,9 @@ def main():
             (out/filename).write_bytes(raw)
             return json.loads(raw)
         result=verify(out,independent);write(out/'independent-verification.json',result)
+        if args.public:
+            from verify_influxdb_public_evidence import verify_public
+            write(out/'independent-public159-verification.json', verify_public(out, independent))
         if args.profiles:
             from verify_influxdb_profile_evidence import verify_profiles
             write(out/'independent-profile158-verification.json', verify_profiles(out, independent))
@@ -292,6 +298,7 @@ def main():
             from verify_influxdb_metadata_evidence import verify_metadata
             write(out/'independent-metadata155-verification.json', verify_metadata(out, independent))
         expected={mode:1 for mode in ['loss','cancel','close','timeout']}
+        if args.public:expected['public-language-loss']=1
         if args.data:
             expected.update({'data-'+m:1 for m in ['loss','cancel','close','disconnect']})
             expected.update({'data-change-'+m:1 for m in ['schema_page156','schema_count156','schema_export156','missing156']})
@@ -318,6 +325,8 @@ def main():
         status,_,raw=query(targets['v1'],'SHOW DATABASES',name='independent-databases');assert status==200
         names=[row[0]for statement in json.loads(raw)['results']for series in statement.get('series',[])for row in series['values']]
         assert all('fault152_'+mode in names for mode in ['loss','cancel','close','timeout'])
+        if args.public:
+            assert 'fault159_language' in names
         if args.sessions:
             assert all('fault153_'+mode in names for mode in ['loss','cancel','release','replace','disconnect'])
             assert 'must_not_replay153'not in names

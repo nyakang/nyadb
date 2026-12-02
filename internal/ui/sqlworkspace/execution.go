@@ -84,6 +84,11 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 			return
 		}
 		lease := t.lease
+		if err := t.validateQueryLanguage(lease); err != nil {
+			t.err = err.Error()
+			s.report(t.err)
+			return
+		}
 		execute = func(ctx context.Context, _ int64, database, statement string) (contract.SQLResult, error) {
 			return lease.Execute(ctx, database, statement)
 		}
@@ -541,6 +546,12 @@ func (s *State) Recover(t *Document) {
 	}
 	if err != nil {
 		t.err = "新会话创建失败：" + err.Error()
+		s.report(t.err)
+		return
+	}
+	if err = t.validateQueryLanguage(lease); err != nil {
+		lease.Release()
+		t.err = err.Error()
 		s.report(t.err)
 		return
 	}

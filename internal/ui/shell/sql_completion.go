@@ -20,6 +20,9 @@ func (s *State) sqlCompletionCatalog(id int64, namespace string) sqltext.Complet
 				return catalog
 			}
 			catalog.Dialect, known = d.Dialect, true
+			if p.Kind == connections.InfluxDB {
+				catalog.Dialect = p.InfluxDBOptions.Language
+			}
 			break
 		}
 	}
