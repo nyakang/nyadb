@@ -17,6 +17,8 @@ type nativeSelectorLabels struct {
 
 func selectorLabels(dialect string) (nativeSelectorLabels, bool) {
 	switch dialect {
+	case "chromadb":
+		return nativeSelectorLabels{"ChromaDB", "ChromaDB 过滤", "ChromaDB 过滤 JSON", "输入 where 和 where_document 原生条件；按偏移翻页。集合计数不包含过滤条件，翻页期间数据变化可能导致重复或遗漏。", "应用 ChromaDB 过滤", "清除 ChromaDB 过滤", "收起 ChromaDB 过滤", "请输入仅包含 where 或 where_document 对象的有效 JSON", "ChromaDB 过滤已恢复；请点击应用 ChromaDB 过滤执行"}, true
 	case "qdrant":
 		return nativeSelectorLabels{"Qdrant", "Qdrant 过滤", "Qdrant filter JSON", "输入原生 filter 对象；使用 ID 游标翻页。计数和完整 JSONL 导出覆盖整个集合，表格导出使用当前过滤。", "应用 Qdrant 过滤", "清除 Qdrant 过滤", "收起 Qdrant 过滤", "请输入有效的 Qdrant filter JSON 对象", "Qdrant 过滤已恢复；请点击应用 Qdrant 过滤执行"}, true
 	case "mango":
@@ -62,10 +64,10 @@ func (s *State) applyDataSelector(services ui.Services, d *Document) {
 	d.mainFilterDisabled = false
 	d.filterColumnDraft, d.filterValueDraft, d.ruleError = "选择字段", "", ""
 	d.filterColumn, d.filterMode, d.filterValue = f.Column, f.Mode, raw
-	if f.Dialect == "meilisearch" || f.Dialect == "qdrant" {
+	if f.Dialect == "meilisearch" || f.Dialect == "qdrant" || f.Dialect == "chromadb" {
 		d.sortColumn, d.sortDescending, d.sortRules, d.sortDraft, d.sort = "", false, nil, nil, ui.SortOrder{}
 	}
-	if d.selectorHistory && f.Dialect != "meilisearch" && f.Dialect != "qdrant" {
+	if d.selectorHistory && f.Dialect != "meilisearch" && f.Dialect != "qdrant" && f.Dialect != "chromadb" {
 		d.sortColumn, d.sortDescending = "", false
 		d.sortRules = slices.Clone(d.selectorHistorySorts)
 		d.sort = ui.SortOrder{}

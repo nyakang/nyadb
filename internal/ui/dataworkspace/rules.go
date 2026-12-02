@@ -142,6 +142,9 @@ func mysqlDataFilterStatus(t *Document) string {
 	if t.filterMode == "" {
 		return ""
 	}
+	if t.filterMode == "chromadb_where" {
+		return locales.Text("ChromaDB 过滤已应用")
+	}
 	if t.filterMode == "qdrant_filter" {
 		return locales.Text("Qdrant 过滤已应用")
 	}
@@ -719,6 +722,8 @@ func (s *State) applyMySQLDataCellFilter(services ui.Services, t *Document, name
 
 func mysqlDataFilterModeLabel(mode string) string {
 	switch mode {
+	case "chromadb_where":
+		return "ChromaDB 过滤"
 	case "qdrant_filter":
 		return "Qdrant 过滤"
 	case "meilisearch_search":

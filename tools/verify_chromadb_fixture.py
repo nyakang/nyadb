@@ -145,6 +145,19 @@ def run(args):
                         except OSError:
                             pass
                         return
+                    read_marker = next((x for x in ['fault126-cancel', 'fault126-field'] if x.encode() in body), None)
+                    if read_marker and self.command == 'POST' and self.path.endswith('/get'):
+                        assert 200 <= status < 300
+                        with forwarded_lock:
+                            forwarded[read_marker] = forwarded.get(read_marker, 0) + 1
+                            count = forwarded[read_marker]
+                        pending = out / (read_marker + '.pending')
+                        pending.write_text(json.dumps({'path': self.path, 'request': json.loads(body), 'original_status': status,
+                            'original_response': json.loads(raw), 'forward_count': count}, ensure_ascii=False, indent=2))
+                        pending.replace(out / (read_marker + '.json'))
+                        release.wait(60)
+                        self.close_connection = True
+                        return
                     self.send_response(status)
                     self.send_header('Content-Type', response.getheader('Content-Type', 'application/json'))
                     self.send_header('Content-Length', str(len(raw)))
@@ -164,14 +177,14 @@ def run(args):
                'NYADB_CHROMA_REPORTED_VERSION': version, 'NYADB_CHROMA_AUTH_ENFORCED': '1' if enforced else '0',
                'NYADB_CHROMA_FAULT_ENDPOINT': f'http://127.0.0.1:{gateway.server_port}'}
         cmd = ['go', 'test', '-count=1', '-v', '-timeout=300s'] + (['-race'] if args.race else []) + [
-            '-run', '^TestChromaNative', './internal/services/chromadb', './internal/ui/sqlworkspace', './internal/services/dbruntime']
+            '-run', '^TestChromaNative', './internal/services/chromadb', './internal/ui/sqlworkspace', './internal/services/dbruntime', './internal/ui/dataworkspace']
         report['command'] = cmd
         with (out / 'tests.log').open('w') as log:
             result = subprocess.run(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=360)
         log = (out / 'tests.log').read_text()
         (out / 'tests.log').write_text(redact(log))
         assert result.returncode == 0 and '--- SKIP:' not in log and 'WARNING: DATA RACE' not in log
-        tests = ['TestChromaNativeOriginalScopesRequestsAndExactReceipts', 'TestChromaNativeOriginalWriteLossCancellationAndExplicitRecovery', 'TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds', 'TestChromaNativeQueryOriginalLossCancellationCloseAndRecovery', 'TestChromaNativeWorkspaceParkedDisconnectOriginalEvidenceAndRecovery', 'TestChromaNativeRuntimeGenerationRecoveryEvidence']
+        tests = ['TestChromaNativeOriginalScopesRequestsAndExactReceipts', 'TestChromaNativeOriginalWriteLossCancellationAndExplicitRecovery', 'TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds', 'TestChromaNativeQueryOriginalLossCancellationCloseAndRecovery', 'TestChromaNativeWorkspaceParkedDisconnectOriginalEvidenceAndRecovery', 'TestChromaNativeRuntimeGenerationRecoveryEvidence', 'TestChromaNativeDataUUIDPagingExactFieldsAndReplacement', 'TestChromaNativeDataOriginalCancellationAndIndependentReads', 'TestChromaNativeDataSharedGridSelectorInspectorParkGenerationAndClose']
         assert all('--- PASS: ' + test + ' ' in log for test in tests)
         main = native('GET', prefix + '/native123-renamed')
         rows = native('POST', prefix + '/' + main['id'] + '/get', {'include': ['documents', 'metadatas', 'embeddings']})
@@ -212,7 +225,22 @@ def run(args):
             'session_metadata_original_UUID_preserved': True, 'closed_session_no_replay': True,
             'workspace_original_write_once_and_no_replay': True,
             'gateway_original_forward_counts': forwarded}, ensure_ascii=False, indent=2))
-        report.update(status='passed', real_tests=6, independent_readback=True)
+        data126 = json.loads((out / 'native126-data.json').read_text())
+        replacement126 = native('GET', prefix + '/native126-renamed')
+        assert replacement126['id'] == data126['replacement']['id'] != data126['object']['Name']
+        assert native('POST', prefix + '/' + replacement126['id'] + '/get', {'include': ['documents']})['ids'] == []
+        ui126 = native('GET', prefix + '/native126-ui')
+        ui126rows = native('POST', prefix + '/' + ui126['id'] + '/get', {'include': ['documents', 'metadatas', 'embeddings', 'uris']})
+        assert len(ui126rows['ids']) == 3
+        one = ui126rows['ids'].index('one')
+        assert ui126rows['documents'][one] == '猫😀' * 1100 and ui126rows['metadatas'][one]['big'] == 9007199254740993
+        selected126 = native('POST', prefix + '/' + ui126['id'] + '/get', {'include': ['documents'], 'where': {'tag': 'selected'}, 'where_document': {'$contains': 'second'}})
+        assert selected126['ids'] == ['two']
+        assert native('GET', prefix + '/' + ui126['id'] + '/count') == 3
+        assert forwarded['fault126-cancel'] == forwarded['fault126-field'] == 1
+        (out / 'data126-independent-readback.json').write_text(json.dumps({'ui_rows': ui126rows, 'filtered': selected126,
+            'replacement': replacement126, 'original_page_and_field_forwarded_once': True, 'count_unfiltered': 3}, ensure_ascii=False, indent=2))
+        report.update(status='passed', real_tests=9, independent_readback=True)
     except BaseException as error:
         report.update(status='failed', error=redact(repr(error)))
         (out / 'exception.log').write_text(redact(traceback.format_exc()))

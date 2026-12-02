@@ -4620,5 +4620,17 @@
   "sqlDisconnectOriginalText": "Disconnected; SQL text is retained. Connect the original profile, then continue with a new session. Transactions, temporary tables and variables cannot be restored.",
   "sqlNewSessionNoReplay": "A new SQL session was created. No SQL was executed; verify transaction outcomes before running it.",
   "nativeStoppedLostRecovery": "Request execution stopped and the original session was lost. Verify server results before opening a new session; requests are not replayed automatically.",
-  "nativeUnknownWriteBlocked": "The original write outcome is uncertain; further writes are blocked in this document."
+  "nativeUnknownWriteBlocked": "The original write outcome is uncertain; further writes are blocked in this document.",
+  "chromaDataFilter": "ChromaDB filter",
+  "chromaDataFilterJSON": "ChromaDB filter JSON",
+  "chromaDataFilterHint": "Enter native where and where_document conditions. Offset pages are live; collection counts ignore filters and concurrent changes may duplicate or omit records.",
+  "chromaDataFilterApply": "Apply ChromaDB filter",
+  "chromaDataFilterClear": "Clear ChromaDB filter",
+  "chromaDataFilterCollapse": "Collapse ChromaDB filter",
+  "chromaDataFilterInvalid": "Enter valid JSON containing only where or where_document objects",
+  "chromaDataFilterRestored": "ChromaDB filter restored; click Apply ChromaDB filter to run",
+  "chromaDataFilterApplied": "ChromaDB filter applied",
+  "chromaDataReadScope": "Pages and filtered results are live observations. Collection counts are read separately and ignore the current filter.",
+  "chromaDataFieldScope": "Field reads verify the original record. Reload the page if the record changes.",
+  "chromaDataCount": "Collection records"
 }

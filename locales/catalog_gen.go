@@ -47057,3 +47057,123 @@ func NativeUnknownWriteBlocked() string { return In(i18n.Locale()).NativeUnknown
 func (msgs Messages) NativeUnknownWriteBlocked() string {
 	return Catalog.Format(msgs.locale, "nativeUnknownWriteBlocked", nil)
 }
+
+// ChromaDataFilter says "ChromaDB 过滤"
+// in the language the app shows.
+func ChromaDataFilter() string { return In(i18n.Locale()).ChromaDataFilter() }
+
+// ChromaDataFilter says "ChromaDB 过滤"
+// in the language of msgs.
+func (msgs Messages) ChromaDataFilter() string {
+	return Catalog.Format(msgs.locale, "chromaDataFilter", nil)
+}
+
+// ChromaDataFilterJSON says "ChromaDB 过滤 JSON"
+// in the language the app shows.
+func ChromaDataFilterJSON() string { return In(i18n.Locale()).ChromaDataFilterJSON() }
+
+// ChromaDataFilterJSON says "ChromaDB 过滤 JSON"
+// in the language of msgs.
+func (msgs Messages) ChromaDataFilterJSON() string {
+	return Catalog.Format(msgs.locale, "chromaDataFilterJSON", nil)
+}
+
+// ChromaDataFilterHint says "输入 where 和 where_document …"
+// in the language the app shows.
+func ChromaDataFilterHint() string { return In(i18n.Locale()).ChromaDataFilterHint() }
+
+// ChromaDataFilterHint says "输入 where 和 where_document …"
+// in the language of msgs.
+func (msgs Messages) ChromaDataFilterHint() string {
+	return Catalog.Format(msgs.locale, "chromaDataFilterHint", nil)
+}
+
+// ChromaDataFilterApply says "应用 ChromaDB 过滤"
+// in the language the app shows.
+func ChromaDataFilterApply() string { return In(i18n.Locale()).ChromaDataFilterApply() }
+
+// ChromaDataFilterApply says "应用 ChromaDB 过滤"
+// in the language of msgs.
+func (msgs Messages) ChromaDataFilterApply() string {
+	return Catalog.Format(msgs.locale, "chromaDataFilterApply", nil)
+}
+
+// ChromaDataFilterClear says "清除 ChromaDB 过滤"
+// in the language the app shows.
+func ChromaDataFilterClear() string { return In(i18n.Locale()).ChromaDataFilterClear() }
+
+// ChromaDataFilterClear says "清除 ChromaDB 过滤"
+// in the language of msgs.
+func (msgs Messages) ChromaDataFilterClear() string {
+	return Catalog.Format(msgs.locale, "chromaDataFilterClear", nil)
+}
+
+// ChromaDataFilterCollapse says "收起 ChromaDB 过滤"
+// in the language the app shows.
+func ChromaDataFilterCollapse() string { return In(i18n.Locale()).ChromaDataFilterCollapse() }
+
+// ChromaDataFilterCollapse says "收起 ChromaDB 过滤"
+// in the language of msgs.
+func (msgs Messages) ChromaDataFilterCollapse() string {
+	return Catalog.Format(msgs.locale, "chromaDataFilterCollapse", nil)
+}
+
+// ChromaDataFilterInvalid says "请输入仅包含 where 或 where_document 对象的有效 JSON"
+// in the language the app shows.
+func ChromaDataFilterInvalid() string { return In(i18n.Locale()).ChromaDataFilterInvalid() }
+
+// ChromaDataFilterInvalid says "请输入仅包含 where 或 where_document 对象的有效 JSON"
+// in the language of msgs.
+func (msgs Messages) ChromaDataFilterInvalid() string {
+	return Catalog.Format(msgs.locale, "chromaDataFilterInvalid", nil)
+}
+
+// ChromaDataFilterRestored says "ChromaDB 过滤已恢复；请点击应用 ChromaDB 过滤执行"
+// in the language the app shows.
+func ChromaDataFilterRestored() string { return In(i18n.Locale()).ChromaDataFilterRestored() }
+
+// ChromaDataFilterRestored says "ChromaDB 过滤已恢复；请点击应用 ChromaDB 过滤执行"
+// in the language of msgs.
+func (msgs Messages) ChromaDataFilterRestored() string {
+	return Catalog.Format(msgs.locale, "chromaDataFilterRestored", nil)
+}
+
+// ChromaDataFilterApplied says "ChromaDB 过滤已应用"
+// in the language the app shows.
+func ChromaDataFilterApplied() string { return In(i18n.Locale()).ChromaDataFilterApplied() }
+
+// ChromaDataFilterApplied says "ChromaDB 过滤已应用"
+// in the language of msgs.
+func (msgs Messages) ChromaDataFilterApplied() string {
+	return Catalog.Format(msgs.locale, "chromaDataFilterApplied", nil)
+}
+
+// ChromaDataReadScope says "分页与过滤结果是实时观察；集合计数独立读取，不包含当前过滤条件。"
+// in the language the app shows.
+func ChromaDataReadScope() string { return In(i18n.Locale()).ChromaDataReadScope() }
+
+// ChromaDataReadScope says "分页与过滤结果是实时观察；集合计数独立读取，不包含当前过滤条件。"
+// in the language of msgs.
+func (msgs Messages) ChromaDataReadScope() string {
+	return Catalog.Format(msgs.locale, "chromaDataReadScope", nil)
+}
+
+// ChromaDataFieldScope says "字段续读校验原始记录；记录变化时请重新加载页面。"
+// in the language the app shows.
+func ChromaDataFieldScope() string { return In(i18n.Locale()).ChromaDataFieldScope() }
+
+// ChromaDataFieldScope says "字段续读校验原始记录；记录变化时请重新加载页面。"
+// in the language of msgs.
+func (msgs Messages) ChromaDataFieldScope() string {
+	return Catalog.Format(msgs.locale, "chromaDataFieldScope", nil)
+}
+
+// ChromaDataCount says "集合记录数"
+// in the language the app shows.
+func ChromaDataCount() string { return In(i18n.Locale()).ChromaDataCount() }
+
+// ChromaDataCount says "集合记录数"
+// in the language of msgs.
+func (msgs Messages) ChromaDataCount() string {
+	return Catalog.Format(msgs.locale, "chromaDataCount", nil)
+}

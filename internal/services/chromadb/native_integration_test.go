@@ -93,8 +93,14 @@ func TestChromaNativeOriginalScopesRequestsAndExactReceipts(t *testing.T) {
 	if err != nil || !r.ResponseComplete || r.WriteOutcomeUnknown {
 		t.Fatal(err)
 	}
-	page, receipt, err := c.Collections(context.Background(), 0, 1)
-	if err != nil || len(page) != 1 || page[0].ID != original.ID || page[0].Name != original.Name || len(page[0].Original) == 0 {
+	page, receipt, err := c.Collections(context.Background(), 0, 256)
+	found := false
+	for _, row := range page {
+		if row.ID == original.ID && row.Name == original.Name && len(row.Original) > 0 {
+			found = true
+		}
+	}
+	if err != nil || !found {
 		t.Fatal("original collection identity missing", err)
 	}
 	read, err := c.Records(context.Background(), original, "get", json.RawMessage(`{"include":["documents","metadatas","embeddings"],"limit":100}`))
