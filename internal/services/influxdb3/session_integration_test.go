@@ -120,7 +120,7 @@ func TestInfluxDB3NativeSessionQualifiedMetadataAndProjection(t *testing.T) {
 				}
 			}
 			caps := s.Capabilities()
-			if caps.EditableTables || caps.Import || caps.Documents {
+			if caps.EditableTables || caps.Import || !caps.Documents {
 				t.Fatal("unimplemented capabilities published")
 			}
 			evidence(t, "native147-session-"+mode, map[string]any{"alternate": alternate, "original_again": originalAgain, "nested": nested, "namespace": n, "namespaces": names, "objects": objects, "structure": structure, "result": result, "empty": empty, "nulls": nulls, "cross_profile_rejected": true, "cross_schema_rejected": true, "time_unique_key_not_inferred": true})
