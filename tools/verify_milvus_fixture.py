@@ -36,6 +36,7 @@ def snapshot():
 
 
 def run(args):
+    assert not args.workspace or args.sessions
     nonce, password = secrets.token_hex(8), secrets.token_hex(24)
     out = args.evidence.resolve() / (('race-' if args.race else 'native-') + args.server_version + '-' + nonce)
     out.mkdir(parents=True)
@@ -130,6 +131,7 @@ def run(args):
                             mode, series = candidate, 'session163'
                     if args.sessions and self.path.startswith('/prepare/') and route == '/v2/vectordb/collections/list' and (out/'prepare163-arm').exists() and not (out/'fault-started-prepare.json').exists(): mode = 'prepare'
                     if args.sessions and route == '/v2/vectordb/databases/create' and value.get('dbName') == 'uncertain163': mode, series = 'global', 'session163'
+                    if args.workspace and route == '/v2/vectordb/entities/upsert' and name == 'workspace164': mode = 'workspace164'
                     barrier = (series+'-' if series else '')+str(mode)
                     record = {'series': series, 'method': self.command, 'route': route, 'request': base64.b64encode(body).decode(), 'status': status,
                               'response': base64.b64encode(raw).decode(), 'authenticated': self.headers.get('Authorization') == 'Bearer root:'+password,
@@ -139,7 +141,7 @@ def run(args):
                     if mode:
                         native = json.loads(raw); assert status == 200 and native['code'] in (0, 200)
                         (out/('fault-started-'+barrier+'.json')).write_text(json.dumps(record, indent=2))
-                        if mode in ['cancel', 'release', 'close', 'timeout', 'prepare']:
+                        if mode in ['cancel', 'release', 'close', 'timeout', 'prepare', 'workspace164']:
                             until = time.monotonic()+30
                             while not (out/('fault-release-'+barrier)).exists() and not stopping.is_set():
                                 if time.monotonic()>until: raise RuntimeError('native response barrier timed out')
@@ -174,14 +176,15 @@ def run(args):
                   'Password': password, 'CA':str(private/'ca.pem'), 'ClientCert':str(private/'client.pem'), 'ClientKey':str(private/'client.key'),
                   'WrongCA':str(private/'wrong.pem'), 'Evidence':str(out)}
         fixture = private/'fixture.json';fixture.write_text(json.dumps(config));fixture.chmod(0o600)
-        command = ['go','test','-count=1','-v','-timeout=300s','-run','^TestMilvus(Native|Session)' if args.sessions else '^TestMilvusNative','./internal/services/milvus']
+        command = ['go','test','-count=1','-v','-timeout=300s','-run','^TestMilvus(Native|Session|Workspace)' if args.sessions else '^TestMilvusNative','./internal/services/milvus']
+        if args.workspace:command.append('./internal/ui/sqlworkspace')
         if args.race: command.insert(2,'-race')
         with (out/'tests.log').open('w') as log:
             test = subprocess.run(command,cwd=ROOT,env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_MILVUS_IT':'1','NYADB_MILVUS_FIXTURE':str(fixture)},stdout=log,stderr=subprocess.STDOUT,timeout=600)
         assert test.returncode==0, 'native Go tests failed; see tests.log'
         log=(out/'tests.log').read_text();assert '--- SKIP:' not in log and 'WARNING: DATA RACE' not in log
-        passed=re.findall(r'^\s*--- PASS: (\S+)',log,re.M);assert sum('/'not in name for name in passed)==(8 if args.sessions else 4)
-        report['real_tests']=8 if args.sessions else 4;report['native_subcases']=sum('/'in name for name in passed)
+        passed=re.findall(r'^\s*--- PASS: (\S+)',log,re.M);assert sum('/'not in name for name in passed)==(10 if args.workspace else 8 if args.sessions else 4)
+        report['real_tests']=10 if args.workspace else 8 if args.sessions else 4;report['native_subcases']=sum('/'in name for name in passed)
         assert any(r['target']=='anonymous' for r in records)
         assert all(not r['authorization_present'] for r in records if r['target']=='anonymous')
         assert all(r['authenticated'] or r.get('session_user_authenticated', False) for r in records if r['target']=='auth')
@@ -245,6 +248,32 @@ def run(args):
             assert len([r for r in records if r['fault']=='prepare'])==1
             (out/'session-independent-readbacks.json').write_text(json.dumps(session_reads,indent=2))
             report['session_independent_readbacks']=len(session_reads);report['session_independent_native_requests']=len(session_reads)+1
+        if args.workspace:
+            ui=json.loads((out/'native164-workspace.json').read_text())
+            assert not ui['native_desktop'] and all(ui[k]for k in ['parked_completion_preserved','new_session_restores_original_unknown','foreign_profile_document_endpoint_rejected','explicit_recovery_no_replay','later_read_keeps_unknown','further_write_not_submitted','close_releases_private_caches','clipboard_export_original_receipts','connection_scope_header','actual_sqlite_replacement_rejects_unknown'])
+            assert ui['original_receipt']['Unknown']==ui['after_read']['Unknown']==ui['blocked_receipt']['Unknown']
+            assert ui['original_receipt']['Namespace']['Catalog']=='workspace164'
+            matching=[r for r in records if r['fault']=='workspace164'];assert len(matching)==1
+            rows=direct(endpoint,'entities/query',{'dbName':'workspace164','collectionName':'workspace164','filter':'','limit':10,'outputFields':['*'],'consistencyLevel':'Strong'})
+            assert len(rows['data'])==1 and rows['data'][0]['id']==9007199254740993
+            (out/'workspace-independent-readback.json').write_text(json.dumps(rows,indent=2))
+            for language in ['en','zh-Hans']:
+                for stage in ['uncertain','recovered','read','blocked']:
+                    expected=ui['after_read'] if stage=='read' else ui['blocked_receipt'] if stage=='blocked' else ui['original_receipt']
+                    assert json.loads((out/(language+'-milvus-recovery164-'+stage+'-receipt.json')).read_text())==expected
+            language=json.loads((out/'native164-language.json').read_text())
+            assert all(language[k] for k in ['real_sqlite_encrypted_restart','original_parser_restored','actual_sqlite_replacement_rejected','unsupported_file_picker_not_opened','text_import_did_not_execute','explicit_recovery_did_not_replay'])
+            assert language['saved_name'].endswith('.milvus') and language['sqlite_replacement']['Rows']==[['164']]
+            assert all(d['QueryLanguage']=='milvus' for d in language['workspace']['Documents'])
+            rows=direct(endpoint,'entities/query',{'dbName':'default','collectionName':'language164','filter':'','limit':10,'outputFields':['*'],'consistencyLevel':'Strong'})
+            assert sorted(r['id']for r in rows['data'])==[1,2]
+            assert next(r for r in rows['data']if r['id']==1)['title']=='caret; 猫😀\nnext'
+            assert next(r for r in rows['data']if r['id']==2)['title']=='selected; 猫\nnext'
+            writes=[r for r in records if r['route']=='/v2/vectordb/entities/upsert' and json.loads(base64.b64decode(r['request'])).get('collectionName')=='language164']
+            assert len(writes)==2
+            (out/'language-independent-readback.json').write_text(json.dumps({'rows':rows,'write_count':len(writes)},ensure_ascii=False,indent=2))
+            images=list(out.glob('*-milvus-recovery164-*.png'));assert len(images)==8 and all(p.read_bytes().startswith(b'\x89PNG\r\n\x1a\n') for p in images)
+            report['workspace_independent_readbacks']=2;report['workspace_original_write_forwards']=1;report['workspace_screenshots']=len(images)
         (out/'independent-readbacks.json').write_text(json.dumps(readbacks,ensure_ascii=False,indent=2));report['independent_readbacks']=len(readbacks);report['independent_native_requests']=len(readbacks)+3
         report['anonymous_authorization_absent']=True;report['all_gateway_authentication_matches']=True
         report['status']='passed'
@@ -270,5 +299,5 @@ def run(args):
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--sessions',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
+    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--sessions',action='store_true');parser.add_argument('--workspace',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
     run(parser.parse_args())

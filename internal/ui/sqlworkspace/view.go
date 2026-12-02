@@ -53,8 +53,14 @@ func (s *State) View(c *ui.Context, t *Document) {
 				if contextBelow {
 					contextWidth = max(float32(1), available-12)
 				}
-				ui.Text(c, name+" · "+schema).MaxWidth(contextWidth).MinWidth(0).Shrink(1).
-					TextColor(p.Muted).FontSize(theme.Font(c, 11)).SingleLine().Tooltip(fmt.Sprintf("%s\nCatalog: %s\nSchema: %s", name, t.Namespace().Catalog, t.Namespace().Schema))
+				label, hint := name+" · "+schema, fmt.Sprintf("%s\nCatalog: %s\nSchema: %s", name, t.Namespace().Catalog, t.Namespace().Schema)
+				// Milvus REST bodies choose their own native catalog. Tree
+				// selection must not be presented as the execution target.
+				if t.commandDialect == "milvus" {
+					label, hint = name, name
+				}
+				ui.Text(c, label).MaxWidth(contextWidth).MinWidth(0).Shrink(1).
+					TextColor(p.Muted).FontSize(theme.Font(c, 11)).SingleLine().Tooltip(hint)
 			}
 			commands.Children(func() {
 				ui.Toolbar(c, func() {

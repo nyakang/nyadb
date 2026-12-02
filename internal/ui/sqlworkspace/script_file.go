@@ -18,7 +18,11 @@ func (s *State) RunFile(d *Document) {
 		return
 	}
 	lease, ok := d.lease.(fileLease)
-	if !ok {
+	supported := ok
+	if capability, exists := d.lease.(interface{ SupportsFiles() bool }); exists {
+		supported = supported && capability.SupportsFiles()
+	}
+	if !supported {
 		d.err = "当前会话不支持 SQL 文件执行"
 		return
 	}
