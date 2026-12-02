@@ -46,3 +46,19 @@ func TestDataCapabilitiesRequireEveryEditToHaveAnExecutor(t *testing.T) {
 		})
 	}
 }
+
+func TestBoundDataCountObservationPreservesCapability(t *testing.T) {
+	r := DataRuntime{Capabilities: Capabilities{Count: true}, CountObservation: func(context.Context, int64, string, string) (*DataCount, error) { return &DataCount{Value: 7}, nil }}
+	if !BoundDataCapabilities(r).Count {
+		t.Fatal("native count observation capability hidden")
+	}
+	r.Capabilities.Count = false
+	if BoundDataCapabilities(r).Count {
+		t.Fatal("count executor broadened product capability")
+	}
+	r.Capabilities.Count = true
+	r.CountObservation = nil
+	if BoundDataCapabilities(r).Count {
+		t.Fatal("missing count executor advertised")
+	}
+}

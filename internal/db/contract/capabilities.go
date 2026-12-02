@@ -43,7 +43,7 @@ func BoundDataCapabilities(r DataRuntime) Capabilities {
 	c.EditableTables = c.EditableTables && HasDataWriteExecutor(r) && (!r.AsyncWrites || r.Verify != nil)
 	c.Transactions = c.Transactions && r.Transactions.Begin != nil && r.Transactions.Commit != nil && r.Transactions.Rollback != nil
 	c.Keyset = c.Keyset && r.AdvancedLoader != nil
-	c.Count = c.Count && r.Count != nil
+	c.Count = c.Count && (r.Count != nil || r.CountObservation != nil)
 	c.FieldChunks = c.FieldChunks && r.Chunk != nil
 	c.Analysis = c.Analysis && r.Analyzer != nil
 	c.Import = c.Import && (r.Importer != nil || r.StreamImporter != nil || r.PreviewGraphImport != nil && r.SubmitGraphImport != nil) && (!r.DocumentImport || r.Importer != nil && r.AsyncWrites && r.Verify != nil)

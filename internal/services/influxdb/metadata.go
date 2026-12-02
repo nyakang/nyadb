@@ -26,6 +26,7 @@ const fluxSchemaTimeArguments = "start: time(v: -9223372036854775806), stop: tim
 type Column struct {
 	Name, Role string
 	Types      []string
+	FieldTypes []string
 }
 
 func (c *Client) Columns(ctx context.Context, database, measurement string) ([]Column, []Receipt, error) {
@@ -48,8 +49,21 @@ func (c *Client) columns(ctx context.Context, database, measurement string, flux
 		index, exists := indexes[name]
 		if !exists {
 			indexes[name] = len(columns)
-			columns = append(columns, Column{Name: name, Role: role, Types: []string{kind}})
+			col := Column{Name: name, Role: role, Types: []string{kind}}
+			if role == "field" {
+				col.FieldTypes = []string{kind}
+			}
+			columns = append(columns, col)
 			return nil
+		}
+		if role == "field" {
+			found := false
+			for _, t := range columns[index].FieldTypes {
+				found = found || t == kind
+			}
+			if !found {
+				columns[index].FieldTypes = append(columns[index].FieldTypes, kind)
+			}
 		}
 		if columns[index].Role != role {
 			columns[index].Role = "ambiguous"

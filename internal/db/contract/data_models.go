@@ -333,6 +333,8 @@ type DataPage struct {
 type DataCount struct {
 	Value                      int64
 	Label, Warning, NativeJSON string
+	// ScopeHint describes provider count semantics; Warning retains server diagnostics.
+	ScopeHint string
 }
 
 type TableInfo struct {

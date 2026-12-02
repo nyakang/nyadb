@@ -4782,5 +4782,10 @@
   "influxWorkspaceInfluxQLRequired": "请输入 InfluxQL",
   "influxWorkspaceInfluxQLExecuting": "正在执行 InfluxQL",
   "influxWorkspaceFluxRequired": "请输入 Flux",
-  "influxWorkspaceFluxExecuting": "正在执行 Flux"
+  "influxWorkspaceFluxExecuting": "正在执行 Flux",
+  "influxNativeLiveRead": "并发写入或相同时间戳可能造成翻页重复或遗漏；混合类型分次读取，结果不是原子快照。",
+  "influxNativeExportScope": "整表导出为有界实时读取；混合类型分次读取，超出限制或结构变化时失败。当前页和选区使用原始完整值。",
+  "influxNativeCountLabel": "实时扫描行数",
+  "influxNativeCountScope": "分批扫描当前数据；并发写入可能影响结果，计数可能与页面不同。",
+  "nativeFieldDescription": "说明"
 }

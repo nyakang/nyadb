@@ -58,8 +58,10 @@ def main():
     parser.add_argument('--sessions', action='store_true')
     parser.add_argument('--workspace', action='store_true')
     parser.add_argument('--metadata-boundaries', action='store_true')
+    parser.add_argument('--data', action='store_true')
     args = parser.parse_args()
-    tests = (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
+    data_tests = ['TestNativeInfluxDataPagesFieldsAndMixedTypes', 'TestNativeInfluxDataCountAndExports', 'TestNativeInfluxDataOriginalCancellationAndClose', 'TestNativeInfluxDataRejectsChangedObservation', 'TestInfluxDBNativeDataSharedGridAndOriginalExports']
+    tests = (data_tests if args.data else []) + (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
     out = args.evidence.resolve()/('race-' if args.race else 'native-')
     out = out.with_name(out.name + secrets.token_hex(8)); out.mkdir(parents=True)
     print(out, flush=True)
@@ -67,7 +69,7 @@ def main():
     before = snapshot(); write(out/'source-before.json', before)
     owners = []; targets = {}; stop = threading.Event(); counts = {}; lock = threading.Lock()
     gateway = None; worker = None
-    report = {'status': 'running', 'public_provider': False, 'real_tests': len(tests), 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
+    report = {'status': 'running', 'public_provider': False, 'real_tests': len(tests), 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'data': args.data, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
     def native(target, path, data=None, method=None, content_type='application/json', authorization=None):
         headers = {'Content-Type': content_type}
         auth = target['authorization'] if authorization is None else authorization
@@ -154,6 +156,32 @@ def main():
             (out/(name+'-metadata155-seed.body')).write_bytes(raw)
             write(out/(name+'-metadata155-seed.json'), {'status': status, 'lines': seed.decode()})
             assert status == 204
+        if args.data:
+            long_note = '猫😀'*1200
+            seed = ('grid156,host=a,zone=east integer=9007199254740993i,note="first" 1700000000000000001\n'
+                    'grid156,host=b,zone=west value=2.75 1700000000000000001\n'
+                    f'grid156,host=c integer=7i,note="{long_note}" 1700000000000000002\n'
+                    'grid156,host=future value=3.5 4102444800000000000\n'
+                    'grid156,host=negative value=-1.5 -1000000000\n'
+                    'grid156,host=min value=-2.0 -9223372036854775806\n'
+                    'grid156,host=max value=4.0 9223372036854775806\n'
+                    'ambiguous156,shared=tag shared="field",value=1i 1700000000000000001\n'
+                    'typed156,site=integer value=9007199254740993i 1262304000000000000\n'
+                    'typed156,site=string value="later text" 1700000000000000000\n'
+                    'typed156,site=float value=2.75 4102444800000000000\n'
+                    'typed156,site=boolean value=true -1000000000\n'
+                    '测量"名156,标签=中文 字段"名=9i 1700000000000000001\n')
+            if version.startswith('2.'):
+                seed += 'unsigned156,site=unsigned value=18446744073709551615u 1700000000000000000\n'
+            for mode in ['loss', 'cancel', 'close', 'disconnect']:
+                seed += f'fault156_{mode},host=a note="original" 1700000000000000001\nfault156_{mode},host=b note="second" 1700000000000000002\n'
+            for measurement in ['schema_page156', 'schema_count156', 'schema_export156']:
+                seed += f'{measurement},host=a value=1i 1700000000000000001\n'
+            seed += 'missing156,host=a value=1i 1262304000000000000\nmissing156,host=b value="later" 1700000000000000000\n'
+            status, _, raw = native(target, write_path, seed.encode(), 'POST', 'text/plain')
+            (out/(name+'-data156-seed.body')).write_bytes(raw)
+            write(out/(name+'-data156-seed.json'), {'status': status, 'lines': seed})
+            assert status == 204
         targets[name]=target
         return target
     try:
@@ -185,6 +213,23 @@ def main():
                     if q=="SELECT * FROM \"cpu\" WHERE site = 'fault154_read_loss'":mode='workspace-read-loss'
                     if v2 and urllib.parse.urlparse(path).path=='/api/v2/query':
                         mode=mode or next(('workspace-'+m for m in ['flux-loss','flux-disconnect'] if 'fault154_'+m.replace('-','_')in q),None)
+                if args.data and q.startswith('SELECT ') and 'OFFSET 1' in q:
+                    mode = mode or next(('data-'+m for m in ['loss','cancel','close','disconnect'] if 'FROM "fault156_'+m+'"' in q), None)
+                change = None
+                if args.data and q.startswith('SELECT '):
+                    change = next((m for m in ['schema_page156','schema_count156','schema_export156'] if 'FROM "'+m+'"' in q), None)
+                    if 'FROM "missing156"' in q and '"_nyadb_f' in q: change='missing156'
+                if change:
+                    assert original[0]==200 and not any(r.get('error') for r in json.loads(original[2])['results'])
+                    if change=='missing156':
+                        changed=query(targets['v1'],'DELETE FROM "missing156" WHERE time=1700000000000000000','original152',name='data156-delete-original')
+                        assert changed[0]==200 and not any(r.get('error') for r in json.loads(changed[2])['results'])
+                    else:
+                        changed=native(targets['v1'],targets['v1']['write_path'],f'{change},host=new added="changed" 1700000000000000010\n'.encode(),'POST','text/plain')
+                        assert changed[0]==204
+                    with lock:
+                        counts['data-change-'+change]=counts.get('data-change-'+change,0)+1
+                        write(out/('forward-data-change-'+change+'.json'),{'count':counts['data-change-'+change],'native_status':original[0],'original_body_sha256':hashlib.sha256(original[2]).hexdigest(),'change_status':changed[0],'query':q})
                 if mode:
                     assert original[0]==200
                     if not v2:assert not any(r.get('error')for r in json.loads(original[2])['results'])
@@ -205,7 +250,7 @@ def main():
         cases=[{'Name':name,'Secret':t['secret'],'Database':t['database'],'Config':t['config']}for name,t in targets.items()]+[fault]
         flux_fault={'Name':'flux-prefix','Secret':targets['v2']['secret'],'Database':'mapped152','Config':{**targets['v2']['config'],'Endpoint':f'http://127.0.0.1:{gateway.server_port}','APIPath':'/owned/v2'}}
         config=private/'fixture.json';write(config,{'Cases':cases,'Fault':fault,'FluxFault':flux_fault,'Evidence':str(out)});config.chmod(0o600)
-        cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^('+'|'.join(tests)+')$','./internal/services/influxdb']+(['./internal/ui/sqlworkspace']if args.workspace else[])
+        cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^('+'|'.join(tests)+')$','./internal/services/influxdb']+(['./internal/ui/sqlworkspace']if args.workspace else[])+(['./internal/ui/dataworkspace']if args.data else[])
         report['command']=cmd
         with (out/'tests.log').open('w')as log:
             p=subprocess.run(cmd,cwd=ROOT,env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_INFLUXDB_IT':'1','NYADB_INFLUXDB_FIXTURE':str(config)},stdout=log,stderr=subprocess.STDOUT,timeout=270)
@@ -221,10 +266,16 @@ def main():
             (out/filename).write_bytes(raw)
             return json.loads(raw)
         result=verify(out,independent);write(out/'independent-verification.json',result)
+        if args.data:
+            from verify_influxdb_data_evidence import verify_data
+            write(out/'independent-data156-verification.json', verify_data(out, independent))
         if args.metadata_boundaries:
             from verify_influxdb_metadata_evidence import verify_metadata
             write(out/'independent-metadata155-verification.json', verify_metadata(out, independent))
         expected={mode:1 for mode in ['loss','cancel','close','timeout']}
+        if args.data:
+            expected.update({'data-'+m:1 for m in ['loss','cancel','close','disconnect']})
+            expected.update({'data-change-'+m:1 for m in ['schema_page156','schema_count156','schema_export156','missing156']})
         if args.sessions:
             expected.update({'session-'+mode:1 for mode in ['loss','cancel','release','replace','disconnect','read-loss','flux-loss']})
             from verify_influxdb_session_evidence import verify_sessions

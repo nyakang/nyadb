@@ -125,6 +125,11 @@ func decodeInfluxQL(body []byte) (InfluxQLResult, error) {
 // multiple statements, using the native POST route. There is no SQL rewriting,
 // implicit database selection, retry, error suppression or numeric coercion.
 func (c *Client) InfluxQL(ctx context.Context, database, query string) (InfluxQLResult, Receipt, error) {
+	return c.influxQL(ctx, database, query, false)
+}
+
+// Generated data reads require nanosecond precision independently of editor settings.
+func (c *Client) influxQL(ctx context.Context, database, query string, nanoseconds bool) (InfluxQLResult, Receipt, error) {
 	if !c.request.TryLock() {
 		return InfluxQLResult{}, Receipt{}, ErrBusy
 	}
@@ -137,8 +142,12 @@ func (c *Client) InfluxQL(ctx context.Context, database, query string) (InfluxQL
 		form.Set("db", database)
 	}
 	path := "/query"
-	if c.config.URLParams != "" {
-		path += "?" + c.config.URLParams
+	params, _ := url.ParseQuery(c.config.URLParams)
+	if nanoseconds {
+		params.Set("epoch", "ns")
+	}
+	if len(params) != 0 {
+		path += "?" + params.Encode()
 	}
 	receipt, err := c.read(ctx, "POST", path, []byte(form.Encode()), "application/x-www-form-urlencoded", "application/json")
 	if err != nil {

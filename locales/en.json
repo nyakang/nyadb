@@ -4782,5 +4782,10 @@
   "influxWorkspaceInfluxQLRequired": "Enter InfluxQL",
   "influxWorkspaceInfluxQLExecuting": "Executing InfluxQL",
   "influxWorkspaceFluxRequired": "Enter Flux",
-  "influxWorkspaceFluxExecuting": "Executing Flux"
+  "influxWorkspaceFluxExecuting": "Executing Flux",
+  "influxNativeLiveRead": "Concurrent writes or equal timestamps may repeat or omit rows across pages. Mixed types require separate reads; results are not an atomic snapshot.",
+  "influxNativeExportScope": "Full export is a bounded live read. Mixed types require separate reads; exceeding limits or changing schema fails the export. Current pages and selections use their original complete values.",
+  "influxNativeCountLabel": "Live scanned row count",
+  "influxNativeCountScope": "Scans current data in batches. Concurrent writes may affect the count, which can differ from the displayed page.",
+  "nativeFieldDescription": "Description"
 }

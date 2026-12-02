@@ -76,6 +76,11 @@ func (s *State) OpenObject(id uint64, o contract.ObjectRef, c contract.Capabilit
 		if err == nil && lease == nil {
 			err = contract.ErrUnsupported
 		}
+		if err == nil {
+			if presentation, ok := lease.(contract.DataDocumentNamespaceLabel); ok {
+				err = presentation.SetNamespaceLabel(namespace)
+			}
+		}
 		if err != nil {
 			if lease != nil {
 				_ = lease.Close()

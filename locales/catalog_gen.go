@@ -48697,3 +48697,53 @@ func InfluxWorkspaceFluxExecuting() string { return In(i18n.Locale()).InfluxWork
 func (msgs Messages) InfluxWorkspaceFluxExecuting() string {
 	return Catalog.Format(msgs.locale, "influxWorkspaceFluxExecuting", nil)
 }
+
+// InfluxNativeLiveRead says "并发写入或相同时间戳可能造成翻页重复或遗漏；混合类型分次读取，结果不是原子快照。"
+// in the language the app shows.
+func InfluxNativeLiveRead() string { return In(i18n.Locale()).InfluxNativeLiveRead() }
+
+// InfluxNativeLiveRead says "并发写入或相同时间戳可能造成翻页重复或遗漏；混合类型分次读取，结果不是原子快照。"
+// in the language of msgs.
+func (msgs Messages) InfluxNativeLiveRead() string {
+	return Catalog.Format(msgs.locale, "influxNativeLiveRead", nil)
+}
+
+// InfluxNativeExportScope says "…"
+// in the language the app shows.
+func InfluxNativeExportScope() string { return In(i18n.Locale()).InfluxNativeExportScope() }
+
+// InfluxNativeExportScope says "…"
+// in the language of msgs.
+func (msgs Messages) InfluxNativeExportScope() string {
+	return Catalog.Format(msgs.locale, "influxNativeExportScope", nil)
+}
+
+// InfluxNativeCountLabel says "实时扫描行数"
+// in the language the app shows.
+func InfluxNativeCountLabel() string { return In(i18n.Locale()).InfluxNativeCountLabel() }
+
+// InfluxNativeCountLabel says "实时扫描行数"
+// in the language of msgs.
+func (msgs Messages) InfluxNativeCountLabel() string {
+	return Catalog.Format(msgs.locale, "influxNativeCountLabel", nil)
+}
+
+// InfluxNativeCountScope says "分批扫描当前数据；并发写入可能影响结果，计数可能与页面不同。"
+// in the language the app shows.
+func InfluxNativeCountScope() string { return In(i18n.Locale()).InfluxNativeCountScope() }
+
+// InfluxNativeCountScope says "分批扫描当前数据；并发写入可能影响结果，计数可能与页面不同。"
+// in the language of msgs.
+func (msgs Messages) InfluxNativeCountScope() string {
+	return Catalog.Format(msgs.locale, "influxNativeCountScope", nil)
+}
+
+// NativeFieldDescription says "说明"
+// in the language the app shows.
+func NativeFieldDescription() string { return In(i18n.Locale()).NativeFieldDescription() }
+
+// NativeFieldDescription says "说明"
+// in the language of msgs.
+func (msgs Messages) NativeFieldDescription() string {
+	return Catalog.Format(msgs.locale, "nativeFieldDescription", nil)
+}

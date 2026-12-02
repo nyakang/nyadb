@@ -152,6 +152,9 @@ func (s *inspectorState) TableView(c *ui.Context, t *Panel) {
 					tableProperty(c, label, strconv.FormatInt(*d.count, 10))
 					tableProperty(c, "行数统计时间", d.countAt.Local().Format("2006-01-02 15:04:05"))
 					if d.countObservation != nil {
+						if d.countObservation.ScopeHint != "" {
+							ui.Text(c, locales.Text(d.countObservation.ScopeHint)).FontSize(theme.Font(c, 11)).TextColor(palette.Muted)
+						}
 						if d.countObservation.Warning != "" {
 							ui.Text(c, locales.Text("服务器返回警告；计数可能不完整。")).TextColor(palette.Warning).Tooltip(nativeWriteReceiptPreview(d.countObservation.Warning))
 						}

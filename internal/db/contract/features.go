@@ -58,6 +58,13 @@ type DataDocumentLease interface {
 	Runtime() DataRuntime
 	Close() error
 }
+
+// DataDocumentNamespaceLabel binds the host's presentation label once, before
+// exposing a document runtime. Legacy callbacks may carry this label, but it
+// must never replace the lease's original qualified native namespace.
+type DataDocumentNamespaceLabel interface {
+	SetNamespaceLabel(string) error
+}
 type DataDocumentsProvider interface {
 	ReserveDataDocument(ObjectRef) (DataDocumentLease, error)
 }

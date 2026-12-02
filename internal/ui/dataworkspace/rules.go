@@ -238,93 +238,102 @@ func (s *State) mysqlDataRuleFields(c *ui.Context, t *Document, page *contract.D
 
 	filterColumns := s.filterColumns(t, page.Columns)
 	choices := append([]string{"选择字段"}, filterColumns...)
-	if t.groupDraft != nil {
-		s.filterGroupView(c, t, t.groupDraft, 1, "root", filterColumns)
-	} else {
-		ui.Text(c, locales.Text("筛选  ·  所有已启用条件均满足 (AND)")).FontSize(theme.Font(c, 11)).TextColor(palette.Muted)
-		ui.Row(c).Height(theme.RowHeight(c, theme.CommandBarHeight)).Gap(6).AlignItems(ui.Center).Children(func() {
-
-			enabled := !t.mainFilterDisabled
-			if ui.Checkbox(c, &enabled, locales.Text("启用条件")).Label(locales.Text("启用主筛选条件")).Changed() {
-				t.mainFilterDisabled = !enabled
-			}
-			field := mysqlDataRuleSelect(c, &t.filterColumnDraft, choices, mysqlDataColumnChoiceLabel).Height(theme.RowHeight(c, theme.ControlHeight)).Width(150)
-			mysqlDataRuleSelect(c, &t.filterModeDraft, t.filterChoices(), locales.Text).Width(110)
-			if mysqlDataFilterModeNeedsValue(t.filterModeDraft) {
-				input := ui.TextInput(c, &t.filterValueDraft).Label(locales.Text("数据筛选值")).Placeholder(locales.Text("筛选值")).Width(170)
-				theme.BindNativeEdit(c, input, fmt.Sprintf("data/filter/%d/main", t.id), s.deps.EditFocus, s.deps.EditTarget, func() bool { return !t.closed && t.groupDraft == nil }, true, false)
-				if t.layout.filterFocus != "" && t.layout.filterFocus == t.filterColumnDraft {
-					input.Focus()
-					t.layout.filterFocus = ""
-				}
-			} else if t.layout.filterFocus != "" && t.layout.filterFocus == t.filterColumnDraft {
-				field.Focus()
-				t.layout.filterFocus = ""
-			}
-			ui.Box(c).Grow(1)
-			if ui.Button(c, locales.Text("添加条件")).Label(locales.Text("添加筛选规则")).Disabled(len(t.filterExtraDraft)+1 >= contract.DataMaxFilterRules).Clicked() {
-				t.filterExtraDraft = append(t.filterExtraDraft, mysqlDataRuleDraft{Column: "选择字段", Mode: t.defaultFilter()})
-			}
-		})
-
-		if t.ruleError != "" && !t.mainFilterDisabled {
-			rule := contract.DataFilterRule{Column: t.filterColumnDraft, Mode: mysqlFilterMode(t.filterModeDraft), Value: t.filterValueDraft}
-			if problem := dataRuleProblem(t, rule); problem != "" {
-				ui.Text(c, problem).Label(locales.Text("条件错误") + " 1").FontSize(theme.Font(c, theme.SmallFontSize)).TextColor(palette.Error)
-			}
-		}
-		for i := range t.filterExtraDraft {
-			i := i
-			rule := &t.filterExtraDraft[i]
+	if len(filterColumns) > 0 {
+		if t.groupDraft != nil {
+			s.filterGroupView(c, t, t.groupDraft, 1, "root", filterColumns)
+		} else {
+			ui.Text(c, locales.Text("筛选  ·  所有已启用条件均满足 (AND)")).FontSize(theme.Font(c, 11)).TextColor(palette.Muted)
 			ui.Row(c).Height(theme.RowHeight(c, theme.CommandBarHeight)).Gap(6).AlignItems(ui.Center).Children(func() {
 
-				enabled := !rule.Disabled
-				if ui.Checkbox(c, &enabled, locales.Text("启用条件")).Label(fmt.Sprintf("%s %d", locales.Text("启用筛选条件"), i+2)).Changed() {
-					rule.Disabled = !enabled
+				enabled := !t.mainFilterDisabled
+				if ui.Checkbox(c, &enabled, locales.Text("启用条件")).Label(locales.Text("启用主筛选条件")).Changed() {
+					t.mainFilterDisabled = !enabled
 				}
-				ui.Text(c, locales.Text("且")).TextColor(palette.Muted).FontSize(theme.Font(c, 11))
-				field := mysqlDataRuleSelect(c, &rule.Column, choices, mysqlDataColumnChoiceLabel).Width(140)
-				mysqlDataRuleSelect(c, &rule.Mode, t.filterChoices(), locales.Text).Width(110)
-				if mysqlDataFilterModeNeedsValue(rule.Mode) {
-					input := ui.TextInput(c, &rule.Value).Label(fmt.Sprintf(locales.Text("附加筛选值 %d"), i+1)).Placeholder(locales.Text("筛选值")).Width(170)
-					theme.BindNativeEdit(c, input, fmt.Sprintf("data/filter/%d/%p", t.id, rule), s.deps.EditFocus, s.deps.EditTarget, func() bool {
-						if t.closed || t.groupDraft != nil {
-							return false
-						}
-						for j := range t.filterExtraDraft {
-							if &t.filterExtraDraft[j] == rule {
-								return true
-							}
-						}
-						return false
-					}, true, false)
-					if t.layout.filterFocus != "" && t.layout.filterFocus == rule.Column {
+				field := mysqlDataRuleSelect(c, &t.filterColumnDraft, choices, mysqlDataColumnChoiceLabel).Height(theme.RowHeight(c, theme.ControlHeight)).Width(150)
+				mysqlDataRuleSelect(c, &t.filterModeDraft, t.filterChoices(), locales.Text).Width(110)
+				if mysqlDataFilterModeNeedsValue(t.filterModeDraft) {
+					input := ui.TextInput(c, &t.filterValueDraft).Label(locales.Text("数据筛选值")).Placeholder(locales.Text("筛选值")).Width(170)
+					theme.BindNativeEdit(c, input, fmt.Sprintf("data/filter/%d/main", t.id), s.deps.EditFocus, s.deps.EditTarget, func() bool { return !t.closed && t.groupDraft == nil }, true, false)
+					if t.layout.filterFocus != "" && t.layout.filterFocus == t.filterColumnDraft {
 						input.Focus()
 						t.layout.filterFocus = ""
 					}
-				} else if t.layout.filterFocus != "" && t.layout.filterFocus == rule.Column {
+				} else if t.layout.filterFocus != "" && t.layout.filterFocus == t.filterColumnDraft {
 					field.Focus()
 					t.layout.filterFocus = ""
 				}
-				if ui.Button(c, locales.Text("移除")).Label(fmt.Sprintf(locales.Text("删除筛选规则 %d"), i+2)).Clicked() {
-					t.filterExtraDraft = append(t.filterExtraDraft[:i], t.filterExtraDraft[i+1:]...)
+				ui.Box(c).Grow(1)
+				if ui.Button(c, locales.Text("添加条件")).Label(locales.Text("添加筛选规则")).Disabled(len(t.filterExtraDraft)+1 >= contract.DataMaxFilterRules).Clicked() {
+					t.filterExtraDraft = append(t.filterExtraDraft, mysqlDataRuleDraft{Column: "选择字段", Mode: t.defaultFilter()})
 				}
 			})
-			if t.ruleError != "" && !rule.Disabled {
-				if problem := dataRuleProblem(t, contract.DataFilterRule{Column: rule.Column, Mode: mysqlFilterMode(rule.Mode), Value: rule.Value}); problem != "" {
-					ui.Text(c, problem).Label(fmt.Sprintf("%s %d", locales.Text("条件错误"), i+2)).FontSize(theme.Font(c, theme.SmallFontSize)).TextColor(palette.Error)
+
+			if t.ruleError != "" && !t.mainFilterDisabled {
+				rule := contract.DataFilterRule{Column: t.filterColumnDraft, Mode: mysqlFilterMode(t.filterModeDraft), Value: t.filterValueDraft}
+				if problem := dataRuleProblem(t, rule); problem != "" {
+					ui.Text(c, problem).Label(locales.Text("条件错误") + " 1").FontSize(theme.Font(c, theme.SmallFontSize)).TextColor(palette.Error)
 				}
 			}
+			for i := range t.filterExtraDraft {
+				i := i
+				rule := &t.filterExtraDraft[i]
+				ui.Row(c).Height(theme.RowHeight(c, theme.CommandBarHeight)).Gap(6).AlignItems(ui.Center).Children(func() {
+
+					enabled := !rule.Disabled
+					if ui.Checkbox(c, &enabled, locales.Text("启用条件")).Label(fmt.Sprintf("%s %d", locales.Text("启用筛选条件"), i+2)).Changed() {
+						rule.Disabled = !enabled
+					}
+					ui.Text(c, locales.Text("且")).TextColor(palette.Muted).FontSize(theme.Font(c, 11))
+					field := mysqlDataRuleSelect(c, &rule.Column, choices, mysqlDataColumnChoiceLabel).Width(140)
+					mysqlDataRuleSelect(c, &rule.Mode, t.filterChoices(), locales.Text).Width(110)
+					if mysqlDataFilterModeNeedsValue(rule.Mode) {
+						input := ui.TextInput(c, &rule.Value).Label(fmt.Sprintf(locales.Text("附加筛选值 %d"), i+1)).Placeholder(locales.Text("筛选值")).Width(170)
+						theme.BindNativeEdit(c, input, fmt.Sprintf("data/filter/%d/%p", t.id, rule), s.deps.EditFocus, s.deps.EditTarget, func() bool {
+							if t.closed || t.groupDraft != nil {
+								return false
+							}
+							for j := range t.filterExtraDraft {
+								if &t.filterExtraDraft[j] == rule {
+									return true
+								}
+							}
+							return false
+						}, true, false)
+						if t.layout.filterFocus != "" && t.layout.filterFocus == rule.Column {
+							input.Focus()
+							t.layout.filterFocus = ""
+						}
+					} else if t.layout.filterFocus != "" && t.layout.filterFocus == rule.Column {
+						field.Focus()
+						t.layout.filterFocus = ""
+					}
+					if ui.Button(c, locales.Text("移除")).Label(fmt.Sprintf(locales.Text("删除筛选规则 %d"), i+2)).Clicked() {
+						t.filterExtraDraft = append(t.filterExtraDraft[:i], t.filterExtraDraft[i+1:]...)
+					}
+				})
+				if t.ruleError != "" && !rule.Disabled {
+					if problem := dataRuleProblem(t, contract.DataFilterRule{Column: rule.Column, Mode: mysqlFilterMode(rule.Mode), Value: rule.Value}); problem != "" {
+						ui.Text(c, problem).Label(fmt.Sprintf("%s %d", locales.Text("条件错误"), i+2)).FontSize(theme.Font(c, theme.SmallFontSize)).TextColor(palette.Error)
+					}
+				}
+			}
+			if ui.Button(c, locales.Text("使用条件组")).Clicked() {
+				s.beginFilterGroups(t)
+			}
 		}
-		if ui.Button(c, locales.Text("使用条件组")).Clicked() {
-			s.beginFilterGroups(t)
+	}
+
+	sortChoices := []string{"选择字段"}
+	for _, column := range t.columns {
+		if column.Sortable && s.sortable(t, column.ID) {
+			sortChoices = append(sortChoices, column.ID)
 		}
 	}
 	ui.Divider(c)
 	ui.Row(c).Height(theme.RowHeight(c, theme.ControlHeight)).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, locales.Text("排序")).FontSize(theme.Font(c, 11)).TextColor(palette.Muted)
 		ui.Box(c).Grow(1)
-		if ui.Button(c, locales.Text("添加排序")).Disabled(len(t.sortDraft) >= contract.DataMaxSortRules || len(s.runtimeFor(t).SortColumns) == 0 && s.runtimeFor(t).SortColumns != nil).Clicked() {
+		if ui.Button(c, locales.Text("添加排序")).Disabled(len(t.sortDraft) >= contract.DataMaxSortRules || len(sortChoices) <= 1).Clicked() {
 			t.sortDraft = append(t.sortDraft, mysqlDataSortDraft{Column: "选择字段", Direction: "升序"})
 		}
 	})
@@ -333,7 +342,7 @@ func (s *State) mysqlDataRuleFields(c *ui.Context, t *Document, page *contract.D
 		rule := &t.sortDraft[i]
 		ui.Row(c).Height(theme.RowHeight(c, theme.CommandBarHeight)).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, fmt.Sprintf("%d.", i+1)).FontSize(theme.Font(c, 11)).TextColor(palette.Muted)
-			mysqlDataRuleSelect(c, &rule.Column, choices, mysqlDataColumnChoiceLabel).Width(165)
+			mysqlDataRuleSelect(c, &rule.Column, sortChoices, mysqlDataColumnChoiceLabel).Width(165)
 			mysqlDataRuleSelect(c, &rule.Direction, []string{"升序", "降序"}, locales.Text).Width(100)
 			if ui.Button(c, locales.Text("移除")).Label(fmt.Sprintf(locales.Text("删除排序规则 %d"), i+1)).Clicked() {
 				t.sortDraft = append(t.sortDraft[:i], t.sortDraft[i+1:]...)
