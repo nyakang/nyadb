@@ -16,8 +16,8 @@ func (l *dataLease) page(ctx context.Context, id int64, db, name string, o contr
 	if o.Object != l.object || o.Offset < 0 || o.Offset > 1<<31 || o.Limit < 1 || o.Limit > contract.DataMaxPageSize {
 		return nil, ErrInvalid
 	}
-	if o.After != nil || o.UseKeyset || o.Condition != nil || len(o.Filters) != 0 || len(o.Sorts) != 0 || o.SortColumn != "" || o.SortDescending || o.FilterColumn != "" || o.FilterMode != "" || o.FilterValue != "" {
-		return nil, contract.ErrUnsupported
+	if e := validateDataReadOptions(o); e != nil {
+		return nil, e
 	}
 	if !l.pageMu.TryLock() {
 		return nil, ErrBusy
@@ -88,4 +88,11 @@ func (l *dataLease) page(ctx context.Context, id int64, db, name string, o contr
 	page.CompletedAt = time.Now()
 	page.Duration = time.Since(start)
 	return page, nil
+}
+
+func validateDataReadOptions(o contract.DataOptions) error {
+	if o.After != nil || o.UseKeyset || o.Condition != nil || len(o.Filters) != 0 || len(o.Sorts) != 0 || o.SortColumn != "" || o.SortDescending || o.FilterColumn != "" || o.FilterMode != "" || o.FilterValue != "" {
+		return contract.ErrUnsupported
+	}
+	return nil
 }

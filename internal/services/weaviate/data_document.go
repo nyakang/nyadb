@@ -28,7 +28,7 @@ type dataLease struct {
 }
 
 func dataCapabilities() contract.Capabilities {
-	return contract.Capabilities{Documents: true, Metadata: true, Count: true, FieldChunks: true}
+	return contract.Capabilities{Documents: true, Metadata: true, Count: true, FieldChunks: true, Export: true, JSONL: true}
 }
 func (s *Session) DataDocumentCapabilities() contract.Capabilities { return dataCapabilities() }
 func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocumentLease, error) {
@@ -59,8 +59,8 @@ func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocume
 }
 func (l *dataLease) Runtime() contract.DataRuntime {
 	return contract.DataRuntime{Capabilities: dataCapabilities(), PageFailureRequiresReopen: true, NativeFieldMetadata: true,
-		AdvancedLoader: l.page, RowReader: l.row, Chunk: l.chunk, CountObservation: l.count, TableMetadata: l.metadata, TableInfo: l.info,
-		FilterColumns: []string{}, SortColumns: []string{}, ExportFormats: []string{},
+		AdvancedLoader: l.page, RowReader: l.row, Chunk: l.chunk, CountObservation: l.count, TableMetadata: l.metadata, TableInfo: l.info, Exporter: l.exportRows, JSONL: l.jsonl,
+		FilterColumns: []string{}, SortColumns: []string{}, ExportFormats: []string{"csv", "tsv", "json", "jsonl", "xml", "html", "xlsx"},
 		ReadDescription: func(contract.DataOptions) string { return "GET /v1/objects?class=" + url.QueryEscape(l.object.Name) },
 		ReadScopeHint:   "实时分页可能重复或遗漏记录；集合计数独立读取。", FieldReadScopeHint: "字段续读校验原始记录；记录变化时请重新加载页面。"}
 }

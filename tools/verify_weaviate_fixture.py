@@ -44,7 +44,8 @@ TESTS = ['TestWeaviateNativeAuthenticationMetadataRESTAndGraphQL',
          'TestWeaviateNativeDataPagingCountBoundsAndOriginalRows',
          'TestWeaviateNativeDataNamedVectorsAndTenantRejection',
          'TestWeaviateNativeDataIndependentCancellationAndClose',
-         'TestWeaviateNativeDataSharedGridInspectorParkAndGeneration']
+         'TestWeaviateNativeDataSharedGridInspectorParkAndGeneration',
+         'TestWeaviateNativeDataCompleteExportsAndOriginalValues']
 
 
 def sha(path):
@@ -281,6 +282,19 @@ def run(args):
             assert len(rows) == 1 and rows[0]['properties']['text'] == 'original field'
         readback.update(data_named_vectors=True, data_page_count_separate=True, data_large_field_bound=True,
                         data_schema_changed=True, data_read_cancellation_no_mutation=True)
+        exported = [json.loads(line) for line in (out / 'native135-full.jsonl').read_text().splitlines()]
+        original_export = native('GET', '/v1/objects?class=DataExportObjects&limit=1000&include=vector')['objects']
+        assert len(exported) == len(original_export) == 237
+        assert len({row['id'] for row in exported}) == 237
+        by_id = {row['id']: row for row in original_export}
+        for row in exported:
+            original = by_id[row['id']]
+            for key in ['class', 'properties', 'vector', 'creationTimeUnix', 'lastUpdateTimeUnix']:
+                assert row[key] == original[key]
+        ui_exports = [json.loads(line) for line in (out / 'native135-ui-full.jsonl').read_text().splitlines()]
+        assert len(ui_exports) == 3 and len(ui_exports[0]['properties']['text']) == 2200
+        assert (out / 'native135-ui-page.csv').read_text() == 'preserve original destination'
+        readback.update(native_export_complete=True, native_export_original_values=True, stale_page_export_keeps_destination=True)
         (out / 'independent-readback.json').write_text(json.dumps(readback, ensure_ascii=False, indent=2))
         tls_fixture.verify()
         report.update(status='passed', real_tests=len(TESTS), native_authentication_enforced=True, independent_readback=True)

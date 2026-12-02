@@ -1,10 +1,13 @@
 package dataworkspace
 
 import (
+	"bytes"
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"image/png"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -88,7 +91,7 @@ func TestWeaviateNativeDataSharedGridInspectorParkAndGeneration(t *testing.T) {
 			t.Fatal("unsupported sort")
 		}
 	}
-	if len(s.filterColumns(a, a.page.Columns)) != 0 || a.capabilities.EditableTables || a.capabilities.Export || a.capabilities.Import {
+	if len(s.filterColumns(a, a.page.Columns)) != 0 || a.capabilities.EditableTables || !a.capabilities.Export || !a.capabilities.JSONL || a.capabilities.Import {
 		t.Fatal("unsupported tools")
 	}
 	first := a.page.Rows[0][0].Text
@@ -112,6 +115,37 @@ func TestWeaviateNativeDataSharedGridInspectorParkAndGeneration(t *testing.T) {
 	if panel.Info() == nil || panel.Info().Engine != "Weaviate" || panel.Count() == nil || *panel.Count() != 3 || panel.ChunkError() != "" || panel.ChunkNext() != 1024 {
 		t.Fatal("native inspector", panel.Info(), panel.Count(), panel.ChunkNext(), panel.InfoError(), panel.CountError(), panel.ChunkError())
 	}
+	fullPath := filepath.Join(dir, "native135-ui-full.jsonl")
+	s.SetFiles(func(string) (string, error) { return fullPath, nil }, func(path string, write func(io.Writer) error) error {
+		f, e := os.Create(path)
+		if e != nil {
+			return e
+		}
+		defer f.Close()
+		return write(f)
+	})
+	s.ExportJSONL(ui.Services{}, a)
+	wait(a)
+	full, e := os.ReadFile(fullPath)
+	if e != nil || bytes.Count(full, []byte{'\n'}) != 3 || !bytes.Contains(full, []byte(strings.Repeat("猫😀", 1100))) {
+		t.Fatal("full JSONL was limited to page/preview", e)
+	}
+	pagePath := filepath.Join(dir, "native135-ui-page.csv")
+	s.openDataExport(a)
+	a.transfer.ExportPath = pagePath
+	a.transfer.Format = "CSV"
+	a.transfer.Included = map[string]bool{"properties": true}
+	s.startDataExport(ui.Services{}, a)
+	wait(a)
+	csvBytes, e := os.ReadFile(pagePath)
+	if e != nil || !a.transfer.Completed || a.transfer.Err != "" {
+		t.Fatal("page export failed", e, a.transfer.Err)
+	}
+	csvRows, e := csv.NewReader(bytes.NewReader(csvBytes)).ReadAll()
+	if e != nil || len(csvRows) != 2 || len(csvRows[1]) != 1 || !strings.Contains(csvRows[1][0], strings.Repeat("猫😀", 1100)) {
+		t.Fatal("page export did not resolve complete field", e)
+	}
+	s.closeDataTransfer(a)
 	defer i18n.SetLocaleFunc(nil)
 	for _, lang := range []string{"zh-Hans", "en"} {
 		i18n.SetLocaleFunc(func() string { return lang })
@@ -121,7 +155,7 @@ func TestWeaviateNativeDataSharedGridInspectorParkAndGeneration(t *testing.T) {
 			if !tt.HasText(locales.Text("实时分页可能重复或遗漏记录；集合计数独立读取。")) {
 				t.Fatal("missing live read description", lang)
 			}
-			f, e := os.Create(filepath.Join(dir, "data134-"+lang+"-"+strconv.Itoa(size[0])+"x"+strconv.Itoa(size[1])+".png"))
+			f, e := os.Create(filepath.Join(dir, "data135-"+lang+"-"+strconv.Itoa(size[0])+"x"+strconv.Itoa(size[1])+".png"))
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -132,6 +166,24 @@ func TestWeaviateNativeDataSharedGridInspectorParkAndGeneration(t *testing.T) {
 			}
 		}
 	}
+	changed, _ := json.Marshal(map[string]any{"class": "DataWorkspaceObjects", "id": "00000000-0000-4000-8000-000000000701", "properties": map[string]any{"text": strings.Repeat("猫😀", 1100) + "changed suffix"}, "vector": []int{1, 2, 3}})
+	if _, e = admin.Do(ctx, weaviate.Request{Method: "PUT", Path: "/v1/objects/DataWorkspaceObjects/00000000-0000-4000-8000-000000000701", Body: changed}); e != nil {
+		t.Fatal(e)
+	}
+	if e = os.WriteFile(pagePath, []byte("preserve original destination"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	s.openDataExport(a)
+	a.transfer.ExportPath = pagePath
+	a.transfer.Format = "CSV"
+	a.transfer.Included = map[string]bool{"properties": true}
+	s.startDataExport(ui.Services{}, a)
+	wait(a)
+	preserved, e := os.ReadFile(pagePath)
+	if e != nil || string(preserved) != "preserve original destination" || a.transfer.Err == "" || a.transfer.Completed {
+		t.Fatal("stale page export replaced destination", e, a.transfer.Err)
+	}
+	s.closeDataTransfer(a)
 	s.Load(ui.Services{}, a, true)
 	active.ProfileID = 999
 	var parked mysqlDataResult
@@ -170,7 +222,7 @@ func TestWeaviateNativeDataSharedGridInspectorParkAndGeneration(t *testing.T) {
 	if b.loading || b.page != cached || b.err == "" {
 		t.Fatal("old generation replaced cached data")
 	}
-	raw, _ := json.MarshalIndent(map[string]any{"object": object, "shared_grid": true, "separate_count": true, "bounded_field": true, "parked_completion": true, "generation_mismatch_preserves_cache": true, "close_releases_lease": true}, "", "  ")
+	raw, _ := json.MarshalIndent(map[string]any{"object": object, "shared_grid": true, "complete_jsonl_export": true, "page_export_resolves_original": true, "stale_export_preserves_destination": true, "separate_count": true, "bounded_field": true, "parked_completion": true, "generation_mismatch_preserves_cache": true, "close_releases_lease": true}, "", "  ")
 	if e = os.WriteFile(filepath.Join(dir, "native134-ui.json"), raw, 0600); e != nil {
 		t.Fatal(e)
 	}
