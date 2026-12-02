@@ -4654,5 +4654,6 @@
   "chromaDefinitionJSON": "ChromaDB 原生 JSON 定义",
   "chromaViewDefinition": "查看 ChromaDB 原生定义",
   "chromaTenantLabel": "租户：",
-  "chromaURISupport": "支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant 和 ChromaDB URI；导入后检查配置，不会自动连接。"
+  "chromaURISupport": "支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant 和 ChromaDB URI；导入后检查配置，不会自动连接。",
+  "weaviateDataReadScope": "实时分页可能重复或遗漏记录；集合计数独立读取。"
 }

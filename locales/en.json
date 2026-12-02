@@ -4654,5 +4654,6 @@
   "chromaDefinitionJSON": "ChromaDB native JSON definition",
   "chromaViewDefinition": "View ChromaDB native definition",
   "chromaTenantLabel": "Tenant:",
-  "chromaURISupport": "Supports relational databases, MongoDB, Redis, Elasticsearch, Easysearch, Solr, CouchDB, Meilisearch, Qdrant and ChromaDB URIs. Review the imported settings before connecting."
+  "chromaURISupport": "Supports relational databases, MongoDB, Redis, Elasticsearch, Easysearch, Solr, CouchDB, Meilisearch, Qdrant and ChromaDB URIs. Review the imported settings before connecting.",
+  "weaviateDataReadScope": "Live pages can repeat or omit records; collection counts are read separately."
 }

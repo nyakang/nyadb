@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -119,10 +120,10 @@ func TestWeaviateNativeAuthenticationMetadataRESTAndGraphQL(t *testing.T) {
 		t.Fatal("request precision lost")
 	}
 	items, receipt, e := c.Collections(context.Background())
-	if e != nil || len(items) != 1 || items[0].Name != "NativeObjects" {
+	if e != nil || !slices.ContainsFunc(items, func(item Collection) bool { return item.Name == "NativeObjects" }) {
 		t.Fatal(items, e)
 	}
-	detail, _, e := c.Collection(context.Background(), items[0].Name)
+	detail, _, e := c.Collection(context.Background(), "NativeObjects")
 	if e != nil || !bytes.Contains(detail.Schema, []byte("nestedProperties")) {
 		t.Fatal(e)
 	}

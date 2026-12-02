@@ -1,0 +1,208 @@
+package weaviate
+
+import (
+	"bytes"
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"reflect"
+	"slices"
+
+	"github.com/nyakang/nyadb/internal/db/contract"
+)
+
+type dataIdentity struct {
+	Object       contract.ObjectRef
+	ID           contract.Cell
+	Fingerprints []string
+	Signature    string
+}
+
+func recordFingerprints(record dataRecord) ([]string, error) {
+	hashes := make([]string, len(record.values))
+	for i, value := range record.values {
+		if value.Kind == contract.JSON {
+			// UseNumber preserves native int64 metadata without float64 rounding.
+			var v any
+			if decode([]byte(value.Text), &v) != nil {
+				return nil, ErrProtocol
+			}
+			raw, e := json.Marshal(v)
+			if e != nil {
+				return nil, ErrProtocol
+			}
+			value.Text = string(raw)
+		}
+		raw, e := json.Marshal(value)
+		if e != nil {
+			return nil, e
+		}
+		hash := sha256.Sum256(raw)
+		hashes[i] = hex.EncodeToString(hash[:])
+	}
+	return hashes, nil
+}
+func (l *dataLease) snapshot(record dataRecord) (*contract.RowSnapshot, error) {
+	hashes, e := recordFingerprints(record)
+	if e != nil {
+		return nil, e
+	}
+	identity := dataIdentity{Object: l.object, ID: record.values[0], Fingerprints: hashes}
+	identity.Signature = l.sign(identity)
+	raw, e := json.Marshal(identity)
+	if e != nil || len(raw) > 64<<10 {
+		return nil, ErrBounds
+	}
+	snapshot := &contract.RowSnapshot{Mode: "fingerprints", Columns: slices.Clone(dataNames), Ref: contract.RowRef{Object: l.object, Database: "Weaviate", Table: l.object.Name, Columns: []string{"_weaviate_record_identity"}, Values: [][]byte{raw}, TypedValues: []contract.Cell{identity.ID}}}
+	for i, hash := range hashes {
+		if record.values[i].Kind == contract.Null {
+			snapshot.Fingerprints = append(snapshot.Fingerprints, nil)
+		} else {
+			snapshot.Fingerprints = append(snapshot.Fingerprints, &hash)
+		}
+	}
+	return snapshot, nil
+}
+func (l *dataLease) preview(record dataRecord, budget *int) ([]contract.DataCell, *contract.RowSnapshot, error) {
+	snapshot, e := l.snapshot(record)
+	if e != nil {
+		return nil, nil, e
+	}
+	*budget -= len(snapshot.Ref.Values[0])*2 + 1024
+	row := make([]contract.DataCell, len(record.values))
+	for i, value := range record.values {
+		runes := []rune(value.Text)
+		if len(runes) > 1024 {
+			value.Text = string(runes[:1024])
+			value.Truncated = true
+		}
+		*budget -= len(value.Text)*2 + 256
+		if *budget < 0 {
+			return nil, nil, ErrBounds
+		}
+		row[i] = contract.DataCell{Text: value.Text, Null: value.Kind == contract.Null, Truncated: value.Truncated, Value: &value}
+	}
+	return row, snapshot, nil
+}
+func (l *dataLease) decodeRef(ref contract.RowRef) (dataIdentity, error) {
+	var identity dataIdentity
+	if ref.Object != l.object || (ref.Database != "" && ref.Database != "Weaviate") || ref.Table != l.object.Name || !slices.Equal(ref.Columns, []string{"_weaviate_record_identity"}) || len(ref.Values) != 1 || len(ref.Values[0]) > 64<<10 || decode(bytes.Clone(ref.Values[0]), &identity) != nil {
+		return identity, ErrInvalid
+	}
+	signature := identity.Signature
+	identity.Signature = ""
+	expected := l.sign(identity)
+	identity.Signature = signature
+	if !hmac.Equal([]byte(signature), []byte(expected)) || identity.Object != l.object || len(identity.Fingerprints) != len(dataNames) || identity.ID.Kind != contract.Text || identity.ID.Text == "" || !reflect.DeepEqual(ref.TypedValues, []contract.Cell{identity.ID}) {
+		return identity, ErrInvalid
+	}
+	return identity, nil
+}
+func (l *dataLease) originalRecord(ctx context.Context, c *Client, identity dataIdentity) (dataRecord, error) {
+	if _, _, e := l.original(c, ctx); e != nil {
+		return dataRecord{}, e
+	}
+	receipt, e := c.Do(ctx, Request{Method: "GET", Path: "/v1/objects/" + l.object.Name + "/" + identity.ID.Text + "?include=vector"})
+	if e != nil {
+		var status *HTTPError
+		if errors.As(e, &status) && status.Status == 404 {
+			return dataRecord{}, contract.ErrDataConflict
+		}
+		return dataRecord{}, e
+	}
+	record, e := parseDataRecord(receipt.Body, l.object.Name)
+	if e != nil {
+		return dataRecord{}, e
+	}
+	if !reflect.DeepEqual(record.values[0], identity.ID) {
+		return dataRecord{}, contract.ErrDataConflict
+	}
+	hashes, e := recordFingerprints(record)
+	if e != nil {
+		return dataRecord{}, e
+	}
+	if !slices.Equal(hashes, identity.Fingerprints) {
+		return dataRecord{}, contract.ErrDataConflict
+	}
+	return record, ctx.Err()
+}
+func (l *dataLease) row(ctx context.Context, id int64, db, name string, ref contract.RowRef) (*contract.DataRow, error) {
+	if e := l.identity(id, db, name); e != nil {
+		return nil, e
+	}
+	ctx, done, e := l.begin(ctx)
+	if e != nil {
+		return nil, e
+	}
+	defer done()
+	identity, e := l.decodeRef(ref)
+	if e != nil {
+		return nil, e
+	}
+	c, closeClient, e := l.client(ctx)
+	if e != nil {
+		return nil, e
+	}
+	defer closeClient()
+	record, e := l.originalRecord(ctx, c, identity)
+	if e != nil {
+		return nil, e
+	}
+	total := 0
+	for _, v := range record.values {
+		total += len(v.Text) + len(v.Bytes)
+	}
+	if total > 1<<20 {
+		return nil, ErrBounds
+	}
+	snapshot, e := l.snapshot(record)
+	if e != nil {
+		return nil, e
+	}
+	snapshot.Mode, snapshot.Fingerprints, snapshot.Original = "values", nil, slices.Clone(record.values)
+	snapshot.Ref.Database = db
+	out := &contract.DataRow{Columns: dataColumns(), Snapshot: snapshot, Values: map[string]contract.DataValue{}}
+	for i, v := range record.values {
+		out.Values[dataNames[i]] = contract.DataValue{Kind: v.Kind, Text: v.Text, Null: v.Kind == contract.Null}
+	}
+	return out, ctx.Err()
+}
+func (l *dataLease) chunk(ctx context.Context, id int64, db, name, field string, ref contract.RowRef, offset int64, units int) (*contract.FieldChunk, error) {
+	if e := l.identity(id, db, name); e != nil {
+		return nil, e
+	}
+	if offset < 0 || units < 1 || units > 1024 {
+		return nil, ErrBounds
+	}
+	column := slices.Index(dataNames, field)
+	if column < 0 {
+		return nil, contract.ErrUnsupported
+	}
+	ctx, done, e := l.begin(ctx)
+	if e != nil {
+		return nil, e
+	}
+	defer done()
+	identity, e := l.decodeRef(ref)
+	if e != nil {
+		return nil, e
+	}
+	c, closeClient, e := l.client(ctx)
+	if e != nil {
+		return nil, e
+	}
+	defer closeClient()
+	record, e := l.originalRecord(ctx, c, identity)
+	if e != nil {
+		return nil, e
+	}
+	value := record.values[column]
+	runes := []rune(value.Text)
+	total := int64(len(runes))
+	start := min(offset, total)
+	end := start + min(int64(units), total-start)
+	return &contract.FieldChunk{Text: string(runes[start:end]), Null: value.Kind == contract.Null, Offset: offset, NextOffset: end, TotalUnits: total, HasMore: end < total}, ctx.Err()
+}

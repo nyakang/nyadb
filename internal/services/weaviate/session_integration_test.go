@@ -61,7 +61,7 @@ func TestWeaviateNativeSessionMetadataProjectionAndBounds(t *testing.T) {
 	if e != nil || len(names) != 1 || names[0].Ref != (contract.NamespaceRef{ProfileID: 131}) {
 		t.Fatal(names, e)
 	}
-	if s.Capabilities().Documents || s.Capabilities().EditableTables || !s.Capabilities().Query {
+	if !s.Capabilities().Documents || s.Capabilities().EditableTables || !s.Capabilities().Query {
 		t.Fatal("unexpected native capabilities")
 	}
 	if _, e = s.Browse(context.Background(), contract.NamespaceRef{ProfileID: 132}); !errors.Is(e, ErrInvalid) {

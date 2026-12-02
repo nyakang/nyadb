@@ -47397,3 +47397,13 @@ func ChromaURISupport() string { return In(i18n.Locale()).ChromaURISupport() }
 func (msgs Messages) ChromaURISupport() string {
 	return Catalog.Format(msgs.locale, "chromaURISupport", nil)
 }
+
+// WeaviateDataReadScope says "实时分页可能重复或遗漏记录；集合计数独立读取。"
+// in the language the app shows.
+func WeaviateDataReadScope() string { return In(i18n.Locale()).WeaviateDataReadScope() }
+
+// WeaviateDataReadScope says "实时分页可能重复或遗漏记录；集合计数独立读取。"
+// in the language of msgs.
+func (msgs Messages) WeaviateDataReadScope() string {
+	return Catalog.Format(msgs.locale, "weaviateDataReadScope", nil)
+}

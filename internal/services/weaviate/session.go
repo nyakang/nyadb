@@ -24,6 +24,7 @@ type Session struct {
 	closeDone       chan struct{}
 	work            sync.WaitGroup
 	leases          map[*queryLease]bool
+	documents       map[*dataLease]bool
 }
 
 // OpenScopedSession binds a validated native target to its original profile.
@@ -57,7 +58,10 @@ func OpenScopedSession(ctx context.Context, profileID int64, cfg connections.Wea
 func (s *Session) ProfileID() int64   { return s.profileID }
 func (s *Session) Generation() uint64 { return 1 }
 func (s *Session) Capabilities() contract.Capabilities {
-	return contract.Capabilities{Query: true, Objects: true}
+	c := dataCapabilities()
+	c.Query = true
+	c.Objects = true
+	return c
 }
 func (s *Session) Alive() bool { s.mu.Lock(); defer s.mu.Unlock(); return !s.closed }
 
@@ -132,7 +136,14 @@ func (s *Session) Close() error {
 	for lease := range s.leases {
 		leases = append(leases, lease)
 	}
+	documents := make([]*dataLease, 0, len(s.documents))
+	for l := range s.documents {
+		documents = append(documents, l)
+	}
 	s.mu.Unlock()
+	for _, l := range documents {
+		l.Close()
+	}
 	for _, lease := range leases {
 		lease.Release()
 	}
