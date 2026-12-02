@@ -184,7 +184,7 @@ def run(args):
         log = (out / 'tests.log').read_text()
         (out / 'tests.log').write_text(redact(log))
         assert result.returncode == 0 and '--- SKIP:' not in log and 'WARNING: DATA RACE' not in log
-        tests = ['TestChromaNativeOriginalScopesRequestsAndExactReceipts', 'TestChromaNativeOriginalWriteLossCancellationAndExplicitRecovery', 'TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds', 'TestChromaNativeQueryOriginalLossCancellationCloseAndRecovery', 'TestChromaNativeWorkspaceParkedDisconnectOriginalEvidenceAndRecovery', 'TestChromaNativeRuntimeGenerationRecoveryEvidence', 'TestChromaNativeDataUUIDPagingExactFieldsAndReplacement', 'TestChromaNativeDataOriginalCancellationAndIndependentReads', 'TestChromaNativeDataSharedGridSelectorInspectorParkGenerationAndClose']
+        tests = ['TestChromaNativeOriginalScopesRequestsAndExactReceipts', 'TestChromaNativeOriginalWriteLossCancellationAndExplicitRecovery', 'TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds', 'TestChromaNativeQueryOriginalLossCancellationCloseAndRecovery', 'TestChromaNativeWorkspaceParkedDisconnectOriginalEvidenceAndRecovery', 'TestChromaNativeRuntimeGenerationRecoveryEvidence', 'TestChromaNativeDataUUIDPagingExactFieldsAndReplacement', 'TestChromaNativeDataOriginalCancellationAndIndependentReads', 'TestChromaNativeDataSharedGridSelectorInspectorParkGenerationAndClose', 'TestChromaNativeDataCompleteExportsFiltersAndOriginalIdentity']
         assert all('--- PASS: ' + test + ' ' in log for test in tests)
         main = native('GET', prefix + '/native123-renamed')
         rows = native('POST', prefix + '/' + main['id'] + '/get', {'include': ['documents', 'metadatas', 'embeddings']})
@@ -240,7 +240,22 @@ def run(args):
         assert forwarded['fault126-cancel'] == forwarded['fault126-field'] == 1
         (out / 'data126-independent-readback.json').write_text(json.dumps({'ui_rows': ui126rows, 'filtered': selected126,
             'replacement': replacement126, 'original_page_and_field_forwarded_once': True, 'count_unfiltered': 3}, ensure_ascii=False, indent=2))
-        report.update(status='passed', real_tests=9, independent_readback=True)
+        export127 = native('GET', prefix + '/native127-export')
+        records127 = native('POST', prefix + '/' + export127['id'] + '/get', {'include': ['documents', 'metadatas', 'embeddings', 'uris'], 'limit': 300})
+        exported127 = [json.loads(line) for line in (out / 'native127-full.jsonl').read_text().splitlines()]
+        expected127 = {record_id: {'id': record_id, 'document': records127['documents'][i], 'metadata': records127['metadatas'][i], 'embedding': records127['embeddings'][i], 'uri': records127['uris'][i]} for i, record_id in enumerate(records127['ids'])}
+        assert len(exported127) == len(expected127) == 237 and {v['id']: v for v in exported127} == expected127
+        filtered127 = json.loads((out / 'native127-export.json').read_text())['filtered']
+        selected127 = native('POST', prefix + '/' + export127['id'] + '/get', {'include': ['documents'], 'where': {'selected': True}, 'limit': 300})
+        assert len(filtered127) == len(selected127['ids']) == 79 and {row[0]['Text'] for row in filtered127} == set(selected127['ids'])
+        ui_export127 = [json.loads(line) for line in (out / 'native127-ui-full.jsonl').read_text().splitlines()]
+        assert len(ui_export127) == 3 and {v['id'] for v in ui_export127} == set(ui126rows['ids'])
+        assert next(v for v in ui_export127 if v['id'] == 'one')['document'] == '猫😀' * 1100
+        replacement127 = json.loads((out / 'native127-replacement.json').read_text())
+        assert native('GET', prefix + '/native127-replacement')['id'] == replacement127['replacement']['id'] != replacement127['original']['id']
+        assert native('POST', prefix + '/' + replacement127['replacement']['id'] + '/get', {'include': ['documents']})['ids'] == []
+        (out / 'export127-independent-readback.json').write_text(json.dumps({'records': len(expected127), 'all_exact_native_values': True, 'filtered_records': len(filtered127), 'full_UI_ignores_filter': True, 'original_replacement_untouched': True}, indent=2))
+        report.update(status='passed', real_tests=10, independent_readback=True)
     except BaseException as error:
         report.update(status='failed', error=redact(repr(error)))
         (out / 'exception.log').write_text(redact(traceback.format_exc()))

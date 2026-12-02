@@ -26,7 +26,7 @@ type dataLease struct {
 }
 
 func dataCapabilities() contract.Capabilities {
-	return contract.Capabilities{Documents: true, Metadata: true, Count: true, FieldChunks: true}
+	return contract.Capabilities{Documents: true, Metadata: true, Count: true, FieldChunks: true, Export: true, JSONL: true}
 }
 func (s *Session) DataDocumentCapabilities() contract.Capabilities { return dataCapabilities() }
 func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocumentLease, error) {
@@ -57,10 +57,10 @@ func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocume
 }
 func (l *dataLease) Runtime() contract.DataRuntime {
 	return contract.DataRuntime{Capabilities: dataCapabilities(), PageFailureRequiresReopen: true, NativeFieldMetadata: true,
-		AdvancedLoader: l.page, RowReader: l.row, Chunk: l.chunk, CountObservation: l.count, TableMetadata: l.metadata, TableInfo: l.info,
+		AdvancedLoader: l.page, RowReader: l.row, Chunk: l.chunk, CountObservation: l.count, TableMetadata: l.metadata, TableInfo: l.info, Exporter: l.exportRows, JSONL: l.jsonl,
 		Selector:      contract.DataSelector{Dialect: "chromadb", Column: "metadata", Mode: "chromadb_where", Validate: validateDataSelector},
 		FilterColumns: []string{}, SortColumns: []string{}, ExportFormats: []string{"csv", "tsv", "json", "jsonl", "xml", "html", "xlsx"},
-		ReadDescription: func(contract.DataOptions) string { return "POST " + l.path() + "/get" }, ReadScopeHint: "分页与过滤结果是实时观察；集合计数独立读取，不包含当前过滤条件。", FieldReadScopeHint: "字段续读校验原始记录；记录变化时请重新加载页面。"}
+		ReadDescription: func(contract.DataOptions) string { return "POST " + l.path() + "/get" }, ReadScopeHint: "实时分页可能重复或遗漏记录；表格导出使用当前过滤，完整 JSONL 与计数覆盖整个集合。", FieldReadScopeHint: "字段续读校验原始记录；记录变化时请重新加载页面。"}
 }
 func (l *dataLease) path() string {
 	return "/api/v2/tenants/" + pathPart(l.object.Catalog) + "/databases/" + pathPart(l.object.Schema) + "/collections/" + l.object.Name

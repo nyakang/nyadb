@@ -4632,5 +4632,6 @@
   "chromaDataFilterApplied": "ChromaDB 过滤已应用",
   "chromaDataReadScope": "分页与过滤结果是实时观察；集合计数独立读取，不包含当前过滤条件。",
   "chromaDataFieldScope": "字段续读校验原始记录；记录变化时请重新加载页面。",
-  "chromaDataCount": "集合记录数"
+  "chromaDataCount": "集合记录数",
+  "chromaDataExportScope": "实时分页可能重复或遗漏记录；表格导出使用当前过滤，完整 JSONL 与计数覆盖整个集合。"
 }

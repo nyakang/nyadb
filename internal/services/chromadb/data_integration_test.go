@@ -48,7 +48,7 @@ func TestChromaNativeDataUUIDPagingExactFieldsAndReplacement(t *testing.T) {
 	object := s.namespace().Object("collection", collection.ID)
 	l := nativeDataLease(t, s, object)
 	runtime := l.Runtime()
-	if !runtime.Capabilities.Documents || runtime.Capabilities.EditableTables || runtime.Capabilities.Export || runtime.Saver != nil || runtime.Importer != nil || slices.Contains(runtime.ExportFormats, "sql") {
+	if !runtime.Capabilities.Documents || runtime.Capabilities.EditableTables || !runtime.Capabilities.Export || !runtime.Capabilities.JSONL || runtime.Exporter == nil || runtime.JSONL == nil || runtime.Saver != nil || runtime.Importer != nil || slices.Contains(runtime.ExportFormats, "sql") {
 		t.Fatal("unsupported data capabilities")
 	}
 	first := nativeDataPage(t, l, 0, 1, "")

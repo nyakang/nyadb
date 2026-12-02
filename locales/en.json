@@ -4632,5 +4632,6 @@
   "chromaDataFilterApplied": "ChromaDB filter applied",
   "chromaDataReadScope": "Pages and filtered results are live observations. Collection counts are read separately and ignore the current filter.",
   "chromaDataFieldScope": "Field reads verify the original record. Reload the page if the record changes.",
-  "chromaDataCount": "Collection records"
+  "chromaDataCount": "Collection records",
+  "chromaDataExportScope": "Live pages may repeat or omit records. Table exports use the current filter; full JSONL and counts cover the whole collection."
 }

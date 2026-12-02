@@ -47177,3 +47177,13 @@ func ChromaDataCount() string { return In(i18n.Locale()).ChromaDataCount() }
 func (msgs Messages) ChromaDataCount() string {
 	return Catalog.Format(msgs.locale, "chromaDataCount", nil)
 }
+
+// ChromaDataExportScope says "实时分页可能重复或遗漏记录；表格导出使用当前过滤，完整 JSONL 与计数覆盖整个集合。"
+// in the language the app shows.
+func ChromaDataExportScope() string { return In(i18n.Locale()).ChromaDataExportScope() }
+
+// ChromaDataExportScope says "实时分页可能重复或遗漏记录；表格导出使用当前过滤，完整 JSONL 与计数覆盖整个集合。"
+// in the language of msgs.
+func (msgs Messages) ChromaDataExportScope() string {
+	return Catalog.Format(msgs.locale, "chromaDataExportScope", nil)
+}

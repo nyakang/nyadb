@@ -1,10 +1,12 @@
 package dataworkspace
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"image/png"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -96,7 +98,7 @@ func TestChromaNativeDataSharedGridSelectorInspectorParkGenerationAndClose(t *te
 			t.Fatal("unsupported sort exposed")
 		}
 	}
-	if len(s.filterColumns(a, a.page.Columns)) != 0 || slices.Contains(a.exportFormats, "sql") || a.capabilities.EditableTables || a.capabilities.Import || a.capabilities.Export {
+	if len(s.filterColumns(a, a.page.Columns)) != 0 || slices.Contains(a.exportFormats, "sql") || a.capabilities.EditableTables || a.capabilities.Import || !a.capabilities.Export || !a.capabilities.JSONL {
 		t.Fatal("unsupported tools exposed")
 	}
 	if _, e = mysqlDataSQLSelection(a, false); !errors.Is(e, contract.ErrUnsupported) {
@@ -156,6 +158,21 @@ func TestChromaNativeDataSharedGridSelectorInspectorParkGenerationAndClose(t *te
 	if len(a.page.Rows) != 1 || a.page.Rows[0][0].Text != "two" || !strings.Contains(mysqlDataFilterStatus(a), "ChromaDB") {
 		t.Fatal("native filter mislabeled")
 	}
+	exportPath := filepath.Join(directory, "native127-ui-full.jsonl")
+	s.SetFiles(func(string) (string, error) { return exportPath, nil }, func(path string, write func(io.Writer) error) error {
+		file, e := os.Create(path)
+		if e != nil {
+			return e
+		}
+		defer file.Close()
+		return write(file)
+	})
+	s.ExportJSONL(ui.Services{}, a)
+	wait(a)
+	exported, e := os.ReadFile(exportPath)
+	if e != nil || bytes.Count(exported, []byte{'\n'}) != 3 || !bytes.Contains(exported, []byte("9007199254740993")) || !bytes.Contains(exported, []byte(strings.Repeat("猫😀", 1100))) {
+		t.Fatal("full native JSONL inherited current filter/page or truncated", e)
+	}
 	page, request = a.page, a.request
 	s.restoreDataHistory(a, a.tools.history[0])
 	if a.loading || a.page != page || a.request != request || a.selectorDraft != filter {
@@ -174,7 +191,7 @@ func TestChromaNativeDataSharedGridSelectorInspectorParkGenerationAndClose(t *te
 				if !tt.HasText(locales.Text("OFFSET 读取实时数据；翻页和重读期间数据变化可能导致行重复或遗漏。")) {
 					t.Fatal("native offset pagination mislabeled", language)
 				}
-				if !tt.HasText(locales.Text("分页与过滤结果是实时观察；集合计数独立读取，不包含当前过滤条件。")) {
+				if !tt.HasText(locales.Text("实时分页可能重复或遗漏记录；表格导出使用当前过滤，完整 JSONL 与计数覆盖整个集合。")) {
 					t.Fatal("live read scope missing", language)
 				}
 				if view == "filter" {

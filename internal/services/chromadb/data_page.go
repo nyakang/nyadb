@@ -146,7 +146,7 @@ func (l *dataLease) page(ctx context.Context, id int64, db, name string, o contr
 		return nil, e
 	}
 	editable := false
-	page = &contract.DataPage{Object: l.object, Database: db, Table: name, Columns: slices.Clone(dataNames), ColumnKinds: []string{"text", "text", "json", "json", "text"}, ColumnMetadata: dataColumns(), Editable: &editable, EditKinds: []string{}, FilterColumns: []string{}, SortColumns: []string{}, Offset: o.Offset, Limit: o.Limit, HasMore: len(records) > o.Limit, LiveRead: true, PagingMode: "offset", StableOrder: false, KeysetAvailable: false, QuerySQL: "POST " + l.path() + "/get", ReadNotice: "分页与过滤结果是实时观察；集合计数独立读取，不包含当前过滤条件。"}
+	page = &contract.DataPage{Object: l.object, Database: db, Table: name, Columns: slices.Clone(dataNames), ColumnKinds: []string{"text", "text", "json", "json", "text"}, ColumnMetadata: dataColumns(), Editable: &editable, EditKinds: []string{}, FilterColumns: []string{}, SortColumns: []string{}, Offset: o.Offset, Limit: o.Limit, HasMore: len(records) > o.Limit, LiveRead: true, PagingMode: "offset", StableOrder: false, KeysetAvailable: false, QuerySQL: "POST " + l.path() + "/get", ReadNotice: "实时分页可能重复或遗漏记录；表格导出使用当前过滤，完整 JSONL 与计数覆盖整个集合。"}
 	native, _ := json.Marshal(struct {
 		Object            contract.ObjectRef
 		Metadata, Records Receipt
