@@ -91,6 +91,17 @@ func (l *dataLease) page(ctx context.Context, id int64, db, name string, o contr
 		ref := snapshot.Ref
 		page.RowRefs = append(page.RowRefs, &ref)
 	}
+	if l.s.config.Version == 1 && !l.writeBlocked {
+		page.EditKinds = []string{"delete"}
+		page.ReadOnlyRows = map[int]bool{}
+		for i, row := range rows {
+			if _, e := deleteWhere(columns, row); e != nil {
+				page.ReadOnlyRows[i] = true
+			} else {
+				editable = true
+			}
+		}
+	}
 	page.CompletedAt = time.Now()
 	page.Duration = time.Since(started)
 	return page, nil

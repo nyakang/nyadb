@@ -51,12 +51,23 @@ def page_values(page):
     return [{name: cell['Value'] for name, cell in zip(page['Columns'], row)} for row in page['Rows'] or []]
 
 
-def verify_page(page, catalog, measurement):
+def verify_page(page, catalog, measurement, version1=False):
     r = trace(page['NativeReadJSON'], catalog, measurement)
     assert page['Database'] == catalog and page['Object'] == r['Object']
-    assert page['Editable'] is False and page['LiveRead'] and not page['StableOrder'] and not page['KeysetAvailable']
+    assert page['LiveRead'] and not page['StableOrder'] and not page['KeysetAvailable']
     assert page['FilterColumns'] == [] and page['SortColumns'] == ['time']
     assert all(not col['Key'] for col in page['ColumnMetadata'])
+    allowed = []
+    for row in page['Rows'] or []:
+        valid = version1 and all(c['Extra'] in ['influxdb:time', 'influxdb:field', 'influxdb:tag'] and (c['Name']=='time' or c['Comment']==c['Name']) for c in page['ColumnMetadata'])
+        valid = valid and all(v['Value']['kind']=='text' and v['Value'].get('text') for c,v in zip(page['ColumnMetadata'],row) if c['Extra']=='influxdb:tag')
+        allowed.append(bool(valid))
+    assert page['Editable']==any(allowed)
+    if version1:
+        assert page['EditKinds']==['delete']
+        assert all(bool(page['ReadOnlyRows'].get(str(i))) == (not valid) for i,valid in enumerate(allowed))
+    else:
+        assert page['EditKinds']==[]
     aliases = ['time'] + ['_nyadb_c'+str(i) for i in range(1, len(page['Columns']))]
     native = [row for q in r['Queries'][1 if r['Strategy'] == 'typed_identity_then_exact_nanosecond' else 0:] for row in rows(q)]
     originals = []
@@ -92,12 +103,13 @@ def verify_page(page, catalog, measurement):
 def verify_data(root, independent):
     pages = observations = reads = 0
     for name in ['v1', 'anonymous', 'v1tls', 'v2', 'v2tls', 'prefix']:
-        catalog = 'mapped152' if name in ['v2', 'v2tls'] else 'original152'
+        version1 = name not in ['v2', 'v2tls']
+        catalog = 'mapped152' if not version1 else 'original152'
         item = load(root/(name+'-data156-pages.json'))
         for which in ['first', 'second', 'empty', 'ascending']:
-            verify_page(item[which], catalog, 'grid156'); pages += 1
+            verify_page(item[which], catalog, 'grid156', version1); pages += 1
         for measurement, page in item['extra'].items():
-            verify_page(page, catalog, measurement); pages += 1
+            verify_page(page, catalog, measurement, version1); pages += 1
         assert item['full']['Values']['note']['Text'] == '猫😀'*1200
         assert item['chunk']['TotalUnits'] == 2400 and item['chunk']['Text'] == ('猫😀'*1200)[1024:2048]
         assert len(item['first']['Rows']) == 3 and len(item['second']['Rows']) == 4
@@ -131,7 +143,7 @@ def verify_data(root, independent):
             count = export['count']; r = trace(count['NativeJSON'], catalog, measurement)
             assert r['Strategy'] == 'live_typed_identity_scan' and count['Value'] == expected and count['ScopeHint'] and not count['Warning']
             assert sum(len(rows(q)) for q in r['Queries']) == expected
-            verify_page(export['page'], catalog, measurement); pages += 1
+            verify_page(export['page'], catalog, measurement, version1); pages += 1
             assert len(export['all']) == expected and len(export['selected']) == len(export['page']['Rows'])
             for projected, selected in zip(page_values(export['page']), export['selected']):
                 for column, cell in zip(export['page']['Columns'], selected):
@@ -143,7 +155,7 @@ def verify_data(root, independent):
             assert not ui['native_desktop'] and ui['qualified_object']['Catalog'] == catalog
             assert all(ui[k] for k in ['parked_page','parked_export','generation_preserves_cache','complete_original_field','stale_destination_preserved','canceled_destination_preserved'])
             assert ui['whole_table_rows'] == 7 and ui['mixed_type_rows'] == 4 and ui['original_export_failure']
-            verify_page(ui['page'], catalog, 'grid156'); verify_page(ui['mixed_page'], catalog, 'typed156'); pages += 2
+            verify_page(ui['page'], catalog, 'grid156', version1); verify_page(ui['mixed_page'], catalog, 'typed156', version1); pages += 2
             with (root/(name+'-grid156-all.csv')).open(newline='') as stream:
                 assert len(list(csv.reader(stream))) == 8
             for fmt in ['csv','tsv','json']:

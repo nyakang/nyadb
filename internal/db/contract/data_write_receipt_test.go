@@ -113,3 +113,22 @@ func TestSequentialDataWriteReceiptCloneOwnsOriginalPrefix(t *testing.T) {
 		t.Fatal("later receipt mutated original owned prefix or unknown acknowledgement")
 	}
 }
+
+func TestSequentialDataWritePreservesOmittedCountWithoutLosingAcknowledgement(t *testing.T) {
+	r := sequentialReceiptFixture(DataWriteAcknowledged, DataWriteAcknowledged)
+	r.Sequential.Statements[0].AffectedRows = 0
+	r.Sequential.Statements[0].AffectedRowsUnknown = true
+	p, valid := SequentialDataWriteProgress(r, 2)
+	if !valid || !p.Complete || !p.AffectedRowsUnknown || p.AffectedRows != 2 || !DataWriteComplete(r, 2) {
+		t.Fatal("missing count changed original acknowledgement", p)
+	}
+	r.Sequential.Statements[0].AffectedRows = 1
+	if _, valid := SequentialDataWriteProgress(r, 2); valid {
+		t.Fatal("unknown count also claimed a precise count")
+	}
+	r.Sequential.Statements[0].AffectedRows = 0
+	r.Sequential.Statements[0].State = DataWriteFailed
+	if _, valid := SequentialDataWriteProgress(r, 2); valid {
+		t.Fatal("unacknowledged statement claimed unknown acknowledged count")
+	}
+}

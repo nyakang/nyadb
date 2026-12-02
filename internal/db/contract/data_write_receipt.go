@@ -18,14 +18,16 @@ const (
 // DataWriteStatementReceipt describes one original statement for one edit.
 // Destination may be a qualified native child of the original document object.
 // AffectedRows is the native count, not an UPDATE, concurrency or commit claim.
+// AffectedRowsUnknown distinguishes an omitted native count from an exact zero.
 // NativeJSON retains the original complete response independently of previews.
 type DataWriteStatementReceipt struct {
-	EditIndex    int
-	Kind         string
-	Destination  ObjectRef
-	State        DataWriteStatementState
-	AffectedRows int64
-	NativeJSON   string
+	EditIndex           int
+	Kind                string
+	Destination         ObjectRef
+	State               DataWriteStatementState
+	AffectedRows        int64
+	AffectedRowsUnknown bool `json:",omitempty"`
+	NativeJSON          string
 }
 
 // DataSequentialWriteReceipt records the original ordered batch, including
@@ -37,10 +39,11 @@ type DataSequentialWriteReceipt struct {
 }
 
 type DataSequentialWriteProgress struct {
-	Acknowledged int
-	AffectedRows int64
-	Complete     bool
-	Unknown      bool
+	Acknowledged        int
+	AffectedRows        int64
+	AffectedRowsUnknown bool
+	Complete            bool
+	Unknown             bool
 }
 
 // SequentialDataWriteProgress validates the correspondence between the original
@@ -57,7 +60,7 @@ func SequentialDataWriteProgress(r *DataEditResult, expected int) (DataSequentia
 	}
 	stopped := false
 	for i, statement := range s.Statements {
-		if statement.EditIndex != i || statement.Kind == "" || statement.Destination.Namespace() != s.Object.Namespace() || statement.Destination.Kind == "" || statement.Destination.Name == "" || statement.AffectedRows < 0 {
+		if statement.EditIndex != i || statement.Kind == "" || statement.Destination.Namespace() != s.Object.Namespace() || statement.Destination.Kind == "" || statement.Destination.Name == "" || statement.AffectedRows < 0 || statement.AffectedRowsUnknown && (statement.State != DataWriteAcknowledged || statement.AffectedRows != 0) {
 			return DataSequentialWriteProgress{}, false
 		}
 		if stopped && statement.State != DataWriteNotSent {
@@ -70,6 +73,7 @@ func SequentialDataWriteProgress(r *DataEditResult, expected int) (DataSequentia
 			}
 			p.Acknowledged++
 			p.AffectedRows += statement.AffectedRows
+			p.AffectedRowsUnknown = p.AffectedRowsUnknown || statement.AffectedRowsUnknown
 		case DataWriteFailed:
 			if statement.AffectedRows != 0 || !json.Valid([]byte(statement.NativeJSON)) {
 				return DataSequentialWriteProgress{}, false

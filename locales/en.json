@@ -4787,5 +4787,12 @@
   "influxNativeExportScope": "Full export is a bounded live read. Mixed types require separate reads; exceeding limits or changing schema fails the export. Current pages and selections use their original complete values.",
   "influxNativeCountLabel": "Live scanned row count",
   "influxNativeCountScope": "Scans current data in batches. Concurrent writes may affect the count, which can differ from the displayed page.",
-  "nativeFieldDescription": "Description"
+  "nativeFieldDescription": "Description",
+  "influxdbDeleteConfirm": "Confirm InfluxDB point deletion",
+  "influxdbDeleteScope": "Delete points identified by the original timestamp and complete tags, one at a time, without a transaction or concurrency lock. Check original values before submission and read back afterward. Unknown or incompletely verified results cannot be replayed.",
+  "influxdbDeletePreview": "Original InfluxDB point deletion preview",
+  "influxdbDeleteHistory": "Confirmed InfluxDB point deletion",
+  "influxdbDeletePoint": "Delete the point at the original timestamp with complete tags",
+  "influxdbDeleteReceipt": "Original InfluxDB point deletion receipt",
+  "influxdbDeleteJSON": "InfluxDB point deletion receipt JSON"
 }

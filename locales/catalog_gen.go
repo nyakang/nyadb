@@ -48747,3 +48747,73 @@ func NativeFieldDescription() string { return In(i18n.Locale()).NativeFieldDescr
 func (msgs Messages) NativeFieldDescription() string {
 	return Catalog.Format(msgs.locale, "nativeFieldDescription", nil)
 }
+
+// InfluxdbDeleteConfirm says "确认 InfluxDB 点删除"
+// in the language the app shows.
+func InfluxdbDeleteConfirm() string { return In(i18n.Locale()).InfluxdbDeleteConfirm() }
+
+// InfluxdbDeleteConfirm says "确认 InfluxDB 点删除"
+// in the language of msgs.
+func (msgs Messages) InfluxdbDeleteConfirm() string {
+	return Catalog.Format(msgs.locale, "influxdbDeleteConfirm", nil)
+}
+
+// InfluxdbDeleteScope says "…"
+// in the language the app shows.
+func InfluxdbDeleteScope() string { return In(i18n.Locale()).InfluxdbDeleteScope() }
+
+// InfluxdbDeleteScope says "…"
+// in the language of msgs.
+func (msgs Messages) InfluxdbDeleteScope() string {
+	return Catalog.Format(msgs.locale, "influxdbDeleteScope", nil)
+}
+
+// InfluxdbDeletePreview says "InfluxDB 原始点删除预览"
+// in the language the app shows.
+func InfluxdbDeletePreview() string { return In(i18n.Locale()).InfluxdbDeletePreview() }
+
+// InfluxdbDeletePreview says "InfluxDB 原始点删除预览"
+// in the language of msgs.
+func (msgs Messages) InfluxdbDeletePreview() string {
+	return Catalog.Format(msgs.locale, "influxdbDeletePreview", nil)
+}
+
+// InfluxdbDeleteHistory says "已确认的 InfluxDB 点删除"
+// in the language the app shows.
+func InfluxdbDeleteHistory() string { return In(i18n.Locale()).InfluxdbDeleteHistory() }
+
+// InfluxdbDeleteHistory says "已确认的 InfluxDB 点删除"
+// in the language of msgs.
+func (msgs Messages) InfluxdbDeleteHistory() string {
+	return Catalog.Format(msgs.locale, "influxdbDeleteHistory", nil)
+}
+
+// InfluxdbDeletePoint says "删除原始时间戳与完整标签对应的点"
+// in the language the app shows.
+func InfluxdbDeletePoint() string { return In(i18n.Locale()).InfluxdbDeletePoint() }
+
+// InfluxdbDeletePoint says "删除原始时间戳与完整标签对应的点"
+// in the language of msgs.
+func (msgs Messages) InfluxdbDeletePoint() string {
+	return Catalog.Format(msgs.locale, "influxdbDeletePoint", nil)
+}
+
+// InfluxdbDeleteReceipt says "InfluxDB 原始点删除回执"
+// in the language the app shows.
+func InfluxdbDeleteReceipt() string { return In(i18n.Locale()).InfluxdbDeleteReceipt() }
+
+// InfluxdbDeleteReceipt says "InfluxDB 原始点删除回执"
+// in the language of msgs.
+func (msgs Messages) InfluxdbDeleteReceipt() string {
+	return Catalog.Format(msgs.locale, "influxdbDeleteReceipt", nil)
+}
+
+// InfluxdbDeleteJSON says "InfluxDB 点删除回执 JSON"
+// in the language the app shows.
+func InfluxdbDeleteJSON() string { return In(i18n.Locale()).InfluxdbDeleteJSON() }
+
+// InfluxdbDeleteJSON says "InfluxDB 点删除回执 JSON"
+// in the language of msgs.
+func (msgs Messages) InfluxdbDeleteJSON() string {
+	return Catalog.Format(msgs.locale, "influxdbDeleteJSON", nil)
+}

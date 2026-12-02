@@ -82,7 +82,7 @@ func TestInfluxDBNativeDataSharedGridAndOriginalExports(t *testing.T) {
 					t.Fatal("non-native sorting offered", column.ID)
 				}
 			}
-			if len(s.filterColumns(a, a.page.Columns)) != 0 || a.capabilities.EditableTables || a.capabilities.Import || !a.capabilities.Export || !a.capabilities.Count {
+			if len(s.filterColumns(a, a.page.Columns)) != 0 || a.capabilities.EditableTables != (cfg.Config.Version == 1) || a.capabilities.Import || !a.capabilities.Export || !a.capabilities.Count {
 				t.Fatal("incorrect bound tools")
 			}
 			s.changeMySQLDataPage(ui.Services{}, a, 3)

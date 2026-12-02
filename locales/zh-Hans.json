@@ -4787,5 +4787,12 @@
   "influxNativeExportScope": "整表导出为有界实时读取；混合类型分次读取，超出限制或结构变化时失败。当前页和选区使用原始完整值。",
   "influxNativeCountLabel": "实时扫描行数",
   "influxNativeCountScope": "分批扫描当前数据；并发写入可能影响结果，计数可能与页面不同。",
-  "nativeFieldDescription": "说明"
+  "nativeFieldDescription": "说明",
+  "influxdbDeleteConfirm": "确认 InfluxDB 点删除",
+  "influxdbDeleteScope": "仅删除原始时间戳与完整标签定位的点；逐条执行，不提供事务或并发锁。提交前检查原始值，提交后回读；未知或未完整核验的结果禁止重放。",
+  "influxdbDeletePreview": "InfluxDB 原始点删除预览",
+  "influxdbDeleteHistory": "已确认的 InfluxDB 点删除",
+  "influxdbDeletePoint": "删除原始时间戳与完整标签对应的点",
+  "influxdbDeleteReceipt": "InfluxDB 原始点删除回执",
+  "influxdbDeleteJSON": "InfluxDB 点删除回执 JSON"
 }

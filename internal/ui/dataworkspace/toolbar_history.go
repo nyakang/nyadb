@@ -29,6 +29,7 @@ type mysqlDataHistoryEntry struct {
 	Offset                   int64
 	Limit                    int
 	Rows                     int
+	RowsUnknown              bool
 	Condition                *contract.FilterExpression[contract.DataFilterRule]
 	Filters                  []contract.DataFilterRule
 	Sorts                    []contract.DataSortRule
@@ -301,6 +302,7 @@ func (s *State) recordDataWriteHistory(t *Document, entries []mysqlDataHistoryEn
 				case contract.DataWriteAcknowledged:
 					entry.Message, entry.Failed = locales.Text("原生语句已确认（无批次事务）"), false
 					entry.Rows = int(min(statement.AffectedRows, int64(int(^uint(0)>>1))))
+					entry.RowsUnknown = statement.AffectedRowsUnknown
 				case contract.DataWriteFailed:
 					entry.Message = locales.Text("原生语句失败；先前已确认的写入已保留")
 				case contract.DataWriteUnknown:
@@ -449,6 +451,9 @@ func mysqlDataHistoryLabel(entry mysqlDataHistoryEntry, index int) string {
 	kind := entry.Kind
 	if kind == "" {
 		kind = "SELECT"
+	}
+	if entry.RowsUnknown {
+		return fmt.Sprintf("%s · %d. %s · %s · %s", kind, index+1, entry.At.Format("15:04:05"), locales.Text("服务器未报告影响行数"), mysqlDataHistoryMessage(entry))
 	}
 	label := fmt.Sprintf(locales.Text("%d. %s · 第 %d–%d 行 · 筛选 %d · 排序 %d"), index+1,
 		entry.At.Format("15:04:05"), entry.Offset+1, entry.Offset+int64(entry.Rows), len(entry.Filters)+dataConditionCount(entry.Condition), len(entry.Sorts))

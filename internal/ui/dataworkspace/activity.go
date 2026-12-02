@@ -36,6 +36,9 @@ func dataActivityOutcome(err error, saved *contract.DataEditResult, expected int
 			out.State, out.AffectedRows = "uncertain", 0
 		} else {
 			out.AffectedRows = p.AffectedRows
+			if p.AffectedRowsUnknown {
+				out.AffectedRows = -1
+			}
 			if p.Unknown || saved.CommitUncertain {
 				out.State = "uncertain"
 			} else if !contract.DataWriteComplete(saved, expected) || err != nil {

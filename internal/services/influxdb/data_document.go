@@ -34,6 +34,8 @@ type dataLease struct {
 	columns             []contract.StructureColumn
 	rows                [][]contract.Cell
 	pageReceipt         string
+	deletePlan          *deletePlan
+	writeBlocked        bool
 }
 
 func dataCapabilities() contract.Capabilities {
@@ -43,7 +45,9 @@ func (s *Session) DataDocumentCapabilities() contract.Capabilities {
 	if s.language != InfluxQL {
 		return contract.Capabilities{}
 	}
-	return dataCapabilities()
+	caps := dataCapabilities()
+	caps.EditableTables = s.config.Version == 1
+	return caps
 }
 func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocumentLease, error) {
 	if e := s.checkNamespace(o.Namespace()); e != nil {
@@ -75,7 +79,7 @@ func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocume
 	return l, nil
 }
 func (l *dataLease) Runtime() contract.DataRuntime {
-	return contract.DataRuntime{Capabilities: dataCapabilities(), PageFailureRequiresReopen: true, NativeFieldMetadata: true,
+	r := contract.DataRuntime{Capabilities: l.s.DataDocumentCapabilities(), PageFailureRequiresReopen: true, NativeFieldMetadata: true,
 		AdvancedLoader: l.page, RowReader: l.row, Chunk: l.chunk, CountObservation: l.count, TableMetadata: l.metadata, TableInfo: l.info,
 
 		Exporter: l.exportRows, ExportStream: l.exportStream, ExportFormats: []string{"csv", "tsv", "json"}, ExportScopeHint: tableExportNotice,
@@ -83,6 +87,17 @@ func (l *dataLease) Runtime() contract.DataRuntime {
 		ReadDescription: func(o contract.DataOptions) string {
 			return "InfluxQL " + quoteIdentifier(l.object.Name) + " ORDER BY time " + dataOrder(o)
 		}}
+	if l.s.config.Version == 1 {
+		r.PreviewEdits = l.previewDelete
+		r.SubmitEdits = l.submitDelete
+		r.EditKinds = []string{"delete"}
+		r.PreviewEditKinds = []string{"delete"}
+		r.SequentialWrites = true
+		r.NativeReceipts = true
+		r.MutationPresentation = deletePresentation()
+		r.ReceiptPresentation = &contract.NativeWriteReceiptPresentation{Title: "InfluxDB 原始点删除回执", Hint: deleteScope, JSONLabel: "InfluxDB 点删除回执 JSON", ExportFilename: "influxdb-delete-receipt.json"}
+	}
+	return r
 }
 func (l *dataLease) SetNamespaceLabel(label string) error {
 	if !validIdentity(label) {
@@ -161,6 +176,9 @@ func (l *dataLease) Close() error {
 	l.columns = nil
 	l.rows = nil
 	l.pageReceipt = ""
+	if l.deletePlan != nil {
+		l.deletePlan.releaseLocked()
+	}
 	l.label = ""
 	l.mu.Unlock()
 	l.s.mu.Lock()

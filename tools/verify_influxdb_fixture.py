@@ -59,9 +59,11 @@ def main():
     parser.add_argument('--workspace', action='store_true')
     parser.add_argument('--metadata-boundaries', action='store_true')
     parser.add_argument('--data', action='store_true')
+    parser.add_argument('--data-delete', action='store_true')
     args = parser.parse_args()
     data_tests = ['TestNativeInfluxDataPagesFieldsAndMixedTypes', 'TestNativeInfluxDataCountAndExports', 'TestNativeInfluxDataOriginalCancellationAndClose', 'TestNativeInfluxDataRejectsChangedObservation', 'TestInfluxDBNativeDataSharedGridAndOriginalExports']
-    tests = (data_tests if args.data else []) + (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
+    delete_tests = ['TestNativeInfluxDeleteOriginalTargets','TestNativeInfluxDeleteRejectsChangedAndAmbiguous','TestNativeInfluxDeleteOriginalLossCancellationAndPartial','TestNativeInfluxDeleteReadOnlyDenial','TestInfluxDBNativeDeleteSharedGridOriginalReceipts']
+    tests = (delete_tests if args.data_delete else []) + (data_tests if args.data else []) + (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
     out = args.evidence.resolve()/('race-' if args.race else 'native-')
     out = out.with_name(out.name + secrets.token_hex(8)); out.mkdir(parents=True)
     print(out, flush=True)
@@ -69,7 +71,7 @@ def main():
     before = snapshot(); write(out/'source-before.json', before)
     owners = []; targets = {}; stop = threading.Event(); counts = {}; lock = threading.Lock()
     gateway = None; worker = None
-    report = {'status': 'running', 'public_provider': False, 'real_tests': len(tests), 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'data': args.data, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
+    report = {'status': 'running', 'public_provider': False, 'real_tests': len(tests), 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'data': args.data, 'data_delete': args.data_delete, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
     def native(target, path, data=None, method=None, content_type='application/json', authorization=None):
         headers = {'Content-Type': content_type}
         auth = target['authorization'] if authorization is None else authorization
@@ -230,13 +232,26 @@ def main():
                     with lock:
                         counts['data-change-'+change]=counts.get('data-change-'+change,0)+1
                         write(out/('forward-data-change-'+change+'.json'),{'count':counts['data-change-'+change],'native_status':original[0],'original_body_sha256':hashlib.sha256(original[2]).hexdigest(),'change_status':changed[0],'query':q})
+                if args.data_delete:
+                    fault = next((m for m in ['loss','cancel','close','disconnect','timeout','partial','postloss','postrewrite'] if '"delete157_fault_'+m+'"' in q),None)
+                    fault = fault or next(('grid_'+m for m in ['loss','cancel','partial','postloss'] if '"delete157_grid_'+m+'"' in q),None)
+                    if fault and q.startswith('DELETE '):
+                        with lock: counts['delete-forwarded-'+fault]=counts.get('delete-forwarded-'+fault,0)+1
+                        if fault == 'postrewrite':
+                            changed = native(targets['v1'],targets['v1']['write_path'],b'delete157_fault_postrewrite,host=a value=99i 1700000000000000001\n','POST','text/plain')
+                            assert changed[0] == 204
+                            with lock:
+                                counts['delete-postrewrite'] = counts.get('delete-postrewrite',0)+1
+                                write(out/'forward-delete-postrewrite.json',{'count':counts['delete-postrewrite'],'original_status':original[0],'rewrite_status':changed[0]})
+                        if fault != 'postrewrite' and not fault.endswith('postloss') and (not fault.endswith('partial') or '1700000000000000002' in q): mode='delete-'+fault
+                    if fault and fault.endswith('postloss') and q.startswith('SELECT ') and counts.get('delete-forwarded-'+fault,0):mode='delete-'+fault
                 if mode:
                     assert original[0]==200
                     if not v2:assert not any(r.get('error')for r in json.loads(original[2])['results'])
                     with lock:
                         counts[mode]=counts.get(mode,0)+1
                         write(out/('forward-'+mode+'.json'),{'count':counts[mode],'native_status':original[0],'native_complete':True,'sha256':hashlib.sha256(original[2]).hexdigest(),'query':q})
-                    if not mode.endswith('loss'): stop.wait(6)
+                    if not mode.endswith('loss') and not mode.endswith('partial'): stop.wait(6)
                     self.close_connection=True
                     try: self.connection.shutdown(socket.SHUT_RDWR)
                     except OSError: pass
@@ -289,6 +304,12 @@ def main():
             for mode in ['flux_loss','flux_disconnect']:
                 status,_,raw=query(targets['v2'],'SELECT * FROM "fault154_'+mode+'" ORDER BY time','mapped152',name='independent-workspace154-'+mode);assert status==200
                 rows=json.loads(raw)['results'][0]['series'][0];index=rows['columns'].index('integer');assert [r[index]for r in rows['values']]==[9007199254740993,9223372036854775807]
+        if args.data_delete:
+            from verify_influxdb_delete_evidence import verify_delete
+            write(out/'independent-delete157-verification.json', verify_delete(out, independent))
+            for m in ['loss','cancel','close','disconnect','timeout','partial','postloss','postrewrite','grid_loss','grid_cancel','grid_partial','grid_postloss']:
+                expected['delete-'+m]=1
+                expected['delete-forwarded-'+m]=2 if m.endswith('partial') else 1
         assert counts==expected
         status,_,raw=query(targets['v1'],'SHOW DATABASES',name='independent-databases');assert status==200
         names=[row[0]for statement in json.loads(raw)['results']for series in statement.get('series',[])for row in series['values']]
