@@ -21,7 +21,7 @@ func hasEnqueued(result contract.SQLResult) bool {
 }
 
 func (d *Document) admissionText(task, request string) string {
-	if d.commandDialect == "qdrant" || d.commandDialect == "chromadb" {
+	if d.commandDialect == "weaviate" || d.commandDialect == "qdrant" || d.commandDialect == "chromadb" {
 		return locales.Text(request)
 	}
 	return locales.Text(task)

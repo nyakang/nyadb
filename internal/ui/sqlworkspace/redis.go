@@ -6,10 +6,13 @@ import (
 )
 
 func (d *Document) restRequests() bool {
-	return d.commandDialect == "chromadb" || d.commandDialect == "qdrant" || d.commandDialect == "elasticsearch" || d.commandDialect == "easysearch" || d.commandDialect == "solr" || d.commandDialect == "couchdb" || d.commandDialect == "meilisearch"
+	return d.commandDialect == "weaviate" || d.commandDialect == "chromadb" || d.commandDialect == "qdrant" || d.commandDialect == "elasticsearch" || d.commandDialect == "easysearch" || d.commandDialect == "solr" || d.commandDialect == "couchdb" || d.commandDialect == "meilisearch"
 }
 
 func (d *Document) commandText(mongo, redis, elasticsearch, easysearch, solr, couchdb, meilisearch, qdrant string) string {
+	if d.commandDialect == "weaviate" {
+		return strings.ReplaceAll(locales.Text(qdrant), "Qdrant", "Weaviate")
+	}
 	if d.commandDialect == "chromadb" {
 		return strings.ReplaceAll(locales.Text(qdrant), "Qdrant", "ChromaDB")
 	}

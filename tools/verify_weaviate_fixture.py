@@ -32,7 +32,9 @@ TESTS = ['TestWeaviateNativeAuthenticationMetadataRESTAndGraphQL',
          'TestWeaviateNativeSessionMetadataProjectionAndBounds',
          'TestWeaviateNativeQueryPartialReceiptRecoveryAndIsolation',
          'TestWeaviateNativeQueryOriginalLossCancellationCloseAndDisconnect',
-         'TestWeaviateNativeQueryReadLossHasNoWriteUncertainty']
+         'TestWeaviateNativeQueryReadLossHasNoWriteUncertainty',
+         'TestWeaviateNativeWorkspaceParkedDisconnectOriginalEvidenceAndRecovery',
+         'TestWeaviateNativeRuntimeGenerationRecoveryEvidence']
 
 
 def sha(path):
@@ -152,7 +154,7 @@ def run(args):
                     connection.request(self.command, self.path, body, {'Content-Type': 'application/json', 'Authorization': self.headers.get('Authorization', '')})
                     response = connection.getresponse()
                     raw, status = response.read(), response.status
-                    marker = next((x for x in ['fault130-loss', 'fault130-cancel', 'fault130-close', 'fault131-loss', 'fault131-cancel', 'fault131-close', 'fault131-disconnect'] if x.encode() in body), None)
+                    marker = next((x for x in ['fault130-loss', 'fault130-cancel', 'fault130-close', 'fault131-loss', 'fault131-cancel', 'fault131-close', 'fault131-disconnect', 'fault132-disconnect'] if x.encode() in body), None)
                     if self.command == 'POST' and self.path == '/v1/objects' and marker:
                         assert 200 <= status < 300
                         with counts_lock:
@@ -196,7 +198,7 @@ def run(args):
                'NYADB_WEAVIATE_IT': '1', 'NYADB_WEAVIATE_ENDPOINT': endpoint, 'NYADB_WEAVIATE_TOKEN': token,
                'NYADB_WEAVIATE_EVIDENCE': str(out), 'NYADB_WEAVIATE_VERSION': version,
                'NYADB_WEAVIATE_ANONYMOUS_ENDPOINT': anonymous_endpoint, 'NYADB_WEAVIATE_FAULT_ENDPOINT': f'http://127.0.0.1:{gateway.server_port}'}
-        cmd = ['go', 'test', '-count=1', '-v', '-timeout=180s'] + (['-race'] if args.race else []) + ['-run', '^TestWeaviateNative', './internal/services/weaviate']
+        cmd = ['go', 'test', '-count=1', '-v', '-timeout=180s'] + (['-race'] if args.race else []) + ['-run', '^TestWeaviateNative', './internal/services/weaviate', './internal/ui/sqlworkspace', './internal/services/dbruntime']
         report['command'] = cmd
         with (out / 'tests.log').open('w') as log:
             result = subprocess.run(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=240)
@@ -210,7 +212,7 @@ def run(args):
         assert len(partial) == 1 and partial[0]['id'] == '00000000-0000-4000-8000-000000000020'
         faults = native('GET', '/v1/objects?class=FaultObjects&limit=100')['objects']
         assert len(faults) == 3 and {x['properties']['text'] for x in faults} == {'fault130-loss', 'fault130-cancel', 'fault130-close'}
-        assert counts == {key: 1 for key in ['fault130-loss', 'fault130-cancel', 'fault130-close', 'fault131-loss', 'fault131-cancel', 'fault131-close', 'fault131-disconnect', 'fault131-read']}
+        assert counts == {key: 1 for key in ['fault130-loss', 'fault130-cancel', 'fault130-close', 'fault131-loss', 'fault131-cancel', 'fault131-close', 'fault131-disconnect', 'fault131-read', 'fault132-disconnect']}
         for tenant in ['tenantA', 'tenantB']:
             rows = native('GET', '/v1/objects?class=TenantObjects&tenant=' + tenant)['objects']
             assert len(rows) == 1 and rows[0]['properties']['text'] == tenant
@@ -225,6 +227,10 @@ def run(args):
         query_reads = native('GET', '/v1/objects?class=QueryReadObjects&limit=100')['objects']
         assert len(query_reads) == 2 and {x['properties']['text'] for x in query_reads} == {'read-original', 'explicit-new-write'}
         readback.update(query_partial_once=True, query_faults_once=True, query_recovery_no_replay=True, query_sink_write_once=True, read_failure_not_write_unknown=True)
+        workspace_objects = native('GET', '/v1/objects?class=WorkspaceObjects&limit=100')['objects']
+        assert len(workspace_objects) == 1 and workspace_objects[0]['id'] == '00000000-0000-4000-8000-000000000501'
+        assert workspace_objects[0]['properties']['exact'] == 9007199254740992 and workspace_objects[0]['properties']['text'] == 'fault132-disconnect'
+        readback.update(workspace_parked_original_once=True, workspace_recovery_no_replay=True, workspace_blocked_write_not_submitted=True)
         (out / 'independent-readback.json').write_text(json.dumps(readback, ensure_ascii=False, indent=2))
         report.update(status='passed', real_tests=len(TESTS), native_authentication_enforced=True, independent_readback=True)
     except Exception:
