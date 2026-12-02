@@ -56,6 +56,7 @@ def main():
     parser.add_argument('--evidence', type=Path, required=True)
     parser.add_argument('--race', action='store_true')
     parser.add_argument('--profiles', action='store_true')
+    parser.add_argument('--tls-compat', action='store_true')
     parser.add_argument('--editor', action='store_true')
     parser.add_argument('--public', action='store_true')
     parser.add_argument('--sessions', action='store_true')
@@ -66,15 +67,15 @@ def main():
     args = parser.parse_args()
     data_tests = ['TestNativeInfluxDataPagesFieldsAndMixedTypes', 'TestNativeInfluxDataCountAndExports', 'TestNativeInfluxDataOriginalCancellationAndClose', 'TestNativeInfluxDataRejectsChangedObservation', 'TestInfluxDBNativeDataSharedGridAndOriginalExports']
     delete_tests = ['TestNativeInfluxDeleteOriginalTargets','TestNativeInfluxDeleteRejectsChangedAndAmbiguous','TestNativeInfluxDeleteOriginalLossCancellationAndPartial','TestNativeInfluxDeleteReadOnlyDenial','TestInfluxDBNativeDeleteSharedGridOriginalReceipts']
-    tests = (['TestInfluxDBNativeBuiltinModesAndOriginalGeneration', 'TestInfluxDBNativePublicLanguageIdentityAndRestoration', 'TestInfluxDBNativePublicUnknownReceiptRejectsChangedMode', 'TestInfluxDBNativePublicChooserStorageGridAndRecovery'] if args.public else []) + (['TestInfluxDBNativeEditorURIStorageVaultProbeAndForms', 'TestInfluxDBNativeEditorCancelledModeProbeRetainsOriginal'] if args.editor else []) + (['TestNativeInfluxSavedProfileModes', 'TestNativeInfluxSavedProfileRejectsWrongAuthAndScope'] if args.profiles else []) + (delete_tests if args.data_delete else []) + (data_tests if args.data else []) + (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
+    tests = (['TestNativeInfluxTLSCertificateAliasesAndFormats', 'TestNativeInfluxTLSRejectsInvalidCAAndIdentity', 'TestNativeInfluxTLSOriginalCertificateAndUnknownRecovery'] if args.tls_compat else []) + (['TestInfluxDBNativeBuiltinModesAndOriginalGeneration', 'TestInfluxDBNativePublicLanguageIdentityAndRestoration', 'TestInfluxDBNativePublicUnknownReceiptRejectsChangedMode', 'TestInfluxDBNativePublicChooserStorageGridAndRecovery'] if args.public else []) + (['TestInfluxDBNativeEditorURIStorageVaultProbeAndForms', 'TestInfluxDBNativeEditorCancelledModeProbeRetainsOriginal'] if args.editor else []) + (['TestNativeInfluxSavedProfileModes', 'TestNativeInfluxSavedProfileRejectsWrongAuthAndScope'] if args.profiles else []) + (delete_tests if args.data_delete else []) + (data_tests if args.data else []) + (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
     out = args.evidence.resolve()/('race-' if args.race else 'native-')
     out = out.with_name(out.name + secrets.token_hex(8)); out.mkdir(parents=True)
     print(out, flush=True)
     private = out/'private'; private.mkdir(mode=0o700)
     before = snapshot(); write(out/'source-before.json', before)
     owners = []; targets = {}; stop = threading.Event(); counts = {}; lock = threading.Lock()
-    gateway = None; worker = None
-    report = {'status': 'running', 'public_provider': args.public, 'real_tests': len(tests), 'editor': args.editor, 'profiles': args.profiles, 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'data': args.data, 'data_delete': args.data_delete, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
+    gateway = None; worker = None; tls_gateway = None; tls_worker = None
+    report = {'status': 'running', 'public_provider': args.public, 'real_tests': len(tests), 'tls_compat': args.tls_compat, 'editor': args.editor, 'profiles': args.profiles, 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'data': args.data, 'data_delete': args.data_delete, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
     def native(target, path, data=None, method=None, content_type='application/json', authorization=None):
         headers = {'Content-Type': content_type}
         auth = target['authorization'] if authorization is None else authorization
@@ -192,6 +193,9 @@ def main():
     try:
         with (out/'certificate-generation.log').open('w') as log:
             subprocess.run(['openssl','req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:P-256','-nodes','-keyout',str(private/'server.key'),'-out',str(private/'server.pem'),'-days','2','-subj','/CN=influx.native','-addext','subjectAltName=DNS:influx.native,IP:127.0.0.1','-addext','basicConstraints=critical,CA:TRUE'],check=True,stdout=log,stderr=log)
+        if args.tls_compat:
+            with (out/'certificate-generation.log').open('a') as log:
+                subprocess.run(['openssl','req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:P-256','-nodes','-keyout',str(private/'unrelated.key'),'-out',str(private/'unrelated.pem'),'-days','2','-subj','/CN=unrelated.native','-addext','basicConstraints=critical,CA:TRUE'],check=True,stdout=log,stderr=log)
         (out/'public-ca.pem').write_bytes((private/'server.pem').read_bytes())
         for name,version,tls,anon in [('v1','1.8.10',False,False),('anonymous','1.8.10',False,True),('v1tls','1.8.10',True,False),('v2','2.7.12',False,False),('v2tls','2.7.12',True,False)]: create(name,version,tls,anon)
         # A real oversized native response exercises the transport bound.
@@ -204,11 +208,16 @@ def main():
             def do_POST(self): self.forward()
             def forward(self):
                 body=self.rfile.read(int(self.headers.get('Content-Length',0))) if self.command=='POST' else None
-                v2=self.path.startswith('/owned/v2/')
-                path=self.path.removeprefix('/owned/v2' if v2 else '/owned/influx')
-                original=native(targets['v2' if v2 else 'v1'],path,body,self.command,self.headers.get('Content-Type','application/json'),self.headers.get('Authorization',''))
+                secure=self.path.startswith('/owned/tls/')
+                v2=self.path.startswith('/owned/v2/') or self.path.startswith('/owned/tls/v2/')
+                prefix=('/owned/tls/v2' if v2 else '/owned/tls/v1') if secure else ('/owned/v2' if v2 else '/owned/influx')
+                path=self.path.removeprefix(prefix)
+                original=native(targets[('v2' if v2 else 'v1')+('tls' if secure else '')],path,body,self.command,self.headers.get('Content-Type','application/json'),self.headers.get('Authorization',''))
                 q=json.loads(body).get('query','')if body and self.headers.get('Content-Type','').startswith('application/json') else urllib.parse.parse_qs((body or b'').decode()).get('q',[''])[0]
                 mode=next((m for m in ['loss','cancel','close','timeout'] if q=='CREATE DATABASE "fault152_'+m+'"'),None)
+                if args.tls_compat and secure:
+                    if q=='CREATE DATABASE "tls160_unknown"':mode='tls160-influxql-loss'
+                    if v2 and urllib.parse.urlparse(path).path=='/api/v2/query' and 'tls160_unknown_flux' in q:mode='tls160-flux-loss'
                 if args.public and q=='CREATE DATABASE "fault159_language"':mode='public-language-loss'
                 if args.sessions:
                     mode=mode or next(('session-'+m for m in ['loss','cancel','release','replace','disconnect'] if q=='CREATE DATABASE "fault153_'+m+'"'),None)
@@ -268,11 +277,30 @@ def main():
         fault={'Name':'prefix','Secret':targets['v1']['secret'],'Database':'original152','Config':{**targets['v1']['config'],'Endpoint':f'http://127.0.0.1:{gateway.server_port}','APIPath':'/owned/influx','URLParams':'epoch=ns'}}
         cases=[{'Name':name,'Secret':t['secret'],'Database':t['database'],'Config':t['config']}for name,t in targets.items()]+[fault]
         flux_fault={'Name':'flux-prefix','Secret':targets['v2']['secret'],'Database':'mapped152','Config':{**targets['v2']['config'],'Endpoint':f'http://127.0.0.1:{gateway.server_port}','APIPath':'/owned/v2'}}
-        config=private/'fixture.json';write(config,{'Cases':cases,'Fault':fault,'FluxFault':flux_fault,'Evidence':str(out)});config.chmod(0o600)
+        fixture={'Cases':cases,'Fault':fault,'FluxFault':flux_fault,'Evidence':str(out)}
+        if args.tls_compat:
+            tls_gateway=http.server.ThreadingHTTPServer(('127.0.0.1',0),Gateway);tls_gateway.daemon_threads=True
+            tls_context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls_context.load_cert_chain(private/'server.pem',private/'server.key')
+            tls_gateway.socket=tls_context.wrap_socket(tls_gateway.socket,server_side=True)
+            tls_worker=threading.Thread(target=tls_gateway.serve_forever,daemon=True);tls_worker.start()
+            for key,name,version in [('TLSFault','tls-prefix',1),('TLSFluxFault','tls-flux-prefix',2)]:
+                target=targets['v'+str(version)+'tls']
+                fixture[key]={'Name':name,'Secret':target['secret'],'Database':target['database'],'Config':{**target['config'],'Endpoint':f'https://127.0.0.1:{tls_gateway.server_port}','APIPath':'/owned/tls/v'+str(version)}}
+            fixture['UnrelatedCA']=str(private/'unrelated.pem')
+        config=private/'fixture.json';write(config,fixture);config.chmod(0o600)
         cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^('+'|'.join(tests)+')$','./internal/services/influxdb']+(['./internal/ui/sqlworkspace']if args.workspace or args.public else[])+(['./internal/services/dbruntime','./internal/ui/shell']if args.public else[])+(['./internal/ui/connectioneditor']if args.editor else[])+(['./internal/ui/dataworkspace']if args.data else[])
         report['command']=cmd
         with (out/'tests.log').open('w')as log:
             p=subprocess.run(cmd,cwd=ROOT,env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_INFLUXDB_IT':'1','NYADB_INFLUXDB_FIXTURE':str(config)},stdout=log,stderr=subprocess.STDOUT,timeout=270)
+        assert p.returncode==0,'native tests failed; inspect tests.log'
+        if args.tls_compat:
+            roots_test='TestNativeInfluxTLSAdditionalCAKeepsDefaultRoots'
+            tests.append(roots_test);report['real_tests']=len(tests)
+            roots_command=['go','test','-v','-count=1','-timeout=120s']+(['-race']if args.race else[])+['-run','^'+roots_test+'$','./internal/services/influxdb']
+            report['system_root_command']=roots_command
+            roots_dir=private/'roots';roots_dir.mkdir()
+            with (out/'tests.log').open('a') as log:
+                p=subprocess.run(roots_command,cwd=ROOT,env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_INFLUXDB_IT':'1','NYADB_INFLUXDB_FIXTURE':str(config),'NYADB_INFLUX_TLS_SYSTEM_ROOT_IT':'1','SSL_CERT_FILE':str(private/'server.pem'),'SSL_CERT_DIR':str(roots_dir)},stdout=log,stderr=subprocess.STDOUT,timeout=150)
         log=(out/'tests.log').read_text();assert p.returncode==0,'native tests failed; inspect tests.log'
         assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log and all('--- PASS: '+name+' 'in log for name in tests)
         from verify_influxdb_evidence import verify
@@ -285,6 +313,9 @@ def main():
             (out/filename).write_bytes(raw)
             return json.loads(raw)
         result=verify(out,independent);write(out/'independent-verification.json',result)
+        if args.tls_compat:
+            from verify_influxdb_tls_evidence import verify_tls
+            write(out/'independent-tls160-verification.json',verify_tls(out,independent))
         if args.public:
             from verify_influxdb_public_evidence import verify_public
             write(out/'independent-public159-verification.json', verify_public(out, independent))
@@ -299,6 +330,7 @@ def main():
             write(out/'independent-metadata155-verification.json', verify_metadata(out, independent))
         expected={mode:1 for mode in ['loss','cancel','close','timeout']}
         if args.public:expected['public-language-loss']=1
+        if args.tls_compat:expected.update({'tls160-influxql-loss':1,'tls160-flux-loss':1})
         if args.data:
             expected.update({'data-'+m:1 for m in ['loss','cancel','close','disconnect']})
             expected.update({'data-change-'+m:1 for m in ['schema_page156','schema_count156','schema_export156','missing156']})
@@ -325,6 +357,12 @@ def main():
         status,_,raw=query(targets['v1'],'SHOW DATABASES',name='independent-databases');assert status==200
         names=[row[0]for statement in json.loads(raw)['results']for series in statement.get('series',[])for row in series['values']]
         assert all('fault152_'+mode in names for mode in ['loss','cancel','close','timeout'])
+        if args.tls_compat:
+            body=independent('v1tls','SHOW DATABASES','')
+            assert any(row[0]=='tls160_unknown' for result in body['results'] for series in result.get('series',[]) for row in series.get('values',[]))
+            body=independent('v2tls','SELECT * FROM "tls160_unknown_flux" ORDER BY time','mapped152')
+            rows=body['results'][0]['series'][0];index=rows['columns'].index('integer')
+            assert [row[index]for row in rows['values']]==[9007199254740993,9223372036854775807]
         if args.public:
             assert 'fault159_language' in names
         if args.sessions:
@@ -341,6 +379,8 @@ def main():
         stop.set()
         if gateway:gateway.shutdown();gateway.server_close();worker.join(timeout=5)
         report['gateway_stopped']=not worker or not worker.is_alive()
+        if tls_gateway:tls_gateway.shutdown();tls_gateway.server_close();tls_worker.join(timeout=5)
+        report['tls_gateway_stopped']=not tls_worker or not tls_worker.is_alive()
         for owner in owners:
             command('docker','rm','-f','-v',owner)
             assert subprocess.run(['docker','inspect',owner],capture_output=True).returncode!=0

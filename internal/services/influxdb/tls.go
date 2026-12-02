@@ -24,8 +24,15 @@ func loadTLSBound(cfg connections.InfluxDBConfig) (*tls.Config, string, error) {
 		return nil, "disabled", nil
 	}
 	c := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: cfg.ServerName, InsecureSkipVerify: cfg.TLSMode == "require"}
+	// SystemCertPool returns an independent pool. Capture it before probing so
+	// original leases never reload trust from a later environment or CA file.
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	}
+	c.RootCAs = pool
 	if cfg.CAFile != "" {
-		f, e := os.Open(cfg.CAFile)
+		f, e := os.Open(expandCAPath(cfg.CAFile))
 		if e != nil {
 			return nil, "", ErrTLS
 		}
@@ -36,7 +43,6 @@ func loadTLSBound(cfg connections.InfluxDBConfig) (*tls.Config, string, error) {
 		}
 		h := sha256.Sum256(raw)
 		binding = hex.EncodeToString(h[:])
-		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(raw) {
 			cert, e := x509.ParseCertificate(raw)
 			if e != nil {

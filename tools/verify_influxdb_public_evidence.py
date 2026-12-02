@@ -12,58 +12,62 @@ def load(path):
     return json.loads(path.read_text(), parse_float=Decimal)
 
 
+def check_native_projection(result, name, language, catalog, direct):
+    receipt = json.loads(result['NativeJSON'], parse_float=Decimal)
+    assert receipt['Language'] == language
+    assert receipt['Namespace']['Catalog'] == catalog and receipt['Namespace']['Schema'] == ''
+    assert receipt['Current']['Status'] == 200 and receipt['Current']['ResponseComplete']
+    raw = base64.b64decode(receipt['Current']['Body'])
+    db = 'mapped152' if name in ['v2', 'v2tls', 'flux-prefix'] else 'original152'
+    observed = json.loads(json.dumps(direct(name, 'SELECT * FROM "cpu" ORDER BY time', db)), parse_float=Decimal)
+    if language == 'influxql':
+        body = json.loads(raw, parse_float=Decimal)
+        assert body == observed
+        series = body['results'][0]['series'][0]
+        assert [c['Name'] for c in result['Sets'][0]['Columns']] == series['columns']
+        assert result['Sets'][0]['Rows'] == [[native_cell(v) for v in row] for row in series['values']]
+    else:
+        records = []
+        header = types = defaults = None
+        for row in csv.reader(io.StringIO(raw.decode())):
+            if not row:
+                continue
+            if row[0] == '#datatype':
+                types, header = row[1:], None
+            elif row[0] == '#default':
+                defaults = row[1:]
+            elif row[0].startswith('#'):
+                continue
+            elif header is None:
+                header = row[1:]
+            else:
+                records.append((header, types, [v or defaults[i] for i, v in enumerate(row[1:])]))
+        actual, values = [], {}
+        for table in result['Sets'][:-1]:
+            for row in table['Rows'] or []:
+                names = [c['Name'] for c in table['Columns']]
+                cells = [c.get('text', '') for c in row]
+                actual.append((names, [c['DatabaseType'] for c in table['Columns']], cells))
+                record = dict(zip(names, cells))
+                values[(record['_time'], record['site'], record['_field'])] = record['_value']
+        assert actual == records and len(actual) == 12
+        series = observed['results'][0]['series'][0]
+        native_values = {}
+        for row in series['values']:
+            record = dict(zip(series['columns'], row))
+            for key, value in record.items():
+                if key not in ['time', 'site']:
+                    native_values[(record['time'], record['site'], key)] = native_cell(value).get('text', '')
+        assert values == native_values
+
+
 def verify_public(root, direct):
     reads = 0
 
     def check(result, name, language, catalog):
         nonlocal reads
-        receipt = json.loads(result['NativeJSON'], parse_float=Decimal)
-        assert receipt['Language'] == language
-        assert receipt['Namespace']['Catalog'] == catalog and receipt['Namespace']['Schema'] == ''
-        assert receipt['Current']['Status'] == 200 and receipt['Current']['ResponseComplete']
-        raw = base64.b64decode(receipt['Current']['Body'])
-        db = 'mapped152' if name in ['v2', 'v2tls', 'flux-prefix'] else 'original152'
-        observed = json.loads(json.dumps(direct(name, 'SELECT * FROM "cpu" ORDER BY time', db)), parse_float=Decimal)
+        check_native_projection(result, name, language, catalog, direct)
         reads += 1
-        if language == 'influxql':
-            body = json.loads(raw, parse_float=Decimal)
-            assert body == observed
-            series = body['results'][0]['series'][0]
-            assert [c['Name'] for c in result['Sets'][0]['Columns']] == series['columns']
-            assert result['Sets'][0]['Rows'] == [[native_cell(v) for v in row] for row in series['values']]
-        else:
-            records = []
-            header = types = defaults = None
-            for row in csv.reader(io.StringIO(raw.decode())):
-                if not row:
-                    continue
-                if row[0] == '#datatype':
-                    types, header = row[1:], None
-                elif row[0] == '#default':
-                    defaults = row[1:]
-                elif row[0].startswith('#'):
-                    continue
-                elif header is None:
-                    header = row[1:]
-                else:
-                    records.append((header, types, [v or defaults[i] for i, v in enumerate(row[1:])]))
-            actual, values = [], {}
-            for table in result['Sets'][:-1]:
-                for row in table['Rows'] or []:
-                    names = [c['Name'] for c in table['Columns']]
-                    cells = [c.get('text', '') for c in row]
-                    actual.append((names, [c['DatabaseType'] for c in table['Columns']], cells))
-                    record = dict(zip(names, cells))
-                    values[(record['_time'], record['site'], record['_field'])] = record['_value']
-            assert actual == records and len(actual) == 12
-            series = observed['results'][0]['series'][0]
-            native_values = {}
-            for row in series['values']:
-                record = dict(zip(series['columns'], row))
-                for key, value in record.items():
-                    if key not in ['time', 'site']:
-                        native_values[(record['time'], record['site'], key)] = native_cell(value).get('text', '')
-            assert values == native_values
 
     for name in ['v1', 'anonymous', 'v1tls', 'v2', 'v2tls', 'prefix', 'flux-prefix']:
         for language in ['influxql'] + (['flux'] if name in ['v2', 'v2tls', 'flux-prefix'] else []):
