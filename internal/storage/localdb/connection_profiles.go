@@ -45,7 +45,7 @@ func scanProfile(scan func(...any) error) (connections.Profile, error) {
 		var fields map[string]json.RawMessage
 		if advancedJSON != "" && json.Unmarshal([]byte(advancedJSON), &fields) == nil {
 			for key := range fields {
-				if strings.EqualFold(key, "zookeeper") {
+				if strings.EqualFold(key, "zookeeper") || strings.EqualFold(key, "influxdb") {
 					return connections.Profile{}, connections.ErrInvalid
 				}
 			}

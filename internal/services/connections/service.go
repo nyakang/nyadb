@@ -77,6 +77,8 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: Neo4j, Host: "localhost", Port: 7687, Database: "neo4j", Username: "neo4j", TLSMode: "disable", Neo4jOptions: DefaultNeo4jOptions()}, nil
 	case VictoriaMetrics:
 		return Profile{Kind: VictoriaMetrics, Host: "localhost", Port: 8428, TLSMode: "disable", VictoriaMetricsOptions: DefaultVictoriaMetricsOptions()}, nil
+	case InfluxDB:
+		return Profile{Kind: InfluxDB, Host: "localhost", Port: 8086, TLSMode: "disable", InfluxDBOptions: DefaultInfluxDBOptions()}, nil
 	case InfluxDB3:
 		return Profile{Kind: InfluxDB3, Host: "localhost", Port: 8181, TLSMode: "disable", InfluxDB3Options: DefaultInfluxDB3Options()}, nil
 	case Weaviate:

@@ -12,6 +12,7 @@ import (
 // Keep the existing column and MySQL JSON format. Other engines use an
 // explicit versioned envelope; older empty records receive engine defaults.
 type engineOptionsEnvelope struct {
+	InfluxDB        *connections.InfluxDBOptions        `json:"influxdb,omitempty"`
 	InfluxDB3       *connections.InfluxDB3Options       `json:"influxdb3,omitempty"`
 	VictoriaMetrics *connections.VictoriaMetricsOptions `json:"victoriametrics,omitempty"`
 	Weaviate        *connections.WeaviateOptions        `json:"weaviate,omitempty"`
@@ -81,6 +82,8 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Neo4j: &p.Neo4jOptions}
 	case connections.VictoriaMetrics:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, VictoriaMetrics: &p.VictoriaMetricsOptions}
+	case connections.InfluxDB:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, InfluxDB: &p.InfluxDBOptions}
 	case connections.InfluxDB3:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, InfluxDB3: &p.InfluxDB3Options}
 	case connections.Weaviate:
@@ -138,6 +141,9 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 	return string(raw), err
 }
 func decodeEngineOptions(p *connections.Profile, raw string) error {
+	if p.Kind == connections.InfluxDB {
+		return decodeInfluxDBSavedOptions(p, raw)
+	}
 	if p.Kind == connections.VictoriaMetrics {
 		return decodeVictoriaMetricsSavedOptions(p, raw)
 	}
@@ -197,7 +203,7 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 			return connections.ErrInvalid
 		}
 		for key := range fields {
-			if strings.EqualFold(key, "victoriametrics") || strings.EqualFold(key, "weaviate") || strings.EqualFold(key, "chromadb") || strings.EqualFold(key, "manticoresearch") || strings.EqualFold(key, "prestosql") || strings.EqualFold(key, "databend") || strings.EqualFold(key, "questdb") || strings.EqualFold(key, "tdengine") || strings.EqualFold(key, "zookeeper") {
+			if strings.EqualFold(key, "influxdb") || strings.EqualFold(key, "victoriametrics") || strings.EqualFold(key, "weaviate") || strings.EqualFold(key, "chromadb") || strings.EqualFold(key, "manticoresearch") || strings.EqualFold(key, "prestosql") || strings.EqualFold(key, "databend") || strings.EqualFold(key, "questdb") || strings.EqualFold(key, "tdengine") || strings.EqualFold(key, "zookeeper") {
 				return connections.ErrInvalid
 			}
 		}

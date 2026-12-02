@@ -55,6 +55,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--evidence', type=Path, required=True)
     parser.add_argument('--race', action='store_true')
+    parser.add_argument('--profiles', action='store_true')
     parser.add_argument('--sessions', action='store_true')
     parser.add_argument('--workspace', action='store_true')
     parser.add_argument('--metadata-boundaries', action='store_true')
@@ -63,7 +64,7 @@ def main():
     args = parser.parse_args()
     data_tests = ['TestNativeInfluxDataPagesFieldsAndMixedTypes', 'TestNativeInfluxDataCountAndExports', 'TestNativeInfluxDataOriginalCancellationAndClose', 'TestNativeInfluxDataRejectsChangedObservation', 'TestInfluxDBNativeDataSharedGridAndOriginalExports']
     delete_tests = ['TestNativeInfluxDeleteOriginalTargets','TestNativeInfluxDeleteRejectsChangedAndAmbiguous','TestNativeInfluxDeleteOriginalLossCancellationAndPartial','TestNativeInfluxDeleteReadOnlyDenial','TestInfluxDBNativeDeleteSharedGridOriginalReceipts']
-    tests = (delete_tests if args.data_delete else []) + (data_tests if args.data else []) + (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
+    tests = (['TestNativeInfluxSavedProfileModes', 'TestNativeInfluxSavedProfileRejectsWrongAuthAndScope'] if args.profiles else []) + (delete_tests if args.data_delete else []) + (data_tests if args.data else []) + (['TestNativeInfluxMetadataTimeBounds', 'TestNativeFluxStorageUpperBound'] if args.metadata_boundaries else []) + TESTS + (SESSION_TESTS if args.sessions else []) + (WORKSPACE_TESTS if args.workspace else [])
     out = args.evidence.resolve()/('race-' if args.race else 'native-')
     out = out.with_name(out.name + secrets.token_hex(8)); out.mkdir(parents=True)
     print(out, flush=True)
@@ -71,7 +72,7 @@ def main():
     before = snapshot(); write(out/'source-before.json', before)
     owners = []; targets = {}; stop = threading.Event(); counts = {}; lock = threading.Lock()
     gateway = None; worker = None
-    report = {'status': 'running', 'public_provider': False, 'real_tests': len(tests), 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'data': args.data, 'data_delete': args.data_delete, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
+    report = {'status': 'running', 'public_provider': False, 'real_tests': len(tests), 'profiles': args.profiles, 'sessions': args.sessions, 'workspace': args.workspace, 'metadata_boundaries': args.metadata_boundaries, 'data': args.data, 'data_delete': args.data_delete, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
     def native(target, path, data=None, method=None, content_type='application/json', authorization=None):
         headers = {'Content-Type': content_type}
         auth = target['authorization'] if authorization is None else authorization
@@ -204,7 +205,7 @@ def main():
                 v2=self.path.startswith('/owned/v2/')
                 path=self.path.removeprefix('/owned/v2' if v2 else '/owned/influx')
                 original=native(targets['v2' if v2 else 'v1'],path,body,self.command,self.headers.get('Content-Type','application/json'),self.headers.get('Authorization',''))
-                q=json.loads(body).get('query','')if v2 and body else urllib.parse.parse_qs((body or b'').decode()).get('q',[''])[0]
+                q=json.loads(body).get('query','')if body and self.headers.get('Content-Type','').startswith('application/json') else urllib.parse.parse_qs((body or b'').decode()).get('q',[''])[0]
                 mode=next((m for m in ['loss','cancel','close','timeout'] if q=='CREATE DATABASE "fault152_'+m+'"'),None)
                 if args.sessions:
                     mode=mode or next(('session-'+m for m in ['loss','cancel','release','replace','disconnect'] if q=='CREATE DATABASE "fault153_'+m+'"'),None)
@@ -273,7 +274,7 @@ def main():
         assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log and all('--- PASS: '+name+' 'in log for name in tests)
         from verify_influxdb_evidence import verify
         def independent(name,q,db):
-            target=targets['v1' if name=='prefix' else name]
+            target=targets['v1' if name=='prefix' else 'v2' if name=='flux-prefix' else name]
             path='/query?epoch=ns'if name=='prefix'else'/query'
             status,_,raw=native(target,path,urllib.parse.urlencode({'q':q,'db':db}).encode(),'POST','application/x-www-form-urlencoded')
             assert status==200
@@ -281,6 +282,9 @@ def main():
             (out/filename).write_bytes(raw)
             return json.loads(raw)
         result=verify(out,independent);write(out/'independent-verification.json',result)
+        if args.profiles:
+            from verify_influxdb_profile_evidence import verify_profiles
+            write(out/'independent-profile158-verification.json', verify_profiles(out, independent))
         if args.data:
             from verify_influxdb_data_evidence import verify_data
             write(out/'independent-data156-verification.json', verify_data(out, independent))
