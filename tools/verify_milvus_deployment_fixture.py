@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Verify actual Milvus TLS/mTLS and external-etcd user authentication.
+
+No TLS gateway or synthetic database response is used. Go adapter tests and a
+separate raw net/http readback connect directly to the owned native endpoints.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+
+from verify_milvus_fixture import IMAGES, snapshot
+
+ROOT = Path(__file__).resolve().parents[1]
+ETCD = 'gcr.io/etcd-development/etcd@sha256:a9a88f52af136ac171fda89952280f7ec1c79c48673bd029c9e69db06f3e8feb'
+
+
+def run(args):
+    nonce, password = secrets.token_hex(8), secrets.token_hex(24)
+    out = args.evidence.resolve()/(('race-' if args.race else 'native-')+args.server_version+'-'+nonce)
+    out.mkdir(parents=True)
+    private = out/'private'; private.mkdir(mode=0o700)
+    before = snapshot(); (out/'source-before.json').write_text(json.dumps(before, indent=2))
+    (out/'runner.py').write_bytes(Path(__file__).read_bytes())
+    report = {'status':'running','version':args.server_version,'milvus_image':IMAGES[args.server_version], 'etcd_image':ETCD,
+              'race':args.race,'public_provider':False,'product_complete':False,'owned_removed':[]}
+    containers, network = [], None
+    label = 'nyadb.milvus.deployment'
+    def save(): (out/'verification.json').write_text(json.dumps(report,indent=2)+'\n')
+    def docker(*cmd): return subprocess.check_output(['docker',*cmd],text=True)
+    def owner(cid):
+        v=json.loads(docker('inspect',cid))[0]
+        assert v['Id']==cid and v['Config']['Labels'][label]==nonce
+        return v
+    def openssl(*cmd):
+        with (private/'openssl.log').open('a') as log:
+            subprocess.run(['openssl',*cmd],cwd=private,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=30)
+    def cert(name,usage):
+        openssl('req','-new','-newkey','rsa:2048','-nodes','-keyout',name+'.key','-out',name+'.csr','-subj','/CN=milvus.fixture')
+        (private/(name+'.ext')).write_text('subjectAltName=DNS:milvus.fixture,IP:127.0.0.1\nextendedKeyUsage='+usage+'\n')
+        openssl('x509','-req','-in',name+'.csr','-CA','ca.pem','-CAkey','ca.key','-CAcreateserial','-out',name+'.pem','-days','2','-extfile',name+'.ext')
+    print(out,flush=True); save()
+    try:
+        openssl('req','-x509','-newkey','rsa:2048','-nodes','-keyout','ca.key','-out','ca.pem','-days','2','-subj','/CN=NyaDB native Milvus CA')
+        openssl('req','-x509','-newkey','rsa:2048','-nodes','-keyout','wrong.key','-out','wrong.pem','-days','2','-subj','/CN=NyaDB unrelated CA')
+        cert('server','serverAuth'); cert('client','clientAuth')
+        network=docker('network','create','--label',label+'='+nonce,'nyadb-milvus-deployment-'+nonce).strip()
+        etcd=docker('create','--name','nyadb-milvus-deployment-'+nonce+'-etcd','--network',network,'--network-alias','etcd',
+                    '--label',label+'='+nonce,'--memory=512m',ETCD,'/usr/local/bin/etcd','--data-dir=/etcd-data',
+                    '--listen-client-urls=http://0.0.0.0:2379','--advertise-client-urls=http://etcd:2379',
+                    '--listen-peer-urls=http://0.0.0.0:2380','--initial-advertise-peer-urls=http://etcd:2380',
+                    '--initial-cluster=default=http://etcd:2380').strip()
+        containers.append(('etcd',etcd));owner(etcd);docker('start',etcd)
+        targets=[]
+        for mode in [1,2]:
+            name='tls' if mode==1 else 'mtls'
+            config=private/(name+'.yaml')
+            config.write_text('common:\n  security:\n    authorizationEnabled: true\n    defaultRootPassword: '+password+'\n    tlsMode: '+str(mode)+'\netcd:\n  endpoints:\n    - etcd:2379\n  rootPath: deployment165_'+nonce+'_'+name+'\nproxy:\n  http:\n    port: 19540\ntls:\n  serverPemPath: /milvus/configs/server.pem\n  serverKeyPath: /milvus/configs/server.key\n  caPemPath: /milvus/configs/ca.pem\n')
+            config.chmod(0o600)
+            cid=docker('create','--name','nyadb-milvus-deployment-'+nonce+'-'+name,'--network',network,'--label',label+'='+nonce,
+                       '--memory=4g','--cpus=2','-e','ETCD_USE_EMBED=false','-e','ETCD_ENDPOINTS=etcd:2379',
+                       '-e','COMMON_STORAGETYPE=local','-e','DEPLOY_MODE=STANDALONE','-p','127.0.0.1::19540',
+                       IMAGES[args.server_version],'milvus','run','standalone').strip()
+            containers.append((name,cid));owner(cid)
+            docker('cp',str(config),cid+':/milvus/configs/user.yaml');config.unlink()
+            for filename in ['server.pem','server.key','ca.pem']:docker('cp',str(private/filename),cid+':/milvus/configs/'+filename)
+            docker('start',cid);v=owner(cid);(out/(name+'-owner.json')).write_text(json.dumps(v,indent=2))
+            targets.append({'Mode':mode,'Endpoint':'https://127.0.0.1:'+v['NetworkSettings']['Ports']['19540/tcp'][0]['HostPort']})
+        fixture={'Version':args.server_version,'Password':password,'CA':str(private/'ca.pem'),'WrongCA':str(private/'wrong.pem'),
+                 'ClientCert':str(private/'client.pem'),'ClientKey':str(private/'client.key'),'Evidence':str(out),'Targets':targets}
+        path=private/'fixture.json';path.write_text(json.dumps(fixture));path.chmod(0o600)
+        env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_MILVUS_DEPLOYMENT_IT':'1','NYADB_MILVUS_DEPLOYMENT_FIXTURE':str(path)}
+        tests=[]
+        for phase,pattern in [('native','^TestMilvusDeploymentNativeTLSAndSecondaryUser$'),('independent','^TestMilvusDeploymentIndependentReadback$')]:
+            command=['go','test','-count=1','-v','-timeout=360s','-run',pattern,'./internal/services/milvus']
+            if args.race:command.insert(2,'-race')
+            with (out/(phase+'-tests.log')).open('w') as log:
+                p=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=480)
+            assert p.returncode==0,phase+' deployment tests failed; see log'
+            log=(out/(phase+'-tests.log')).read_text();assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log
+            tests.extend(re.findall(r'^\s*--- PASS: (\S+)',log,re.M))
+        report['real_tests']=sum('/'not in name for name in tests);report['native_subcases']=sum('/'in name for name in tests)
+        assert report['real_tests']==2 and report['native_subcases']==23
+        for name,mode in [('tls',1),('mtls',2)]:
+            observed=json.loads((out/(name+'-native.json')).read_text());assert observed['native_tls'] and observed['external_etcd']
+            assert len(observed['secondary_user_objects'])==1 and observed['secondary_user_structure']['Incarnation']
+            readback=json.loads((out/(name+'-independent-readback.json')).read_text());assert len(readback)==3
+            rows=readback['entities/query']['raw']['data'];assert len(rows)==1 and rows[0]['id']==9007199254740993 and rows[0]['title']=='updated; 猫\nnext'
+            for operation,v in readback.items():
+                assert v['status']==200 and v['verified_chains']>0 and v['tls_version']>=0x303
+                if mode==2:assert v['tls_version']>=0x304
+            for case in ['wrong-ca','wrong-name','missing-ca','wrong-password','missing-auth','bad-client-key']+(['missing-client'] if mode==2 else []):
+                assert json.loads((out/(name+'-'+case+'.json')).read_text())['rejected']
+            for case in ['valid','encrypted-only']:
+                value=json.loads((out/(name+'-'+case+'.json')).read_text());assert value['list']['Complete'] and 'deployment165'in value['list']['Names']
+            assert json.loads((out/(name+'-captured-files.json')).read_text())['Sets'][0]['Rows']
+        report.update(status='passed',native_tls_endpoints=2,independent_readback_groups=2,independent_native_requests=6,
+                      secondary_users_accepted=True,captured_native_tls_files=True,negative_cases=13)
+    finally:
+        for name,cid in reversed(containers):
+            owner(cid);p=subprocess.run(['docker','logs',cid],capture_output=True,text=True)
+            content=(p.stdout+'\n'+p.stderr).replace(password+'a','[redacted]').replace(password,'[redacted]')
+            (out/(name+'-native.log')).write_text(content)
+            if name!='etcd':report[name+'_version_observed']=('Version:   '+args.server_version) in content
+            else:report['etcd_version_observed']='3.5.35'in content
+            docker('rm','-f',cid);report['owned_removed'].append(cid)
+        if network:
+            v=json.loads(docker('network','inspect',network))[0];assert v['Labels'][label]==nonce
+            docker('network','rm',network);report['network_removed']=network
+        shutil.rmtree(private);report['private_removed']=not private.exists()
+        after=snapshot();(out/'source-after.json').write_text(json.dumps(after,indent=2));report['source_unchanged']=before==after
+        if report['status']=='running':report['status']='failed'
+        if report['status']=='passed' and (not report['source_unchanged'] or not all(report.get(k)for k in ['tls_version_observed','mtls_version_observed','etcd_version_observed'])):report['status']='failed'
+        report['hashes']={p.name:hashlib.sha256(p.read_bytes()).hexdigest()for p in sorted(out.iterdir())if p.is_file() and p.name!='verification.json'}
+        save()
+    assert report['status']=='passed','native Milvus deployment acceptance failed'
+    print('Native Milvus '+args.server_version+' TLS/mTLS and external-etcd authentication passed; owned resources removed.',flush=True)
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
+    run(parser.parse_args())
