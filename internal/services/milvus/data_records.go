@@ -51,7 +51,7 @@ func dataColumns(collection Collection, names []string) []contract.StructureColu
 			if f.Name == name {
 				out[i].Type = f.Type
 				out[i].DataType = f.Type
-				if f.Type == "JSON" {
+				if f.Type == "JSON" || supportedVector(f) {
 					out[i].ValueKind = contract.JSON
 				}
 				out[i].Nullable = f.Nullable
@@ -76,9 +76,9 @@ func parseDataRecords(raw []byte, collection Collection, names []string, limit i
 		return nil, nil, ErrProtocol
 	}
 	key, kind := "", contract.Integer
-	fieldTypes := map[string]string{}
+	fields := map[string]Field{}
 	for _, f := range collection.Fields {
-		fieldTypes[f.Name] = f.Type
+		fields[f.Name] = f
 		if f.PrimaryKey {
 			key = f.Name
 			if f.Type == "VarChar" {
@@ -137,7 +137,10 @@ func parseDataRecords(raw []byte, collection Collection, names []string, limit i
 		record := dataRecord{raw: canonical, id: id, digest: hex.EncodeToString(digest[:]), values: make([]contract.Cell, len(names))}
 		for j, name := range names {
 			v, e := dataCell(row[name])
-			if fieldTypes[name] == "JSON" {
+			if supportedVector(fields[name]) && row[name] != nil {
+				v, e = vectorCell(fields[name], row[name])
+			}
+			if fields[name].Type == "JSON" {
 				if text, ok := row[name].(string); ok {
 					if !json.Valid([]byte(text)) {
 						return nil, nil, ErrProtocol

@@ -33,6 +33,11 @@ func TestMilvusWriteSharedGridConfirmationUnknownAndRecovery(t *testing.T) {
 	if os.Getenv("NYADB_MILVUS_WRITE_IT") != "1" {
 		t.Skip("owned native write fixture required")
 	}
+	milvusWriteSharedGridScenario(t, "writeui168", "write168-ui", "FloatVector", 2, "[1,0]", "[1,0]", "[0,1]")
+}
+
+func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vectorType string, dimension int, initialVector, updatedVector, insertedVector string) {
+	t.Helper()
 	raw, e := os.ReadFile(os.Getenv("NYADB_MILVUS_DEPLOYMENT_FIXTURE"))
 	if e != nil {
 		t.Fatal(e)
@@ -71,10 +76,20 @@ func TestMilvusWriteSharedGridConfirmationUnknownAndRecovery(t *testing.T) {
 		}
 		return receipt
 	}
-	run("databases/create", map[string]any{"dbName": "writeui168"})
-	fields := []any{map[string]any{"fieldName": "id", "dataType": "Int64", "isPrimary": true}, map[string]any{"fieldName": "vector", "dataType": "FloatVector", "elementTypeParams": map[string]any{"dim": "2"}}, map[string]any{"fieldName": "title", "dataType": "VarChar", "elementTypeParams": map[string]any{"max_length": "128"}}, map[string]any{"fieldName": "payload", "dataType": "JSON"}, map[string]any{"fieldName": "preserved", "dataType": "VarChar", "nullable": true, "elementTypeParams": map[string]any{"max_length": "128"}}}
-	run("collections/create", map[string]any{"dbName": "writeui168", "collectionName": "entities", "schema": map[string]any{"autoId": false, "enableDynamicField": false, "fields": fields}, "indexParams": []any{map[string]any{"fieldName": "vector", "indexName": "vector_idx", "metricType": "COSINE", "indexType": "AUTOINDEX"}}, "params": map[string]any{"consistencyLevel": "Strong"}})
-	run("entities/insert", map[string]any{"dbName": "writeui168", "collectionName": "entities", "data": []any{map[string]any{"id": json.Number("9007199254740993"), "vector": []int{1, 0}, "title": "original", "preserved": "keep", "payload": map[string]any{"exact": json.Number("9007199254740993"), "kind": "object"}}}})
+	run("databases/create", map[string]any{"dbName": database})
+	vectorField := map[string]any{"fieldName": "vector", "dataType": vectorType}
+	if dimension > 0 {
+		vectorField["elementTypeParams"] = map[string]any{"dim": strconv.Itoa(dimension)}
+	}
+	indexType, metric := "AUTOINDEX", "COSINE"
+	if vectorType == "BinaryVector" {
+		metric = "JACCARD"
+	} else if vectorType == "SparseFloatVector" {
+		indexType, metric = "SPARSE_INVERTED_INDEX", "IP"
+	}
+	fields := []any{map[string]any{"fieldName": "id", "dataType": "Int64", "isPrimary": true}, vectorField, map[string]any{"fieldName": "title", "dataType": "VarChar", "elementTypeParams": map[string]any{"max_length": "128"}}, map[string]any{"fieldName": "payload", "dataType": "JSON"}, map[string]any{"fieldName": "preserved", "dataType": "VarChar", "nullable": true, "elementTypeParams": map[string]any{"max_length": "128"}}}
+	run("collections/create", map[string]any{"dbName": database, "collectionName": "entities", "schema": map[string]any{"autoId": false, "enableDynamicField": false, "fields": fields}, "indexParams": []any{map[string]any{"fieldName": "vector", "indexName": "vector_idx", "metricType": metric, "indexType": indexType}}, "params": map[string]any{"consistencyLevel": "Strong"}})
+	run("entities/insert", map[string]any{"dbName": database, "collectionName": "entities", "data": []any{map[string]any{"id": json.Number("9007199254740993"), "vector": json.RawMessage(initialVector), "title": "original", "preserved": "keep", "payload": map[string]any{"exact": json.Number("9007199254740993"), "kind": "object"}}}})
 
 	ca, e := os.ReadFile(f.CA)
 	if e != nil {
@@ -146,7 +161,7 @@ func TestMilvusWriteSharedGridConfirmationUnknownAndRecovery(t *testing.T) {
 		return Session{ProfileID: id, Generation: active.Generation, Connected: handle.Alive()}
 	}, RuntimeFor: func(int64) Runtime { return runtime }})
 	defer s.CloseAll()
-	object := handle.Namespace("writeui168").Object("table", "entities")
+	object := handle.Namespace(database).Object("table", "entities")
 	d := s.OpenObject(1, object, handle.Capabilities())
 	d.edit.Batch = true
 	wait := func(done func() bool) {
@@ -178,6 +193,13 @@ func TestMilvusWriteSharedGridConfirmationUnknownAndRecovery(t *testing.T) {
 		t.Helper()
 		title = slices.Index(d.page.Columns, "title")
 		s.setMySQLDataCell(ui.Services{}, d, 0, title, contract.DataValue{Kind: contract.Text, Text: text})
+		if text == "updated" {
+			column := slices.Index(d.page.Columns, "vector")
+			if column < 0 || d.page.Rows[0][column].Value.Kind != contract.JSON {
+				t.Fatal("native vector grid JSON type")
+			}
+			s.setMySQLDataCell(ui.Services{}, d, 0, column, contract.DataValue{Kind: contract.JSON, Text: updatedVector})
+		}
 		if !d.HasDraft() {
 			t.Fatal("native draft absent")
 		}
@@ -242,7 +264,7 @@ func TestMilvusWriteSharedGridConfirmationUnknownAndRecovery(t *testing.T) {
 						t.Fatal("complete original copy", e)
 					}
 				}
-				file, e := os.Create(filepath.Join(f.Evidence, "write168-ui-"+language+"-"+strconv.Itoa(size[0])+"-"+stage+".png"))
+				file, e := os.Create(filepath.Join(f.Evidence, evidenceLabel+"-"+language+"-"+strconv.Itoa(size[0])+"-"+stage+".png"))
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -279,17 +301,41 @@ func TestMilvusWriteSharedGridConfirmationUnknownAndRecovery(t *testing.T) {
 	if d.HasDraft() || d.edit.Err != "" || d.page.Rows[0][slices.Index(d.page.Columns, "title")].Text != "updated" || writes.Load() != 1 {
 		t.Fatal("native write grid acceptance", d.edit.Err)
 	}
+	if d.page.Rows[0][slices.Index(d.page.Columns, "vector")].Text != updatedVector {
+		t.Fatal("native vector edit did not reach shared grid")
+	}
 	success := d.nativeReceipt.JSON
 	d.nativeReceipt.Open = true
 	capture("receipt", "Milvus 原生写入回执", "复制完整回执", success)
 	d.nativeReceipt.Open = false
 	capture("grid", "Milvus 搜索", "", "")
+	typedSearch := ""
+	if strings.HasPrefix(evidenceLabel, "types169-") {
+		d.selectorDraft = `{"data":[` + updatedVector + `],"annsField":"vector","limit":1}`
+		s.applyDataSelector(ui.Services{}, d)
+		wait(func() bool { return !d.loading })
+		if d.err != "" || len(d.page.Rows) != 1 || len(d.page.RowRefs) != 0 || len(d.page.RowSnapshots) != 0 || d.page.Editable == nil || *d.page.Editable {
+			t.Fatal("typed native search became editable", d.err)
+		}
+		column := slices.Index(d.page.Columns, "vector")
+		if column < 0 || d.page.Rows[0][column].Text != updatedVector || d.page.Rows[0][column].Value.Kind != contract.JSON {
+			t.Fatal("native search vector presentation")
+		}
+		typedSearch = d.page.NativeReadJSON
+		capture("search", "Milvus 搜索", "", "")
+		d.selectorDraft = `{}`
+		s.applyDataSelector(ui.Services{}, d)
+		wait(func() bool { return !d.loading })
+		if d.err != "" || len(d.page.RowRefs) != 1 {
+			t.Fatal("typed browse lost original entity", d.err)
+		}
+	}
 	// Insert and delete use the same explicit preview and original qualified key.
 	s.stageMySQLDataRecord(ui.Services{}, d, nil)
 	d.edit.Editor = nil
 	for _, draft := range d.edit.Drafts {
 		if draft.Kind == "insert" {
-			draft.Values = map[string]contract.DataValue{"id": {Kind: contract.Integer, Text: "2"}, "vector": {Kind: contract.JSON, Text: "[0,1]"}, "title": {Kind: contract.Text, Text: "new"}, "payload": {Kind: contract.JSON, Text: `{"new":true}`}}
+			draft.Values = map[string]contract.DataValue{"id": {Kind: contract.Integer, Text: "2"}, "vector": {Kind: contract.JSON, Text: insertedVector}, "title": {Kind: contract.Text, Text: "new"}, "payload": {Kind: contract.JSON, Text: `{"new":true}`}}
 		}
 	}
 	preview()
@@ -335,7 +381,7 @@ func TestMilvusWriteSharedGridConfirmationUnknownAndRecovery(t *testing.T) {
 	d.nativeReceipt.Open = true
 	capture("unknown", "Milvus 原生写入回执", "复制完整回执", unknown)
 	d.nativeReceipt.Open = false
-	path := filepath.Join(f.Evidence, "write168-ui-unknown-receipt.json")
+	path := filepath.Join(f.Evidence, evidenceLabel+"-unknown-receipt.json")
 	s.exportNativeWriteReceipt(ui.Services{}, d, func(mygo.SaveDialogOptions) (string, error) { return path, nil })
 	wait(func() bool { return d.nativeReceipt.Results == nil })
 	raw, e = os.ReadFile(path)
@@ -347,7 +393,7 @@ func TestMilvusWriteSharedGridConfirmationUnknownAndRecovery(t *testing.T) {
 	if d.edit.Busy || d.loading || writes.Load() != 4 || d.nativeReceipt.JSON != unknown {
 		t.Fatal("unknown write replayed")
 	}
-	read := run("entities/query", map[string]any{"dbName": "writeui168", "collectionName": "entities", "filter": "", "limit": 10, "outputFields": []string{"*"}, "consistencyLevel": "Strong"})
+	read := run("entities/query", map[string]any{"dbName": database, "collectionName": "entities", "filter": "", "limit": 10, "outputFields": []string{"*"}, "consistencyLevel": "Strong"})
 	var result struct {
 		Code int
 		Data []map[string]any
@@ -384,12 +430,15 @@ func TestMilvusWriteSharedGridConfirmationUnknownAndRecovery(t *testing.T) {
 	if d.err != "" || writes.Load() != 4 || d.page.Rows[0][slices.Index(d.page.Columns, "title")].Text != "unknown" {
 		t.Fatal("explicit reopen replayed")
 	}
-	evidence := map[string]any{"object": object, "preview": json.RawMessage(originalPreview), "success": json.RawMessage(success), "unknown": json.RawMessage(unknown), "native_original_ack": json.RawMessage(native), "native_after": read, "writes": writes.Load(), "cancel_no_write": true, "parked_original_preview": true, "parked_original_write": true, "insert_delete_confirmed": true, "original_receipt_copy_export": true, "generation_did_not_resolve": true, "explicit_reopen_no_replay": true, "native_desktop": false, "declared_json_preserved": true}
+	if d.page.Rows[0][slices.Index(d.page.Columns, "vector")].Text != updatedVector {
+		t.Fatal("whole upsert changed original vector")
+	}
+	evidence := map[string]any{"object": object, "preview": json.RawMessage(originalPreview), "success": json.RawMessage(success), "unknown": json.RawMessage(unknown), "native_original_ack": json.RawMessage(native), "native_after": read, "writes": writes.Load(), "cancel_no_write": true, "parked_original_preview": true, "parked_original_write": true, "insert_delete_confirmed": true, "original_receipt_copy_export": true, "generation_did_not_resolve": true, "explicit_reopen_no_replay": true, "native_desktop": false, "declared_json_preserved": true, "vector_type": vectorType, "vector_input": updatedVector, "typed_vector_edited": true, "typed_search": typedSearch}
 	raw, e = json.MarshalIndent(evidence, "", "  ")
 	if e != nil {
 		t.Fatal(e)
 	}
-	if e = os.WriteFile(filepath.Join(f.Evidence, "write168-ui.json"), raw, 0600); e != nil {
+	if e = os.WriteFile(filepath.Join(f.Evidence, evidenceLabel+".json"), raw, 0600); e != nil {
 		t.Fatal(e)
 	}
 }

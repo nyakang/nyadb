@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-	"math"
 	"strings"
 	"unicode/utf8"
 
@@ -175,21 +174,16 @@ func (s dataSelection) request(collection Collection, o contract.DataOptions) (s
 		}
 		found := false
 		for _, f := range collection.Fields {
-			if f.Name == fieldName && f.Type == "FloatVector" && !f.FunctionOutput {
-				var vectors [][]any
-				if decode(s.fields["data"], &vectors) != nil || len(vectors) != 1 || len(vectors[0]) != int(f.Dimension) || f.Dimension == 0 {
+			if f.Name == fieldName && supportedVector(f) {
+				var vectors []any
+				if decode(s.fields["data"], &vectors) != nil || len(vectors) != 1 {
 					return "", nil, ErrInvalid
 				}
-				for _, value := range vectors[0] {
-					numeric, ok := value.(json.Number)
-					if !ok {
-						return "", nil, ErrInvalid
-					}
-					number, e := numeric.Float64()
-					if e != nil || math.IsInf(number, 0) || math.IsNaN(number) || math.Abs(number) > math.MaxFloat32 {
-						return "", nil, ErrInvalid
-					}
+				value, e := vectorInput(f, vectors[0])
+				if e != nil {
+					return "", nil, e
 				}
+				body["data"] = []any{value}
 				found = true
 				break
 			}

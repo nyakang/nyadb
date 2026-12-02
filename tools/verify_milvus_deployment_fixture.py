@@ -23,11 +23,12 @@ ETCD = 'gcr.io/etcd-development/etcd@sha256:a9a88f52af136ac171fda89952280f7ec1c7
 
 
 def run(args):
+    if args.types:assert args.data and args.vector and args.write, "--types requires --data --vector --write"
     nonce, password = secrets.token_hex(8), secrets.token_hex(24)
     out = args.evidence.resolve()/(('race-' if args.race else 'native-')+args.server_version+'-'+nonce)
     out.mkdir(parents=True)
     private = out/'private'; private.mkdir(mode=0o700)
-    before = snapshot(); (out/'source-before.json').write_text(json.dumps(before, indent=2))
+    source_before = snapshot(); (out/'source-before.json').write_text(json.dumps(source_before, indent=2))
     (out/'runner.py').write_bytes(Path(__file__).read_bytes())
     report = {'status':'running','version':args.server_version,'milvus_image':IMAGES[args.server_version], 'etcd_image':ETCD,
               'race':args.race,'public_provider':False,'product_complete':False,'owned_removed':[]}
@@ -80,6 +81,7 @@ def run(args):
         if args.data:env['NYADB_MILVUS_DATA_IT']='1'
         if args.vector:env['NYADB_MILVUS_VECTOR_IT']='1'
         if args.write:env['NYADB_MILVUS_WRITE_IT']='1'
+        if args.types:env['NYADB_MILVUS_TYPES_IT']='1'
         tests=[]
         for phase,pattern in [('native','^TestMilvusDeploymentNativeTLSAndSecondaryUser$'),('independent','^TestMilvusDeploymentIndependentReadback$')]:
             if args.data:pattern='^TestMilvus(DeploymentNativeTLSAndSecondaryUser|DataNativeDocuments|DataNativeCancellation|DataSharedGridOriginalRowsAndLifecycle)$' if phase=='native' else '^TestMilvus(DeploymentIndependentReadback|DataIndependentReadback)$'
@@ -87,6 +89,8 @@ def run(args):
             if args.vector and phase=='independent':pattern=pattern[:-2]+'|VectorIndependentReadback)$' if args.data else '^TestMilvus(DeploymentIndependentReadback|VectorIndependentReadback)$'
             if args.write and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusDataNativeWritePlans|TestMilvusDataNativeWriteUncertainty|TestMilvusWriteSharedGridConfirmationUnknownAndRecovery)$'
             if args.write and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusDataWriteIndependentReadback)$'
+            if args.types and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusVectorNativeTypeInputs|TestMilvusVectorTypesSharedGrid)$'
+            if args.types and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusVectorTypesIndependentReadback)$'
             command=['go','test','-count=1','-v','-timeout=360s','-run',pattern,'./internal/services/milvus']
             if (args.data or args.vector or args.write) and phase=='native':command.append('./internal/ui/dataworkspace')
             if args.race:command.insert(2,'-race')
@@ -96,7 +100,7 @@ def run(args):
             log=(out/(phase+'-tests.log')).read_text();assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log
             tests.extend(re.findall(r'^\s*--- PASS: (\S+)',log,re.M))
         report['real_tests']=sum('/'not in name for name in tests);report['native_subcases']=sum('/'in name for name in tests)
-        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)
+        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0)+(3 if args.types else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)+((9 if args.server_version=='2.5.10' else 10) if args.types else 0)
         for name,mode in [('tls',1),('mtls',2)]:
             observed=json.loads((out/(name+'-native.json')).read_text());assert observed['native_tls'] and observed['external_etcd']
             assert len(observed['secondary_user_objects'])==1 and observed['secondary_user_structure']['Incarnation']
@@ -171,6 +175,27 @@ def run(args):
             ui_rows=json.loads((out/'write168-ui-independent.json').read_text())['raw']['data']
             assert len(ui_rows)==1 and json.loads(ui_rows[0]['payload'])=={'exact':9007199254740993,'kind':'object'}
             report.update(write_independent_readback_groups=len(labels),write_independent_native_requests=len(labels),write_screenshots=len(images),write_original_unknown_no_replay=True,write_ui_confirmed=True)
+        if args.types:
+            vector_types=['float16vector','bfloat16vector','binaryvector','sparsefloatvector']+(['int8vector'] if args.server_version=='2.6.6' else [])
+            for vector_type in vector_types:
+                value=json.loads((out/('types169-'+vector_type+'.json')).read_text())
+                assert value['no_replay'] and value['invalid_inputs_rejected']>=4 and value['final']['Applied']==1 and not value['final']['Incomplete']
+                original_row=json.loads(base64.b64decode(value['before']['Body']))['data'][0]
+                unchanged=json.loads(base64.b64decode(value['unchanged']['Body']))['data'][0]
+                assert original_row['embedding']==unchanged['embedding'] and original_row['payload']==unchanged['payload']
+                for page in value['searches']:assert not page['Editable'] and not page['RowRefs'] and not page['RowSnapshots']
+                independent=json.loads((out/('types169-'+vector_type+'-independent.json')).read_text())
+                assert set(independent)=={'query','search','ui-query','ui-search'}
+                for observed in independent.values():assert observed['status']==200 and observed['verified_chains']>0 and observed['raw']['code']==0 and len(observed['raw']['data'])==1
+                ui=json.loads((out/('types169-ui-'+vector_type+'.json')).read_text())
+                assert ui['writes']==4 and not ui['native_desktop'] and ui['typed_search'] and ui['vector_type'].lower()==vector_type
+                assert all(ui[k]for k in ['cancel_no_write','parked_original_preview','parked_original_write','insert_delete_confirmed','original_receipt_copy_export','generation_did_not_resolve','explicit_reopen_no_replay','declared_json_preserved','typed_vector_edited'])
+                assert json.loads((out/('types169-ui-'+vector_type+'-unknown-receipt.json')).read_text())==ui['unknown']
+                assert ui['unknown']['Receipt']['Statements'][0]['State']=='unknown'
+                assert len(list(out.glob('types169-ui-'+vector_type+'-*.png')))==20
+            if args.server_version=='2.5.10':
+                rejected=json.loads((out/'types169-unsupported-int8.json').read_text());assert json.loads(base64.b64decode(rejected['Body']))['code']==1100
+            report.update(type_independent_readback_groups=len(vector_types),type_independent_native_requests=4*len(vector_types),type_screenshots=20*len(vector_types),type_original_vectors_preserved=True,type_ui_unknown_no_replay=True)
         report.update(status='passed',native_tls_endpoints=2,independent_readback_groups=2,independent_native_requests=6,
                       secondary_users_accepted=True,captured_native_tls_files=True,negative_cases=13)
     finally:
@@ -185,7 +210,7 @@ def run(args):
             v=json.loads(docker('network','inspect',network))[0];assert v['Labels'][label]==nonce
             docker('network','rm',network);report['network_removed']=network
         shutil.rmtree(private);report['private_removed']=not private.exists()
-        after=snapshot();(out/'source-after.json').write_text(json.dumps(after,indent=2));report['source_unchanged']=before==after
+        source_after=snapshot();(out/'source-after.json').write_text(json.dumps(source_after,indent=2));report['source_unchanged']=source_before==source_after
         if report['status']=='running':report['status']='failed'
         if report['status']=='passed' and (not report['source_unchanged'] or not all(report.get(k)for k in ['tls_version_observed','mtls_version_observed','etcd_version_observed'])):report['status']='failed'
         report['hashes']={p.name:hashlib.sha256(p.read_bytes()).hexdigest()for p in sorted(out.iterdir())if p.is_file() and p.name!='verification.json'}
@@ -195,5 +220,5 @@ def run(args):
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--vector',action='store_true');parser.add_argument('--write',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
+    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--vector',action='store_true');parser.add_argument('--write',action='store_true');parser.add_argument('--types',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
     run(parser.parse_args())

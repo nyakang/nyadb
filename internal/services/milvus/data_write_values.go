@@ -11,8 +11,8 @@ import (
 	"github.com/nyakang/nyadb/internal/db/contract"
 )
 
-// Initial native entity editing excludes generated and unaccepted vector/scalar
-// schemas. Read-back encodings for other vectors are not their write encodings.
+// Native entity editing excludes generated and unaccepted scalar schemas.
+// Each supported vector has separate observed and input representations.
 func writableCollection(c Collection) bool {
 	var schema struct {
 		AutoID    bool
@@ -31,8 +31,8 @@ func writableCollection(c Collection) bool {
 			if n, ok := writeFieldLimit(f, "max_length"); !ok || n == 0 {
 				return false
 			}
-		case "FloatVector":
-			if f.Dimension == 0 {
+		case "FloatVector", "Float16Vector", "BFloat16Vector", "BinaryVector", "Int8Vector", "SparseFloatVector":
+			if !supportedVector(f) {
 				return false
 			}
 		default:
@@ -167,22 +167,12 @@ func writeValue(f *Field, v contract.DataValue) (any, error) {
 			return nil, ErrInvalid
 		}
 		return n, nil
-	case "FloatVector":
-		var values []any
-		if strictWriteJSON(v.Text, &values) != nil || len(values) != int(f.Dimension) {
+	case "FloatVector", "Float16Vector", "BFloat16Vector", "BinaryVector", "Int8Vector", "SparseFloatVector":
+		var value any
+		if strictWriteJSON(v.Text, &value) != nil {
 			return nil, ErrInvalid
 		}
-		for _, value := range values {
-			n, ok := value.(json.Number)
-			if !ok {
-				return nil, ErrInvalid
-			}
-			x, e := n.Float64()
-			if e != nil || math.IsInf(x, 0) || math.IsNaN(x) || math.Abs(x) > math.MaxFloat32 {
-				return nil, ErrInvalid
-			}
-		}
-		return values, nil
+		return vectorInput(*f, value)
 	case "JSON":
 		var value any
 		if strictWriteJSON(v.Text, &value) != nil || !finiteWriteJSON(value) || value == nil && f != nil && !f.Nullable {
@@ -223,6 +213,13 @@ func completeWriteEntity(c Collection, original json.RawMessage, edit contract.D
 	// those schema fields; dynamic strings remain ordinary strings.
 	if original != nil {
 		for _, field := range c.Fields {
+			if supportedVector(field) && entity[field.Name] != nil {
+				value, e := vectorObservationInput(field, entity[field.Name])
+				if e != nil {
+					return nil, e
+				}
+				entity[field.Name] = value
+			}
 			if field.Type != "JSON" {
 				continue
 			}

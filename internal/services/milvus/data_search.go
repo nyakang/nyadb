@@ -45,6 +45,10 @@ func (l *dataLease) searchPage(ctx context.Context, c *Client, collection Collec
 			}
 		}
 	}
+	fields := map[string]Field{}
+	for _, f := range collection.Fields {
+		fields[f.Name] = f
+	}
 	columns := dataColumns(collection, projection.Columns)
 	kinds := make([]string, len(columns))
 	for i := range columns {
@@ -65,6 +69,9 @@ func (l *dataLease) searchPage(ctx context.Context, c *Client, collection Collec
 		row := make([]contract.DataCell, len(values))
 		for i, raw := range values {
 			value, e := dataCell(raw)
+			if f := fields[projection.Columns[i]]; supportedVector(f) && raw != nil {
+				value, e = vectorCell(f, raw)
+			}
 			if e != nil {
 				return nil, e
 			}
