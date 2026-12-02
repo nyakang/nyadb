@@ -45,7 +45,10 @@ TESTS = ['TestWeaviateNativeAuthenticationMetadataRESTAndGraphQL',
          'TestWeaviateNativeDataNamedVectorsAndTenantRejection',
          'TestWeaviateNativeDataIndependentCancellationAndClose',
          'TestWeaviateNativeDataSharedGridInspectorParkAndGeneration',
-         'TestWeaviateNativeDataCompleteExportsAndOriginalValues']
+         'TestWeaviateNativeDataCompleteExportsAndOriginalValues',
+         'TestWeaviateNativeBuiltinPublicProfileTLSAndGeneration',
+         'TestWeaviateNativeEditorURIStorageVaultProbeAndLocalizedForms',
+         'TestWeaviateNativePublicChooserStorageGridDefinitionAndRecovery']
 
 
 def sha(path):
@@ -236,7 +239,7 @@ def run(args):
                'NYADB_WEAVIATE_IT': '1', 'NYADB_WEAVIATE_ENDPOINT': endpoint, 'NYADB_WEAVIATE_TOKEN': token,
                'NYADB_WEAVIATE_EVIDENCE': str(out), 'NYADB_WEAVIATE_VERSION': version,
                'NYADB_WEAVIATE_ANONYMOUS_ENDPOINT': anonymous_endpoint, 'NYADB_WEAVIATE_FAULT_ENDPOINT': f'http://127.0.0.1:{gateway.server_port}'}
-        cmd = ['go', 'test', '-count=1', '-v', '-timeout=180s'] + (['-race'] if args.race else []) + ['-run', '^TestWeaviateNative', './internal/services/weaviate', './internal/ui/sqlworkspace', './internal/services/dbruntime', './internal/ui/dataworkspace']
+        cmd = ['go', 'test', '-count=1', '-v', '-timeout=180s'] + (['-race'] if args.race else []) + ['-run', '^TestWeaviateNative', './internal/services/weaviate', './internal/ui/sqlworkspace', './internal/services/dbruntime', './internal/ui/dataworkspace', './internal/ui/connectioneditor', './internal/ui/shell']
         report['command'] = cmd
         with (out / 'tests.log').open('w') as log:
             result = subprocess.run(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=240)
@@ -296,6 +299,26 @@ def run(args):
         assert (out / 'native135-ui-page.csv').read_text() == 'preserve original destination'
         readback.update(native_export_complete=True, native_export_original_values=True, stale_page_export_keeps_destination=True)
         (out / 'independent-readback.json').write_text(json.dumps(readback, ensure_ascii=False, indent=2))
+        public = native('GET', '/v1/objects?class=Public137Objects')['objects']
+        assert len(public) == 1 and public[0]['properties']['text'] == '原始集合 中文' and public[0]['properties']['exact'] == 9007199254740992
+        runtime_values = {}
+        for mode in ['HTTP', 'TLS', 'MTLS', 'ANONYMOUS']:
+            path = '/v1/objects?class=Public137' + mode
+            if mode == 'HTTP':
+                values = native('GET', path)
+            elif mode == 'TLS':
+                values = tls_fixture.request('GET', path)
+            elif mode == 'MTLS':
+                values = tls_fixture.request('GET', path, endpoint=tls_fixture.mtls_endpoint, context=tls_fixture.mtls_context)
+            else:
+                with urllib.request.urlopen(anonymous_endpoint + path, timeout=20) as reply:
+                    values = json.load(reply)
+            rows = values['objects']
+            assert len(rows) == 1 and rows[0]['properties']['text'] == 'public original 中文' and rows[0]['properties']['exact'] == 9007199254740992
+            runtime_values[mode] = rows
+        (out / 'public137-independent-readback.json').write_text(json.dumps({'runtime_values': runtime_values, 'shell_values': public,
+            'public_provider_candidate': True, 'empty_native_namespace_preserved': True, 'recovery_no_replay': True,
+            'all_transports_original_values': True, 'native_numeric_rounding_preserved': True, 'product_complete': False}, ensure_ascii=False, indent=2))
         tls_fixture.verify()
         report.update(status='passed', real_tests=len(TESTS), native_authentication_enforced=True, independent_readback=True)
     except Exception:

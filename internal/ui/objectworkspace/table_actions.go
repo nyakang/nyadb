@@ -107,7 +107,7 @@ func (s *State) ContextMenu(services ui.Services, m *ui.Menu, profileID int64, d
 		return
 	}
 	open, design := mysqlObjectActionLabels(kind)
-	if s.deps.Engine != nil && s.deps.Engine(profileID) == "chromadb" && kind == "集合" {
+	if s.deps.Engine != nil && (s.deps.Engine(profileID) == "chromadb" || s.deps.Engine(profileID) == "weaviate") && kind == "集合" {
 		open, design = "打开文档", "查看定义（只读）"
 	}
 	nativeKey := kind == "键" && s.deps.Engine != nil && (s.deps.Engine(profileID) == "etcd" || s.deps.Engine(profileID) == "consul")

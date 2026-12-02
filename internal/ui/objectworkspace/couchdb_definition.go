@@ -11,7 +11,7 @@ func NativeDefinitionKind(kind string) bool {
 	return kind == "集合信息" || kind == "集合别名" || kind == "数据库信息" || kind == "设计文档" || kind == "索引信息" || kind == "索引设置" || kind == "索引统计"
 }
 func (s *State) nativeDefinition(d *Document) bool {
-	return d != nil && (s.deps.Engine != nil && s.deps.Engine(d.profileID) == "chromadb" && d.object.Kind == "collection" || d.object.Kind == "points" && d.objectKind == "向量点" || d.object.Kind == "design_document" || (d.object.Kind == "collection" || d.object.Kind == "aliases" || d.object.Kind == "database" || d.object.Kind == "index" || d.object.Kind == "settings" || d.object.Kind == "statistics") && NativeDefinitionKind(d.objectKind))
+	return d != nil && (s.deps.Engine != nil && (s.deps.Engine(d.profileID) == "chromadb" || s.deps.Engine(d.profileID) == "weaviate") && d.object.Kind == "collection" || d.object.Kind == "points" && d.objectKind == "向量点" || d.object.Kind == "design_document" || (d.object.Kind == "collection" || d.object.Kind == "aliases" || d.object.Kind == "database" || d.object.Kind == "index" || d.object.Kind == "settings" || d.object.Kind == "statistics") && NativeDefinitionKind(d.objectKind))
 }
 
 // Native definitions retain full JSON; no SQL fields or editing tools are inferred.
@@ -28,6 +28,9 @@ func (s *State) nativeDefinitionView(c *ui.Context, d *Document) {
 	}
 	if s.deps.Engine != nil && s.deps.Engine(d.profileID) == "chromadb" {
 		title, jsonLabel = locales.Text("ChromaDB 原生定义（只读）"), locales.Text("ChromaDB 原生 JSON 定义")
+	}
+	if s.deps.Engine != nil && s.deps.Engine(d.profileID) == "weaviate" {
+		title, jsonLabel = locales.Text("Weaviate 原生定义（只读）"), locales.Text("Weaviate 原生 JSON 定义")
 	}
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).Padding(3, 8).Gap(8).AlignItems(ui.Center).Children(func() {

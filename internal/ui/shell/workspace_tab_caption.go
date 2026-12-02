@@ -26,7 +26,7 @@ func (s *State) workspaceTabCaption(t *tab) string {
 		return name
 	}
 	key := t.identity()
-	if s.sessions.EngineKind(key.profileID) == connections.ChromaDB && (t.data != nil || t.object != nil) {
+	if (s.sessions.EngineKind(key.profileID) == connections.ChromaDB || s.sessions.EngineKind(key.profileID) == connections.Weaviate) && (t.data != nil || t.object != nil) {
 		for _, item := range s.sessions.CacheFor(key.profileID)[key.database] {
 			if item.Ref.Name == key.name && item.Ref.Catalog == key.catalog && item.Ref.Schema == key.schema && item.Ref.Kind == "collection" {
 				if t.object != nil {

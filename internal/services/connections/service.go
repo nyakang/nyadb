@@ -75,6 +75,8 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: Etcd, Host: "localhost", Port: 2379, TLSMode: "disable", EtcdOptions: DefaultEtcdOptions()}, nil
 	case Neo4j:
 		return Profile{Kind: Neo4j, Host: "localhost", Port: 7687, Database: "neo4j", Username: "neo4j", TLSMode: "disable", Neo4jOptions: DefaultNeo4jOptions()}, nil
+	case Weaviate:
+		return Profile{Kind: Weaviate, Host: "localhost", Port: 8080, TLSMode: "disable", WeaviateOptions: DefaultWeaviateOptions()}, nil
 	case ChromaDB:
 		return Profile{Kind: ChromaDB, Host: "localhost", Port: 8000, Username: "default_tenant", Database: "default_database", TLSMode: "disable", ChromaOptions: DefaultChromaOptions()}, nil
 	case Qdrant:

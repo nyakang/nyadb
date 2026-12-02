@@ -339,6 +339,10 @@ func (s *State) initEngineOptionsInputs() {
 		a := s.connectionDraft.Neo4jOptions
 		s.engineNumbers[0], s.engineNumbers[1] = strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.RequestTimeoutSeconds)
 	}
+	if s.connectionDraft.Kind == connections.Weaviate {
+		a := s.connectionDraft.WeaviateOptions
+		s.engineNumbers[0], s.engineNumbers[1] = strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.RequestTimeoutSeconds)
+	}
 	if s.connectionDraft.Kind == connections.ChromaDB {
 		a := s.connectionDraft.ChromaOptions
 		s.engineNumbers[0], s.engineNumbers[1] = strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.RequestTimeoutSeconds)
@@ -454,6 +458,9 @@ func (s *State) advanceEngineOptions(p *connections.Profile) error {
 	}
 	if p.Kind == connections.Neo4j {
 		return s.advanceNeo4jOptions(p)
+	}
+	if p.Kind == connections.Weaviate {
+		return s.advanceWeaviateOptions(p)
 	}
 	if p.Kind == connections.ChromaDB {
 		return s.advanceChromaOptions(p)
@@ -608,6 +615,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.consulOptions(c, width, tab)
 	case connections.Etcd:
 		return s.etcdOptions(c, width, tab)
+	case connections.Weaviate:
+		return s.weaviateOptions(c, width, tab)
 	case connections.ChromaDB:
 		return s.chromaOptions(c, width, tab)
 	case connections.Qdrant:

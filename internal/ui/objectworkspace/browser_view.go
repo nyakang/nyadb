@@ -216,7 +216,7 @@ func (s *State) BrowserView(c *ui.Context) {
 	documentEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "mongodb"
 	couchdbEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "couchdb"
 	graphEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "neo4j"
-	chromaEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "chromadb"
+	chromaEngine := s.deps.Engine != nil && (s.deps.Engine(a.scope.profile) == "chromadb" || s.deps.Engine(a.scope.profile) == "weaviate")
 	qdrantEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "qdrant"
 	meilisearchEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "meilisearch"
 	canOpen, canProgram := a.canOpen, a.canProgram
@@ -246,6 +246,9 @@ func (s *State) BrowserView(c *ui.Context) {
 							item.label, item.accessible = "打开文档", "打开选中对象文档"
 						} else {
 							item.label, item.accessible = "查看定义（只读）", "查看 ChromaDB 原生定义"
+							if s.deps.Engine(a.scope.profile) == "weaviate" {
+								item.accessible = "查看 Weaviate 原生定义"
+							}
 						}
 					}
 					if qdrantEngine {

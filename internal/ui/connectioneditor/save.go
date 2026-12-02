@@ -132,6 +132,11 @@ func (s *State) draftProfile() (connections.Profile, error) {
 			return p, e
 		}
 	}
+	if p.Kind == connections.Weaviate {
+		if err := s.validateWeaviateDraft(p); err != nil {
+			return p, err
+		}
+	}
 	if p.Kind == connections.ChromaDB {
 		if err := s.validateChromaDraft(p); err != nil {
 			return p, err
@@ -219,6 +224,10 @@ func (s *State) Save() {
 		}
 		if p.Kind == connections.Neo4j && before.Neo4jOptions.Auth != p.Neo4jOptions.Auth && s.connectionPasswordLoadFailed {
 			s.validationError(fieldError("Neo4j 认证方式", "常规", "更改认证方式前请先解锁凭据存储"))
+			return
+		}
+		if p.Kind == connections.Weaviate && before.WeaviateOptions.Auth != p.WeaviateOptions.Auth && s.connectionPasswordLoadFailed {
+			s.validationError(fieldError("Weaviate 认证方式", "常规", "更改认证方式前请先解锁凭据存储"))
 			return
 		}
 		if p.Kind == connections.ChromaDB && before.ChromaOptions.Auth != p.ChromaOptions.Auth && s.connectionPasswordLoadFailed {
@@ -323,7 +332,7 @@ func (s *State) Save() {
 			return
 		}
 	}
-	if saved.Kind == connections.ManticoreSearch || saved.Kind == connections.PrestoSQL || saved.Kind == connections.Databend || saved.Kind == connections.Firebird || saved.Kind == connections.TDengine || saved.Kind == connections.QuestDB || saved.Kind == connections.RQLite || saved.Kind == connections.H2 || saved.Kind.IsPostgreSQLFamily() || saved.Kind == connections.ZooKeeper || saved.Kind == connections.Consul || saved.Kind == connections.Etcd || saved.Kind == connections.Neo4j || saved.Kind == connections.ChromaDB || saved.Kind == connections.Qdrant || saved.Kind == connections.Meilisearch || saved.Kind == connections.CouchDB || saved.Kind == connections.Cassandra || saved.Kind == connections.Solr || saved.Kind == connections.Elasticsearch || saved.Kind == connections.Easysearch || saved.Kind == connections.ClickHouse || saved.Kind == connections.Doris || saved.Kind == connections.SelectDB || saved.Kind == connections.StarRocks || saved.Kind == connections.Trino || saved.Kind == connections.SQLServer || saved.Kind == connections.Oracle || saved.Kind == connections.Dameng || saved.Kind == connections.MongoDB || saved.Kind == connections.Redis {
+	if saved.Kind == connections.ManticoreSearch || saved.Kind == connections.PrestoSQL || saved.Kind == connections.Databend || saved.Kind == connections.Firebird || saved.Kind == connections.TDengine || saved.Kind == connections.QuestDB || saved.Kind == connections.RQLite || saved.Kind == connections.H2 || saved.Kind.IsPostgreSQLFamily() || saved.Kind == connections.ZooKeeper || saved.Kind == connections.Consul || saved.Kind == connections.Etcd || saved.Kind == connections.Neo4j || saved.Kind == connections.Weaviate || saved.Kind == connections.ChromaDB || saved.Kind == connections.Qdrant || saved.Kind == connections.Meilisearch || saved.Kind == connections.CouchDB || saved.Kind == connections.Cassandra || saved.Kind == connections.Solr || saved.Kind == connections.Elasticsearch || saved.Kind == connections.Easysearch || saved.Kind == connections.ClickHouse || saved.Kind == connections.Doris || saved.Kind == connections.SelectDB || saved.Kind == connections.StarRocks || saved.Kind == connections.Trino || saved.Kind == connections.SQLServer || saved.Kind == connections.Oracle || saved.Kind == connections.Dameng || saved.Kind == connections.MongoDB || saved.Kind == connections.Redis {
 		s.connectionMainConfig = s.currentConnectionSnapshot()
 		if err := s.persistConnectionPasswords(saved, before); err != nil {
 			if p.ID == 0 {

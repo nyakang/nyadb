@@ -47388,11 +47388,11 @@ func (msgs Messages) ChromaTenantLabel() string {
 	return Catalog.Format(msgs.locale, "chromaTenantLabel", nil)
 }
 
-// ChromaURISupport says "支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant 和 Chro…"
+// ChromaURISupport says "支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant、Chroma…"
 // in the language the app shows.
 func ChromaURISupport() string { return In(i18n.Locale()).ChromaURISupport() }
 
-// ChromaURISupport says "支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant 和 Chro…"
+// ChromaURISupport says "支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant、Chroma…"
 // in the language of msgs.
 func (msgs Messages) ChromaURISupport() string {
 	return Catalog.Format(msgs.locale, "chromaURISupport", nil)
@@ -47406,4 +47406,174 @@ func WeaviateDataReadScope() string { return In(i18n.Locale()).WeaviateDataReadS
 // in the language of msgs.
 func (msgs Messages) WeaviateDataReadScope() string {
 	return Catalog.Format(msgs.locale, "weaviateDataReadScope", nil)
+}
+
+// WeaviateAuth says "Weaviate 认证方式"
+// in the language the app shows.
+func WeaviateAuth() string { return In(i18n.Locale()).WeaviateAuth() }
+
+// WeaviateAuth says "Weaviate 认证方式"
+// in the language of msgs.
+func (msgs Messages) WeaviateAuth() string {
+	return Catalog.Format(msgs.locale, "weaviateAuth", nil)
+}
+
+// WeaviateToken says "Weaviate Token"
+// in the language the app shows.
+func WeaviateToken() string { return In(i18n.Locale()).WeaviateToken() }
+
+// WeaviateToken says "Weaviate Token"
+// in the language of msgs.
+func (msgs Messages) WeaviateToken() string {
+	return Catalog.Format(msgs.locale, "weaviateToken", nil)
+}
+
+// WeaviateConnectTimeout says "Weaviate 连接超时"
+// in the language the app shows.
+func WeaviateConnectTimeout() string { return In(i18n.Locale()).WeaviateConnectTimeout() }
+
+// WeaviateConnectTimeout says "Weaviate 连接超时"
+// in the language of msgs.
+func (msgs Messages) WeaviateConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "weaviateConnectTimeout", nil)
+}
+
+// WeaviateRequestTimeout says "Weaviate 请求超时"
+// in the language the app shows.
+func WeaviateRequestTimeout() string { return In(i18n.Locale()).WeaviateRequestTimeout() }
+
+// WeaviateRequestTimeout says "Weaviate 请求超时"
+// in the language of msgs.
+func (msgs Messages) WeaviateRequestTimeout() string {
+	return Catalog.Format(msgs.locale, "weaviateRequestTimeout", nil)
+}
+
+// WeaviateTimeoutInvalid says "请检查 Weaviate 超时设置"
+// in the language the app shows.
+func WeaviateTimeoutInvalid() string { return In(i18n.Locale()).WeaviateTimeoutInvalid() }
+
+// WeaviateTimeoutInvalid says "请检查 Weaviate 超时设置"
+// in the language of msgs.
+func (msgs Messages) WeaviateTimeoutInvalid() string {
+	return Catalog.Format(msgs.locale, "weaviateTimeoutInvalid", nil)
+}
+
+// WeaviateAuthInvalid says "请检查 Weaviate 认证设置"
+// in the language the app shows.
+func WeaviateAuthInvalid() string { return In(i18n.Locale()).WeaviateAuthInvalid() }
+
+// WeaviateAuthInvalid says "请检查 Weaviate 认证设置"
+// in the language of msgs.
+func (msgs Messages) WeaviateAuthInvalid() string {
+	return Catalog.Format(msgs.locale, "weaviateAuthInvalid", nil)
+}
+
+// WeaviateTokenInvalid says "请检查 Weaviate Token"
+// in the language the app shows.
+func WeaviateTokenInvalid() string { return In(i18n.Locale()).WeaviateTokenInvalid() }
+
+// WeaviateTokenInvalid says "请检查 Weaviate Token"
+// in the language of msgs.
+func (msgs Messages) WeaviateTokenInvalid() string {
+	return Catalog.Format(msgs.locale, "weaviateTokenInvalid", nil)
+}
+
+// WeaviateTLSInvalid says "请检查 Weaviate TLS 和客户端证书设置"
+// in the language the app shows.
+func WeaviateTLSInvalid() string { return In(i18n.Locale()).WeaviateTLSInvalid() }
+
+// WeaviateTLSInvalid says "请检查 Weaviate TLS 和客户端证书设置"
+// in the language of msgs.
+func (msgs Messages) WeaviateTLSInvalid() string {
+	return Catalog.Format(msgs.locale, "weaviateTLSInvalid", nil)
+}
+
+// WeaviateTLSMode says "Weaviate TLS 模式"
+// in the language the app shows.
+func WeaviateTLSMode() string { return In(i18n.Locale()).WeaviateTLSMode() }
+
+// WeaviateTLSMode says "Weaviate TLS 模式"
+// in the language of msgs.
+func (msgs Messages) WeaviateTLSMode() string {
+	return Catalog.Format(msgs.locale, "weaviateTLSMode", nil)
+}
+
+// WeaviateCA says "Weaviate CA 证书"
+// in the language the app shows.
+func WeaviateCA() string { return In(i18n.Locale()).WeaviateCA() }
+
+// WeaviateCA says "Weaviate CA 证书"
+// in the language of msgs.
+func (msgs Messages) WeaviateCA() string {
+	return Catalog.Format(msgs.locale, "weaviateCA", nil)
+}
+
+// WeaviateCert says "Weaviate 客户端证书"
+// in the language the app shows.
+func WeaviateCert() string { return In(i18n.Locale()).WeaviateCert() }
+
+// WeaviateCert says "Weaviate 客户端证书"
+// in the language of msgs.
+func (msgs Messages) WeaviateCert() string {
+	return Catalog.Format(msgs.locale, "weaviateCert", nil)
+}
+
+// WeaviateKey says "Weaviate 客户端私钥"
+// in the language the app shows.
+func WeaviateKey() string { return In(i18n.Locale()).WeaviateKey() }
+
+// WeaviateKey says "Weaviate 客户端私钥"
+// in the language of msgs.
+func (msgs Messages) WeaviateKey() string {
+	return Catalog.Format(msgs.locale, "weaviateKey", nil)
+}
+
+// WeaviateTLSHelp says "Weaviate REST 默认端口 8080。require 模式仅加密，不验证服务器证书。"
+// in the language the app shows.
+func WeaviateTLSHelp() string { return In(i18n.Locale()).WeaviateTLSHelp() }
+
+// WeaviateTLSHelp says "Weaviate REST 默认端口 8080。require 模式仅加密，不验证服务器证书。"
+// in the language of msgs.
+func (msgs Messages) WeaviateTLSHelp() string {
+	return Catalog.Format(msgs.locale, "weaviateTLSHelp", nil)
+}
+
+// WeaviateSessionToken says "Weaviate 会话 Token"
+// in the language the app shows.
+func WeaviateSessionToken() string { return In(i18n.Locale()).WeaviateSessionToken() }
+
+// WeaviateSessionToken says "Weaviate 会话 Token"
+// in the language of msgs.
+func (msgs Messages) WeaviateSessionToken() string {
+	return Catalog.Format(msgs.locale, "weaviateSessionToken", nil)
+}
+
+// WeaviateDefinition says "Weaviate 原生定义（只读）"
+// in the language the app shows.
+func WeaviateDefinition() string { return In(i18n.Locale()).WeaviateDefinition() }
+
+// WeaviateDefinition says "Weaviate 原生定义（只读）"
+// in the language of msgs.
+func (msgs Messages) WeaviateDefinition() string {
+	return Catalog.Format(msgs.locale, "weaviateDefinition", nil)
+}
+
+// WeaviateDefinitionJSON says "Weaviate 原生 JSON 定义"
+// in the language the app shows.
+func WeaviateDefinitionJSON() string { return In(i18n.Locale()).WeaviateDefinitionJSON() }
+
+// WeaviateDefinitionJSON says "Weaviate 原生 JSON 定义"
+// in the language of msgs.
+func (msgs Messages) WeaviateDefinitionJSON() string {
+	return Catalog.Format(msgs.locale, "weaviateDefinitionJSON", nil)
+}
+
+// WeaviateViewDefinition says "查看 Weaviate 原生定义"
+// in the language the app shows.
+func WeaviateViewDefinition() string { return In(i18n.Locale()).WeaviateViewDefinition() }
+
+// WeaviateViewDefinition says "查看 Weaviate 原生定义"
+// in the language of msgs.
+func (msgs Messages) WeaviateViewDefinition() string {
+	return Catalog.Format(msgs.locale, "weaviateViewDefinition", nil)
 }

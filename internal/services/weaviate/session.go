@@ -158,3 +158,22 @@ func (s *Session) Close() error {
 var _ contract.Session = (*Session)(nil)
 var _ contract.QueryProvider = (*Session)(nil)
 var _ contract.MetadataProvider = (*Session)(nil)
+
+func OpenSession(ctx context.Context, p connections.Profile, secret string) (contract.Session, error) {
+	p, e := connections.NormalizeProfile(p)
+	if e != nil {
+		return nil, e
+	}
+	if p.Kind != connections.Weaviate || p.ID <= 0 {
+		return nil, connections.ErrInvalid
+	}
+	cfg, e := connections.WeaviateProfileConfig(p)
+	if e != nil {
+		return nil, e
+	}
+	session, err := OpenScopedSession(ctx, p.ID, cfg, secret)
+	if err != nil {
+		return nil, err
+	}
+	return session, nil
+}

@@ -196,6 +196,9 @@ func (s *State) openQuery() {
 			if p.Kind.IsREST() {
 				initial = "GET /"
 			}
+			if p.Kind == connections.Weaviate {
+				initial = "GET /v1/meta"
+			}
 			if p.Kind == connections.ChromaDB {
 				initial = "GET /api/v2/version"
 			}

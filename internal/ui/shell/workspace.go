@@ -991,7 +991,16 @@ func (t *tab) identity() documentIdentity {
 func (s *State) findDocument(view tabKind, profileID int64, database, objectKind, name string) *tab {
 	namespace := s.runtime.Namespace(profileID, database)
 	if namespace.Catalog == "" && namespace.Schema == "" {
-		namespace.Catalog = database
+		// A connection-scoped namespace can have two empty native names.
+		// Only legacy tabs without a published namespace use the label as catalog.
+		qualified := false
+		if w := s.sessions.Workspace(profileID); w != nil {
+			ref, ok := w.Namespaces[database]
+			qualified = ok && ref == namespace
+		}
+		if !qualified {
+			namespace.Catalog = database
+		}
 	}
 	key := documentIdentity{profileID: profileID, database: database, catalog: namespace.Catalog, schema: namespace.Schema, objectKind: objectKind, name: name, view: view}
 	for i, t := range s.tabs {

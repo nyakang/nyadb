@@ -356,7 +356,7 @@ func (s *State) toolBar(c *ui.Context) {
 						action.label = "数据流"
 					}
 				}
-				if kind == connections.ChromaDB {
+				if kind == connections.ChromaDB || kind == connections.Weaviate {
 					if action.label == "视图" || action.label == "函数" || action.label == "用户" || action.label == "其它" {
 						continue
 					}
