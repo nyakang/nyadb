@@ -1,8 +1,10 @@
 package influxdb
 
 import (
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
 	"errors"
 	"github.com/nyakang/nyadb/internal/services/connections"
 	"io"
@@ -13,29 +15,36 @@ var ErrTLS = errors.New("InfluxDB TLS certificate configuration or verification 
 
 // Certificate bytes are captured at Open, never reread by an original client.
 func loadTLS(cfg connections.InfluxDBConfig) (*tls.Config, error) {
+	c, _, err := loadTLSBound(cfg)
+	return c, err
+}
+func loadTLSBound(cfg connections.InfluxDBConfig) (*tls.Config, string, error) {
+	binding := "system-roots"
 	if cfg.TLSMode == "disable" {
-		return nil, nil
+		return nil, "disabled", nil
 	}
 	c := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: cfg.ServerName, InsecureSkipVerify: cfg.TLSMode == "require"}
 	if cfg.CAFile != "" {
 		f, e := os.Open(cfg.CAFile)
 		if e != nil {
-			return nil, ErrTLS
+			return nil, "", ErrTLS
 		}
 		defer f.Close()
 		raw, e := io.ReadAll(io.LimitReader(f, (1<<20)+1))
 		if e != nil || len(raw) > 1<<20 {
-			return nil, ErrTLS
+			return nil, "", ErrTLS
 		}
+		h := sha256.Sum256(raw)
+		binding = hex.EncodeToString(h[:])
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(raw) {
 			cert, e := x509.ParseCertificate(raw)
 			if e != nil {
-				return nil, ErrTLS
+				return nil, "", ErrTLS
 			}
 			pool.AddCert(cert)
 		}
 		c.RootCAs = pool
 	}
-	return c, nil
+	return c, binding, nil
 }

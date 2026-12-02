@@ -30,6 +30,8 @@ IMAGES = {
 }
 TESTS = ['TestNativeInfluxQLExactSeriesAndPartialErrors', 'TestNativeFluxTablesTypesAndMetadata', 'TestNativeInfluxOriginalMutationLossCancellationAndClose', 'TestNativeInfluxResponseAndRequestBounds']
 
+SESSION_TESTS = ["TestNativeInfluxSessionNamespacesProjectionAndFiles", "TestNativeInfluxSessionUncertaintySurvivesReplacementAndDisconnect", "TestNativeFluxSessionOriginalWriteAndReadRecovery"]
+
 def write(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n')
 
@@ -51,7 +53,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--evidence', type=Path, required=True)
     parser.add_argument('--race', action='store_true')
+    parser.add_argument('--sessions', action='store_true')
     args = parser.parse_args()
+    tests = TESTS + (SESSION_TESTS if args.sessions else [])
     out = args.evidence.resolve()/('race-' if args.race else 'native-')
     out = out.with_name(out.name + secrets.token_hex(8)); out.mkdir(parents=True)
     print(out, flush=True)
@@ -59,7 +63,7 @@ def main():
     before = snapshot(); write(out/'source-before.json', before)
     owners = []; targets = {}; stop = threading.Event(); counts = {}; lock = threading.Lock()
     gateway = None; worker = None
-    report = {'status': 'running', 'public_provider': False, 'real_tests': len(TESTS), 'race': args.race, 'images': IMAGES, 'owned_removed': []}
+    report = {'status': 'running', 'public_provider': False, 'real_tests': len(tests), 'sessions': args.sessions, 'race': args.race, 'images': IMAGES, 'owned_removed': []}
     def native(target, path, data=None, method=None, content_type='application/json', authorization=None):
         headers = {'Content-Type': content_type}
         auth = target['authorization'] if authorization is None else authorization
@@ -154,16 +158,22 @@ def main():
             def do_POST(self): self.forward()
             def forward(self):
                 body=self.rfile.read(int(self.headers.get('Content-Length',0))) if self.command=='POST' else None
-                path=self.path.removeprefix('/owned/influx')
-                original=native(targets['v1'],path,body,self.command,self.headers.get('Content-Type','application/json'),self.headers.get('Authorization',''))
-                q=urllib.parse.parse_qs((body or b'').decode()).get('q',[''])[0]
+                v2=self.path.startswith('/owned/v2/')
+                path=self.path.removeprefix('/owned/v2' if v2 else '/owned/influx')
+                original=native(targets['v2' if v2 else 'v1'],path,body,self.command,self.headers.get('Content-Type','application/json'),self.headers.get('Authorization',''))
+                q=json.loads(body).get('query','')if v2 and body else urllib.parse.parse_qs((body or b'').decode()).get('q',[''])[0]
                 mode=next((m for m in ['loss','cancel','close','timeout'] if q=='CREATE DATABASE "fault152_'+m+'"'),None)
+                if args.sessions:
+                    mode=mode or next(('session-'+m for m in ['loss','cancel','release','replace','disconnect'] if q=='CREATE DATABASE "fault153_'+m+'"'),None)
+                    if q=="SELECT * FROM \"cpu\" WHERE site = 'fault153_read_loss'":mode='session-read-loss'
+                    if v2 and urllib.parse.urlparse(path).path=='/api/v2/query' and 'fault153_flux_loss'in q:mode='session-flux-loss'
                 if mode:
-                    assert original[0]==200 and not any(r.get('error')for r in json.loads(original[2])['results'])
+                    assert original[0]==200
+                    if not v2:assert not any(r.get('error')for r in json.loads(original[2])['results'])
                     with lock:
                         counts[mode]=counts.get(mode,0)+1
                         write(out/('forward-'+mode+'.json'),{'count':counts[mode],'native_status':original[0],'native_complete':True,'sha256':hashlib.sha256(original[2]).hexdigest(),'query':q})
-                    if mode!='loss': stop.wait(6)
+                    if not mode.endswith('loss'): stop.wait(6)
                     self.close_connection=True
                     try: self.connection.shutdown(socket.SHUT_RDWR)
                     except OSError: pass
@@ -175,13 +185,14 @@ def main():
         worker=threading.Thread(target=gateway.serve_forever,daemon=True);worker.start()
         fault={'Name':'prefix','Secret':targets['v1']['secret'],'Database':'original152','Config':{**targets['v1']['config'],'Endpoint':f'http://127.0.0.1:{gateway.server_port}','APIPath':'/owned/influx','URLParams':'epoch=ns'}}
         cases=[{'Name':name,'Secret':t['secret'],'Database':t['database'],'Config':t['config']}for name,t in targets.items()]+[fault]
-        config=private/'fixture.json';write(config,{'Cases':cases,'Fault':fault,'Evidence':str(out)});config.chmod(0o600)
-        cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^('+'|'.join(TESTS)+')$','./internal/services/influxdb']
+        flux_fault={'Name':'flux-prefix','Secret':targets['v2']['secret'],'Database':'mapped152','Config':{**targets['v2']['config'],'Endpoint':f'http://127.0.0.1:{gateway.server_port}','APIPath':'/owned/v2'}}
+        config=private/'fixture.json';write(config,{'Cases':cases,'Fault':fault,'FluxFault':flux_fault,'Evidence':str(out)});config.chmod(0o600)
+        cmd=['go','test','-v','-count=1','-timeout=240s']+(['-race']if args.race else[])+['-run','^('+'|'.join(tests)+')$','./internal/services/influxdb']
         report['command']=cmd
         with (out/'tests.log').open('w')as log:
             p=subprocess.run(cmd,cwd=ROOT,env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_INFLUXDB_IT':'1','NYADB_INFLUXDB_FIXTURE':str(config)},stdout=log,stderr=subprocess.STDOUT,timeout=270)
         log=(out/'tests.log').read_text();assert p.returncode==0,'native tests failed; inspect tests.log'
-        assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log and all('--- PASS: '+name+' 'in log for name in TESTS)
+        assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log and all('--- PASS: '+name+' 'in log for name in tests)
         from verify_influxdb_evidence import verify
         def independent(name,q,db):
             target=targets['v1' if name=='prefix' else name]
@@ -192,11 +203,21 @@ def main():
             (out/filename).write_bytes(raw)
             return json.loads(raw)
         result=verify(out,independent);write(out/'independent-verification.json',result)
-        assert counts=={mode:1 for mode in ['loss','cancel','close','timeout']}
+        expected={mode:1 for mode in ['loss','cancel','close','timeout']}
+        if args.sessions:
+            expected.update({'session-'+mode:1 for mode in ['loss','cancel','release','replace','disconnect','read-loss','flux-loss']})
+            from verify_influxdb_session_evidence import verify_sessions
+            result=verify_sessions(out);write(out/'independent-session153-verification.json',result)
+            status,_,raw=query(targets['v2'],'SELECT * FROM "fault153_flux_loss" ORDER BY time','mapped152',name='independent-flux153-write');assert status==200
+            rows=json.loads(raw)['results'][0]['series'][0];index=rows['columns'].index('integer');assert [r[index]for r in rows['values']]==[9007199254740993,9223372036854775807]
+        assert counts==expected
         status,_,raw=query(targets['v1'],'SHOW DATABASES',name='independent-databases');assert status==200
         names=[row[0]for statement in json.loads(raw)['results']for series in statement.get('series',[])for row in series['values']]
-        assert all('fault152_'+mode in names for mode in counts)
-        report.update(status='passed',independent_readback=True,exact_mutation_count=counts,unknown_mutations_exist=True)
+        assert all('fault152_'+mode in names for mode in ['loss','cancel','close','timeout'])
+        if args.sessions:
+            assert all('fault153_'+mode in names for mode in ['loss','cancel','release','replace','disconnect'])
+            assert 'must_not_replay153'not in names
+        report.update(status='passed' ,independent_readback=True,exact_mutation_count=counts,unknown_mutations_exist=True)
     except Exception as e:
         report.update(status='failed',error_type=type(e).__name__)
         raise

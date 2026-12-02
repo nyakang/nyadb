@@ -20,9 +20,10 @@ type nativeCase struct {
 	Config                 connections.InfluxDBConfig
 }
 type nativeSettings struct {
-	Cases    []nativeCase
-	Fault    nativeCase
-	Evidence string
+	Cases     []nativeCase
+	Fault     nativeCase
+	FluxFault nativeCase
+	Evidence  string
 }
 
 func native(t *testing.T) nativeSettings {

@@ -21,11 +21,14 @@ type Column struct {
 }
 
 func (c *Client) Columns(ctx context.Context, database, measurement string) ([]Column, []Receipt, error) {
+	return c.columns(ctx, database, measurement, c.config.Version == 2)
+}
+func (c *Client) columns(ctx context.Context, database, measurement string, flux bool) ([]Column, []Receipt, error) {
 	if !validIdentity(database) || !validIdentity(measurement) {
 		return nil, nil, ErrInvalid
 	}
 	columns := []Column{{Name: "time", Role: "time", Types: []string{"timestamp"}}}
-	if c.config.Version == 2 {
+	if flux {
 		columns[0].Name = "_time"
 	}
 	indexes := map[string]int{columns[0].Name: 0}
@@ -52,7 +55,7 @@ func (c *Client) Columns(ctx context.Context, database, measurement string) ([]C
 		return nil
 	}
 	for _, role := range []string{"tag", "field"} {
-		if c.config.Version == 1 {
+		if !flux {
 			keyword, key := "TAG", "tagKey"
 			if role == "field" {
 				keyword, key = "FIELD", "fieldKey"
