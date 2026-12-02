@@ -220,6 +220,12 @@ func (l *queryLease) ExecuteStream(ctx context.Context, namespace, source string
 	}
 	if err == nil && sink != nil {
 		for index, set := range out.Sets {
+			if err = ctx.Err(); err != nil {
+				break
+			}
+			if err = sink(index, append([]contract.Column(nil), set.Columns...), nil); err != nil {
+				break
+			}
 			for _, row := range set.Rows {
 				if err = ctx.Err(); err != nil {
 					break

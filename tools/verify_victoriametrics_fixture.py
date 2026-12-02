@@ -4,7 +4,7 @@ import argparse,base64,hashlib,http.server,json,os,secrets,socket,ssl,subprocess
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'1.102.1':'victoriametrics/victoria-metrics@sha256:8d34a7572df2ef57ef3e55257c112b1ba1c3ca0fecb138fea5cfed882c0cdb07','1.128.0':'victoriametrics/victoria-metrics@sha256:c27e736a8aff888cf30c4f20ec648b767358694993d87e89afc6bf80f28991da'}
-TESTS=['TestVictoriaMetricsNativeAuthenticationAndCompatibilityVersion','TestVictoriaMetricsNativeMetadataAndSeriesCounts','TestVictoriaMetricsNativeQueryValuesAndLabelCollisions','TestVictoriaMetricsNativeBusinessErrorsAndPreflightBounds','TestVictoriaMetricsNativeTLSCapturedCAAndPrefix','TestVictoriaMetricsNativeOriginalLossCancelCloseAndRecovery','TestVictoriaMetricsNativeResponseAndProjectionBounds','TestVictoriaMetricsNativeSessionMetadataAndQueryProjection','TestVictoriaMetricsNativeSessionErrorReceiptBoundsAndSinkFailure','TestVictoriaMetricsNativeSessionOriginalCancellationAndReplacement','TestVictoriaMetricsNativeSessionCapturedTLSAndLeaseLimit']
+TESTS=['TestVictoriaMetricsNativeAuthenticationAndCompatibilityVersion','TestVictoriaMetricsNativeMetadataAndSeriesCounts','TestVictoriaMetricsNativeQueryValuesAndLabelCollisions','TestVictoriaMetricsNativeBusinessErrorsAndPreflightBounds','TestVictoriaMetricsNativeTLSCapturedCAAndPrefix','TestVictoriaMetricsNativeOriginalLossCancelCloseAndRecovery','TestVictoriaMetricsNativeResponseAndProjectionBounds','TestVictoriaMetricsNativeSessionMetadataAndQueryProjection','TestVictoriaMetricsNativeSessionErrorReceiptBoundsAndSinkFailure','TestVictoriaMetricsNativeSessionOriginalCancellationAndReplacement','TestVictoriaMetricsNativeSessionCapturedTLSAndLeaseLimit','TestVictoriaMetricsNativeWorkspaceExpressionFilesReceiptsAndRecovery','TestVictoriaMetricsNativeWorkspaceParkCancelFileAndExport','TestVictoriaMetricsNativeQueryFileBoundsAndOriginalExpression']
 def sha(p):
  with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def snapshot():
@@ -74,7 +74,9 @@ def run(args):
    def do_POST(self):self.forward()
    def forward(self):
     body=self.rfile.read(int(self.headers.get('Content-Length',0))) if self.command=='POST' else None
-    query=urllib.parse.parse_qs(body.decode() if body else '').get('query',[''])[0];mode=next((f'138-{m}' for m in ['loss','cancel','close','timeout'] if 'fault138-'+m in query),None) or next((f'139-{m}' for m in ['loss','cancel','release','replace','disconnect'] if 'fault139-'+m in query),None)
+    query=urllib.parse.parse_qs(body.decode() if body else '').get('query',[''])[0];mode=next((f'138-{m}' for m in ['loss','cancel','close','timeout'] if 'fault138-'+m in query),None) or next((f'139-{m}' for m in ['loss','cancel','release','replace','disconnect'] if 'fault139-'+m in query),None) or next((f'141-{m}' for m in ['disconnect','loss','cancel','file','export'] if 'fault141-'+m in query),None)
+    if 'must-not-replay141' in query:
+     write(out/'unexpected141-replay.json',{'replayed':True})
     status,headers,raw=native(endpoint,self.path,body)
     if mode:
      with counts_lock:
@@ -90,11 +92,12 @@ def run(args):
     except (BrokenPipeError,ConnectionResetError):pass
   gateway=http.server.ThreadingHTTPServer(('127.0.0.1',0),Gateway);gateway.daemon_threads=True;worker=threading.Thread(target=gateway.serve_forever,daemon=True);worker.start()
   env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=2','NYADB_VICTORIAMETRICS_IT':'1','NYADB_VM_ENDPOINT':endpoint,'NYADB_VM_ANONYMOUS_ENDPOINT':targets['anonymous'][0],'NYADB_VM_TLS_ENDPOINT':targets['tls'][0],'NYADB_VM_CA':str(private/'server.pem'),'NYADB_VM_CA_DER':str(private/'server.der'),'NYADB_VM_PASSWORD':secret,'NYADB_VM_EVIDENCE':str(out),'NYADB_VM_TIME':str(now+10),'NYADB_VM_MANY_TIME':str((many_start+800000)//1000)+'.123','NYADB_VM_FAULT_ENDPOINT':f'http://127.0.0.1:{gateway.server_port}'}
-  command=['go','test','-count=1','-v','-timeout=180s']+(['-race'] if args.race else [])+['-run','^TestVictoriaMetricsNative','./internal/services/victoriametrics'];report['command']=command
+  command=['go','test','-count=1','-v','-timeout=180s']+(['-race'] if args.race else [])+['-run','^TestVictoriaMetricsNative','./internal/services/victoriametrics','./internal/ui/sqlworkspace'];report['command']=command
   with (out/'tests.log').open('w') as log:completed=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
   log=(out/'tests.log').read_text();assert completed.returncode==0,'native tests failed; inspect tests.log'
   assert '--- SKIP:' not in log and 'WARNING: DATA RACE' not in log and all('--- PASS: '+name+' ' in log for name in TESTS)
-  assert counts=={name:1 for name in ['138-loss','138-cancel','138-close','138-timeout','139-loss','139-cancel','139-release','139-replace','139-disconnect']},counts
+  assert counts=={name:1 for name in ['138-loss','138-cancel','138-close','138-timeout','139-loss','139-cancel','139-release','139-replace','139-disconnect','141-disconnect','141-loss','141-cancel','141-file','141-export']},counts
+  assert not (out/'unexpected141-replay.json').exists()
   readbacks={}
   for mode,(target,prefix,context,authenticated) in targets.items():
    form=urllib.parse.urlencode({'query':'native138_metric[1h]','time':str(now+10)}).encode();status,_,body=native(target,prefix+'/prometheus/api/v1/query',form,context=context,authenticated=authenticated);result=json.loads(body);assert status==200 and result['status']=='success';rows=result['data']['result']

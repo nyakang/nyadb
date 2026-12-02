@@ -60,6 +60,10 @@ func (s *State) View(c *ui.Context, t *Document) {
 				ui.Toolbar(c, func() {
 					caption := locales.Text("运行当前语句")
 					runLabel, formatLabel := t.queryText("运行当前或选中 SQL"), t.queryText("格式化 SQL")
+					if t.metricsQL() {
+						caption = locales.Text("运行 MetricsQL")
+						runLabel = locales.Text("运行完整或选中 MetricsQL 表达式")
+					}
 					if t.nativeCommands {
 						runLabel = t.commandText("运行 MongoDB 命令", "运行 Redis 命令", "运行 Elasticsearch REST 请求", "运行 Easysearch REST 请求", "运行 Solr REST 请求", "运行 CouchDB REST 请求", "运行 Meilisearch REST 请求", "运行 Qdrant REST 请求")
 						formatLabel = locales.Text("格式化 JSON")
@@ -79,7 +83,7 @@ func (s *State) View(c *ui.Context, t *Document) {
 						Disabled(!connected || t.queryBusy() || t.recoveryNeeded).Height(theme.RowHeight(c, theme.ControlHeight)).Clicked() {
 						s.Run(c.Services().Invalidate, t)
 					}
-					if !t.nativeCommands {
+					if !t.nativeCommands && !t.metricsQL() {
 						theme.IconButton(c, "", "chevron-down").Label(t.queryText("选择 SQL 执行范围")).Disabled(!connected || t.queryBusy() || t.recoveryNeeded).Menu(func(m *ui.Menu) {
 							if m.Item(locales.Text("运行当前语句")).Chosen() {
 								s.RunCurrent(c.Services().Invalidate, t)
@@ -99,12 +103,12 @@ func (s *State) View(c *ui.Context, t *Document) {
 					s.sqlLayoutMenu(c, t)
 					s.graphOptionsView(c, t)
 					s.graphPropertyControls(c, t)
-					if !t.restRequests() && !t.cql() && !t.cypher() {
+					if !t.restRequests() && !t.cql() && !t.cypher() && !t.metricsQL() {
 						if ui.Button(c, formatLabel).Clicked() {
 							s.Format(t)
 						}
 					}
-					if !t.nativeCommands && !t.cql() && !t.cypher() {
+					if !t.nativeCommands && !t.cql() && !t.cypher() && !t.metricsQL() {
 						if ui.Button(c, "EXPLAIN").Disabled(t.Loading() || !connected || t.nativeCommands).Clicked() {
 							s.Explain(t)
 						}
@@ -130,7 +134,7 @@ func (s *State) View(c *ui.Context, t *Document) {
 					if ui.Button(c, locales.Text("另存为")).Clicked() {
 						s.Save(t, true, nil)
 					}
-					if !t.nativeCommands && !t.cql() && !t.cypher() {
+					if !t.nativeCommands && !t.cql() && !t.cypher() && !t.metricsQL() {
 						if ui.Button(c, locales.Text("AI SQL")).Label(locales.Text("打开 AI SQL 助手")).Disabled(!s.AIAvailable() || t.Loading()).Clicked() {
 							s.OpenAI(t)
 						}
@@ -317,6 +321,9 @@ func sqlResultSummary(t *Document) string {
 	if len(set.Columns) > 0 {
 		return fmt.Sprintf(locales.Text("%d 行 / %d 列 · %s"), len(set.Rows), len(set.Columns), duration)
 	}
+	if t.metricsQL() {
+		return t.metricsQLNotice() + " · " + duration
+	}
 	if sqlOutcomeNotice(*t.result) != "" {
 		return sqlOutcomeNotice(*t.result) + " · " + duration
 	}
@@ -407,7 +414,7 @@ func (s *State) resultContent(c *ui.Context, t *Document) {
 							state = locales.Text("结果不确定")
 						}
 						text := fmt.Sprintf("%d · %s", i+1, state)
-						if step.State == "completed" || step.State == "executed" {
+						if !t.metricsQL() && (step.State == "completed" || step.State == "executed") {
 							if step.AffectedRows < 0 {
 								text += " · " + locales.Text("服务器未报告影响行数")
 							} else {
@@ -431,7 +438,9 @@ func (s *State) resultContent(c *ui.Context, t *Document) {
 		}
 		if len(set.Columns) == 0 {
 			ack := fmt.Sprintf(locales.Text("影响 %d 行"), set.AffectedRows)
-			if r.Graph != nil && !r.Graph.Completed {
+			if t.metricsQL() {
+				ack = t.metricsQLNotice()
+			} else if r.Graph != nil && !r.Graph.Completed {
 				ack = graphSummary(r.Graph)
 			} else if sqlOutcomeNotice(*r) != "" {
 				ack = sqlOutcomeNotice(*r)

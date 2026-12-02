@@ -23,8 +23,10 @@ type graphLease interface {
 	ExecuteGraph(context.Context, contract.GraphQueryRequest) (contract.GraphResult, error)
 }
 
-func (d *Document) cypher() bool      { return d.commandDialect == "neo4j" }
-func (d *Document) nativeQuery() bool { return d.nativeCommands || d.cql() || d.cypher() }
+func (d *Document) cypher() bool { return d.commandDialect == "neo4j" }
+func (d *Document) nativeQuery() bool {
+	return d.nativeCommands || d.cql() || d.cypher() || d.metricsQL()
+}
 
 // Parameters remain a temporary document draft, separate from persisted query
 // text and history. JSON numbers preserve native int64; duplicate keys and

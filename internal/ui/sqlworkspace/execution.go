@@ -48,7 +48,9 @@ func (s *State) Run(invalidate func(), t *Document) {
 	}
 	if statement == "" {
 		t.err = "请输入 SQL"
-		if t.cypher() {
+		if t.metricsQL() {
+			t.err = locales.Text("请输入 MetricsQL")
+		} else if t.cypher() {
 			t.err = locales.Text("请输入 Cypher")
 		} else if t.cql() {
 			t.err = locales.Text("请输入 CQL")
@@ -102,7 +104,7 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 	t.cancel = cancel
 	t.loading = true
 	t.cancelRequested = false
-	explaining := !t.cypher() && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(statement)), "EXPLAIN ")
+	explaining := !t.cypher() && !t.metricsQL() && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(statement)), "EXPLAIN ")
 	if explaining {
 		if t.showOrdinary {
 			t.ordinaryReading = t.captureReading()
@@ -128,13 +130,15 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 	t.err = ""
 	profileID, database := t.profileID, t.database
 	var originalLease Lease
-	if (t.cypher() || queryRecoverySupported(t.lease)) && s.Executor == nil {
+	if (t.cypher() || t.metricsQL() || queryRecoverySupported(t.lease)) && s.Executor == nil {
 		originalLease = t.lease
 	}
 	resultChan := make(chan executionResult, 1)
 	t.results = resultChan
 	s.report("正在执行 SQL")
-	if t.cypher() {
+	if t.metricsQL() {
+		s.report(locales.Text("正在执行 MetricsQL"))
+	} else if t.cypher() {
 		s.report(locales.Text("正在执行 Cypher"))
 	} else if t.cql() {
 		s.report(locales.Text("正在执行 CQL"))
@@ -191,6 +195,9 @@ func (s *State) RequestCancel(t *Document) {
 	}
 	t.cancelRequested = true
 	t.err = "已请求取消；服务器端更改可能已生效"
+	if t.metricsQL() {
+		t.err = "已请求停止 MetricsQL 读取；等待原读取器结束"
+	}
 	if t.cancel != nil {
 		t.cancel()
 	}
@@ -238,7 +245,7 @@ func (s *State) dispose(t *Document) {
 func (s *State) DisconnectProfile(profileID int64) {
 	for _, t := range s.documents {
 		if t.profileID == profileID {
-			waiting := queryRecoverySupported(t.lease) && t.results != nil
+			waiting := (t.metricsQL() || queryRecoverySupported(t.lease)) && t.results != nil
 			if waiting {
 				t.disconnectingQuery = true
 				s.RequestCancel(t)
@@ -265,7 +272,9 @@ func (s *State) DisconnectProfile(profileID int64) {
 				t.result = nil
 			}
 			t.err = "连接已断开；SQL 文本已保留。请先连接原配置，再以新会话继续；事务、临时表与变量不能恢复"
-			if t.cypher() {
+			if t.metricsQL() {
+				t.err = "连接已断开；MetricsQL 已保留。请连接原配置，再以新会话继续；不会自动执行查询"
+			} else if t.cypher() {
 				t.err = locales.Text("连接已断开；Cypher 已保留。请连接原配置，再以新会话继续；不会自动执行 Cypher")
 			} else if t.cql() {
 				t.err = locales.Text("连接已断开；CQL 已保留。请连接原配置，再以新会话继续；不会自动执行 CQL")
@@ -316,7 +325,7 @@ func (s *State) Consume() {
 		if t.results == nil {
 			continue
 		}
-		if (t.cypher() || queryRecoverySupported(t.lease)) && !s.active(t) {
+		if (t.cypher() || t.metricsQL() || queryRecoverySupported(t.lease)) && !s.active(t) {
 			continue
 		}
 		select {
@@ -396,6 +405,12 @@ func (s *State) Consume() {
 				} else {
 					t.err = r.err.Error()
 				}
+				if t.metricsQL() && (canceled || lost || errors.Is(r.err, context.Canceled)) {
+					t.err = "MetricsQL 读取已停止"
+					if t.recoveryNeeded {
+						t.err = "MetricsQL 读取已停止；请显式恢复原连接后再执行查询"
+					}
+				}
 				if s.active(t) {
 					if t.nativeQuery() {
 						if hasEnqueued(r.data) {
@@ -418,11 +433,16 @@ func (s *State) Consume() {
 
 			if canceled {
 				t.err = "取消请求可能未阻止执行；请检查服务器端结果"
+				if t.metricsQL() {
+					t.err = "原始 MetricsQL 读取已完成；保留完整响应"
+				}
 			} else {
 				t.err = ""
 			}
 			if s.active(t) {
-				if t.cypher() {
+				if t.metricsQL() {
+					s.report(fmt.Sprintf(locales.Text("MetricsQL 已完成 · %d 行 · %s"), len(result.Rows), result.Duration))
+				} else if t.cypher() {
 					s.report(graphSummary(result.Graph))
 				} else if t.cql() {
 					if len(result.Columns) > 0 {

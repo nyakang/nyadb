@@ -7,6 +7,9 @@ import (
 )
 
 func (d *Document) queryText(text string) string {
+	if d.metricsQL() {
+		text = strings.ReplaceAll(text, "SQL", "MetricsQL")
+	}
 	if d.cql() {
 		text = strings.ReplaceAll(text, "SQL", "CQL")
 	}
@@ -26,6 +29,10 @@ func (s *State) applyQueryDialect(d *Document, profile int64) {
 	}
 	d.commandDialect = s.deps.QueryDialect(profile)
 	d.nativeCommands = d.restRequests() || d.commandDialect == "mongodb" || d.commandDialect == "redis"
+	if d.metricsQL() {
+		d.Editor.Buffer.SetLanguage(metricsQLLanguage)
+		return
+	}
 	language := "SQL"
 	if d.nativeCommands {
 		language = "JSON"

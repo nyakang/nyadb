@@ -104,14 +104,18 @@ func TestVictoriaMetricsNativeSessionMetadataAndQueryProjection(t *testing.T) {
 	if _, e = l.Execute(ctx, "foreign", source); !errors.Is(e, ErrInvalid) {
 		t.Fatal(e)
 	}
-	calls := 0
+	calls, headers := 0, 0
 	streamed, e := l.ExecuteStream(ctx, "", source, func(_ int, cols []contract.Column, cells []contract.Cell) error {
 		calls++
 		cols[0].Name = "mutated"
-		cells[0].Text = "mutated"
+		if cells == nil {
+			headers++
+		} else {
+			cells[0].Text = "mutated"
+		}
 		return nil
 	})
-	if e != nil || calls != 4 || streamed.Sets[0].Columns[0].Name == "mutated" || streamed.Sets[0].Rows[0][0].Text == "mutated" {
+	if e != nil || calls != 6 || headers != 2 || streamed.Sets[0].Columns[0].Name == "mutated" || streamed.Sets[0].Rows[0][0].Text == "mutated" {
 		t.Fatal(e, calls)
 	}
 	evidence(t, "native139-session.json", map[string]any{"namespaces": names, "objects": objects, "structure": structure, "query": r, "native_sample_preserved": exact, "no_metric_incarnation": true, "cloned_sink_values": true, "scope_rejected": true})

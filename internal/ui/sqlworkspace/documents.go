@@ -303,6 +303,9 @@ func (s *State) Save(d *Document, asFile bool, next func(ui.Services)) {
 		if d.cypher() {
 			name = d.Name() + ".cypher"
 		}
+		if d.metricsQL() {
+			name = d.Name() + ".metricsql"
+		}
 		if d.cql() {
 			name = d.Name() + ".cql"
 		}

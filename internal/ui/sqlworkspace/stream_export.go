@@ -25,6 +25,10 @@ func (s *State) RunExport(d *Document) {
 		d.err = "当前会话不支持流式导出"
 		return
 	}
+	var owner Lease
+	if d.metricsQL() {
+		owner = d.lease
+	}
 	var graphExecute func(context.Context, string, string) (contract.SQLResult, error)
 	if d.cypher() {
 		var e error
@@ -148,7 +152,7 @@ func (s *State) RunExport(d *Document) {
 			e = context.Canceled
 		}
 		completeHistory(history, result, e, executed)
-		ch <- executionResult{request: request, profileID: id, data: result, err: e}
+		ch <- executionResult{request: request, profileID: id, lease: owner, data: result, err: e}
 		if invalidate != nil {
 			invalidate()
 		}

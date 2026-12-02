@@ -47577,3 +47577,287 @@ func WeaviateViewDefinition() string { return In(i18n.Locale()).WeaviateViewDefi
 func (msgs Messages) WeaviateViewDefinition() string {
 	return Catalog.Format(msgs.locale, "weaviateViewDefinition", nil)
 }
+
+// MetricsQLRequired says "请输入 MetricsQL"
+// in the language the app shows.
+func MetricsQLRequired() string { return In(i18n.Locale()).MetricsQLRequired() }
+
+// MetricsQLRequired says "请输入 MetricsQL"
+// in the language of msgs.
+func (msgs Messages) MetricsQLRequired() string {
+	return Catalog.Format(msgs.locale, "metricsQLRequired", nil)
+}
+
+// MetricsQLExecuting says "正在执行 MetricsQL"
+// in the language the app shows.
+func MetricsQLExecuting() string { return In(i18n.Locale()).MetricsQLExecuting() }
+
+// MetricsQLExecuting says "正在执行 MetricsQL"
+// in the language of msgs.
+func (msgs Messages) MetricsQLExecuting() string {
+	return Catalog.Format(msgs.locale, "metricsQLExecuting", nil)
+}
+
+// MetricsQLFormatUnavailable says "MetricsQL 格式化暂不可用"
+// in the language the app shows.
+func MetricsQLFormatUnavailable() string { return In(i18n.Locale()).MetricsQLFormatUnavailable() }
+
+// MetricsQLFormatUnavailable says "MetricsQL 格式化暂不可用"
+// in the language of msgs.
+func (msgs Messages) MetricsQLFormatUnavailable() string {
+	return Catalog.Format(msgs.locale, "metricsQLFormatUnavailable", nil)
+}
+
+// MetricsQLExplainUnavailable says "MetricsQL 不支持 SQL EXPLAIN"
+// in the language the app shows.
+func MetricsQLExplainUnavailable() string { return In(i18n.Locale()).MetricsQLExplainUnavailable() }
+
+// MetricsQLExplainUnavailable says "MetricsQL 不支持 SQL EXPLAIN"
+// in the language of msgs.
+func (msgs Messages) MetricsQLExplainUnavailable() string {
+	return Catalog.Format(msgs.locale, "metricsQLExplainUnavailable", nil)
+}
+
+// MetricsQLCancelRequested says "已请求停止 MetricsQL 读取；等待原读取器结束"
+// in the language the app shows.
+func MetricsQLCancelRequested() string { return In(i18n.Locale()).MetricsQLCancelRequested() }
+
+// MetricsQLCancelRequested says "已请求停止 MetricsQL 读取；等待原读取器结束"
+// in the language of msgs.
+func (msgs Messages) MetricsQLCancelRequested() string {
+	return Catalog.Format(msgs.locale, "metricsQLCancelRequested", nil)
+}
+
+// MetricsQLDisconnected says "连接已断开；MetricsQL 已保留。请连接原配置，再以新会话继续；不会自动执行查询"
+// in the language the app shows.
+func MetricsQLDisconnected() string { return In(i18n.Locale()).MetricsQLDisconnected() }
+
+// MetricsQLDisconnected says "连接已断开；MetricsQL 已保留。请连接原配置，再以新会话继续；不会自动执行查询"
+// in the language of msgs.
+func (msgs Messages) MetricsQLDisconnected() string {
+	return Catalog.Format(msgs.locale, "metricsQLDisconnected", nil)
+}
+
+// MetricsQLReadStopped says "MetricsQL 读取已停止；请显式恢复原连接后再执行查询"
+// in the language the app shows.
+func MetricsQLReadStopped() string { return In(i18n.Locale()).MetricsQLReadStopped() }
+
+// MetricsQLReadStopped says "MetricsQL 读取已停止；请显式恢复原连接后再执行查询"
+// in the language of msgs.
+func (msgs Messages) MetricsQLReadStopped() string {
+	return Catalog.Format(msgs.locale, "metricsQLReadStopped", nil)
+}
+
+// MetricsQLCompleted says "MetricsQL 已完成 · %d 行 · %s"
+// in the language the app shows.
+func MetricsQLCompleted() string { return In(i18n.Locale()).MetricsQLCompleted() }
+
+// MetricsQLCompleted says "MetricsQL 已完成 · %d 行 · %s"
+// in the language of msgs.
+func (msgs Messages) MetricsQLCompleted() string {
+	return Catalog.Format(msgs.locale, "metricsQLCompleted", nil)
+}
+
+// MetricsQLSqlWorkflow3e5d6050dd says "格式化 MetricsQL"
+// in the language the app shows.
+func MetricsQLSqlWorkflow3e5d6050dd() string {
+	return In(i18n.Locale()).MetricsQLSqlWorkflow3e5d6050dd()
+}
+
+// MetricsQLSqlWorkflow3e5d6050dd says "格式化 MetricsQL"
+// in the language of msgs.
+func (msgs Messages) MetricsQLSqlWorkflow3e5d6050dd() string {
+	return Catalog.Format(msgs.locale, "metricsQLSqlWorkflow3e5d6050dd", nil)
+}
+
+// MetricsQLSqlWorkflow867d97c595 says "打开 MetricsQL"
+// in the language the app shows.
+func MetricsQLSqlWorkflow867d97c595() string {
+	return In(i18n.Locale()).MetricsQLSqlWorkflow867d97c595()
+}
+
+// MetricsQLSqlWorkflow867d97c595 says "打开 MetricsQL"
+// in the language of msgs.
+func (msgs Messages) MetricsQLSqlWorkflow867d97c595() string {
+	return Catalog.Format(msgs.locale, "metricsQLSqlWorkflow867d97c595", nil)
+}
+
+// MetricsQLSqlWorkflowf4285d7dab says "运行当前或选中 MetricsQL"
+// in the language the app shows.
+func MetricsQLSqlWorkflowf4285d7dab() string {
+	return In(i18n.Locale()).MetricsQLSqlWorkflowf4285d7dab()
+}
+
+// MetricsQLSqlWorkflowf4285d7dab says "运行当前或选中 MetricsQL"
+// in the language of msgs.
+func (msgs Messages) MetricsQLSqlWorkflowf4285d7dab() string {
+	return Catalog.Format(msgs.locale, "metricsQLSqlWorkflowf4285d7dab", nil)
+}
+
+// MetricsQLSqlWorkflowcb50956d47 says "MetricsQL 执行操作"
+// in the language the app shows.
+func MetricsQLSqlWorkflowcb50956d47() string {
+	return In(i18n.Locale()).MetricsQLSqlWorkflowcb50956d47()
+}
+
+// MetricsQLSqlWorkflowcb50956d47 says "MetricsQL 执行操作"
+// in the language of msgs.
+func (msgs Messages) MetricsQLSqlWorkflowcb50956d47() string {
+	return Catalog.Format(msgs.locale, "metricsQLSqlWorkflowcb50956d47", nil)
+}
+
+// MetricsQLCorePlanAction1 says "执行 MetricsQL 文件"
+// in the language the app shows.
+func MetricsQLCorePlanAction1() string { return In(i18n.Locale()).MetricsQLCorePlanAction1() }
+
+// MetricsQLCorePlanAction1 says "执行 MetricsQL 文件"
+// in the language of msgs.
+func (msgs Messages) MetricsQLCorePlanAction1() string {
+	return Catalog.Format(msgs.locale, "metricsQLCorePlanAction1", nil)
+}
+
+// MetricsQLHistoryToolbar says "MetricsQL 历史"
+// in the language the app shows.
+func MetricsQLHistoryToolbar() string { return In(i18n.Locale()).MetricsQLHistoryToolbar() }
+
+// MetricsQLHistoryToolbar says "MetricsQL 历史"
+// in the language of msgs.
+func (msgs Messages) MetricsQLHistoryToolbar() string {
+	return Catalog.Format(msgs.locale, "metricsQLHistoryToolbar", nil)
+}
+
+// MetricsQLWorkflowChooseSQLExecutionScope says "选择 MetricsQL 执行范围"
+// in the language the app shows.
+func MetricsQLWorkflowChooseSQLExecutionScope() string {
+	return In(i18n.Locale()).MetricsQLWorkflowChooseSQLExecutionScope()
+}
+
+// MetricsQLWorkflowChooseSQLExecutionScope says "选择 MetricsQL 执行范围"
+// in the language of msgs.
+func (msgs Messages) MetricsQLWorkflowChooseSQLExecutionScope() string {
+	return Catalog.Format(msgs.locale, "metricsQLWorkflowChooseSQLExecutionScope", nil)
+}
+
+// MetricsQLWorkflowRunSelectedSQL says "运行选中 MetricsQL"
+// in the language the app shows.
+func MetricsQLWorkflowRunSelectedSQL() string {
+	return In(i18n.Locale()).MetricsQLWorkflowRunSelectedSQL()
+}
+
+// MetricsQLWorkflowRunSelectedSQL says "运行选中 MetricsQL"
+// in the language of msgs.
+func (msgs Messages) MetricsQLWorkflowRunSelectedSQL() string {
+	return Catalog.Format(msgs.locale, "metricsQLWorkflowRunSelectedSQL", nil)
+}
+
+// MetricsQLWorkflowRunAllSQLF5 says "运行全部 MetricsQL（F5）"
+// in the language the app shows.
+func MetricsQLWorkflowRunAllSQLF5() string { return In(i18n.Locale()).MetricsQLWorkflowRunAllSQLF5() }
+
+// MetricsQLWorkflowRunAllSQLF5 says "运行全部 MetricsQL（F5）"
+// in the language of msgs.
+func (msgs Messages) MetricsQLWorkflowRunAllSQLF5() string {
+	return Catalog.Format(msgs.locale, "metricsQLWorkflowRunAllSQLF5", nil)
+}
+
+// MetricsQLRun says "运行 MetricsQL"
+// in the language the app shows.
+func MetricsQLRun() string { return In(i18n.Locale()).MetricsQLRun() }
+
+// MetricsQLRun says "运行 MetricsQL"
+// in the language of msgs.
+func (msgs Messages) MetricsQLRun() string {
+	return Catalog.Format(msgs.locale, "metricsQLRun", nil)
+}
+
+// MetricsQLRunExpression says "运行完整或选中 MetricsQL 表达式"
+// in the language the app shows.
+func MetricsQLRunExpression() string { return In(i18n.Locale()).MetricsQLRunExpression() }
+
+// MetricsQLRunExpression says "运行完整或选中 MetricsQL 表达式"
+// in the language of msgs.
+func (msgs Messages) MetricsQLRunExpression() string {
+	return Catalog.Format(msgs.locale, "metricsQLRunExpression", nil)
+}
+
+// MetricsQLStopped says "MetricsQL 读取已停止"
+// in the language the app shows.
+func MetricsQLStopped() string { return In(i18n.Locale()).MetricsQLStopped() }
+
+// MetricsQLStopped says "MetricsQL 读取已停止"
+// in the language of msgs.
+func (msgs Messages) MetricsQLStopped() string {
+	return Catalog.Format(msgs.locale, "metricsQLStopped", nil)
+}
+
+// MetricsQLFinishedBeforeCancel says "原始 MetricsQL 读取已完成；保留完整响应"
+// in the language the app shows.
+func MetricsQLFinishedBeforeCancel() string { return In(i18n.Locale()).MetricsQLFinishedBeforeCancel() }
+
+// MetricsQLFinishedBeforeCancel says "原始 MetricsQL 读取已完成；保留完整响应"
+// in the language of msgs.
+func (msgs Messages) MetricsQLFinishedBeforeCancel() string {
+	return Catalog.Format(msgs.locale, "metricsQLFinishedBeforeCancel", nil)
+}
+
+// MetricsQLSqlEditorLabel says "MetricsQL 编辑器"
+// in the language the app shows.
+func MetricsQLSqlEditorLabel() string { return In(i18n.Locale()).MetricsQLSqlEditorLabel() }
+
+// MetricsQLSqlEditorLabel says "MetricsQL 编辑器"
+// in the language of msgs.
+func (msgs Messages) MetricsQLSqlEditorLabel() string {
+	return Catalog.Format(msgs.locale, "metricsQLSqlEditorLabel", nil)
+}
+
+// MetricsQLSqlWorkflow9a0f4fd563 says "建立新物理会话（不执行现有 MetricsQL）"
+// in the language the app shows.
+func MetricsQLSqlWorkflow9a0f4fd563() string {
+	return In(i18n.Locale()).MetricsQLSqlWorkflow9a0f4fd563()
+}
+
+// MetricsQLSqlWorkflow9a0f4fd563 says "建立新物理会话（不执行现有 MetricsQL）"
+// in the language of msgs.
+func (msgs Messages) MetricsQLSqlWorkflow9a0f4fd563() string {
+	return Catalog.Format(msgs.locale, "metricsQLSqlWorkflow9a0f4fd563", nil)
+}
+
+// MetricsQLReadComplete says "MetricsQL 读取已完成"
+// in the language the app shows.
+func MetricsQLReadComplete() string { return In(i18n.Locale()).MetricsQLReadComplete() }
+
+// MetricsQLReadComplete says "MetricsQL 读取已完成"
+// in the language of msgs.
+func (msgs Messages) MetricsQLReadComplete() string {
+	return Catalog.Format(msgs.locale, "metricsQLReadComplete", nil)
+}
+
+// MetricsQLReadInterrupted says "MetricsQL 读取已中断；请查看原始回执"
+// in the language the app shows.
+func MetricsQLReadInterrupted() string { return In(i18n.Locale()).MetricsQLReadInterrupted() }
+
+// MetricsQLReadInterrupted says "MetricsQL 读取已中断；请查看原始回执"
+// in the language of msgs.
+func (msgs Messages) MetricsQLReadInterrupted() string {
+	return Catalog.Format(msgs.locale, "metricsQLReadInterrupted", nil)
+}
+
+// MetricsQLReadNotStarted says "MetricsQL 读取尚未提交"
+// in the language the app shows.
+func MetricsQLReadNotStarted() string { return In(i18n.Locale()).MetricsQLReadNotStarted() }
+
+// MetricsQLReadNotStarted says "MetricsQL 读取尚未提交"
+// in the language of msgs.
+func (msgs Messages) MetricsQLReadNotStarted() string {
+	return Catalog.Format(msgs.locale, "metricsQLReadNotStarted", nil)
+}
+
+// MetricsQLReadFailed says "MetricsQL 读取或结果处理失败；请查看原始回执"
+// in the language the app shows.
+func MetricsQLReadFailed() string { return In(i18n.Locale()).MetricsQLReadFailed() }
+
+// MetricsQLReadFailed says "MetricsQL 读取或结果处理失败；请查看原始回执"
+// in the language of msgs.
+func (msgs Messages) MetricsQLReadFailed() string {
+	return Catalog.Format(msgs.locale, "metricsQLReadFailed", nil)
+}

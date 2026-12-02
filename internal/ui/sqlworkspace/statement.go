@@ -85,7 +85,7 @@ func sqlAtCaret(source string, cursor int) string {
 }
 
 func (s *State) statementAtCaret(d *Document) string {
-	if d.cypher() {
+	if d.cypher() || d.metricsQL() {
 		return strings.TrimSpace(d.Editor.Buffer.String())
 	}
 	if d.cql() {
