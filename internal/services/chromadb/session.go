@@ -1,0 +1,130 @@
+package chromadb
+
+import (
+	"context"
+	"sync"
+
+	"github.com/nyakang/nyadb/internal/db/contract"
+	"github.com/nyakang/nyadb/internal/services/connections"
+)
+
+// Session binds one original profile and native tenant/database. Version is an
+// observation, never a server incarnation. Publication belongs to dbruntime.
+type Session struct {
+	mu              sync.Mutex
+	profileID       int64
+	config          connections.ChromaConfig
+	secret, version string
+	ctx             context.Context
+	cancel          context.CancelFunc
+	closed          bool
+	closeDone       chan struct{}
+	work            sync.WaitGroup
+	leases          map[*queryLease]bool
+}
+
+// OpenScopedSession is internal; a public profile/provider is a separate gate.
+func OpenScopedSession(ctx context.Context, profileID int64, cfg connections.ChromaConfig, secret string) (*Session, error) {
+	if ctx == nil || profileID <= 0 {
+		return nil, ErrInvalid
+	}
+	cfg, err := connections.NormalizeChromaConfig(cfg)
+	if err != nil {
+		return nil, err
+	}
+	client, err := Open(ctx, cfg, secret)
+	if err != nil {
+		return nil, err
+	}
+	version := client.Version()
+	client.Close()
+	if err = ctx.Err(); err != nil {
+		return nil, err
+	}
+	root, cancel := context.WithCancel(context.Background())
+	return &Session{profileID: profileID, config: cfg, secret: secret, version: version, ctx: root, cancel: cancel, closeDone: make(chan struct{}), leases: make(map[*queryLease]bool)}, nil
+}
+func (s *Session) ProfileID() int64   { return s.profileID }
+func (s *Session) Generation() uint64 { return 1 }
+func (s *Session) Capabilities() contract.Capabilities {
+	return contract.Capabilities{Query: true, Metadata: true, Objects: true}
+}
+func (s *Session) Alive() bool { s.mu.Lock(); defer s.mu.Unlock(); return !s.closed }
+
+// Catalog is the native tenant; Schema is its original database. Neither is a
+// collection label. Collection ObjectRef.Name is the captured native UUID.
+func (s *Session) Namespace() contract.NamespaceRef {
+	return contract.NamespaceRef{ProfileID: s.profileID, Catalog: s.config.Tenant, Schema: s.config.Database}
+}
+func (s *Session) checkNamespace(n contract.NamespaceRef) error {
+	if !s.Alive() {
+		return contract.ErrRevoked
+	}
+	if n != s.Namespace() {
+		return ErrInvalid
+	}
+	return nil
+}
+func (s *Session) request(ctx context.Context) (context.Context, func(), error) {
+	if ctx == nil {
+		return nil, nil, ErrInvalid
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil, nil, contract.ErrRevoked
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	s.work.Add(1)
+	child, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(s.ctx, cancel)
+	return child, func() { stop(); cancel(); s.work.Done() }, nil
+}
+func (s *Session) open(ctx context.Context) (*Client, error) {
+	s.mu.Lock()
+	cfg, secret, closed := s.config, s.secret, s.closed
+	s.mu.Unlock()
+	if closed {
+		return nil, contract.ErrRevoked
+	}
+	client, err := Open(ctx, cfg, secret)
+	if err != nil {
+		return nil, err
+	}
+	if !s.Alive() || ctx.Err() != nil {
+		client.Close()
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, contract.ErrRevoked
+	}
+	return client, nil
+}
+func (s *Session) Close() error {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		<-s.closeDone
+		return nil
+	}
+	s.closed = true
+	s.secret = ""
+	s.cancel()
+	leases := make([]*queryLease, 0, len(s.leases))
+	for lease := range s.leases {
+		leases = append(leases, lease)
+	}
+	s.mu.Unlock()
+	for _, lease := range leases {
+		lease.Release()
+	}
+	s.work.Wait()
+	close(s.closeDone)
+	return nil
+}
+
+var _ contract.Session = (*Session)(nil)
+var _ contract.QueryProvider = (*Session)(nil)
+var _ contract.MetadataProvider = (*Session)(nil)
