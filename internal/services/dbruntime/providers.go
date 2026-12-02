@@ -16,6 +16,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/elasticsearch"
 	"github.com/nyakang/nyadb/internal/services/engines"
 	"github.com/nyakang/nyadb/internal/services/etcd"
+	"github.com/nyakang/nyadb/internal/services/firebird"
 	h2svc "github.com/nyakang/nyadb/internal/services/h2"
 	"github.com/nyakang/nyadb/internal/services/manticore"
 	"github.com/nyakang/nyadb/internal/services/meilisearch"
@@ -41,6 +42,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.ManticoreSearch, ProviderFunc(manticore.OpenSession))
 	m.Register(connections.PrestoSQL, prestosql.Provider{})
 	m.Register(connections.Databend, databend.Provider{})
+	m.Register(connections.Firebird, firebird.Provider{})
 	m.Register(connections.ZooKeeper, ProviderFunc(zookeeper.OpenSession))
 	m.Register(connections.TDengine, ProviderFunc(tdengine.OpenSession))
 	m.Register(connections.QuestDB, ProviderFunc(questdb.OpenSession))

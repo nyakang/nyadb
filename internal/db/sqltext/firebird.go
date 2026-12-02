@@ -119,3 +119,25 @@ func SplitFirebird(source string) ([]string, error) {
 	}
 	return out, nil
 }
+
+// FirebirdStatementAt keeps the same complete PSQL unit as execution, excluding
+// client SET TERM directives. It never falls back to generic semicolon splitting.
+func FirebirdStatementAt(source string, offset int) string {
+	parts, err := SplitFirebird(source)
+	if err != nil {
+		return source
+	}
+	at := 0
+	for _, part := range parts {
+		start := strings.Index(source[at:], part) + at
+		end := start + len(part)
+		if offset <= end {
+			return part
+		}
+		at = end
+	}
+	if len(parts) > 0 {
+		return parts[len(parts)-1]
+	}
+	return ""
+}

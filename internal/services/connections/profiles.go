@@ -14,6 +14,7 @@ const (
 	ManticoreSearch Kind = "manticoresearch"
 	PrestoSQL       Kind = "prestosql"
 	Databend        Kind = "databend"
+	Firebird        Kind = "firebird"
 	ZooKeeper       Kind = "zookeeper"
 	TDengine        Kind = "tdengine"
 	QuestDB         Kind = "questdb"
@@ -112,6 +113,7 @@ type Profile struct {
 	ManticoreOptions     ManticoreOptions
 	PrestoSQLOptions     PrestoSQLOptions
 	DatabendOptions      DatabendOptions
+	FirebirdOptions      FirebirdOptions
 	ZooKeeperOptions     ZooKeeperOptions
 	TDengineOptions      TDengineOptions
 	QuestDBOptions       QuestDBOptions

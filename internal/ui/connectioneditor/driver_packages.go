@@ -62,7 +62,7 @@ func (s *State) cancelDriverWork() {
 }
 
 func (s *State) startDriverWork(file string) {
-	if !s.active || s.uriOpen || s.connectionDraft.Kind != connections.PrestoSQL && s.connectionDraft.Kind != connections.H2 && s.connectionDraft.Kind != connections.Databend && s.connectionDraft.Kind != connections.ZooKeeper && (s.connectionDraft.Kind != connections.Trino || s.connectionDraft.TrinoOptions.Mode != "jdbc") {
+	if !s.active || s.uriOpen || s.connectionDraft.Kind != connections.PrestoSQL && s.connectionDraft.Kind != connections.H2 && s.connectionDraft.Kind != connections.Firebird && s.connectionDraft.Kind != connections.Databend && s.connectionDraft.Kind != connections.ZooKeeper && (s.connectionDraft.Kind != connections.Trino || s.connectionDraft.TrinoOptions.Mode != "jdbc") {
 		return
 	}
 	s.cancelDriverWork()
@@ -181,6 +181,8 @@ func (s *State) consumeDriverWork() {
 			if out.profile == selectedProfile {
 				if out.kind == connections.PrestoSQL {
 					s.selectPrestoSQLDriver(d)
+				} else if out.kind == connections.Firebird {
+					s.selectFirebirdDriver(d)
 				} else if out.kind == connections.Databend {
 					s.selectDatabendDriver(d)
 				} else if out.kind == connections.Trino {
@@ -211,6 +213,9 @@ func (s *State) consumeDriverWork() {
 						}
 						if out.kind == connections.PrestoSQL {
 							s.driverWork.message = "驱动包不包含 PrestoSQL 驱动。"
+						}
+						if out.kind == connections.Firebird {
+							s.driverWork.message = "驱动包不包含 Firebird 驱动。"
 						}
 						if out.kind == connections.Databend {
 							s.driverWork.message = "驱动包不包含 Databend 驱动。"
@@ -255,6 +260,10 @@ func (s *State) currentDriverSelection() (version, digest, directory, profile st
 	if s.connectionDraft.Kind == connections.PrestoSQL {
 		a := s.connectionDraft.PrestoSQLOptions
 		return a.DriverVersion, a.DriverSHA256, a.DriverDirectory, "prestosql"
+	}
+	if s.connectionDraft.Kind == connections.Firebird {
+		a := s.connectionDraft.FirebirdOptions
+		return a.DriverVersion, a.DriverSHA256, a.DriverDirectory, "firebird"
 	}
 	if s.connectionDraft.Kind == connections.Databend {
 		a := s.connectionDraft.DatabendOptions

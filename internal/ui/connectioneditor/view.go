@@ -78,7 +78,7 @@ func connectionEditorTabNames(kind connections.Kind) []string {
 		return []string{"常规", "高级", "SSL", "备注"}
 	case connections.TDengine, connections.QuestDB, connections.RQLite, connections.Consul, connections.Etcd, connections.Neo4j, connections.Qdrant, connections.Meilisearch:
 		return []string{"常规", "高级", "SSL", "备注"}
-	case connections.ManticoreSearch, connections.DuckDB, connections.H2:
+	case connections.Firebird, connections.ManticoreSearch, connections.DuckDB, connections.H2:
 		return []string{"常规", "高级", "备注"}
 	case connections.SQLite:
 		return []string{"常规", "高级", "附加的数据库", "HTTP", "备注"}
@@ -220,6 +220,10 @@ func (s *State) connectionEditorGeneral(c *ui.Context, width float32) {
 		}
 		if p.Kind == connections.PrestoSQL {
 			s.editorPrestoSQLFields(c, labelWidth, fieldWidth)
+			return
+		}
+		if p.Kind == connections.Firebird {
+			s.editorFirebirdFields(c, labelWidth, fieldWidth)
 			return
 		}
 		if p.Kind == connections.Databend {

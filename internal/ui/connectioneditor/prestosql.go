@@ -197,7 +197,11 @@ func (s *State) prestoSQLRemoveModal(c *ui.Context) {
 			return
 		}
 		ui.Column(c).Width(480).MaxWidthPercent(95).Gap(10).Children(func() {
-			ui.Text(c, locales.Text("移除 PrestoSQL 驱动包？")).Bold()
+			title := "移除 PrestoSQL 驱动包？"
+			if original.Key == "firebird" {
+				title = "移除 Firebird 驱动包？"
+			}
+			ui.Text(c, locales.Text(title)).Bold()
 			ui.Text(c, original.Version).Wrap()
 			ui.Text(c, original.SHA256).Wrap()
 			ui.Text(c, locales.Text("正在使用的驱动包无法移除。已有连接档案会保留原版本选择，重新连接前需要重新导入或选择驱动包。")).Wrap()
@@ -214,7 +218,8 @@ func (s *State) prestoSQLRemoveModal(c *ui.Context) {
 	})
 }
 func (s *State) removePrestoSQLDriver(d connections.ManagedDriver) {
-	if !s.active || s.connectionDraft.Kind != connections.PrestoSQL || s.driverPackages.Remove == nil || d.Key != "prestosql" {
+	kind := s.connectionDraft.Kind
+	if !s.active || (kind != connections.PrestoSQL || d.Key != "prestosql") && (kind != connections.Firebird || d.Key != "firebird") || s.driverPackages.Remove == nil {
 		return
 	}
 	s.cancelDriverWork()
@@ -230,8 +235,8 @@ func (s *State) removePrestoSQLDriver(d connections.ManagedDriver) {
 	remove := s.driverPackages.Remove
 	go func() {
 		defer cancel()
-		err := remove(ctx, connections.PrestoSQL, original)
-		results <- driverWorkResult{generation: generation, kind: connections.PrestoSQL, directory: directory, profile: profile, removed: &original, err: err}
+		err := remove(ctx, kind, original)
+		results <- driverWorkResult{generation: generation, kind: kind, directory: directory, profile: profile, removed: &original, err: err}
 	}()
 }
 func (s *State) consumePrestoSQLDriverRemoval(out driverWorkResult) {
@@ -246,6 +251,15 @@ func (s *State) consumePrestoSQLDriverRemoval(out driverWorkResult) {
 	s.driverWork.packages = slices.DeleteFunc(s.driverWork.packages, func(p connections.ManagedDriver) bool {
 		return p.Version == d.Version && p.SHA256 == d.SHA256 && p.Directory == d.Directory
 	})
+	if out.kind == connections.Firebird {
+		a := &s.connectionDraft.FirebirdOptions
+		if a.DriverVersion == d.Version && a.DriverSHA256 == d.SHA256 {
+			a.DriverVersion, a.DriverSHA256 = "", ""
+			s.firebirdDriverChoice = "未选择驱动包"
+		}
+		s.driverWork.message = "驱动包已移除。"
+		return
+	}
 	a := &s.connectionDraft.PrestoSQLOptions
 	if a.DriverVersion == d.Version && a.DriverSHA256 == d.SHA256 {
 		a.DriverVersion, a.DriverSHA256 = "", ""

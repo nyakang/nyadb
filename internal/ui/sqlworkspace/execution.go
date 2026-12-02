@@ -515,7 +515,7 @@ func (s *State) Recover(t *Document) {
 	if t.nativeQuery() {
 		s.report(locales.Text("已创建新会话；请求尚未执行"))
 	} else {
-		s.report("已创建新 SQL 会话；未执行任何 SQL，请自行核对事务结果后再运行")
+		s.report(locales.Text("已创建新 SQL 会话；未执行任何 SQL，请自行核对事务结果后再运行"))
 	}
 	s.preconnect(t)
 }

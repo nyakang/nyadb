@@ -50,6 +50,9 @@ func ParseURI(raw string) (URIImport, error) {
 	if scheme, _, ok := strings.Cut(raw, ":"); ok && strings.EqualFold(scheme, "gaussdb") {
 		return parseRawGaussDBURI(raw)
 	}
+	if strings.HasPrefix(strings.ToLower(raw), "jdbc:firebirdsql://") {
+		raw = "firebird://" + raw[len("jdbc:firebirdsql://"):]
+	}
 	jdbcDatabend := strings.HasPrefix(strings.ToLower(raw), "jdbc:databend://")
 	if jdbcDatabend {
 		raw = raw[len("jdbc:"):]
@@ -64,6 +67,8 @@ func ParseURI(raw string) (URIImport, error) {
 		return parseManticoreURI(u)
 	case "prestosql":
 		return ParsePrestoSQLURI(raw)
+	case "firebird":
+		return parseFirebirdURI(u)
 	case "databend":
 		return parseDatabendURI(u, jdbcDatabend)
 	case "tdengine", "taosws", "taoswss", "ws", "wss":

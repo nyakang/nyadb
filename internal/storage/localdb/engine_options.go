@@ -14,6 +14,7 @@ import (
 type engineOptionsEnvelope struct {
 	Manticore     *connections.ManticoreOptions     `json:"manticoresearch,omitempty"`
 	PrestoSQL     *connections.PrestoSQLOptions     `json:"prestosql,omitempty"`
+	Firebird      *connections.FirebirdOptions      `json:"firebird,omitempty"`
 	Databend      *connections.DatabendOptions      `json:"databend,omitempty"`
 	ZooKeeper     *connections.ZooKeeperOptions     `json:"zookeeper,omitempty"`
 	TDengine      *connections.TDengineOptions      `json:"tdengine,omitempty"`
@@ -54,6 +55,8 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Manticore: &p.ManticoreOptions}
 	case connections.PrestoSQL:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, PrestoSQL: &p.PrestoSQLOptions}
+	case connections.Firebird:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Firebird: &p.FirebirdOptions}
 	case connections.Databend:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Databend: &p.DatabendOptions}
 	case connections.ZooKeeper:
@@ -128,6 +131,9 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 	}
 	if p.Kind == connections.PrestoSQL {
 		return decodePrestoSQLSavedOptions(p, raw)
+	}
+	if p.Kind == connections.Firebird {
+		return decodeFirebirdSavedOptions(p, raw)
 	}
 	if p.Kind == connections.Databend {
 		return decodeDatabendSavedOptions(p, raw)

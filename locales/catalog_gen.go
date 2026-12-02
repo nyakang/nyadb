@@ -46777,3 +46777,263 @@ func FirebirdSQLFileRead() string { return In(i18n.Locale()).FirebirdSQLFileRead
 func (msgs Messages) FirebirdSQLFileRead() string {
 	return Catalog.Format(msgs.locale, "firebirdSQLFileRead", nil)
 }
+
+// FirebirdDatabaseTarget says "数据库路径或别名："
+// in the language the app shows.
+func FirebirdDatabaseTarget() string { return In(i18n.Locale()).FirebirdDatabaseTarget() }
+
+// FirebirdDatabaseTarget says "数据库路径或别名："
+// in the language of msgs.
+func (msgs Messages) FirebirdDatabaseTarget() string {
+	return Catalog.Format(msgs.locale, "firebirdDatabaseTarget", nil)
+}
+
+// FirebirdDatabaseTargetLabel says "Firebird 数据库路径或别名"
+// in the language the app shows.
+func FirebirdDatabaseTargetLabel() string { return In(i18n.Locale()).FirebirdDatabaseTargetLabel() }
+
+// FirebirdDatabaseTargetLabel says "Firebird 数据库路径或别名"
+// in the language of msgs.
+func (msgs Messages) FirebirdDatabaseTargetLabel() string {
+	return Catalog.Format(msgs.locale, "firebirdDatabaseTargetLabel", nil)
+}
+
+// FirebirdDriverPackage says "Firebird 驱动包"
+// in the language the app shows.
+func FirebirdDriverPackage() string { return In(i18n.Locale()).FirebirdDriverPackage() }
+
+// FirebirdDriverPackage says "Firebird 驱动包"
+// in the language of msgs.
+func (msgs Messages) FirebirdDriverPackage() string {
+	return Catalog.Format(msgs.locale, "firebirdDriverPackage", nil)
+}
+
+// FirebirdPackageMismatch says "驱动包不包含 Firebird 驱动。"
+// in the language the app shows.
+func FirebirdPackageMismatch() string { return In(i18n.Locale()).FirebirdPackageMismatch() }
+
+// FirebirdPackageMismatch says "驱动包不包含 Firebird 驱动。"
+// in the language of msgs.
+func (msgs Messages) FirebirdPackageMismatch() string {
+	return Catalog.Format(msgs.locale, "firebirdPackageMismatch", nil)
+}
+
+// FirebirdPackageImport says "导入 Firebird 驱动包"
+// in the language the app shows.
+func FirebirdPackageImport() string { return In(i18n.Locale()).FirebirdPackageImport() }
+
+// FirebirdPackageImport says "导入 Firebird 驱动包"
+// in the language of msgs.
+func (msgs Messages) FirebirdPackageImport() string {
+	return Catalog.Format(msgs.locale, "firebirdPackageImport", nil)
+}
+
+// FirebirdPackageRemove says "移除 Firebird 驱动包？"
+// in the language the app shows.
+func FirebirdPackageRemove() string { return In(i18n.Locale()).FirebirdPackageRemove() }
+
+// FirebirdPackageRemove says "移除 Firebird 驱动包？"
+// in the language of msgs.
+func (msgs Messages) FirebirdPackageRemove() string {
+	return Catalog.Format(msgs.locale, "firebirdPackageRemove", nil)
+}
+
+// FirebirdRole says "Firebird 角色"
+// in the language the app shows.
+func FirebirdRole() string { return In(i18n.Locale()).FirebirdRole() }
+
+// FirebirdRole says "Firebird 角色"
+// in the language of msgs.
+func (msgs Messages) FirebirdRole() string {
+	return Catalog.Format(msgs.locale, "firebirdRole", nil)
+}
+
+// FirebirdCharset says "Firebird 字符集"
+// in the language the app shows.
+func FirebirdCharset() string { return In(i18n.Locale()).FirebirdCharset() }
+
+// FirebirdCharset says "Firebird 字符集"
+// in the language of msgs.
+func (msgs Messages) FirebirdCharset() string {
+	return Catalog.Format(msgs.locale, "firebirdCharset", nil)
+}
+
+// FirebirdDataCharset says "Firebird 数据字符集"
+// in the language the app shows.
+func FirebirdDataCharset() string { return In(i18n.Locale()).FirebirdDataCharset() }
+
+// FirebirdDataCharset says "Firebird 数据字符集"
+// in the language of msgs.
+func (msgs Messages) FirebirdDataCharset() string {
+	return Catalog.Format(msgs.locale, "firebirdDataCharset", nil)
+}
+
+// FirebirdDataCharsetCaption says "数据字符集："
+// in the language the app shows.
+func FirebirdDataCharsetCaption() string { return In(i18n.Locale()).FirebirdDataCharsetCaption() }
+
+// FirebirdDataCharsetCaption says "数据字符集："
+// in the language of msgs.
+func (msgs Messages) FirebirdDataCharsetCaption() string {
+	return Catalog.Format(msgs.locale, "firebirdDataCharsetCaption", nil)
+}
+
+// FirebirdDialectCaption says "SQL 方言："
+// in the language the app shows.
+func FirebirdDialectCaption() string { return In(i18n.Locale()).FirebirdDialectCaption() }
+
+// FirebirdDialectCaption says "SQL 方言："
+// in the language of msgs.
+func (msgs Messages) FirebirdDialectCaption() string {
+	return Catalog.Format(msgs.locale, "firebirdDialectCaption", nil)
+}
+
+// FirebirdDialect says "Firebird SQL 方言"
+// in the language the app shows.
+func FirebirdDialect() string { return In(i18n.Locale()).FirebirdDialect() }
+
+// FirebirdDialect says "Firebird SQL 方言"
+// in the language of msgs.
+func (msgs Messages) FirebirdDialect() string {
+	return Catalog.Format(msgs.locale, "firebirdDialect", nil)
+}
+
+// FirebirdRoleCaption says "角色："
+// in the language the app shows.
+func FirebirdRoleCaption() string { return In(i18n.Locale()).FirebirdRoleCaption() }
+
+// FirebirdRoleCaption says "角色："
+// in the language of msgs.
+func (msgs Messages) FirebirdRoleCaption() string {
+	return Catalog.Format(msgs.locale, "firebirdRoleCaption", nil)
+}
+
+// FirebirdCharsetCaption says "字符集："
+// in the language the app shows.
+func FirebirdCharsetCaption() string { return In(i18n.Locale()).FirebirdCharsetCaption() }
+
+// FirebirdCharsetCaption says "字符集："
+// in the language of msgs.
+func (msgs Messages) FirebirdCharsetCaption() string {
+	return Catalog.Format(msgs.locale, "firebirdCharsetCaption", nil)
+}
+
+// FirebirdConnectTimeout says "Firebird 连接超时（秒）"
+// in the language the app shows.
+func FirebirdConnectTimeout() string { return In(i18n.Locale()).FirebirdConnectTimeout() }
+
+// FirebirdConnectTimeout says "Firebird 连接超时（秒）"
+// in the language of msgs.
+func (msgs Messages) FirebirdConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "firebirdConnectTimeout", nil)
+}
+
+// FirebirdQueryTimeout says "Firebird 查询超时（秒）"
+// in the language the app shows.
+func FirebirdQueryTimeout() string { return In(i18n.Locale()).FirebirdQueryTimeout() }
+
+// FirebirdQueryTimeout says "Firebird 查询超时（秒）"
+// in the language of msgs.
+func (msgs Messages) FirebirdQueryTimeout() string {
+	return Catalog.Format(msgs.locale, "firebirdQueryTimeout", nil)
+}
+
+// FirebirdConnections says "Firebird 连接上限"
+// in the language the app shows.
+func FirebirdConnections() string { return In(i18n.Locale()).FirebirdConnections() }
+
+// FirebirdConnections says "Firebird 连接上限"
+// in the language of msgs.
+func (msgs Messages) FirebirdConnections() string {
+	return Catalog.Format(msgs.locale, "firebirdConnections", nil)
+}
+
+// FirebirdMetadataReserve says "Firebird 元数据保留连接"
+// in the language the app shows.
+func FirebirdMetadataReserve() string { return In(i18n.Locale()).FirebirdMetadataReserve() }
+
+// FirebirdMetadataReserve says "Firebird 元数据保留连接"
+// in the language of msgs.
+func (msgs Messages) FirebirdMetadataReserve() string {
+	return Catalog.Format(msgs.locale, "firebirdMetadataReserve", nil)
+}
+
+// FirebirdPoolWait says "Firebird 连接等待（毫秒）"
+// in the language the app shows.
+func FirebirdPoolWait() string { return In(i18n.Locale()).FirebirdPoolWait() }
+
+// FirebirdPoolWait says "Firebird 连接等待（毫秒）"
+// in the language of msgs.
+func (msgs Messages) FirebirdPoolWait() string {
+	return Catalog.Format(msgs.locale, "firebirdPoolWait", nil)
+}
+
+// FirebirdInvalidTimeouts says "请检查 Firebird 超时和连接上限"
+// in the language the app shows.
+func FirebirdInvalidTimeouts() string { return In(i18n.Locale()).FirebirdInvalidTimeouts() }
+
+// FirebirdInvalidTimeouts says "请检查 Firebird 超时和连接上限"
+// in the language of msgs.
+func (msgs Messages) FirebirdInvalidTimeouts() string {
+	return Catalog.Format(msgs.locale, "firebirdInvalidTimeouts", nil)
+}
+
+// FirebirdInvalidAttachment says "请检查 Firebird 角色、字符集和方言"
+// in the language the app shows.
+func FirebirdInvalidAttachment() string { return In(i18n.Locale()).FirebirdInvalidAttachment() }
+
+// FirebirdInvalidAttachment says "请检查 Firebird 角色、字符集和方言"
+// in the language of msgs.
+func (msgs Messages) FirebirdInvalidAttachment() string {
+	return Catalog.Format(msgs.locale, "firebirdInvalidAttachment", nil)
+}
+
+// FirebirdSelectPackage says "请选择或导入已安装的 Firebird 驱动包"
+// in the language the app shows.
+func FirebirdSelectPackage() string { return In(i18n.Locale()).FirebirdSelectPackage() }
+
+// FirebirdSelectPackage says "请选择或导入已安装的 Firebird 驱动包"
+// in the language of msgs.
+func (msgs Messages) FirebirdSelectPackage() string {
+	return Catalog.Format(msgs.locale, "firebirdSelectPackage", nil)
+}
+
+// FirebirdInvalidTarget says "请检查 Firebird 服务器和数据库路径或别名"
+// in the language the app shows.
+func FirebirdInvalidTarget() string { return In(i18n.Locale()).FirebirdInvalidTarget() }
+
+// FirebirdInvalidTarget says "请检查 Firebird 服务器和数据库路径或别名"
+// in the language of msgs.
+func (msgs Messages) FirebirdInvalidTarget() string {
+	return Catalog.Format(msgs.locale, "firebirdInvalidTarget", nil)
+}
+
+// FirebirdInvalidCredentials says "请检查 Firebird 凭据"
+// in the language the app shows.
+func FirebirdInvalidCredentials() string { return In(i18n.Locale()).FirebirdInvalidCredentials() }
+
+// FirebirdInvalidCredentials says "请检查 Firebird 凭据"
+// in the language of msgs.
+func (msgs Messages) FirebirdInvalidCredentials() string {
+	return Catalog.Format(msgs.locale, "firebirdInvalidCredentials", nil)
+}
+
+// SqlDisconnectOriginalText says "连接已断开；SQL …"
+// in the language the app shows.
+func SqlDisconnectOriginalText() string { return In(i18n.Locale()).SqlDisconnectOriginalText() }
+
+// SqlDisconnectOriginalText says "连接已断开；SQL …"
+// in the language of msgs.
+func (msgs Messages) SqlDisconnectOriginalText() string {
+	return Catalog.Format(msgs.locale, "sqlDisconnectOriginalText", nil)
+}
+
+// SqlNewSessionNoReplay says "已创建新 SQL 会话；未执行任何 SQL，请自行核对事务结果后再运行"
+// in the language the app shows.
+func SqlNewSessionNoReplay() string { return In(i18n.Locale()).SqlNewSessionNoReplay() }
+
+// SqlNewSessionNoReplay says "已创建新 SQL 会话；未执行任何 SQL，请自行核对事务结果后再运行"
+// in the language of msgs.
+func (msgs Messages) SqlNewSessionNoReplay() string {
+	return Catalog.Format(msgs.locale, "sqlNewSessionNoReplay", nil)
+}

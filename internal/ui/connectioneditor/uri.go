@@ -82,6 +82,11 @@ func (s *State) ImportURI(raw string) error {
 			s.connectionDraft.PrestoSQLOptions.DriverSHA256 = original.PrestoSQLOptions.DriverSHA256
 			s.connectionDraft.PrestoSQLOptions.DriverDirectory = original.PrestoSQLOptions.DriverDirectory
 		}
+		if original.Kind == connections.Firebird && parsed.Profile.Kind == connections.Firebird {
+			s.connectionDraft.FirebirdOptions.DriverVersion = original.FirebirdOptions.DriverVersion
+			s.connectionDraft.FirebirdOptions.DriverSHA256 = original.FirebirdOptions.DriverSHA256
+			s.connectionDraft.FirebirdOptions.DriverDirectory = original.FirebirdOptions.DriverDirectory
+		}
 		if original.Kind == connections.Databend && parsed.Profile.Kind == connections.Databend {
 			s.connectionDraft.DatabendOptions.DriverVersion = original.DatabendOptions.DriverVersion
 			s.connectionDraft.DatabendOptions.DriverSHA256 = original.DatabendOptions.DriverSHA256

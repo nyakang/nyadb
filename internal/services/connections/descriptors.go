@@ -16,6 +16,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "Manticore Search", "manticore", "server", "mysql", 9306, contract.Capabilities{Query: true, Metadata: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true, DesignTables: true, Objects: true}}, true
 	case PrestoSQL:
 		return Descriptor{kind, "PrestoSQL", "prestosql", "server", "trino", 8080, contract.Capabilities{Query: true, Metadata: true, Schemas: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
+	case Firebird:
+		return Descriptor{kind, "Firebird", "firebird", "server", "firebird", 3050, contract.Capabilities{Query: true, Metadata: true, EditableTables: true, Count: true, FieldChunks: true, Export: true}}, true
 	case Databend:
 		return Descriptor{kind, "Databend", "databend", "server", "databend", 8000, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Objects: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case TDengine:

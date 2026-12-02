@@ -58,6 +58,7 @@ const (
 	PrestoSQLDriverPackageFile
 	PrestoSQLTrustStoreFile
 	PrestoSQLKeyStoreFile
+	FirebirdDriverPackageFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }
@@ -66,6 +67,12 @@ func (s *State) EngineFileVersion() uint64 { return s.engineFileVersion }
 
 func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path string) {
 	if !s.active || version != s.engineFileVersion || path == "" {
+		return
+	}
+	if kind == FirebirdDriverPackageFile {
+		if s.connectionDraft.Kind == connections.Firebird {
+			s.ImportDriverPackage(path)
+		}
 		return
 	}
 	if kind >= PrestoSQLDriverPackageFile && kind <= PrestoSQLKeyStoreFile {
@@ -310,6 +317,10 @@ func (s *State) EngineFilePickerError(version uint64) {
 }
 
 func (s *State) initEngineOptionsInputs() {
+	if s.connectionDraft.Kind == connections.Firebird {
+		s.initializeFirebirdInputs()
+		return
+	}
 	if s.connectionDraft.Kind == connections.Databend {
 		s.initializeDatabendInputs()
 	}
@@ -406,6 +417,9 @@ func (s *State) advanceEngineOptions(p *connections.Profile) error {
 	}
 	if p.Kind == connections.PrestoSQL {
 		return s.advancePrestoSQLOptions(p)
+	}
+	if p.Kind == connections.Firebird {
+		return s.advanceFirebirdOptions(p)
 	}
 	if p.Kind == connections.Databend {
 		return s.advanceDatabendOptions(p)
@@ -565,6 +579,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.manticoreOptions(c, width, tab)
 	case connections.PrestoSQL:
 		return s.prestoSQLOptions(c, width, tab)
+	case connections.Firebird:
+		return s.firebirdOptions(c, width, tab)
 	case connections.Databend:
 		return s.databendOptions(c, width, tab)
 	case connections.ZooKeeper:

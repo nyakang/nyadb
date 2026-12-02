@@ -1,6 +1,9 @@
 package sqltext
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestFirebirdStatementsKeepDeclarationsNestedBlocksCasesAndTerminator(t *testing.T) {
 	source := `SET TERM ^ ;
@@ -52,5 +55,16 @@ func TestFirebirdTriggerOptionsDoNotRequireOrConsumeAnotherBody(t *testing.T) {
 		if parts, err := SplitFirebird(source); err == nil {
 			t.Fatal("incomplete replacement admitted", parts)
 		}
+	}
+}
+
+func TestFirebirdCaretPreservesNestedPSQLAndIgnoresClientTerminators(t *testing.T) {
+	block := "EXECUTE BLOCK RETURNS(N INTEGER) AS BEGIN BEGIN N=42; END SUSPEND; END"
+	source := "SET TERM ^ ;\n" + block + "^ SET TERM ; ^ SELECT 9 FROM RDB$DATABASE;"
+	if got := FirebirdStatementAt(source, strings.Index(source, "N=42")); got != block {
+		t.Fatal("caret split original PSQL", got)
+	}
+	if got := FirebirdStatementAt(source, strings.Index(source, "SELECT 9")+3); got != "SELECT 9 FROM RDB$DATABASE" {
+		t.Fatal("caret included client directive", got)
 	}
 }

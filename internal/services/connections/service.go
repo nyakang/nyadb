@@ -55,6 +55,8 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: ManticoreSearch, Host: "localhost", Port: 9306, Database: "Manticore", TLSMode: "disable", ManticoreOptions: DefaultManticoreOptions()}, nil
 	case PrestoSQL:
 		return Profile{Kind: PrestoSQL, Host: "localhost", Port: 8080, Username: "prestosql", TLSMode: "disable", PrestoSQLOptions: DefaultPrestoSQLOptions()}, nil
+	case Firebird:
+		return Profile{Kind: Firebird, Host: "localhost", Port: 3050, Username: "SYSDBA", FirebirdOptions: DefaultFirebirdOptions()}, nil
 	case Databend:
 		return Profile{Kind: Databend, Host: "localhost", Port: 8000, Username: "databend", Database: "default", TLSMode: "disable", DatabendOptions: DefaultDatabendOptions()}, nil
 	case ZooKeeper:

@@ -24,16 +24,11 @@ var firebirdPackageVersion = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,12
 var firebirdCharset = regexp.MustCompile(`^[a-zA-Z0-9_]{1,32}$`)
 
 func NormalizeFirebirdManagedConfig(c FirebirdManagedConfig) (FirebirdManagedConfig, error) {
-	for _, value := range []string{c.Host, c.Database, c.Username, c.Role} {
-		if !utf8.ValidString(value) || len(value) > 4096 || strings.ContainsFunc(value, unicode.IsControl) {
-			return c, ErrInvalid
-		}
-	}
-	if c.Host == "" || strings.ContainsAny(c.Host, "/\\?#@%[] ") || strings.ContainsRune(c.Host, ':') && net.ParseIP(c.Host) == nil || c.Database == "" || strings.TrimSpace(c.Database) != c.Database || strings.ContainsAny(c.Database, "?&#;\x00") || c.Username == "" || len(c.Username) > 255 || len(c.Role) > 255 {
-		return c, ErrInvalid
-	}
 	if c.Port == 0 {
 		c.Port = 3050
+	}
+	if err := validateFirebirdTarget(c); err != nil {
+		return c, err
 	}
 	if c.SQLDialect == 0 {
 		c.SQLDialect = 3
@@ -75,4 +70,19 @@ func NormalizeFirebirdManagedConfig(c FirebirdManagedConfig) (FirebirdManagedCon
 		return c, ErrInvalid
 	}
 	return c, nil
+}
+
+func validateFirebirdTarget(c FirebirdManagedConfig) error {
+	for _, value := range []string{c.Host, c.Database, c.Username, c.Role} {
+		if !utf8.ValidString(value) || len(value) > 4096 || strings.ContainsFunc(value, unicode.IsControl) {
+			return ErrInvalid
+		}
+	}
+	if c.Host == "" || strings.ContainsAny(c.Host, "/\\?#@%[] ") || strings.ContainsRune(c.Host, ':') && net.ParseIP(c.Host) == nil || c.Database == "" || strings.TrimSpace(c.Database) != c.Database || strings.ContainsAny(c.Database, "?&#;\x00") || c.Username == "" || len(c.Username) > 255 || len(c.Role) > 255 {
+		return ErrInvalid
+	}
+	if c.Port < 1 || c.Port > 65535 {
+		return ErrInvalid
+	}
+	return nil
 }
