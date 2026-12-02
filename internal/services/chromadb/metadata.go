@@ -25,7 +25,7 @@ func (s *Session) Namespaces(ctx context.Context) ([]contract.Namespace, error) 
 		return nil, err
 	}
 	defer done()
-	return []contract.Namespace{{Ref: s.Namespace(), Label: s.config.Database}}, nil
+	return []contract.Namespace{{Ref: s.namespace(), Label: s.config.Database}}, nil
 }
 
 // allCollections is a bounded native offset traversal, not a stable snapshot.

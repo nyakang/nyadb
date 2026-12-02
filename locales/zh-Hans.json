@@ -4618,5 +4618,7 @@
   "firebirdInvalidTarget": "请检查 Firebird 服务器和数据库路径或别名",
   "firebirdInvalidCredentials": "请检查 Firebird 凭据",
   "sqlDisconnectOriginalText": "连接已断开；SQL 文本已保留。请先连接原配置，再以新会话继续；事务、临时表与变量不能恢复",
-  "sqlNewSessionNoReplay": "已创建新 SQL 会话；未执行任何 SQL，请自行核对事务结果后再运行"
+  "sqlNewSessionNoReplay": "已创建新 SQL 会话；未执行任何 SQL，请自行核对事务结果后再运行",
+  "nativeStoppedLostRecovery": "请求执行已停止；原会话已失效。请核对服务器端结果后建立新会话；不会自动重放请求",
+  "nativeUnknownWriteBlocked": "原始写入结果不确定；此文档已禁止继续写入"
 }

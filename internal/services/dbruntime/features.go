@@ -139,3 +139,24 @@ func (l *queryLease) ExecuteFile(ctx context.Context, ns string, r io.Reader) (c
 	}
 	return file.ExecuteFile(ctx, ns, r)
 }
+
+func (l *queryLease) SupportsQueryRecovery() bool {
+	_, ok := l.raw.(contract.QueryRecoveryLease)
+	return ok
+}
+func (l *queryLease) RestoreQueryRecovery(evidence contract.QueryRecoveryEvidence) error {
+	if l.released.Load() {
+		return contract.ErrRevoked
+	}
+	if e := l.session.require(l.session.Capabilities().Query, l.session.id); e != nil {
+		return e
+	}
+	if evidence == nil || evidence.QueryRecoveryScope().ProfileID != l.session.id || evidence.QueryRecoveryDocument() != l.doc {
+		return connections.ErrInvalid
+	}
+	provider, ok := l.raw.(contract.QueryRecoveryLease)
+	if !ok {
+		return contract.ErrUnsupported
+	}
+	return provider.RestoreQueryRecovery(evidence)
+}

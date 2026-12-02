@@ -1,12 +1,18 @@
 package sqlworkspace
 
-import "github.com/nyakang/nyadb/locales"
+import (
+	"github.com/nyakang/nyadb/locales"
+	"strings"
+)
 
 func (d *Document) restRequests() bool {
-	return d.commandDialect == "qdrant" || d.commandDialect == "elasticsearch" || d.commandDialect == "easysearch" || d.commandDialect == "solr" || d.commandDialect == "couchdb" || d.commandDialect == "meilisearch"
+	return d.commandDialect == "chromadb" || d.commandDialect == "qdrant" || d.commandDialect == "elasticsearch" || d.commandDialect == "easysearch" || d.commandDialect == "solr" || d.commandDialect == "couchdb" || d.commandDialect == "meilisearch"
 }
 
 func (d *Document) commandText(mongo, redis, elasticsearch, easysearch, solr, couchdb, meilisearch, qdrant string) string {
+	if d.commandDialect == "chromadb" {
+		return strings.ReplaceAll(locales.Text(qdrant), "Qdrant", "ChromaDB")
+	}
 	if d.commandDialect == "qdrant" {
 		return locales.Text(qdrant)
 	}

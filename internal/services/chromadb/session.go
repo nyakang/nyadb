@@ -53,14 +53,22 @@ func (s *Session) Alive() bool { s.mu.Lock(); defer s.mu.Unlock(); return !s.clo
 
 // Catalog is the native tenant; Schema is its original database. Neither is a
 // collection label. Collection ObjectRef.Name is the captured native UUID.
-func (s *Session) Namespace() contract.NamespaceRef {
+func (s *Session) namespace() contract.NamespaceRef {
 	return contract.NamespaceRef{ProfileID: s.profileID, Catalog: s.config.Tenant, Schema: s.config.Database}
+}
+
+// Namespace implements the runtime name-to-original-scope boundary.
+func (s *Session) Namespace(database string) contract.NamespaceRef {
+	if database != "" && database != s.config.Database {
+		return contract.NamespaceRef{ProfileID: s.profileID}
+	}
+	return s.namespace()
 }
 func (s *Session) checkNamespace(n contract.NamespaceRef) error {
 	if !s.Alive() {
 		return contract.ErrRevoked
 	}
-	if n != s.Namespace() {
+	if n != s.namespace() {
 		return ErrInvalid
 	}
 	return nil

@@ -12,7 +12,7 @@ import (
 	"github.com/nyakang/nyadb/internal/db/contract"
 )
 
-var ErrWriteUnknown = errors.New("ChromaDB document retains an uncertain write; further writes are blocked")
+var ErrWriteUnknown = contract.ErrQueryWriteUnknown
 
 type queryLease struct {
 	lifecycle      sync.Mutex
@@ -193,19 +193,24 @@ func (l *queryLease) ExecuteStream(ctx context.Context, namespace, source string
 	if err = l.connect(ctx); err != nil {
 		return out, err
 	}
-	if l.unknown != nil && !l.client.readOnly(r) {
-		return out, ErrWriteUnknown
-	}
 	start := time.Now()
 	defer func() { out.Duration = time.Since(start); out.SetLegacyView() }()
-	receipt, err := l.client.Do(ctx, r)
+	receipt := Receipt{Request: r.Clone()}
+	if l.unknown != nil && !l.client.readOnly(r) {
+		err = ErrWriteUnknown
+	} else {
+		receipt, err = l.client.Do(ctx, r)
+	}
 	if receipt.WriteOutcomeUnknown && l.unknown == nil {
 		copy := receipt.Clone()
 		l.unknown = &copy
 	}
 	raw, _ := json.Marshal(receipt)
-	all, _ := json.Marshal(queryReceipt{Namespace: l.s.Namespace(), Document: l.document, Current: receipt, Unknown: l.unknown})
+	all, _ := json.Marshal(queryReceipt{Namespace: l.s.namespace(), Document: l.document, Current: receipt, Unknown: l.unknown})
 	out.NativeJSON = string(all)
+	if l.unknown != nil {
+		out.Recovery = &queryRecovery{namespace: l.s.namespace(), document: l.document, endpoint: l.s.config.Endpoint, unknown: l.unknown.Clone()}
+	}
 	step := contract.StatementOutcome{SQL: r.Method + " " + r.Path, NativeJSON: string(raw), State: "completed"}
 	if receipt.Status == 202 {
 		step.State = contract.StatementEnqueued
@@ -220,6 +225,9 @@ func (l *queryLease) ExecuteStream(ctx context.Context, namespace, source string
 			step.State = "uncertain"
 		}
 		step.Error = err.Error()
+		if !receipt.Submitted {
+			step.State = "not_started"
+		}
 	}
 	out.Steps = []contract.StatementOutcome{step}
 	if receipt.Status != 0 {

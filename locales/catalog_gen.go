@@ -47037,3 +47037,23 @@ func SqlNewSessionNoReplay() string { return In(i18n.Locale()).SqlNewSessionNoRe
 func (msgs Messages) SqlNewSessionNoReplay() string {
 	return Catalog.Format(msgs.locale, "sqlNewSessionNoReplay", nil)
 }
+
+// NativeStoppedLostRecovery says "请求执行已停止；原会话已失效。请核对服务器端结果后建立新会话；不会自动重放请求"
+// in the language the app shows.
+func NativeStoppedLostRecovery() string { return In(i18n.Locale()).NativeStoppedLostRecovery() }
+
+// NativeStoppedLostRecovery says "请求执行已停止；原会话已失效。请核对服务器端结果后建立新会话；不会自动重放请求"
+// in the language of msgs.
+func (msgs Messages) NativeStoppedLostRecovery() string {
+	return Catalog.Format(msgs.locale, "nativeStoppedLostRecovery", nil)
+}
+
+// NativeUnknownWriteBlocked says "原始写入结果不确定；此文档已禁止继续写入"
+// in the language the app shows.
+func NativeUnknownWriteBlocked() string { return In(i18n.Locale()).NativeUnknownWriteBlocked() }
+
+// NativeUnknownWriteBlocked says "原始写入结果不确定；此文档已禁止继续写入"
+// in the language of msgs.
+func (msgs Messages) NativeUnknownWriteBlocked() string {
+	return Catalog.Format(msgs.locale, "nativeUnknownWriteBlocked", nil)
+}

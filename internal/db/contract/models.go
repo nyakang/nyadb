@@ -70,8 +70,10 @@ type ResultSet struct {
 	LayoutKey     string `json:",omitempty"`
 }
 type SQLResult struct {
-	Steps []StatementOutcome
-	Sets  []ResultSet
+	// Recovery is immutable adapter evidence, never serialized as execution authority.
+	Recovery QueryRecoveryEvidence `json:"-"`
+	Steps    []StatementOutcome
+	Sets     []ResultSet
 	// NativeJSON retains complete original result receipts when the grid is a
 	// projection. It is an immutable snapshot, not reconstructed from cells.
 	NativeJSON string `json:",omitempty"`

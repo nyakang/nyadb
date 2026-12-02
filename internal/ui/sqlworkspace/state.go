@@ -66,6 +66,8 @@ type ProfileChoice struct {
 // Document is owned by the UI thread. Workers capture a lease/executor and
 // immutable request values; only Consume reads their private buffered channels.
 type Document struct {
+	queryRecovery                 contract.QueryRecoveryEvidence
+	disconnectingQuery            bool
 	graphParameters               string
 	graphOptionsOpen, graphNative bool
 	graphPlanNative               bool
@@ -304,6 +306,8 @@ func (s *State) Close(d *Document) {
 	d.graphVisual, d.graphVisualOpen = nil, false
 	d.cachedExport = cachedExportDraft{}
 	d.Editor, d.result = nil, nil
+	d.queryRecovery = nil
+	d.disconnectingQuery = false
 	d.resultViews, d.resultLayouts = nil, nil
 	d.resultPreferences = nil
 	d.hiddenResultColumns = nil

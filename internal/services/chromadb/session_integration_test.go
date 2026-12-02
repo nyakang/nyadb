@@ -51,7 +51,7 @@ func TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds(t *testing.T
 	if e != nil || len(namespaces) != 1 || namespaces[0].Ref.Catalog != "default_tenant" || namespaces[0].Ref.Schema != "default_database" {
 		t.Fatal("scope lost", e)
 	}
-	objects, e := s.Browse(context.Background(), s.Namespace())
+	objects, e := s.Browse(context.Background(), s.Namespace("default_database"))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -61,14 +61,14 @@ func TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds(t *testing.T
 			object = v.Ref
 		}
 	}
-	if object.Name != original.ID || object.Namespace() != s.Namespace() {
+	if object.Name != original.ID || object.Namespace() != s.Namespace("default_database") {
 		t.Fatal("display name replaced UUID")
 	}
 	metadata, e := s.TableMetadata(context.Background(), object)
 	if e != nil || metadata.Incarnation != original.ID || !strings.Contains(metadata.Definition, original.Name) {
 		t.Fatal("original metadata lost", e)
 	}
-	foreign := s.Namespace()
+	foreign := s.Namespace("default_database")
 	foreign.ProfileID++
 	if _, e = s.Browse(context.Background(), foreign); !errors.Is(e, ErrInvalid) {
 		t.Fatal("foreign scope accepted", e)
@@ -142,7 +142,7 @@ func TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds(t *testing.T
 	if r, e := l.Execute(stopped, "default_database", "POST "+c.collectionsPath()+"\n"+`{"name":"must-not-execute124"}`); !errors.Is(e, context.Canceled) || r.NativeJSON != "" {
 		t.Fatal("precancelled request dispatched", e)
 	}
-	nativeEvidence(t, dir, "native124-session.json", map[string]any{"namespace": s.Namespace(), "original_object": object, "metadata": metadata, "read": read, "query": query, "bounded": bounded, "replacement": replacement, "original_UUID_preserved": true, "sink_preserves_receipt": true, "projection_failure_retains_native": true})
+	nativeEvidence(t, dir, "native124-session.json", map[string]any{"namespace": s.Namespace("default_database"), "original_object": object, "metadata": metadata, "read": read, "query": query, "bounded": bounded, "replacement": replacement, "original_UUID_preserved": true, "sink_preserves_receipt": true, "projection_failure_retains_native": true})
 	l.Release()
 	if _, e = l.Replace(); !errors.Is(e, contract.ErrRevoked) {
 		t.Fatal("released lease resurrected", e)

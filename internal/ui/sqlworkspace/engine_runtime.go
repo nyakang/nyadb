@@ -104,3 +104,18 @@ func (l *engineLease) ValidateGraphPropertyWrite(r contract.GraphPropertyWriteRe
 	}
 	return nil
 }
+
+func (l *engineLease) SupportsQueryRecovery() bool {
+	if p, ok := l.QueryLease.(interface{ SupportsQueryRecovery() bool }); ok {
+		return p.SupportsQueryRecovery()
+	}
+	_, ok := l.QueryLease.(contract.QueryRecoveryLease)
+	return ok
+}
+func (l *engineLease) RestoreQueryRecovery(evidence contract.QueryRecoveryEvidence) error {
+	p, ok := l.QueryLease.(contract.QueryRecoveryLease)
+	if !ok {
+		return contract.ErrUnsupported
+	}
+	return p.RestoreQueryRecovery(evidence)
+}

@@ -124,7 +124,7 @@ def run(args):
                         'Content-Type': 'application/json', 'X-Chroma-Token': self.headers.get('X-Chroma-Token', '')})
                     response = connection.getresponse()
                     raw, status = response.read(), response.status
-                    marker = next((x for x in ['fault123-loss', 'fault123-cancel', 'fault124-loss', 'fault124-cancel', 'fault124-close'] if x.encode() in body), None)
+                    marker = next((x for x in ['fault123-loss', 'fault123-cancel', 'fault124-loss', 'fault124-cancel', 'fault124-close', 'fault125-disconnect'] if x.encode() in body), None)
                     mode = marker.rsplit('-', 1)[1] if marker else None
                     if mode is not None and self.command == 'POST' and self.path.endswith('/add'):
                         assert 200 <= status < 300
@@ -137,7 +137,7 @@ def run(args):
                         pending = out / (evidence_name + '.pending')
                         pending.write_text(json.dumps(receipt, ensure_ascii=False, indent=2))
                         pending.replace(out / (evidence_name + '.json'))
-                        if mode in ['cancel', 'close']:
+                        if mode in ['cancel', 'close', 'disconnect']:
                             release.wait(60)
                         self.close_connection = True
                         try:
@@ -164,14 +164,14 @@ def run(args):
                'NYADB_CHROMA_REPORTED_VERSION': version, 'NYADB_CHROMA_AUTH_ENFORCED': '1' if enforced else '0',
                'NYADB_CHROMA_FAULT_ENDPOINT': f'http://127.0.0.1:{gateway.server_port}'}
         cmd = ['go', 'test', '-count=1', '-v', '-timeout=300s'] + (['-race'] if args.race else []) + [
-            '-run', '^TestChromaNative', './internal/services/chromadb']
+            '-run', '^TestChromaNative', './internal/services/chromadb', './internal/ui/sqlworkspace', './internal/services/dbruntime']
         report['command'] = cmd
         with (out / 'tests.log').open('w') as log:
             result = subprocess.run(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=360)
         log = (out / 'tests.log').read_text()
         (out / 'tests.log').write_text(redact(log))
         assert result.returncode == 0 and '--- SKIP:' not in log and 'WARNING: DATA RACE' not in log
-        tests = ['TestChromaNativeOriginalScopesRequestsAndExactReceipts', 'TestChromaNativeOriginalWriteLossCancellationAndExplicitRecovery', 'TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds', 'TestChromaNativeQueryOriginalLossCancellationCloseAndRecovery']
+        tests = ['TestChromaNativeOriginalScopesRequestsAndExactReceipts', 'TestChromaNativeOriginalWriteLossCancellationAndExplicitRecovery', 'TestChromaNativeSessionMetadataExactBatchesAndProjectionBounds', 'TestChromaNativeQueryOriginalLossCancellationCloseAndRecovery', 'TestChromaNativeWorkspaceParkedDisconnectOriginalEvidenceAndRecovery', 'TestChromaNativeRuntimeGenerationRecoveryEvidence']
         assert all('--- PASS: ' + test + ' ' in log for test in tests)
         main = native('GET', prefix + '/native123-renamed')
         rows = native('POST', prefix + '/' + main['id'] + '/get', {'include': ['documents', 'metadatas', 'embeddings']})
@@ -201,12 +201,18 @@ def run(args):
             assert values124['ids'] == ['fault124-' + mode] and values124['documents'] == ['native124 acknowledged']
             assert forwarded['fault124-' + mode] == 1
         assert forwarded['fault123-loss'] == forwarded['fault123-cancel'] == 1
+        ui125 = native('GET', prefix + '/native125-ui')
+        ui125rows = native('POST', prefix + '/' + ui125['id'] + '/get', {'include': ['documents', 'metadatas']})
+        assert ui125rows['ids'] == ['fault125-disconnect'] and ui125rows['documents'] == ['original125 中文']
+        assert ui125rows['metadatas'][0]['big'] == 9007199254740993
+        assert forwarded['fault125-disconnect'] == 1
         (out / 'independent-readback.json').write_text(json.dumps({'rows': rows, 'foreign': foreign,
             'real_exact_int64': True, 'same_name_replacement_untouched': True,
             'original_fault_writes_committed_once': True, 'explicit_recovery_no_replay': True,
             'session_metadata_original_UUID_preserved': True, 'closed_session_no_replay': True,
+            'workspace_original_write_once_and_no_replay': True,
             'gateway_original_forward_counts': forwarded}, ensure_ascii=False, indent=2))
-        report.update(status='passed', real_tests=4, independent_readback=True)
+        report.update(status='passed', real_tests=6, independent_readback=True)
     except BaseException as error:
         report.update(status='failed', error=redact(repr(error)))
         (out / 'exception.log').write_text(redact(traceback.format_exc()))

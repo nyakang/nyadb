@@ -122,11 +122,13 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 	}
 	t.rememberResultLayouts()
 	t.clearGraphVisual()
-	t.result = nil
+	if t.queryRecovery == nil {
+		t.result = nil
+	}
 	t.err = ""
 	profileID, database := t.profileID, t.database
 	var originalLease Lease
-	if t.cypher() && s.Executor == nil {
+	if (t.cypher() || queryRecoverySupported(t.lease)) && s.Executor == nil {
 		originalLease = t.lease
 	}
 	resultChan := make(chan executionResult, 1)
@@ -236,7 +238,14 @@ func (s *State) dispose(t *Document) {
 func (s *State) DisconnectProfile(profileID int64) {
 	for _, t := range s.documents {
 		if t.profileID == profileID {
-			s.dispose(t)
+			waiting := queryRecoverySupported(t.lease) && t.results != nil
+			if waiting {
+				t.disconnectingQuery = true
+				s.RequestCancel(t)
+				t.metadata.stop()
+			} else {
+				s.dispose(t)
+			}
 			t.recoveryNeeded = true
 			t.recoveryProfile = t.profileID
 			t.recoverySchema = t.database
@@ -245,8 +254,10 @@ func (s *State) DisconnectProfile(profileID int64) {
 			// A later Connect for the same profile must not let this tab
 			// silently obtain a new physical connection and lose the old
 			// transaction or user-variable state without warning.
-			t.profileID = 0
-			t.database = ""
+			if !waiting {
+				t.profileID = 0
+				t.database = ""
+			}
 			t.rememberResultLayouts()
 			// A disconnect cannot replace the original execution acknowledgement.
 			// Retain it through explicit recovery, as Recover does for session loss.
@@ -305,7 +316,7 @@ func (s *State) Consume() {
 		if t.results == nil {
 			continue
 		}
-		if t.cypher() && !s.active(t) {
+		if (t.cypher() || queryRecoverySupported(t.lease)) && !s.active(t) {
 			continue
 		}
 		select {
@@ -365,7 +376,7 @@ func (s *State) Consume() {
 					}
 					if lost {
 						if t.nativeQuery() {
-							t.err += "；" + locales.Text("原请求会话已失效；请先核对服务器端结果，再建立新会话。不会自动执行现有请求")
+							t.err = "请求执行已停止；原会话已失效。请核对服务器端结果后建立新会话；不会自动重放请求"
 						} else {
 							t.err += "；" + locales.Text("原查询会话已失效；事务、临时表、会话变量无法恢复，DML 结果请先核对。可选择以新会话继续")
 						}
@@ -375,6 +386,8 @@ func (s *State) Consume() {
 					if t.nativeQuery() {
 						t.err = "原请求会话已失效；请先核对服务器端结果，再建立新会话。不会自动执行现有请求"
 					}
+				} else if errors.Is(r.err, contract.ErrQueryWriteUnknown) {
+					t.err = "原始写入结果不确定；此文档已禁止继续写入"
 				} else if errors.Is(r.err, contract.ErrSQLSessionLimit) {
 					t.err = "SQL 标签会话数已达到上限，请关闭其他查询标签后重试"
 					if t.nativeQuery() {
@@ -394,6 +407,7 @@ func (s *State) Consume() {
 						s.report("SQL 执行失败：" + t.err)
 					}
 				}
+				s.finishQueryDisconnect(t)
 				continue
 			}
 			result := r.data
@@ -433,6 +447,7 @@ func (s *State) Consume() {
 					s.report(t.err)
 				}
 			}
+			s.finishQueryDisconnect(t)
 		default:
 		}
 	}
@@ -489,6 +504,20 @@ func (s *State) Recover(t *Document) {
 		t.err = "新会话创建失败：" + err.Error()
 		s.report(t.err)
 		return
+	}
+	if t.queryRecovery != nil {
+		provider, ok := lease.(contract.QueryRecoveryLease)
+		if !ok {
+			err = contract.ErrUnsupported
+		} else {
+			err = provider.RestoreQueryRecovery(t.queryRecovery)
+		}
+		if err != nil {
+			lease.Release()
+			t.err = err.Error()
+			s.report(t.err)
+			return
+		}
 	}
 	if t.lease != nil {
 		t.lease.Release()

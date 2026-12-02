@@ -13,6 +13,9 @@ import (
 type sqlNativeReceipt struct{ name, json string }
 
 func sqlOutcomeNotice(r contract.SQLResult) string {
+	if r.Recovery != nil && r.Recovery.QueryRecoveryBlocksWrites() {
+		return locales.Text("原始执行结果不确定；后续读取不能替代原始回执")
+	}
 	if r.NativeJSON == "" {
 		return ""
 	}

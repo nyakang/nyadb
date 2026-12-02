@@ -4618,5 +4618,7 @@
   "firebirdInvalidTarget": "Check the Firebird server and database path or alias",
   "firebirdInvalidCredentials": "Check Firebird credentials",
   "sqlDisconnectOriginalText": "Disconnected; SQL text is retained. Connect the original profile, then continue with a new session. Transactions, temporary tables and variables cannot be restored.",
-  "sqlNewSessionNoReplay": "A new SQL session was created. No SQL was executed; verify transaction outcomes before running it."
+  "sqlNewSessionNoReplay": "A new SQL session was created. No SQL was executed; verify transaction outcomes before running it.",
+  "nativeStoppedLostRecovery": "Request execution stopped and the original session was lost. Verify server results before opening a new session; requests are not replayed automatically.",
+  "nativeUnknownWriteBlocked": "The original write outcome is uncertain; further writes are blocked in this document."
 }

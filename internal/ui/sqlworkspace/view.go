@@ -311,6 +311,9 @@ func sqlResultSummary(t *Document) string {
 	}
 	set := selectedResult(t)
 	duration := fmt.Sprintf("%d ms", max(0, t.result.Duration.Milliseconds()))
+	if t.result.Recovery != nil && t.result.Recovery.QueryRecoveryBlocksWrites() {
+		return sqlOutcomeNotice(*t.result) + " · " + duration
+	}
 	if len(set.Columns) > 0 {
 		return fmt.Sprintf(locales.Text("%d 行 / %d 列 · %s"), len(set.Rows), len(set.Columns), duration)
 	}

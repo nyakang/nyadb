@@ -87,6 +87,12 @@ func (d *Document) rememberResultLayouts() {
 	}
 }
 func (d *Document) setResult(result *contract.SQLResult) {
+	if d.queryRecovery == nil && result != nil && result.Recovery != nil {
+		profile, _ := d.sourceScope()
+		if result.Recovery.QueryRecoveryScope().ProfileID == profile && result.Recovery.QueryRecoveryDocument() == d.id {
+			d.queryRecovery = result.Recovery
+		}
+	}
 	d.rememberResultLayouts()
 	d.stopGraphExpansion()
 	d.graphJSON = ""
