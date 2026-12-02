@@ -92,3 +92,30 @@ func TestCellEditorRechecksCapturedColumnPermissionsBeforeStaging(t *testing.T) 
 		t.Fatal("open editor bypassed new original column permission")
 	}
 }
+
+func TestNativeSpatialTextRequiresExplicitColumnEditContract(t *testing.T) {
+	s, d, _, _ := editingTestWorkspace(t)
+	defer s.CloseAll()
+	d.edit.Batch = true
+	d.page.ColumnMetadata[1].DataType = "Geometry"
+	s.beginMySQLCellEdit(ui.Services{}, d, 0, 1, false)
+	if d.edit.Editor != nil {
+		t.Fatal("legacy SQL geometry admitted")
+	}
+	d.page.ColumnMetadata[1].ValueKind = contract.Text
+	s.beginMySQLCellEdit(ui.Services{}, d, 0, 1, false)
+	if d.edit.Editor != nil {
+		t.Fatal("text representation alone authorized spatial edit")
+	}
+	d.page.ColumnEditKinds = map[string][]string{d.page.Columns[1]: {"insert", "update"}}
+	s.beginMySQLCellEdit(ui.Services{}, d, 0, 1, false)
+	if d.edit.Editor == nil {
+		t.Fatal("explicit native text contract blocked", d.edit.Err)
+	}
+	d.edit.Editor.Text = "POINT (3 4)"
+	d.page.ColumnEditKinds[d.page.Columns[1]] = []string{"insert"}
+	s.finishMySQLCellEdit(d, true)
+	if d.edit.Editor == nil || len(d.edit.Drafts) != 0 {
+		t.Fatal("revoked spatial edit contract bypassed")
+	}
+}

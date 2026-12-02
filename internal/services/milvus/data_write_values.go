@@ -29,7 +29,7 @@ func writableCollection(c Collection) bool {
 			return false
 		}
 		switch f.Type {
-		case "Bool", "Int8", "Int16", "Int32", "Int64", "Float", "Double", "JSON":
+		case "Bool", "Int8", "Int16", "Int32", "Int64", "Float", "Double", "JSON", "Geometry":
 		case "Array":
 			if _, _, ok := arrayElement(f); !ok {
 				return false
@@ -140,6 +140,14 @@ func writeValue(f *Field, v contract.DataValue) (any, error) {
 		kind = f.Type
 	}
 	switch kind {
+	case "Geometry":
+		// WKT is native text, not a SQL spatial expression or JSON value.
+		// The original server validates its geometry grammar; a native error
+		// retains the original write receipt and must never cause a replay.
+		if v.Kind != "" && v.Kind != contract.Text || strings.TrimSpace(v.Text) == "" || strings.ContainsRune(v.Text, 0) {
+			return nil, ErrInvalid
+		}
+		return v.Text, nil
 	case "Array":
 		var value any
 		if strictWriteJSON(v.Text, &value) != nil {
@@ -226,6 +234,13 @@ func completeWriteEntity(c Collection, original json.RawMessage, edit contract.D
 	// those schema fields; dynamic strings remain ordinary strings.
 	if original != nil {
 		for _, field := range c.Fields {
+			if field.Type == "Geometry" && entity[field.Name] != nil {
+				value, e := geometryObservationInput(entity[field.Name])
+				if e != nil {
+					return nil, e
+				}
+				entity[field.Name] = value
+			}
 			if field.FunctionOutput {
 				delete(entity, field.Name)
 				continue

@@ -69,6 +69,9 @@ func (l *dataLease) searchPage(ctx context.Context, c *Client, collection Collec
 		row := make([]contract.DataCell, len(values))
 		for i, raw := range values {
 			value, e := dataCell(raw)
+			if fields[projection.Columns[i]].Type == "Geometry" && raw != nil {
+				value, e = geometryCell(raw)
+			}
 			if f := fields[projection.Columns[i]]; f.Type == "Array" && raw != nil {
 				value, e = arrayCell(f, raw)
 			}

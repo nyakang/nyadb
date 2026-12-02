@@ -51,12 +51,21 @@ func dataColumns(collection Collection, names []string) []contract.StructureColu
 			if f.Name == name {
 				out[i].Type = f.Type
 				out[i].DataType = f.Type
+				if f.Type == "Geometry" {
+					out[i].ValueKind = contract.Text
+				}
 				if f.Type == "JSON" || f.Type == "Array" || supportedVector(f) {
 					out[i].ValueKind = contract.JSON
 				}
 				out[i].Nullable = f.Nullable
 				out[i].Generated = f.AutoID || f.FunctionOutput || f.PrimaryKey && collectionAutoID(collection)
 				out[i].Extra = string(f.Native)
+				if f.HasDefault {
+					var raw map[string]json.RawMessage
+					_ = decode(f.Native, &raw)
+					value := string(raw["defaultValue"])
+					out[i].Default = &value
+				}
 				if f.PrimaryKey {
 					out[i].Key = "PRI"
 				}
@@ -141,6 +150,9 @@ func parseDataRecords(raw []byte, collection Collection, names []string, limit i
 		record := dataRecord{raw: canonical, id: id, digest: hex.EncodeToString(digest[:]), values: make([]contract.Cell, len(names))}
 		for j, name := range names {
 			v, e := dataCell(row[name])
+			if fields[name].Type == "Geometry" && row[name] != nil {
+				v, e = geometryCell(row[name])
+			}
 			if fields[name].Type == "Array" && row[name] != nil {
 				v, e = arrayCell(fields[name], row[name])
 			}

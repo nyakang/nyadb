@@ -8,7 +8,7 @@ import (
 
 type milvusGeneratedScenario struct {
 	arrayType, initialArray, updatedArray, autoID string
-	bm25                                          bool
+	bm25, geometry, defaults                      bool
 }
 
 func TestMilvusGeneratedSharedGrid(t *testing.T) {

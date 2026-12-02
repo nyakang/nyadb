@@ -48,8 +48,8 @@ func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vector
 		t.Fatal(e)
 	}
 	var f struct {
-		Password, CA, Evidence string
-		Targets                []struct{ Endpoint string }
+		Version, Password, CA, Evidence string
+		Targets                         []struct{ Endpoint string }
 	}
 	if json.Unmarshal(raw, &f) != nil || len(f.Targets) == 0 {
 		t.Fatal("fixture")
@@ -101,6 +101,12 @@ func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vector
 	if mode.arrayType != "" {
 		fields = append(fields, map[string]any{"fieldName": "items", "dataType": "Array", "elementDataType": mode.arrayType, "elementTypeParams": map[string]any{"max_capacity": "8", "max_length": "128"}})
 	}
+	if mode.geometry {
+		fields = append(fields, map[string]any{"fieldName": "shape", "dataType": "Geometry", "nullable": true})
+	}
+	if mode.defaults {
+		fields = append(fields, map[string]any{"fieldName": "status", "dataType": "VarChar", "defaultValue": "new", "elementTypeParams": map[string]any{"max_length": "128"}}, map[string]any{"fieldName": "counter", "dataType": "Int64", "defaultValue": json.Number("9007199254740993")}, map[string]any{"fieldName": "note", "dataType": "VarChar", "nullable": true, "elementTypeParams": map[string]any{"max_length": "128"}}, map[string]any{"fieldName": "items", "dataType": "Array", "elementDataType": "Int64", "nullable": true, "elementTypeParams": map[string]any{"max_capacity": "8"}})
+	}
 	schema := map[string]any{"autoId": mode.autoID != "", "enableDynamicField": false, "fields": fields}
 	if mode.bm25 {
 		fields[1] = map[string]any{"fieldName": "vector", "dataType": "SparseFloatVector"}
@@ -109,6 +115,10 @@ func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vector
 		indexType, metric = "SPARSE_INVERTED_INDEX", "BM25"
 	}
 	run("collections/create", map[string]any{"dbName": database, "collectionName": "entities", "schema": schema, "indexParams": []any{map[string]any{"fieldName": "vector", "indexName": "vector_idx", "metricType": metric, "indexType": indexType}}, "params": map[string]any{"consistencyLevel": "Strong"}})
+	if mode.geometry && f.Version == "2.5.10" {
+		milvusUnsupportedGeometryGrid(t, cfg, f.Password, f.Evidence, database)
+		return
+	}
 	entity := map[string]any{"id": json.Number("9007199254740993"), "vector": json.RawMessage(initialVector), "title": "original", "preserved": "keep", "payload": map[string]any{"exact": json.Number("9007199254740993"), "kind": "object"}}
 	if mode.autoID != "" {
 		delete(entity, "id")
@@ -118,6 +128,15 @@ func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vector
 	}
 	if mode.arrayType != "" {
 		entity["items"] = json.RawMessage(mode.initialArray)
+	}
+	if mode.geometry {
+		entity["shape"] = "POINT EMPTY"
+	}
+	if mode.defaults {
+		entity["status"] = "custom"
+		entity["counter"] = 7
+		entity["note"] = "original"
+		entity["items"] = nil
 	}
 	run("entities/insert", map[string]any{"dbName": database, "collectionName": "entities", "data": []any{entity}})
 
@@ -222,6 +241,33 @@ func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vector
 			t.Fatal("typed initial array")
 		}
 	}
+	if mode.geometry {
+		column := slices.Index(d.page.Columns, "shape")
+		if column < 0 || d.page.Rows[0][column].Text != "POINT EMPTY" || d.page.ColumnMetadata[column].ValueKind != contract.Text {
+			t.Fatal("native empty Geometry presentation")
+		}
+	}
+	checkDefaults := func(initial bool) {
+		t.Helper()
+		if !mode.defaults {
+			return
+		}
+		status, counter, note, items := slices.Index(d.page.Columns, "status"), slices.Index(d.page.Columns, "counter"), slices.Index(d.page.Columns, "note"), slices.Index(d.page.Columns, "items")
+		if status < 0 || counter < 0 || note < 0 || items < 0 || d.page.ColumnMetadata[status].Default == nil || d.page.ColumnMetadata[counter].Default == nil {
+			t.Fatal("native default metadata absent from grid")
+		}
+		row := d.page.Rows[0]
+		if initial {
+			if row[status].Text != "custom" || row[counter].Text != "7" || row[note].Text != "original" || !row[items].Null {
+				t.Fatal("initial default/nullable grid")
+			}
+		} else {
+			if row[status].Text != "new" || row[counter].Text != "9007199254740992" || !row[note].Null || row[items].Text != "[]" {
+				t.Fatal("native default reset/null/empty grid")
+			}
+		}
+	}
+	checkDefaults(true)
 	payloadColumn := slices.Index(d.page.Columns, "payload")
 	if payloadColumn < 0 || d.page.Rows[0][payloadColumn].Value.Kind != contract.JSON || !strings.Contains(d.page.Rows[0][payloadColumn].Text, "9007199254740993") {
 		t.Fatal("native declared JSON grid type/precision")
@@ -233,6 +279,21 @@ func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vector
 		t.Helper()
 		title = slices.Index(d.page.Columns, "title")
 		s.setMySQLDataCell(ui.Services{}, d, 0, title, contract.DataValue{Kind: contract.Text, Text: text})
+		if text == "updated" && mode.defaults {
+			for _, field := range []string{"status", "counter", "note"} {
+				s.setMySQLDataCell(ui.Services{}, d, 0, slices.Index(d.page.Columns, field), contract.DataValue{Default: true})
+			}
+			s.setMySQLDataCell(ui.Services{}, d, 0, slices.Index(d.page.Columns, "items"), contract.DataValue{Kind: contract.JSON, Text: "[]"})
+		}
+		if text == "updated" && mode.geometry {
+			column := slices.Index(d.page.Columns, "shape")
+			s.beginMySQLCellEdit(ui.Services{}, d, 0, column, false)
+			if d.edit.Editor == nil {
+				t.Fatal("native WKT editor blocked", d.edit.Err)
+			}
+			d.edit.Editor.Text = "LINESTRING (0 0, 1 1, 2 2)"
+			s.finishMySQLCellEdit(d, true)
+		}
 		if text == "updated" && mode.arrayType != "" {
 			s.setMySQLDataCell(ui.Services{}, d, 0, slices.Index(d.page.Columns, "items"), contract.DataValue{Kind: contract.JSON, Text: mode.updatedArray})
 		}
@@ -302,6 +363,14 @@ func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vector
 			d.grid.Columns.Order = []string{"id", "items", "distance", "title", "vector", "payload", "preserved"}
 			d.grid.Columns.Widths = map[string]float32{"id": 150, "items": 300, "distance": 90, "title": 130, "vector": 100}
 		}
+		if mode.geometry {
+			d.grid.Columns.Order = []string{"id", "shape", "distance", "title", "vector", "payload", "preserved"}
+			d.grid.Columns.Widths = map[string]float32{"id": 150, "shape": 300, "distance": 90, "title": 130, "vector": 100}
+		}
+		if mode.defaults {
+			d.grid.Columns.Order = []string{"id", "status", "counter", "note", "items", "title", "distance", "vector", "payload", "preserved"}
+			d.grid.Columns.Widths = map[string]float32{"id": 150, "status": 90, "counter": 180, "note": 80, "items": 80, "title": 80, "distance": 90}
+		}
 		for _, language := range []string{"en", "zh-Hans"} {
 			locale = language
 			for _, size := range [][2]int{{1280, 800}, {720, 520}} {
@@ -359,6 +428,7 @@ func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vector
 	if mode.arrayType != "" && d.page.Rows[0][slices.Index(d.page.Columns, "items")].Text != mode.updatedArray {
 		t.Fatal("array edit not applied")
 	}
+	checkDefaults(false)
 	updatedID := d.page.Rows[0][slices.Index(d.page.Columns, "id")].Text
 	if mode.autoID != "" && updatedID == originalID {
 		t.Fatal("AutoID did not replace original key")
@@ -369,7 +439,7 @@ func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vector
 	d.nativeReceipt.Open = false
 	capture("grid", "Milvus 搜索", "", "")
 	typedSearch := ""
-	if strings.HasPrefix(evidenceLabel, "types169-") || mode.bm25 || mode.arrayType != "" {
+	if strings.HasPrefix(evidenceLabel, "types169-") || mode.bm25 || mode.arrayType != "" || mode.geometry || mode.defaults {
 		d.selectorDraft = `{"data":[` + updatedVector + `],"annsField":"vector","limit":1}`
 		if mode.bm25 {
 			d.selectorDraft = `{"data":["updated"],"annsField":"vector","limit":1}`
@@ -392,6 +462,10 @@ func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vector
 				t.Fatal("search array conversion")
 			}
 		}
+		if mode.geometry && d.page.Rows[0][slices.Index(d.page.Columns, "shape")].Text != "LINESTRING (0 0, 1 1, 2 2)" {
+			t.Fatal("native Geometry search text")
+		}
+		checkDefaults(false)
 		typedSearch = d.page.NativeReadJSON
 		capture("search", "Milvus 搜索", "", "")
 		d.selectorDraft = `{}`
@@ -412,6 +486,9 @@ func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vector
 			}
 			if mode.bm25 {
 				delete(draft.Values, "vector")
+			}
+			if mode.geometry {
+				draft.Values["shape"] = contract.DataValue{Kind: contract.Text, Text: "POINT (1 2)"}
 			}
 			if mode.arrayType != "" {
 				draft.Values["items"] = contract.DataValue{Kind: contract.JSON, Text: mode.initialArray}
@@ -530,6 +607,18 @@ func milvusWriteSharedGridScenario(t *testing.T, database, evidenceLabel, vector
 	}
 	evidence := map[string]any{"object": object, "preview": json.RawMessage(originalPreview), "success": json.RawMessage(success), "unknown": json.RawMessage(unknown), "native_original_ack": json.RawMessage(native), "native_after": read, "writes": writes.Load(), "cancel_no_write": true, "parked_original_preview": true, "parked_original_write": true, "insert_delete_confirmed": true, "original_receipt_copy_export": true, "generation_did_not_resolve": true, "explicit_reopen_no_replay": true, "native_desktop": false, "declared_json_preserved": true, "vector_type": vectorType, "vector_input": updatedVector, "typed_vector_edited": !mode.bm25, "typed_search": typedSearch}
 	evidence["generated_mode"] = map[string]any{"array_type": mode.arrayType, "array_input": mode.updatedArray, "auto_id": mode.autoID, "bm25": mode.bm25}
+	if mode.geometry {
+		if d.page.Rows[0][slices.Index(d.page.Columns, "shape")].Text != "LINESTRING (0 0, 1 1, 2 2)" {
+			t.Fatal("unknown write lost Geometry")
+		}
+		evidence["geometry_native_text_editor"] = true
+		evidence["empty_geometry_converted"] = true
+	}
+	checkDefaults(false)
+	if mode.defaults {
+		evidence["native_defaults_reset"] = true
+		evidence["null_empty_distinct"] = true
+	}
 	evidence["original_id"] = originalID
 	evidence["updated_id"] = updatedID
 	if mode.arrayType != "" && d.page.Rows[0][slices.Index(d.page.Columns, "items")].Text != mode.updatedArray {

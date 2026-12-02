@@ -2,7 +2,7 @@ package milvus
 
 import (
 	"context"
-	"encoding/json"
+
 	"github.com/nyakang/nyadb/internal/db/contract"
 )
 
@@ -78,18 +78,10 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 		return nil, e
 	}
 	out := &contract.TableStructure{Object: o, Database: o.Catalog, Name: o.Name, Kind: "table", Engine: "Milvus", Incarnation: collection.NativeID, Definition: string(collection.Schema)}
+	names := make([]string, len(collection.Fields))
 	for i, f := range collection.Fields {
-		col := contract.StructureColumn{Name: f.Name, Type: f.Type, DataType: f.Type, Position: int64(i + 1), Nullable: f.Nullable, Generated: f.AutoID || f.FunctionOutput, Extra: string(f.Native)}
-		if f.PrimaryKey {
-			col.Key = "PRI"
-		}
-		if f.HasDefault {
-			var raw map[string]json.RawMessage
-			_ = decode(f.Native, &raw)
-			v := string(raw["defaultValue"])
-			col.Default = &v
-		}
-		out.Columns = append(out.Columns, col)
+		names[i] = f.Name
 	}
+	out.Columns = dataColumns(collection, names)
 	return out, nil
 }

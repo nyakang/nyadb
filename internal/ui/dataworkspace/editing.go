@@ -308,7 +308,10 @@ func (s *State) beginMySQLCellEdit(services ui.Services, t *Document, row, sourc
 	kind := strings.ToLower(t.page.ColumnMetadata[source].DataType)
 	binary := mysqlDataBinaryField(t.page.ColumnMetadata[source]) || v.Binary
 	spatial := strings.Contains(kind, "geometry") || kind == "point" || strings.Contains(kind, "line") || strings.Contains(kind, "polygon")
-	if spatial {
+	// A provider can explicitly authorize an observed native text column.
+	// Legacy SQL spatial columns have no such per-column edit contract.
+	nativeText := t.page.ColumnMetadata[source].ValueKind == contract.Text && len(t.page.ColumnEditKinds[field]) > 0
+	if spatial && !nativeText {
 		t.edit.Err = locales.Text("此字段类型暂不支持编辑")
 		return
 	}

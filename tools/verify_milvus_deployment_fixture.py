@@ -23,6 +23,7 @@ ETCD = 'gcr.io/etcd-development/etcd@sha256:a9a88f52af136ac171fda89952280f7ec1c7
 
 
 def run(args):
+    if args.schema:assert args.generated, "--schema requires --generated"
     if args.generated:assert args.types, "--generated requires --types"
     if args.types:assert args.data and args.vector and args.write, "--types requires --data --vector --write"
     nonce, password = secrets.token_hex(8), secrets.token_hex(24)
@@ -84,6 +85,7 @@ def run(args):
         if args.write:env['NYADB_MILVUS_WRITE_IT']='1'
         if args.types:env['NYADB_MILVUS_TYPES_IT']='1'
         if args.generated:env['NYADB_MILVUS_GENERATED_IT']='1'
+        if args.schema:env['NYADB_MILVUS_SCHEMA_IT']='1'
         tests=[]
         for phase,pattern in [('native','^TestMilvusDeploymentNativeTLSAndSecondaryUser$'),('independent','^TestMilvusDeploymentIndependentReadback$')]:
             if args.data:pattern='^TestMilvus(DeploymentNativeTLSAndSecondaryUser|DataNativeDocuments|DataNativeCancellation|DataSharedGridOriginalRowsAndLifecycle)$' if phase=='native' else '^TestMilvus(DeploymentIndependentReadback|DataIndependentReadback)$'
@@ -95,6 +97,8 @@ def run(args):
             if args.types and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusVectorTypesIndependentReadback)$'
             if args.generated and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusGeneratedNativeSchemas|TestMilvusGeneratedNativeUncertainty|TestMilvusGeneratedSharedGrid)$'
             if args.generated and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusGeneratedIndependentReadback)$'
+            if args.schema and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusSchemaNativeGeometry|TestMilvusSchemaNativeDefaults|TestMilvusSchemaSharedGrid)$'
+            if args.schema and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusSchemaIndependentReadback)$'
             command=['go','test','-count=1','-v','-timeout=900s','-run',pattern,'./internal/services/milvus']
             if (args.data or args.vector or args.write) and phase=='native':command.append('./internal/ui/dataworkspace')
             if args.race:command.insert(2,'-race')
@@ -104,7 +108,7 @@ def run(args):
             log=(out/(phase+'-tests.log')).read_text();assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log
             tests.extend(re.findall(r'^\s*--- PASS: (\S+)',log,re.M))
         report['real_tests']=sum('/'not in name for name in tests);report['native_subcases']=sum('/'in name for name in tests)
-        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0)+(3 if args.types else 0)+(4 if args.generated else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)+((9 if args.server_version=='2.5.10' else 10) if args.types else 0)+(38 if args.generated else 0)
+        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0)+(3 if args.types else 0)+(4 if args.generated else 0)+(4 if args.schema else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)+((9 if args.server_version=='2.5.10' else 10) if args.types else 0)+(38 if args.generated else 0)+(4 if args.schema else 0)
         for name,mode in [('tls',1),('mtls',2)]:
             observed=json.loads((out/(name+'-native.json')).read_text());assert observed['native_tls'] and observed['external_etcd']
             assert len(observed['secondary_user_objects'])==1 and observed['secondary_user_structure']['Incarnation']
@@ -222,6 +226,40 @@ def run(args):
                     requests+=1
             images=list(out.glob('generated170-ui-*.png'));assert len(images)==212 and requests==54
             report.update(generated_independent_groups=25,generated_independent_requests=requests,generated_screenshots=len(images),generated_original_fields_preserved=True,generated_unknown_no_replay=True)
+        if args.schema:
+            for kind in ['required','nullable']:
+                label='schema171-geometry-'+kind
+                value=json.loads((out/(label+'.json')).read_text())
+                observed=json.loads((out/(label+'-independent.json')).read_text())
+                assert observed['status']==200 and observed['verified_chains']>0
+                if args.server_version=='2.5.10':
+                    assert value['unsupported'] and value['native_code']==65535 and observed['raw']['code']==65535
+                    assert len(value['insert_receipts'])==5
+                    for receipt in value['insert_receipts']:assert json.loads(base64.b64decode(receipt['Body']))['code']==1804
+                else:
+                    assert not value['unsupported'] and len(value['originals'])==5 and value['no_replay']
+                    assert observed['raw']['code']==0 and len(observed['raw']['data'])==5
+                    assert all(row['literal']=='POINT (NaN NaN)' for row in observed['raw']['data'])
+                    failed=json.loads((out/(label+'-failure.json')).read_text());result=failed['result']
+                    assert failed['no_replay'] and result['CommitUncertain'] and result['Incomplete'] and not result['CommitConfirmed'] and result['Applied']==0
+            value=json.loads((out/'schema171-defaults.json').read_text())
+            assert len(value['before'])==4 and value['null_empty_distinct'] and value['native_default_observed']=='9007199254740992'
+            assert value['metadata']['Columns']==value['session_metadata']['Columns']
+            observed=json.loads((out/'schema171-defaults-independent.json').read_text())
+            assert observed['raw']['code']==0 and observed['verified_chains']>0 and len(observed['raw']['data'])==4
+            for kind in ['geometry','defaults']:
+                value=json.loads((out/('schema171-ui-'+kind+'.json')).read_text())
+                observed=json.loads((out/('schema171-ui-'+kind+'-independent.json')).read_text())
+                assert observed['status']==200 and observed['verified_chains']>0 and not value['native_desktop']
+                if kind=='geometry' and args.server_version=='2.5.10':
+                    assert value['unsupported'] and value['native_read_receipt'] and observed['raw']['code']==65535
+                else:
+                    assert value['writes']==4 and all(value[k]for k in ['cancel_no_write','parked_original_preview','parked_original_write','insert_delete_confirmed','original_receipt_copy_export','generation_did_not_resolve','explicit_reopen_no_replay'])
+                    assert observed['raw']['code']==0 and len(observed['raw']['data'])==1
+                    if kind=='geometry':assert value['geometry_native_text_editor'] and value['empty_geometry_converted']
+                    else:assert value['native_defaults_reset'] and value['null_empty_distinct']
+            images=list(out.glob('schema171-ui-*.png'));assert len(images)==(24 if args.server_version=='2.5.10' else 40)
+            report.update(schema_independent_groups=5,schema_independent_requests=5,schema_screenshots=len(images),schema_native_default_observations=True,schema_original_unknown_no_replay=True,schema_geometry_unsupported=args.server_version=='2.5.10')
         report.update(status='passed',native_tls_endpoints=2,independent_readback_groups=2,independent_native_requests=6,
                       secondary_users_accepted=True,captured_native_tls_files=True,negative_cases=13)
     finally:
@@ -246,6 +284,6 @@ def run(args):
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--vector',action='store_true');parser.add_argument('--write',action='store_true');parser.add_argument('--generated',action='store_true')
+    parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--vector',action='store_true');parser.add_argument('--write',action='store_true');parser.add_argument('--generated',action='store_true');parser.add_argument('--schema',action='store_true')
     parser.add_argument('--types',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
     run(parser.parse_args())
