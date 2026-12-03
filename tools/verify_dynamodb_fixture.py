@@ -3,7 +3,7 @@ import argparse,base64,datetime,hashlib,hmac,json,os,secrets,shutil,subprocess,t
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'3.3.2':'amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86','2.6.1':'amazon/dynamodb-local@sha256:1856c05cc66a0e49dc1099e483ad2851477eeebe2135250ac11a1d1227db54b1'}
-parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--values',action='store_true');parser.add_argument('--execution',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();args.values=args.values or args.execution;args.metadata=args.metadata or args.values;BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--values',action='store_true');parser.add_argument('--execution',action='store_true');parser.add_argument('--session',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();args.execution=args.execution or args.session;args.values=args.values or args.execution;args.metadata=args.metadata or args.values;BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
 def snapshot():
  names=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=ROOT).decode().split('\0')
  return {n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest()for n in sorted(set(names))if n and(ROOT/n).is_file()}
@@ -75,6 +75,7 @@ def run(image):
   if args.metadata:env['NYADB_DYNAMODB_METADATA_IT']='1'
   if args.values:env['NYADB_DYNAMODB_VALUES_IT']='1'
   if args.execution:env['NYADB_DYNAMODB_EXECUTION_IT']='1'
+  if args.session:env['NYADB_DYNAMODB_SESSION_IT']='1'
   with (out/'native-tests.log').open('w')as log:tested=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
   assert tested.returncode==0,'native NyaDB client tests failed; see native-tests.log'
   checks={}
@@ -145,6 +146,22 @@ def run(image):
     fault=json.loads((out/('native-execution178-pagination-'+mode+'.json')).read_text());assert fault['native_replies'] and fault['queries']<=2 and fault['fault_after_native_response'] and fault['result']['Incomplete']
    (out/'independent-execution-readback.json').write_text(json.dumps({'language':reads,'faults':faults},ensure_ascii=False,indent=2))
    report.update(execution_accepted=True,execution_tests=4,execution_subcases=36,execution_readbacks=38,public_acceptance=False)
+  if args.session:
+   reads={}
+   for name in ['session179']+['session179_'+mode for mode in ['loss','cancel','release','close','readloss','dbx_loss','sink','tls']]:
+    reads[name]=native('GetItem',{'TableName':table,'Key':{'pk':{'S':name},'sk':{'N':'1'}},'ConsistentRead':True})
+    assert 'Item'in reads[name]
+   assert reads['session179']['Item']['_id']=={'S':'user _id'} and reads['session179']['Item']['big']=={'N':'9007199254740993'}
+   for mode in ['loss','cancel','release','close','readloss','dbx_loss','sink']:
+    row=json.loads((out/('native-session179-recovery-'+mode+'.json')).read_text());assert row['no_replay'] and row['original_retained'] and not row['local_aws_authentication_claimed']
+    assert normalize(reads['session179_'+mode])==normalize(json.loads(base64.b64decode(row['independent']['Body'])))
+    assert row['writes']==(0 if mode=='readloss' else 1) and reads['session179_'+mode]['Item']['value']=={'S':'applied'}
+   security=json.loads((out/'native-session179-security.json').read_text());assert security['captured_ca_preserved'] and security['wrong_evidence_rejected'] and security['signed_headers_present'] and security['writes']==1 and not security['aws_iam_verified']
+   assert reads['session179_tls']['Item']['value']=={'S':'applied'}
+   for mode in ['execute','cancel','release','close']:
+    row=json.loads((out/('native-session179-preconnect-'+mode+'.json')).read_text());assert row['native_response'] and row['original_probe_waited'] and row['executor_acknowledged']
+   (out/'independent-session-readback.json').write_text(json.dumps(reads,ensure_ascii=False,indent=2))
+   report.update(session_accepted=True,session_tests=4,session_subcases=14,session_readbacks=9,public_acceptance=False)
   report.update(status='passed',native_requests=len(records),client_tests=2,client_subcases=9,client_command=command,independent_client_readbacks=12,local_credential_enforcement_claimed=False)
  finally:
   if cid:

@@ -7,7 +7,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -16,7 +15,6 @@ import (
 	"mime"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -127,33 +125,25 @@ func Open(ctx context.Context, config connections.DynamoDBConfig, secret, token 
 	if e = connections.ValidateDynamoDBSecrets(secret, token); e != nil {
 		return nil, e
 	}
-	var policy *tls.Config
-	if cfg.TLSMode == "verify-full" {
-		policy = &tls.Config{MinVersion: tls.VersionTLS12, ServerName: cfg.ServerName}
-		if cfg.CAFile != "" {
-			f, e := os.Open(cfg.CAFile)
-			if e != nil {
-				return nil, ErrTLS
-			}
-			raw, e := io.ReadAll(io.LimitReader(f, (1<<20)+1))
-			f.Close()
-			if e != nil || len(raw) > 1<<20 {
-				return nil, ErrTLS
-			}
-			pool, e := x509.SystemCertPool()
-			if e != nil || pool == nil {
-				pool = x509.NewCertPool()
-			}
-			if !pool.AppendCertsFromPEM(raw) {
-				return nil, ErrTLS
-			}
-			policy.RootCAs = pool
-		}
+	policy, security, e := loadTLS(cfg)
+	if e != nil {
+		return nil, e
+	}
+	return openCaptured(ctx, cfg, secret, token, policy, security)
+}
+
+// openCaptured never rereads configuration or certificate files.
+func openCaptured(ctx context.Context, cfg connections.DynamoDBConfig, secret, token string, policy *tls.Config, security string) (*Client, error) {
+	if ctx == nil || security == "" {
+		return nil, ErrInvalid
+	}
+	if policy != nil {
+		policy = policy.Clone()
 	}
 	root, cancel := context.WithCancel(context.Background())
 	tr := &http.Transport{Proxy: nil, TLSClientConfig: policy, TLSHandshakeTimeout: time.Duration(cfg.ConnectTimeoutSeconds) * time.Second, DialContext: (&net.Dialer{Timeout: time.Duration(cfg.ConnectTimeoutSeconds) * time.Second}).DialContext, DisableKeepAlives: true, MaxResponseHeaderBytes: 64 << 10}
 	c := &Client{config: cfg, credentials: aws.Credentials{AccessKeyID: cfg.AccessKeyID, SecretAccessKey: secret, SessionToken: token, Source: "explicit NyaDB credentials"}, root: root, cancel: cancel, http: &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
-	if _, e = c.Do(ctx, Request{Operation: "ListTables", Body: json.RawMessage(`{"Limit":1}`)}); e != nil {
+	if _, e := c.Do(ctx, Request{Operation: "ListTables", Body: json.RawMessage(`{"Limit":1}`)}); e != nil {
 		c.Close()
 		return nil, e
 	}
