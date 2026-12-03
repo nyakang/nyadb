@@ -3,7 +3,7 @@ import argparse,base64,datetime,hashlib,hmac,json,os,secrets,shutil,subprocess,t
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'3.3.2':'amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86','2.6.1':'amazon/dynamodb-local@sha256:1856c05cc66a0e49dc1099e483ad2851477eeebe2135250ac11a1d1227db54b1'}
-parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--values',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();args.metadata=args.metadata or args.values;BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
 def snapshot():
  names=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=ROOT).decode().split('\0')
  return {n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest()for n in sorted(set(names))if n and(ROOT/n).is_file()}
@@ -73,6 +73,7 @@ def run(image):
   if args.race:command.insert(2,'-race')
   env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_DYNAMODB_NATIVE_IT':'1','NYADB_DYNAMODB_NATIVE_FIXTURE':str(fixture_path)}
   if args.metadata:env['NYADB_DYNAMODB_METADATA_IT']='1'
+  if args.values:env['NYADB_DYNAMODB_VALUES_IT']='1'
   with (out/'native-tests.log').open('w')as log:tested=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
   assert tested.returncode==0,'native NyaDB client tests failed; see native-tests.log'
   checks={}
@@ -100,6 +101,29 @@ def run(image):
     fault=json.loads((out/('native-metadata176-'+mode+'.json')).read_text());assert fault['original_native_replies'] and fault['no_partial_metadata'] and fault['fault_injected_after_native_response'] and fault['calls']<=3
    (out/'independent-metadata-readback.json').write_text(json.dumps({'table':meta,'replacement':replacement},indent=2))
    report.update(metadata_accepted=True,metadata_tests=2,metadata_subcases=7,metadata_readbacks=2,incarnation_guarantee=False)
+  if args.values:
+   values={}
+   for pk,sk in [('values177','9007199254740993'),('values177_copy','9007199254740993')]+[('page177',str(n))for n in range(1,5)]:
+    values[pk+'_'+sk]=native('GetItem',{'TableName':table,'Key':{'pk':{'S':pk},'sk':{'N':sk}},'ConsistentRead':True})
+   evidence=json.loads((out/'native-values177.json').read_text())
+   original=json.loads(base64.b64decode(evidence['original']['Body']))['Item'];copied=json.loads(base64.b64decode(evidence['copy_read']['Body']))['Item']
+   assert normalize(original)==normalize(values['values177_9007199254740993']['Item'])
+   assert normalize(copied)==normalize(values['values177_copy_9007199254740993']['Item'])
+   assert original['_id']=={'S':'real user _id 中文'} and copied['_id']=={'S':'edited user _id 中文'}
+   assert original['decimal']==copied['decimal']=={'N':'12345678901234567890.123456789012345678'}
+   assert evidence['foreign_cursor_rejected_before_io'] and evidence['user_id_preserved']
+   assert len(evidence['filtered']['Records'])==1 and evidence['filtered']['Evaluated']==4
+   assert evidence['projected']['Records'][0]['Complete']==False
+   for mode in ['repeated_key','wrong_key_type','missing_count','oversized_count','invalid_attribute','cancel','close']:
+    fault=json.loads((out/('native-values177-fault-'+mode+'.json')).read_text());assert fault['native_replies'] and fault['queries']<=2 and fault['no_partial_rows'] and fault['fault_after_native_response']
+   assert evidence['native_depth32'] and len(evidence['invalid_number_receipts'])==4
+   assert evidence['native_depth33_rejection']['Status']==400 and not evidence['native_depth33_rejection']['WriteOutcomeUnknown']
+   for pk in ['invalid177','depth177bad']:
+    assert 'Item'not in native('GetItem',{'TableName':table,'Key':{'pk':{'S':pk},'sk':{'N':'1'}},'ConsistentRead':True})
+   binary=json.loads((out/'native-values177-binary.json').read_text());assert binary['actual_recreation_rejected']
+   native('DescribeTable',{'TableName':'values177binary'},400)
+   (out/'independent-values-readback.json').write_text(json.dumps(values,ensure_ascii=False,indent=2))
+   report.update(values_accepted=True,value_tests=3,value_subcases=7,value_readbacks=6,public_acceptance=False)
   report.update(status='passed',native_requests=len(records),client_tests=2,client_subcases=9,client_command=command,independent_client_readbacks=12,local_credential_enforcement_claimed=False)
  finally:
   if cid:

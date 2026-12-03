@@ -23,7 +23,6 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
-	"github.com/nyakang/nyadb/internal/db/jsondocument"
 	"github.com/nyakang/nyadb/internal/services/connections"
 )
 
@@ -90,7 +89,7 @@ func validate(r Request) error {
 		return ErrInvalid
 	}
 	var body map[string]json.RawMessage
-	if jsondocument.Decode(r.Body, &body, RequestLimit) != nil || body == nil {
+	if decodeNativeJSON(r.Body, &body, RequestLimit) != nil || body == nil {
 		return ErrInvalid
 	}
 	return nil
@@ -232,7 +231,7 @@ func (c *Client) Do(ctx context.Context, request Request) (Receipt, error) {
 	receipt.ResponseComplete = true
 	media, _, e := mime.ParseMediaType(response.Header.Get("Content-Type"))
 	var body map[string]json.RawMessage
-	if e != nil || (media != "application/x-amz-json-1.0" && media != "application/json") || jsondocument.Decode(receipt.Body, &body, ResponseLimit) != nil || body == nil {
+	if e != nil || (media != "application/x-amz-json-1.0" && media != "application/json") || decodeNativeJSON(receipt.Body, &body, ResponseLimit) != nil || body == nil {
 		return interrupted(ErrProtocol)
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {

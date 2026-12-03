@@ -7,8 +7,6 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/nyakang/nyadb/internal/db/jsondocument"
 )
 
 const metadataLimit = 4096
@@ -106,7 +104,7 @@ func (c *Client) Tables(ctx context.Context, pageSize int) ([]string, []Receipt,
 			TableNames             []string
 			LastEvaluatedTableName string
 		}
-		if jsondocument.Decode(r.Body, &reply, ResponseLimit) != nil || reply.TableNames == nil || len(reply.TableNames) > pageSize {
+		if decodeNativeJSON(r.Body, &reply, ResponseLimit) != nil || reply.TableNames == nil || len(reply.TableNames) > pageSize {
 			return nil, receipts, ErrProtocol
 		}
 		previous := start
@@ -198,7 +196,7 @@ func (c *Client) Table(ctx context.Context, name string) (Table, Receipt, error)
 
 func parseTable(body []byte, name string) (Table, error) {
 	var envelope struct{ Table json.RawMessage }
-	if jsondocument.Decode(body, &envelope, ResponseLimit) != nil || len(envelope.Table) == 0 || bytes.Equal(envelope.Table, []byte("null")) {
+	if decodeNativeJSON(body, &envelope, ResponseLimit) != nil || len(envelope.Table) == 0 || bytes.Equal(envelope.Table, []byte("null")) {
 		return Table{}, ErrProtocol
 	}
 	var raw struct {
@@ -210,7 +208,7 @@ func parseTable(body []byte, name string) (Table, error) {
 		GlobalSecondaryIndexes                    []nativeIndex
 		LocalSecondaryIndexes                     []nativeIndex
 	}
-	if jsondocument.Decode(envelope.Table, &raw, ResponseLimit) != nil || raw.TableName != name || raw.TableStatus == "" || raw.ItemCount == nil || raw.TableSizeBytes == nil {
+	if decodeNativeJSON(envelope.Table, &raw, ResponseLimit) != nil || raw.TableName != name || raw.TableStatus == "" || raw.ItemCount == nil || raw.TableSizeBytes == nil {
 		return Table{}, ErrProtocol
 	}
 	types := map[string]string{}

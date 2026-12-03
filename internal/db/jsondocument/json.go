@@ -15,6 +15,16 @@ var ErrBounds = errors.New("JSON document bounds exceeded")
 // Decode rejects duplicate names, excessive nesting and invalid Unicode.
 // Number spellings remain native bytes in RawMessage and json.Number values.
 func Decode(raw []byte, target any, maxBytes int) error {
+	return DecodeDepth(raw, target, maxBytes, 64)
+}
+
+// DecodeDepth accommodates typed wire envelopes that add JSON nesting around
+// each logical value. Callers must still validate the logical document depth.
+// The ordinary document decoder keeps its original 64-level bound.
+func DecodeDepth(raw []byte, target any, maxBytes, maxDepth int) error {
+	if maxDepth < 1 || maxDepth > 128 {
+		return ErrBounds
+	}
 	if len(raw) == 0 || len(raw) > maxBytes || !utf8.Valid(raw) || !validEscapedUnicode(raw) {
 		return ErrInvalid
 	}
@@ -22,7 +32,7 @@ func Decode(raw []byte, target any, maxBytes int) error {
 	d.UseNumber()
 	var unique func(int) error
 	unique = func(depth int) error {
-		if depth > 64 {
+		if depth > maxDepth {
 			return ErrBounds
 		}
 		token, err := d.Token()
