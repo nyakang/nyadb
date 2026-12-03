@@ -3,7 +3,7 @@ import argparse,base64,datetime,hashlib,hmac,json,os,secrets,shutil,subprocess,t
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'3.3.2':'amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86','2.6.1':'amazon/dynamodb-local@sha256:1856c05cc66a0e49dc1099e483ad2851477eeebe2135250ac11a1d1227db54b1'}
-parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--values',action='store_true');parser.add_argument('--execution',action='store_true');parser.add_argument('--session',action='store_true');parser.add_argument('--workspace',action='store_true');parser.add_argument('--desktop',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();args.workspace=args.workspace or args.desktop;args.session=args.session or args.workspace;args.execution=args.execution or args.session;args.values=args.values or args.execution;args.metadata=args.metadata or args.values;BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--values',action='store_true');parser.add_argument('--execution',action='store_true');parser.add_argument('--session',action='store_true');parser.add_argument('--workspace',action='store_true');parser.add_argument('--desktop',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();args.workspace=args.workspace or args.desktop or args.data;args.session=args.session or args.workspace;args.execution=args.execution or args.session;args.values=args.values or args.execution;args.metadata=args.metadata or args.values;BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
 def snapshot():
  names=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=ROOT).decode().split('\0')
  return {n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest()for n in sorted(set(names))if n and(ROOT/n).is_file()}
@@ -74,6 +74,7 @@ def run(image):
    command[command.index('^TestDynamoDBNative')]='^TestDynamoDB(Native|Workspace)'
    command[command.index('-timeout=180s')]='-timeout=300s'
    command.append('./internal/ui/sqlworkspace')
+  command[2:2]=['-skip','^TestDynamoDBNativeData']
   if args.race:command.insert(2,'-race')
   env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_DYNAMODB_NATIVE_IT':'1','NYADB_DYNAMODB_NATIVE_FIXTURE':str(fixture_path)}
   if args.metadata:env['NYADB_DYNAMODB_METADATA_IT']='1'
@@ -83,6 +84,26 @@ def run(image):
   if args.workspace:env['NYADB_DYNAMODB_WORKSPACE_IT']='1'
   with (out/'native-tests.log').open('w')as log:tested=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=600 if args.workspace else 240)
   assert tested.returncode==0,'native NyaDB client tests failed; see native-tests.log'
+  if args.data:
+   data_schema={**schema,'TableName':'data181','AttributeDefinitions':schema['AttributeDefinitions']+[{'AttributeName':'rank','AttributeType':'N'}],'GlobalSecondaryIndexes':schema['GlobalSecondaryIndexes']+[{'IndexName':'only_keys','KeySchema':[{'AttributeName':'gpk','KeyType':'HASH'}],'Projection':{'ProjectionType':'KEYS_ONLY'}}],'LocalSecondaryIndexes':[{'IndexName':'by_rank','KeySchema':[{'AttributeName':'pk','KeyType':'HASH'},{'AttributeName':'rank','KeyType':'RANGE'}],'Projection':{'ProjectionType':'INCLUDE','NonKeyAttributes':['payload']}}]}
+   native('CreateTable',data_schema)
+   native('CreateTable',{'TableName':'data181binary','AttributeDefinitions':[{'AttributeName':'key','AttributeType':'B'}],'KeySchema':[{'AttributeName':'key','KeyType':'HASH'}],'BillingMode':'PAY_PER_REQUEST'})
+   native('PutItem',{'TableName':'data181binary','Item':{'key':{'B':'AP+A'},'_id':{'S':'actual id'}}})
+   for n in range(1,5):
+    native('PutItem',{'TableName':'data181','Item':{'pk':{'S':'page181'},'sk':{'N':str(n)},'gpk':{'S':'page181'},'rank':{'N':str(5-n)},'_id':{'S':'user real id'},'payload':{'S':'猫😀'*1200 if n==1 else 'row'+str(n)},'amount':{'N':'12345678901234567890.123456789012345678'},'binary':{'B':'AP+A'},'set':{'NS':['9007199254740993','1.25']},'keep':{'BOOL':n==4}}})
+   for start in range(0,1003,25):
+    items=[{'PutRequest':{'Item':{'pk':{'S':'count181'},'sk':{'N':str(n)},'payload':{'S':'count'}}}}for n in range(start,min(start+25,1003))]
+    assert not native('BatchWriteItem',{'RequestItems':{'data181':items}}).get('UnprocessedItems')
+   data_command=['go','test','-count=1','-v','-timeout=300s','-run','^TestDynamoDBNativeData','./internal/services/dynamodb']
+   if args.race:data_command.insert(2,'-race')
+   with (out/'native-tests.log').open('a')as log:data_tested=subprocess.run(data_command,cwd=ROOT,env={**env,'NYADB_DYNAMODB_DATA_IT':'1'},stdout=log,stderr=subprocess.STDOUT,timeout=600)
+   assert data_tested.returncode==0,'native data tests failed'
+   data_reads={}
+   for sk in ['1','4','5']:
+    data_reads[sk]=native('GetItem',{'TableName':'data181','Key':{'pk':{'S':'page181'},'sk':{'N':sk}},'ConsistentRead':True})
+   assert data_reads['1']['Item']['payload']=={'S':'changed'} and data_reads['5']['Item']['payload']=={'S':'live insertion'}
+   (out/'independent-data-readback.json').write_text(json.dumps(data_reads,ensure_ascii=False,indent=2))
+   report.update(data_accepted=True,data_readbacks=3,data_command=data_command)
   checks={}
   for name in ['client175','client175_moved','client175_delete','fault175_loss','fault175_cancel','fault175_close','fault175_tls','fault175_malformed','fault175_truncated','fault175_redirect','fault175_server_error','fault175_unexpected_success']:
    checks[name]=native('GetItem',{'TableName':table,'Key':{'pk':{'S':name},'sk':{'N':'9007199254740993'}},'ConsistentRead':True})

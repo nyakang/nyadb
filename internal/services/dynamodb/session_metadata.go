@@ -66,6 +66,9 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 	if e != nil {
 		return nil, e
 	}
+	return tableStructure(o, table), ctx.Err()
+}
+func tableStructure(o contract.ObjectRef, table Table) *contract.TableStructure {
 	out := &contract.TableStructure{Object: o, Database: o.Catalog, Name: o.Name, Kind: o.Kind, Engine: "DynamoDB", Incarnation: table.NativeID, Definition: string(table.Original)}
 	if table.ItemCount <= math.MaxInt64 {
 		n := int64(table.ItemCount)
@@ -103,5 +106,5 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 		}
 		out.Columns = append(out.Columns, col)
 	}
-	return out, nil
+	return out
 }
