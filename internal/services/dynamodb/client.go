@@ -75,22 +75,33 @@ func (e *Interrupted) Error() string {
 func (e *Interrupted) Unwrap() error        { return e.Cause }
 func (e *Interrupted) Is(target error) bool { return target == ErrRetired }
 
-func readOnly(op string) bool {
-	switch op {
+func ReadOnly(r Request) bool {
+	switch r.Operation {
 	case "ListTables", "DescribeTable", "GetItem", "BatchGetItem", "Query", "Scan":
 		return true
+	case "ExecuteStatement":
+		var body map[string]json.RawMessage
+		if decodeNativeJSON(r.Body, &body, RequestLimit) != nil || body == nil {
+			return false
+		}
+		read, err := validatePartiQL(body)
+		return err == nil && read
 	}
 	return false
 }
 func validate(r Request) error {
 	switch r.Operation {
-	case "ListTables", "DescribeTable", "GetItem", "BatchGetItem", "Query", "Scan", "PutItem", "UpdateItem", "DeleteItem", "TransactWriteItems":
+	case "ListTables", "DescribeTable", "GetItem", "BatchGetItem", "Query", "Scan", "PutItem", "UpdateItem", "DeleteItem", "TransactWriteItems", "ExecuteStatement":
 	default:
 		return ErrInvalid
 	}
 	var body map[string]json.RawMessage
 	if decodeNativeJSON(r.Body, &body, RequestLimit) != nil || body == nil {
 		return ErrInvalid
+	}
+	if r.Operation == "ExecuteStatement" {
+		_, err := validatePartiQL(body)
+		return err
 	}
 	return nil
 }
@@ -206,7 +217,7 @@ func (c *Client) Do(ctx context.Context, request Request) (Receipt, error) {
 		return receipt, ErrInvalid
 	}
 	interrupted := func(cause error) (Receipt, error) {
-		receipt.WriteOutcomeUnknown = !readOnly(r.Operation)
+		receipt.WriteOutcomeUnknown = !ReadOnly(r)
 		c.retire()
 		return receipt, &Interrupted{Cause: cause}
 	}
@@ -241,7 +252,7 @@ func (c *Client) Do(ctx context.Context, request Request) (Receipt, error) {
 			code = code[i+1:]
 		}
 		known := (response.StatusCode == 400 || response.StatusCode == 403) && knownRejection(code, r.Operation)
-		if !known && !readOnly(r.Operation) {
+		if !known && !ReadOnly(r) {
 			receipt.WriteOutcomeUnknown = true
 			c.retire()
 		}
@@ -253,12 +264,25 @@ func (c *Client) Do(ctx context.Context, request Request) (Receipt, error) {
 	if len(body["__type"]) > 0 {
 		return interrupted(ErrProtocol)
 	}
+	// A buffered response can win the transport race after cancellation. Do
+	// not publish a cancelled read as current data. Fully observed mutations
+	// retain their confirmed response rather than becoming unknown writes.
+	if ReadOnly(r) {
+		if err := child.Err(); err != nil {
+			return interrupted(err)
+		}
+		if err := c.root.Err(); err != nil {
+			return interrupted(err)
+		}
+	}
 	return receipt, nil
 }
 func knownRejection(code, operation string) bool {
 	switch code {
 	case "ConditionalCheckFailedException":
-		return operation == "PutItem" || operation == "UpdateItem" || operation == "DeleteItem"
+		return operation == "PutItem" || operation == "UpdateItem" || operation == "DeleteItem" || operation == "ExecuteStatement"
+	case "DuplicateItemException", "DuplicateItem", "ConditionalCheckFailed":
+		return operation == "ExecuteStatement"
 	case "TransactionCanceledException":
 		return operation == "TransactWriteItems"
 	case "ValidationException", "ResourceNotFoundException", "AccessDeniedException", "UnrecognizedClientException", "ExpiredTokenException", "InvalidSignatureException", "IncompleteSignatureException", "MissingAuthenticationTokenException":

@@ -3,7 +3,7 @@ import argparse,base64,datetime,hashlib,hmac,json,os,secrets,shutil,subprocess,t
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'3.3.2':'amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86','2.6.1':'amazon/dynamodb-local@sha256:1856c05cc66a0e49dc1099e483ad2851477eeebe2135250ac11a1d1227db54b1'}
-parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--values',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();args.metadata=args.metadata or args.values;BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--values',action='store_true');parser.add_argument('--execution',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();args.values=args.values or args.execution;args.metadata=args.metadata or args.values;BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
 def snapshot():
  names=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=ROOT).decode().split('\0')
  return {n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest()for n in sorted(set(names))if n and(ROOT/n).is_file()}
@@ -74,6 +74,7 @@ def run(image):
   env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_DYNAMODB_NATIVE_IT':'1','NYADB_DYNAMODB_NATIVE_FIXTURE':str(fixture_path)}
   if args.metadata:env['NYADB_DYNAMODB_METADATA_IT']='1'
   if args.values:env['NYADB_DYNAMODB_VALUES_IT']='1'
+  if args.execution:env['NYADB_DYNAMODB_EXECUTION_IT']='1'
   with (out/'native-tests.log').open('w')as log:tested=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
   assert tested.returncode==0,'native NyaDB client tests failed; see native-tests.log'
   checks={}
@@ -124,6 +125,26 @@ def run(image):
    native('DescribeTable',{'TableName':'values177binary'},400)
    (out/'independent-values-readback.json').write_text(json.dumps(values,ensure_ascii=False,indent=2))
    report.update(values_accepted=True,value_tests=3,value_subcases=7,value_readbacks=6,public_acceptance=False)
+  if args.execution:
+   reads={}
+   for pk,sk in [('partiql178','9007199254740993'),('dbx178','9007199254740993'),('dbx178_moved','9007199254740993'),('dbx178_conflict','1')]+[('filters178',str(n))for n in range(1,5)]:
+    reads[pk+'_'+sk]=native('GetItem',{'TableName':table,'Key':{'pk':{'S':pk},'sk':{'N':sk}},'ConsistentRead':True})
+   assert all('Item'not in reads[k+'_9007199254740993']for k in ['partiql178','dbx178','dbx178_moved']) and reads['dbx178_conflict_1']['Item']['value']=={'S':'retain'}
+   faults={}
+   for family in ['partiql_insert','partiql_update','partiql_delete','dbx_replace','dbx_move']:
+    for mode in ['loss','cancel','close']:
+     fault_label=family+'-'+mode;fault=json.loads((out/('native-execution178-fault-'+fault_label+'.json')).read_text());assert fault['writes']==1 and fault['no_replay'] and fault['native_effect_verified'] and fault['original']['WriteOutcomeUnknown'] and not fault['original']['ResponseComplete']
+     current={}
+     for which in ['source','destination']:
+      current[which]=native('GetItem',{'TableName':table,'Key':fault[which+'_key'],'ConsistentRead':True})
+      assert normalize(current[which])==normalize(json.loads(base64.b64decode(fault[which+'_read']['Body'])))
+     faults[fault_label]=current
+   language=json.loads((out/'native-execution178-language.json').read_text());assert language['no_fabricated_partiql_count'] and language['insert']['AffectedRows']==-1 and language['dbx_absent_delete']['AffectedRows']==0
+   filters=json.loads((out/'native-execution178-filters.json').read_text());assert len(filters['cases'])==18 and filters['unsupported_semantics_rejected'] and not filters['partiql']['Incomplete'] and filters['partiql_limited']['Incomplete']
+   for mode in ['repeat','missing_token','invalid_item']:
+    fault=json.loads((out/('native-execution178-pagination-'+mode+'.json')).read_text());assert fault['native_replies'] and fault['queries']<=2 and fault['fault_after_native_response'] and fault['result']['Incomplete']
+   (out/'independent-execution-readback.json').write_text(json.dumps({'language':reads,'faults':faults},ensure_ascii=False,indent=2))
+   report.update(execution_accepted=True,execution_tests=4,execution_subcases=36,execution_readbacks=38,public_acceptance=False)
   report.update(status='passed',native_requests=len(records),client_tests=2,client_subcases=9,client_command=command,independent_client_readbacks=12,local_credential_enforcement_claimed=False)
  finally:
   if cid:
