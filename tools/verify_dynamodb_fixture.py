@@ -3,7 +3,7 @@ import argparse,base64,datetime,hashlib,hmac,json,os,secrets,shutil,subprocess,t
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'3.3.2':'amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86','2.6.1':'amazon/dynamodb-local@sha256:1856c05cc66a0e49dc1099e483ad2851477eeebe2135250ac11a1d1227db54b1'}
-parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
 def snapshot():
  names=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=ROOT).decode().split('\0')
  return {n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest()for n in sorted(set(names))if n and(ROOT/n).is_file()}
@@ -62,11 +62,17 @@ def run(image):
   conflict={'TransactItems':[{'Put':{'TableName':table,'Item':destination,'ConditionExpression':'attribute_not_exists(pk)'}},{'Delete':{'TableName':table,'Key':{'pk':key['pk'],'sk':{'N':'2'}},'ConditionExpression':'attribute_exists(pk)'}}]};rejected=native('TransactWriteItems',conflict,400);assert rejected['__type'].endswith('TransactionCanceledException');assert native('GetItem',{'TableName':table,'Key':{'pk':key['pk'],'sk':{'N':'2'}},'ConsistentRead':True})['Item']
   report.update(status='passed',observations=['native version','composite typed keys and secondary index metadata','all native attribute types and colliding user map','exact Int64 and38digitdecimal','conditional insert conflict preserves original','typed key pagination','empty filtered page with continuation','index descending key order','PartiQL typed parameters','atomic primary identity move','transaction conflict preserves original'],native_requests=len(records),no_sdk_retries=True,aws_iam_or_sts_verified=False)
   report['status']='running'
+  if args.metadata:
+   meta={**schema,'TableName':'metadata176','AttributeDefinitions':schema['AttributeDefinitions']+[{'AttributeName':'rank','AttributeType':'N'}],'GlobalSecondaryIndexes':schema['GlobalSecondaryIndexes']+[{'IndexName':'only_keys','KeySchema':[{'AttributeName':'gpk','KeyType':'HASH'}],'Projection':{'ProjectionType':'KEYS_ONLY'}}],'LocalSecondaryIndexes':[{'IndexName':'by_rank','KeySchema':[{'AttributeName':'pk','KeyType':'HASH'},{'AttributeName':'rank','KeyType':'RANGE'}],'Projection':{'ProjectionType':'INCLUDE','NonKeyAttributes':['payload']}}]}
+   native('CreateTable',meta)
+   native('CreateTable',{'TableName':'metadata176binary','AttributeDefinitions':[{'AttributeName':'binary_key','AttributeType':'B'}],'KeySchema':[{'AttributeName':'binary_key','KeyType':'HASH'}],'BillingMode':'PAY_PER_REQUEST'})
+   native('PutItem',{'TableName':'metadata176','Item':{'pk':{'S':'metadata item'},'sk':{'N':'9007199254740993'},'gpk':{'S':'group'},'rank':{'N':'7'},'payload':{'S':'native 中文'}}})
   fixture={'Endpoint':endpoint,'AccessKeyID':access,'Secret':secret,'Token':secrets.token_urlsafe(24),'Table':table,'Evidence':str(out)}
   fixture_path=private/'fixture.json';fixture_path.write_text(json.dumps(fixture));fixture_path.chmod(0o600)
   command=['go','test','-count=1','-v','-timeout=180s','-run','^TestDynamoDBNative','./internal/services/dynamodb']
   if args.race:command.insert(2,'-race')
   env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_DYNAMODB_NATIVE_IT':'1','NYADB_DYNAMODB_NATIVE_FIXTURE':str(fixture_path)}
+  if args.metadata:env['NYADB_DYNAMODB_METADATA_IT']='1'
   with (out/'native-tests.log').open('w')as log:tested=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
   assert tested.returncode==0,'native NyaDB client tests failed; see native-tests.log'
   checks={}
@@ -82,6 +88,18 @@ def run(image):
    assert evidence['writes']==1 and evidence['native_database_response'] and not evidence['aws_authentication_verified']
    assert evidence['receipt']['WriteOutcomeUnknown']==(name!='tls')
   (out/'independent-client-readback.json').write_text(json.dumps(checks,indent=2))
+  if args.metadata:
+   meta=native('DescribeTable',{'TableName':'metadata176'})
+   replacement=native('DescribeTable',{'TableName':'metadata176binary'})
+   result=json.loads((out/'native-metadata176.json').read_text())
+   assert normalize(meta['Table'])==normalize(result['table']['Original'])
+   assert normalize(replacement['Table'])==normalize(result['replacement']['Original'])
+   assert replacement['Table']['AttributeDefinitions']==[{'AttributeName':'replacement_key','AttributeType':'S'}]
+   assert result['no_cache'] and not result['snapshot_or_incarnation_guarantee']
+   for mode in ['repeated_cursor','missing_list','wrong_table','missing_key_type','bad_projection','cancel','close']:
+    fault=json.loads((out/('native-metadata176-'+mode+'.json')).read_text());assert fault['original_native_replies'] and fault['no_partial_metadata'] and fault['fault_injected_after_native_response'] and fault['calls']<=3
+   (out/'independent-metadata-readback.json').write_text(json.dumps({'table':meta,'replacement':replacement},indent=2))
+   report.update(metadata_accepted=True,metadata_tests=2,metadata_subcases=7,metadata_readbacks=2,incarnation_guarantee=False)
   report.update(status='passed',native_requests=len(records),client_tests=2,client_subcases=9,client_command=command,independent_client_readbacks=12,local_credential_enforcement_claimed=False)
  finally:
   if cid:
