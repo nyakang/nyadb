@@ -49377,3 +49377,293 @@ func MilvusAutoIDUpdate() string { return In(i18n.Locale()).MilvusAutoIDUpdate()
 func (msgs Messages) MilvusAutoIDUpdate() string {
 	return Catalog.Format(msgs.locale, "milvusAutoIDUpdate", nil)
 }
+
+// NativeObjectTitle says "原生对象管理"
+// in the language the app shows.
+func NativeObjectTitle() string { return In(i18n.Locale()).NativeObjectTitle() }
+
+// NativeObjectTitle says "原生对象管理"
+// in the language of msgs.
+func (msgs Messages) NativeObjectTitle() string {
+	return Catalog.Format(msgs.locale, "nativeObjectTitle", nil)
+}
+
+// NativeObjectRead says "读取原对象信息"
+// in the language the app shows.
+func NativeObjectRead() string { return In(i18n.Locale()).NativeObjectRead() }
+
+// NativeObjectRead says "读取原对象信息"
+// in the language of msgs.
+func (msgs Messages) NativeObjectRead() string {
+	return Catalog.Format(msgs.locale, "nativeObjectRead", nil)
+}
+
+// NativeObjectPreview says "预览对象操作"
+// in the language the app shows.
+func NativeObjectPreview() string { return In(i18n.Locale()).NativeObjectPreview() }
+
+// NativeObjectPreview says "预览对象操作"
+// in the language of msgs.
+func (msgs Messages) NativeObjectPreview() string {
+	return Catalog.Format(msgs.locale, "nativeObjectPreview", nil)
+}
+
+// NativeObjectVerify says "核验原对象操作"
+// in the language the app shows.
+func NativeObjectVerify() string { return In(i18n.Locale()).NativeObjectVerify() }
+
+// NativeObjectVerify says "核验原对象操作"
+// in the language of msgs.
+func (msgs Messages) NativeObjectVerify() string {
+	return Catalog.Format(msgs.locale, "nativeObjectVerify", nil)
+}
+
+// NativeObjectInfo says "原对象信息"
+// in the language the app shows.
+func NativeObjectInfo() string { return In(i18n.Locale()).NativeObjectInfo() }
+
+// NativeObjectInfo says "原对象信息"
+// in the language of msgs.
+func (msgs Messages) NativeObjectInfo() string {
+	return Catalog.Format(msgs.locale, "nativeObjectInfo", nil)
+}
+
+// NativeObjectTarget says "目标集合名称"
+// in the language the app shows.
+func NativeObjectTarget() string { return In(i18n.Locale()).NativeObjectTarget() }
+
+// NativeObjectTarget says "目标集合名称"
+// in the language of msgs.
+func (msgs Messages) NativeObjectTarget() string {
+	return Catalog.Format(msgs.locale, "nativeObjectTarget", nil)
+}
+
+// NativeObjectNameScope says "操作按当前名称执行；预检后发生的同名替换仍可能受到影响。"
+// in the language the app shows.
+func NativeObjectNameScope() string { return In(i18n.Locale()).NativeObjectNameScope() }
+
+// NativeObjectNameScope says "操作按当前名称执行；预检后发生的同名替换仍可能受到影响。"
+// in the language of msgs.
+func (msgs Messages) NativeObjectNameScope() string {
+	return Catalog.Format(msgs.locale, "nativeObjectNameScope", nil)
+}
+
+// NativeObjectReadFirst says "请先读取原对象信息，再预览并确认操作。"
+// in the language the app shows.
+func NativeObjectReadFirst() string { return In(i18n.Locale()).NativeObjectReadFirst() }
+
+// NativeObjectReadFirst says "请先读取原对象信息，再预览并确认操作。"
+// in the language of msgs.
+func (msgs Messages) NativeObjectReadFirst() string {
+	return Catalog.Format(msgs.locale, "nativeObjectReadFirst", nil)
+}
+
+// NativeObjectCompleted says "收到原生按名称操作回执"
+// in the language the app shows.
+func NativeObjectCompleted() string { return In(i18n.Locale()).NativeObjectCompleted() }
+
+// NativeObjectCompleted says "收到原生按名称操作回执"
+// in the language of msgs.
+func (msgs Messages) NativeObjectCompleted() string {
+	return Catalog.Format(msgs.locale, "nativeObjectCompleted", nil)
+}
+
+// NativeObjectRejected says "服务器返回原生拒绝，请保留原回执"
+// in the language the app shows.
+func NativeObjectRejected() string { return In(i18n.Locale()).NativeObjectRejected() }
+
+// NativeObjectRejected says "服务器返回原生拒绝，请保留原回执"
+// in the language of msgs.
+func (msgs Messages) NativeObjectRejected() string {
+	return Catalog.Format(msgs.locale, "nativeObjectRejected", nil)
+}
+
+// NativeObjectUnknown says "原执行结果未知，后续读取不能替代原回执"
+// in the language the app shows.
+func NativeObjectUnknown() string { return In(i18n.Locale()).NativeObjectUnknown() }
+
+// NativeObjectUnknown says "原执行结果未知，后续读取不能替代原回执"
+// in the language of msgs.
+func (msgs Messages) NativeObjectUnknown() string {
+	return Catalog.Format(msgs.locale, "nativeObjectUnknown", nil)
+}
+
+// NativeObjectMismatch says "当前状态与原目标不一致"
+// in the language the app shows.
+func NativeObjectMismatch() string { return In(i18n.Locale()).NativeObjectMismatch() }
+
+// NativeObjectMismatch says "当前状态与原目标不一致"
+// in the language of msgs.
+func (msgs Messages) NativeObjectMismatch() string {
+	return Catalog.Format(msgs.locale, "nativeObjectMismatch", nil)
+}
+
+// NativeObjectMatch says "当前状态与预期一致，不代表原执行回执已补齐"
+// in the language the app shows.
+func NativeObjectMatch() string { return In(i18n.Locale()).NativeObjectMatch() }
+
+// NativeObjectMatch says "当前状态与预期一致，不代表原执行回执已补齐"
+// in the language of msgs.
+func (msgs Messages) NativeObjectMatch() string {
+	return Catalog.Format(msgs.locale, "nativeObjectMatch", nil)
+}
+
+// NativeObjectCopyPreview says "复制完整对象预览"
+// in the language the app shows.
+func NativeObjectCopyPreview() string { return In(i18n.Locale()).NativeObjectCopyPreview() }
+
+// NativeObjectCopyPreview says "复制完整对象预览"
+// in the language of msgs.
+func (msgs Messages) NativeObjectCopyPreview() string {
+	return Catalog.Format(msgs.locale, "nativeObjectCopyPreview", nil)
+}
+
+// NativeObjectEvidenceActions says "原对象证据操作"
+// in the language the app shows.
+func NativeObjectEvidenceActions() string { return In(i18n.Locale()).NativeObjectEvidenceActions() }
+
+// NativeObjectEvidenceActions says "原对象证据操作"
+// in the language of msgs.
+func (msgs Messages) NativeObjectEvidenceActions() string {
+	return Catalog.Format(msgs.locale, "nativeObjectEvidenceActions", nil)
+}
+
+// NativeObjectTruncated says "预览已截断，可复制完整内容。"
+// in the language the app shows.
+func NativeObjectTruncated() string { return In(i18n.Locale()).NativeObjectTruncated() }
+
+// NativeObjectTruncated says "预览已截断，可复制完整内容。"
+// in the language of msgs.
+func (msgs Messages) NativeObjectTruncated() string {
+	return Catalog.Format(msgs.locale, "nativeObjectTruncated", nil)
+}
+
+// NativeObjectConfirmTitle says "原对象操作确认"
+// in the language the app shows.
+func NativeObjectConfirmTitle() string { return In(i18n.Locale()).NativeObjectConfirmTitle() }
+
+// NativeObjectConfirmTitle says "原对象操作确认"
+// in the language of msgs.
+func (msgs Messages) NativeObjectConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "nativeObjectConfirmTitle", nil)
+}
+
+// NativeObjectCompletePreview says "完整对象操作预览"
+// in the language the app shows.
+func NativeObjectCompletePreview() string { return In(i18n.Locale()).NativeObjectCompletePreview() }
+
+// NativeObjectCompletePreview says "完整对象操作预览"
+// in the language of msgs.
+func (msgs Messages) NativeObjectCompletePreview() string {
+	return Catalog.Format(msgs.locale, "nativeObjectCompletePreview", nil)
+}
+
+// NativeObjectAcceptName says "接受按当前名称执行及同名替换风险"
+// in the language the app shows.
+func NativeObjectAcceptName() string { return In(i18n.Locale()).NativeObjectAcceptName() }
+
+// NativeObjectAcceptName says "接受按当前名称执行及同名替换风险"
+// in the language of msgs.
+func (msgs Messages) NativeObjectAcceptName() string {
+	return Catalog.Format(msgs.locale, "nativeObjectAcceptName", nil)
+}
+
+// NativeObjectReviewed says "已复制并检查完整对象预览"
+// in the language the app shows.
+func NativeObjectReviewed() string { return In(i18n.Locale()).NativeObjectReviewed() }
+
+// NativeObjectReviewed says "已复制并检查完整对象预览"
+// in the language of msgs.
+func (msgs Messages) NativeObjectReviewed() string {
+	return Catalog.Format(msgs.locale, "nativeObjectReviewed", nil)
+}
+
+// NativeObjectSubmit says "确认提交对象操作"
+// in the language the app shows.
+func NativeObjectSubmit() string { return In(i18n.Locale()).NativeObjectSubmit() }
+
+// NativeObjectSubmit says "确认提交对象操作"
+// in the language of msgs.
+func (msgs Messages) NativeObjectSubmit() string {
+	return Catalog.Format(msgs.locale, "nativeObjectSubmit", nil)
+}
+
+// NativeObjectLeaveTitle says "保留原对象草稿与证据？"
+// in the language the app shows.
+func NativeObjectLeaveTitle() string { return In(i18n.Locale()).NativeObjectLeaveTitle() }
+
+// NativeObjectLeaveTitle says "保留原对象草稿与证据？"
+// in the language of msgs.
+func (msgs Messages) NativeObjectLeaveTitle() string {
+	return Catalog.Format(msgs.locale, "nativeObjectLeaveTitle", nil)
+}
+
+// NativeObjectStay says "继续处理对象操作"
+// in the language the app shows.
+func NativeObjectStay() string { return In(i18n.Locale()).NativeObjectStay() }
+
+// NativeObjectStay says "继续处理对象操作"
+// in the language of msgs.
+func (msgs Messages) NativeObjectStay() string {
+	return Catalog.Format(msgs.locale, "nativeObjectStay", nil)
+}
+
+// NativeObjectLeave says "放弃原对象草稿并离开"
+// in the language the app shows.
+func NativeObjectLeave() string { return In(i18n.Locale()).NativeObjectLeave() }
+
+// NativeObjectLeave says "放弃原对象草稿并离开"
+// in the language of msgs.
+func (msgs Messages) NativeObjectLeave() string {
+	return Catalog.Format(msgs.locale, "nativeObjectLeave", nil)
+}
+
+// NativeObjectLost says "原对象管理会话已失效，草稿与回执保留"
+// in the language the app shows.
+func NativeObjectLost() string { return In(i18n.Locale()).NativeObjectLost() }
+
+// NativeObjectLost says "原对象管理会话已失效，草稿与回执保留"
+// in the language of msgs.
+func (msgs Messages) NativeObjectLost() string {
+	return Catalog.Format(msgs.locale, "nativeObjectLost", nil)
+}
+
+// NativeObjectWaiting says "正在等待原对象管理请求…"
+// in the language the app shows.
+func NativeObjectWaiting() string { return In(i18n.Locale()).NativeObjectWaiting() }
+
+// NativeObjectWaiting says "正在等待原对象管理请求…"
+// in the language of msgs.
+func (msgs Messages) NativeObjectWaiting() string {
+	return Catalog.Format(msgs.locale, "nativeObjectWaiting", nil)
+}
+
+// NativeObjectStopping says "正在等待原对象管理请求停止…"
+// in the language the app shows.
+func NativeObjectStopping() string { return In(i18n.Locale()).NativeObjectStopping() }
+
+// NativeObjectStopping says "正在等待原对象管理请求停止…"
+// in the language of msgs.
+func (msgs Messages) NativeObjectStopping() string {
+	return Catalog.Format(msgs.locale, "nativeObjectStopping", nil)
+}
+
+// NativeObjectRename says "重命名集合"
+// in the language the app shows.
+func NativeObjectRename() string { return In(i18n.Locale()).NativeObjectRename() }
+
+// NativeObjectRename says "重命名集合"
+// in the language of msgs.
+func (msgs Messages) NativeObjectRename() string {
+	return Catalog.Format(msgs.locale, "nativeObjectRename", nil)
+}
+
+// NativeObjectDropDatabase says "删除数据库"
+// in the language the app shows.
+func NativeObjectDropDatabase() string { return In(i18n.Locale()).NativeObjectDropDatabase() }
+
+// NativeObjectDropDatabase says "删除数据库"
+// in the language of msgs.
+func (msgs Messages) NativeObjectDropDatabase() string {
+	return Catalog.Format(msgs.locale, "nativeObjectDropDatabase", nil)
+}

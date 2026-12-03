@@ -66,6 +66,9 @@ func (s *State) workspaceTabCaption(t *tab) string {
 	suffix := ""
 	if t.kind == tabStructure {
 		suffix = " · " + locales.Text("设计")
+		if t.object != nil && t.object.NativeObjectManagementMode() {
+			suffix = " · " + locales.Text("原生对象管理")
+		}
 		if t.object != nil && t.object.Object().Kind == "metric" {
 			suffix = " · " + locales.Text("字段")
 		}

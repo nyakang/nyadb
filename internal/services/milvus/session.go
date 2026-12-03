@@ -27,6 +27,7 @@ type Session struct {
 	work                      sync.WaitGroup
 	leases                    map[*queryLease]bool
 	documents                 map[*dataLease]bool
+	management                map[*objectManagementLease]bool
 }
 
 func OpenScopedSession(ctx context.Context, profileID int64, cfg connections.MilvusConfig, secret string) (*Session, error) {
@@ -143,7 +144,14 @@ func (s *Session) Close() error {
 	for l := range s.documents {
 		documents = append(documents, l)
 	}
+	management := make([]*objectManagementLease, 0, len(s.management))
+	for l := range s.management {
+		management = append(management, l)
+	}
 	s.mu.Unlock()
+	for _, l := range management {
+		_ = l.Close()
+	}
 	for _, l := range documents {
 		_ = l.Close()
 	}

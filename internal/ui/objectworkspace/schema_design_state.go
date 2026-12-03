@@ -86,6 +86,9 @@ func (s *State) canSchemaDesign(profile int64, database, table string) bool {
 	return false
 }
 func (s *State) CanEditDesign(d *Document) bool {
+	if d.NativeObjectManagementMode() {
+		return s.nativeObjectsReady(d) && !d.nativeObjects.attempted && !d.nativeObjects.guarding
+	}
 	if d.GraphSchemaManagementMode() {
 		return s.schemaReady(d) && !d.schemaManagement.pending && d.schemaManagement.observation != nil
 	}

@@ -281,7 +281,7 @@ func (s *State) navigationContextMenu(services ui.Services, key string, m *ui.Me
 		if m.Item(locales.Text("修改数据库…")).Disabled(!canManage).Chosen() {
 			s.objectWorkspace.BeginObject(services, n.ProfileID, mysqlsvc.ObjectIdentity{Database: n.Database, Kind: "database"}, "alter")
 		}
-		if m.Item(locales.Text("删除数据库…")).Disabled(!canManage).Chosen() {
+		if !s.objectWorkspace.NativeDatabaseManagementMenu(services, m, n.ProfileID, n.Database) && m.Item(locales.Text("删除数据库…")).Disabled(!canManage).Chosen() {
 			s.objectWorkspace.BeginObject(services, n.ProfileID, mysqlsvc.ObjectIdentity{Database: n.Database, Kind: "database"}, "drop")
 		}
 		if m.Item(locales.Text("备份数据库…")).Disabled(!s.objectWorkspace.CanBackup(n.ProfileID)).Chosen() {

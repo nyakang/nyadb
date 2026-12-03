@@ -55,6 +55,9 @@ type designDocument struct {
 
 func designSignature(draft mysqlddl.Draft) string { b, _ := json.Marshal(draft); return string(b) }
 func (d *Document) DesignDirty() bool {
+	if d.NativeObjectManagementMode() {
+		return d.nativeObjects.dirty()
+	}
 	if d.GraphSchemaManagementMode() {
 		return d.schemaManagement.dirty()
 	}
@@ -79,7 +82,7 @@ func (d *Document) DesignDirty() bool {
 	return d != nil && d.design != nil && d.design.loaded && (designSignature(d.design.draft) != d.design.baseline || !reflect.DeepEqual(d.design.form, d.design.formBase) || d.design.constraint.dirty() || d.design.optionValue != d.design.optionBase)
 }
 func (d *Document) DesignBusy() bool {
-	return d != nil && (d.GraphSchemaManagementMode() && d.loading || d.SnapshotManagementMode() && (d.loading || d.snapshots.guarding) || d.CollectionManagementMode() && (d.loading || d.collections.guarding) || d.KeysMode() && d.loading || d.SettingsMode() && d.loading || d.tasks != nil && d.tasks.management.busy || d.design != nil && d.design.busy || d.schemaDesign != nil && d.schemaDesign.busy)
+	return d != nil && (d.NativeObjectManagementMode() && (d.loading || d.nativeObjects.guarding) || d.GraphSchemaManagementMode() && d.loading || d.SnapshotManagementMode() && (d.loading || d.snapshots.guarding) || d.CollectionManagementMode() && (d.loading || d.collections.guarding) || d.KeysMode() && d.loading || d.SettingsMode() && d.loading || d.tasks != nil && d.tasks.management.busy || d.design != nil && d.design.busy || d.schemaDesign != nil && d.schemaDesign.busy)
 }
 func (s *State) BeginDesign(d *Document, services ui.Services) {
 	if d != nil && s.canSchemaDesign(d.profileID, d.database, d.table) {
@@ -228,6 +231,9 @@ func (s *State) consumeDesign(services ui.Services) {
 	}
 }
 func (s *State) PrepareDesign(d *Document) error {
+	if d.NativeObjectManagementMode() {
+		return s.PrepareNativeObjectManagement(d)
+	}
 	if d.GraphSchemaManagementMode() {
 		return s.PrepareGraphSchema(d)
 	}
@@ -335,6 +341,9 @@ func (d *Document) DesignLeavePending() bool {
 	if x := d.snapshots; x != nil {
 		return x.guard || x.preview || x.guarding || d.loading || x.pending || x.dirty()
 	}
+	if x := d.nativeObjects; x != nil {
+		return x.guard || x.guarding || x.showingPreview || d.loading || x.dirty()
+	}
 	if x := d.schemaManagement; x != nil {
 		return x.guard || x.showingPreview || d.loading || x.pending || x.dirty()
 	}
@@ -360,6 +369,9 @@ func (d *Document) DesignLeavePending() bool {
 }
 
 func (s *State) GuardDesignLeave(d *Document, next func(ui.Services)) bool {
+	if d.NativeObjectManagementMode() {
+		return s.guardNativeObjectsLeave(d, next)
+	}
 	if d.GraphSchemaManagementMode() {
 		return s.guardGraphSchemaLeave(d, next)
 	}

@@ -24,6 +24,10 @@ type Session struct {
 }
 
 type Dependencies struct {
+	OpenNativeObjects           func(ui.Services, contract.ObjectRef, uint64, string)
+	NativeObjectManagementFor   func(int64) (contract.ObjectManagementProvider, error)
+	BeforeNativeObjects         func(ui.Services, uint64, uint64, contract.ObjectManagementPreview, func(ui.Services)) bool
+	NativeObjectsChanged        func(ui.Services, NativeObjectManagementEvent)
 	DatabaseCreateProfileActive func(int64) bool
 	DatabaseCreateConnection    func(*ui.Context, int64)
 	DatabaseCreateTarget        func(int64, string) contract.DatabaseCreateTarget
@@ -136,6 +140,7 @@ type Dependencies struct {
 // Document owns its immutable object identity and mutable presentation state.
 // Only the UI thread changes it; workers publish to private buffered channels.
 type Document struct {
+	nativeObjects                 *nativeObjectDocument
 	schemaManagement              *graphSchemaDocument
 	snapshots                     *snapshotManagementDocument
 	collections                   *collectionManagementDocument
@@ -314,6 +319,12 @@ func (s *State) OpenStructure(id uint64, profileID int64, database, table string
 // prior worker before starting another. It never executes user-authored SQL or
 // modifies a table.
 func (s *State) Load(d *Document, invalidate func(), refresh bool) {
+	if d.NativeObjectManagementMode() {
+		if refresh {
+			s.ReadNativeObjectManagement(d, invalidate)
+		}
+		return
+	}
 	if d.GraphSchemaManagementMode() {
 		if refresh {
 			s.ReadGraphSchema(d, invalidate)
@@ -399,6 +410,10 @@ func (s *State) cancel(d *Document) {
 
 // Cancel preserves the existing read-only cache while revoking pending work.
 func (s *State) Cancel(d *Document) {
+	if d.NativeObjectManagementMode() {
+		s.CancelNativeObjectManagement(d)
+		return
+	}
 	if d.GraphSchemaManagementMode() {
 		s.CancelGraphSchema(d)
 		return
@@ -429,6 +444,7 @@ func (s *State) Close(d *Document) {
 	if d == nil || d.closed {
 		return
 	}
+	s.closeNativeObjects(d)
 	s.closeGraphSchema(d)
 	s.closeCollections(d)
 	s.closeSnapshots(d)
@@ -505,6 +521,7 @@ func (s *State) CloseAll() {
 func (s *State) Consume(services ui.Services) {
 	s.consumeDatabaseCreate(services)
 	s.consumeSnapshots(services)
+	s.consumeNativeObjects(services)
 	s.consumeGraphSchema(services)
 	s.consumeCollections(services)
 	s.consumeKeys()

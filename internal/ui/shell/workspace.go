@@ -373,13 +373,13 @@ func validStructureSelection(database, table string) bool { return database != "
 // intentionally preserved so unrelated workspace documents are not lost.
 func (s *State) clearMySQLTabsFor(profileID int64) {
 	s.removeTabs(func(t *tab) bool {
-		return (t.data != nil || t.object != nil) && (profileID == 0 || t.profileID() == profileID)
+		return (t.data != nil || t.object != nil) && !(t.object != nil && t.object.NativeObjectManagementMode()) && (profileID == 0 || t.profileID() == profileID)
 	})
 }
 func (s *State) pruneMySQLTabsFor(id int64, known map[string]bool) {
 	s.removeTabs(func(t *tab) bool {
 		global := t.object != nil && t.object.Object().Catalog == "" && (t.object.Object().Kind == "tasks" || t.object.KeysMode() || t.object.CollectionManagementMode())
-		return (t.data != nil || t.object != nil) && t.profileID() == id && !global && !known[t.database()]
+		return (t.data != nil || t.object != nil) && t.profileID() == id && !global && !(t.object != nil && t.object.NativeObjectManagementMode()) && !known[t.database()]
 	})
 }
 
@@ -768,8 +768,17 @@ func (s *State) objectWorkspaceDependencies() objectworkspace.Dependencies {
 			}
 			return s.runtime.CollectionManagement(id)
 		},
-		BeforeCollections:  s.guardCollectionManagement,
-		CollectionsChanged: s.collectionsChanged,
+		OpenNativeObjects: s.openNativeObjectManagement,
+		NativeObjectManagementFor: func(id int64) (contract.ObjectManagementProvider, error) {
+			if s.runtime == nil {
+				return nil, contract.ErrUnsupported
+			}
+			return s.runtime.ObjectManagement(id)
+		},
+		BeforeNativeObjects:  s.guardNativeObjectManagement,
+		NativeObjectsChanged: s.nativeObjectsChanged,
+		BeforeCollections:    s.guardCollectionManagement,
+		CollectionsChanged:   s.collectionsChanged,
 		SettingsDocumentsFor: func(id int64) (contract.SettingsDocumentsProvider, error) {
 			if s.runtime == nil {
 				return nil, contract.ErrUnsupported

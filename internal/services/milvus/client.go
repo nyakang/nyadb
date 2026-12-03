@@ -89,13 +89,17 @@ func Open(ctx context.Context, config connections.MilvusConfig, secret string) (
 	return openCaptured(ctx, cfg, secret, tlsConfig, binding)
 }
 
-func openCaptured(ctx context.Context, cfg connections.MilvusConfig, secret string, tlsConfig *tls.Config, binding string) (*Client, error) {
+func newCapturedClient(cfg connections.MilvusConfig, secret string, tlsConfig *tls.Config, binding string) *Client {
 	root, cancel := context.WithCancel(context.Background())
 	if tlsConfig != nil {
 		tlsConfig = tlsConfig.Clone()
 	}
 	transport := &http.Transport{Proxy: nil, TLSClientConfig: tlsConfig, TLSHandshakeTimeout: time.Duration(cfg.ConnectTimeoutSeconds) * time.Second, DialContext: (&net.Dialer{Timeout: time.Duration(cfg.ConnectTimeoutSeconds) * time.Second}).DialContext, DisableKeepAlives: true, MaxResponseHeaderBytes: 64 << 10}
-	c := &Client{config: cfg, secret: secret, securityBinding: binding, ctx: root, cancel: cancel, http: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	return &Client{config: cfg, secret: secret, securityBinding: binding, ctx: root, cancel: cancel, http: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+}
+
+func openCaptured(ctx context.Context, cfg connections.MilvusConfig, secret string, tlsConfig *tls.Config, binding string) (*Client, error) {
+	c := newCapturedClient(cfg, secret, tlsConfig, binding)
 	_, _, e := c.Collections(ctx, cfg.Database)
 	if e != nil {
 		c.Close()

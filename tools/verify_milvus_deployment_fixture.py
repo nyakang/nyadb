@@ -23,6 +23,9 @@ ETCD = 'gcr.io/etcd-development/etcd@sha256:a9a88f52af136ac171fda89952280f7ec1c7
 
 
 def run(args):
+    if args.management_ui:assert args.management, "--management-ui requires --management"
+    if args.management_runtime:assert args.management, "--management-runtime requires --management"
+    if args.management_shell:assert args.management_runtime, "--management-shell requires --management-runtime"
     if args.schema:assert args.generated, "--schema requires --generated"
     if args.generated:assert args.types, "--generated requires --types"
     if args.types:assert args.data and args.vector and args.write, "--types requires --data --vector --write"
@@ -33,7 +36,7 @@ def run(args):
     source_before = snapshot(); (out/'source-before.json').write_text(json.dumps(source_before, indent=2))
     (out/'runner.py').write_bytes(Path(__file__).read_bytes())
     report = {'status':'running','version':args.server_version,'milvus_image':IMAGES[args.server_version], 'etcd_image':ETCD,
-              'race':args.race,'public_provider':False,'product_complete':False,'owned_removed':[]}
+              'race':args.race,'fixture_database_limit':512,'public_provider':False,'product_complete':False,'owned_removed':[]}
     containers, network = [], None
     ownership_label = 'nyadb.milvus.deployment'
     def save(): (out/'verification.json').write_text(json.dumps(report,indent=2)+'\n')
@@ -65,7 +68,7 @@ def run(args):
         for mode in [1,2]:
             name='tls' if mode==1 else 'mtls'
             config=private/(name+'.yaml')
-            config.write_text('common:\n  security:\n    authorizationEnabled: true\n    defaultRootPassword: '+password+'\n    tlsMode: '+str(mode)+'\netcd:\n  endpoints:\n    - etcd:2379\n  rootPath: deployment165_'+nonce+'_'+name+'\nproxy:\n  http:\n    port: 19540\ntls:\n  serverPemPath: /milvus/configs/server.pem\n  serverKeyPath: /milvus/configs/server.key\n  caPemPath: /milvus/configs/ca.pem\n')
+            config.write_text('common:\n  security:\n    authorizationEnabled: true\n    defaultRootPassword: '+password+'\n    tlsMode: '+str(mode)+'\nrootCoord:\n  maxDatabaseNum: 512\netcd:\n  endpoints:\n    - etcd:2379\n  rootPath: deployment165_'+nonce+'_'+name+'\nproxy:\n  http:\n    port: 19540\ntls:\n  serverPemPath: /milvus/configs/server.pem\n  serverKeyPath: /milvus/configs/server.key\n  caPemPath: /milvus/configs/ca.pem\n')
             config.chmod(0o600)
             cid=docker('create','--name','nyadb-milvus-deployment-'+nonce+'-'+name,'--network',network,'--label',ownership_label+'='+nonce,
                        '--memory=4g','--cpus=2','-e','ETCD_USE_EMBED=false','-e','ETCD_ENDPOINTS=etcd:2379',
@@ -86,6 +89,10 @@ def run(args):
         if args.types:env['NYADB_MILVUS_TYPES_IT']='1'
         if args.generated:env['NYADB_MILVUS_GENERATED_IT']='1'
         if args.schema:env['NYADB_MILVUS_SCHEMA_IT']='1'
+        if args.management:env['NYADB_MILVUS_MANAGEMENT_IT']='1'
+        if args.management_ui:env['NYADB_MILVUS_MANAGEMENT_UI_IT']='1'
+        if args.management_runtime:env['NYADB_MILVUS_MANAGEMENT_RUNTIME_IT']='1'
+        if args.management_shell:env['NYADB_MILVUS_MANAGEMENT_SHELL_IT']='1'
         tests=[]
         for phase,pattern in [('native','^TestMilvusDeploymentNativeTLSAndSecondaryUser$'),('independent','^TestMilvusDeploymentIndependentReadback$')]:
             if args.data:pattern='^TestMilvus(DeploymentNativeTLSAndSecondaryUser|DataNativeDocuments|DataNativeCancellation|DataSharedGridOriginalRowsAndLifecycle)$' if phase=='native' else '^TestMilvus(DeploymentIndependentReadback|DataIndependentReadback)$'
@@ -99,8 +106,16 @@ def run(args):
             if args.generated and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusGeneratedIndependentReadback)$'
             if args.schema and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusSchemaNativeGeometry|TestMilvusSchemaNativeDefaults|TestMilvusSchemaSharedGrid)$'
             if args.schema and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusSchemaIndependentReadback)$'
+            if args.management and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementNative|TestMilvusObjectManagementNativeGuards|TestMilvusObjectManagementNativeFaults|TestMilvusObjectManagementNativePermissionRejection)$'
+            if args.management and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementIndependentReadback)$'
+            if args.management_ui and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementWorkspace)$'
+            if args.management_runtime and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementRuntime)$'
+            if args.management_shell and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementShell)$'
             command=['go','test','-count=1','-v','-timeout=900s','-run',pattern,'./internal/services/milvus']
             if (args.data or args.vector or args.write) and phase=='native':command.append('./internal/ui/dataworkspace')
+            if args.management_ui and phase=='native':command.append('./internal/ui/objectworkspace')
+            if args.management_runtime and phase=='native':command.append('./internal/services/dbruntime')
+            if args.management_shell and phase=='native':command.append('./internal/ui/shell')
             if args.race:command.insert(2,'-race')
             with (out/(phase+'-tests.log')).open('w') as log:
                 p=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=1200)
@@ -108,11 +123,83 @@ def run(args):
             log=(out/(phase+'-tests.log')).read_text();assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log
             tests.extend(re.findall(r'^\s*--- PASS: (\S+)',log,re.M))
         report['real_tests']=sum('/'not in name for name in tests);report['native_subcases']=sum('/'in name for name in tests)
-        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0)+(3 if args.types else 0)+(4 if args.generated else 0)+(4 if args.schema else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)+((9 if args.server_version=='2.5.10' else 10) if args.types else 0)+(38 if args.generated else 0)+(4 if args.schema else 0)
+        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0)+(3 if args.types else 0)+(4 if args.generated else 0)+(4 if args.schema else 0)+(5 if args.management else 0)+(1 if args.management_ui else 0)+(1 if args.management_runtime else 0)+(1 if args.management_shell else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)+((9 if args.server_version=='2.5.10' else 10) if args.types else 0)+(38 if args.generated else 0)+(4 if args.schema else 0)+(39 if args.management else 0)+(6 if args.management_ui else 0)+(15 if args.management_runtime else 0)+(12 if args.management_shell else 0)
+        if args.management:
+            for mode in ['tls','mtls']:
+                value=json.loads((out/('management172-permission-'+mode+'.json')).read_text())
+                assert value['result']['State']=='rejected' and value['native_rejection']['code']!=0
+                assert value['verification']['Receipt']==value['result']['Receipt'] and value['writes']==1 and value['no_replay']
+                assert value['independent_readback']['code']==0 and value['verified_chains']>0
+                readiness=value['permission_readiness']
+                assert len(readiness)>=2 and readiness[0]['Status']==200 and readiness[-1]['Status']==403
+                assert readiness[0]['Body']['code']==0 and readiness[-1]['Body']['code']!=0 and all(r['VerifiedChains']>0 for r in readiness)
+            report.update(management_permission_rejections=2,management_permission_independent_requests=2,
+                          management_permission_readiness_requests=sum(len(json.loads((out/('management172-permission-'+m+'.json')).read_text())['permission_readiness'])for m in ['tls','mtls']))
+            readbacks=[json.loads((out/('management172-independent-'+mode+'.json')).read_text())for mode in ['tls','mtls']]
+            assert sum(map(len,readbacks))==(62 if args.management_ui else 52)
+            for rows in readbacks:
+                assert all(r['status']==200 and r['verified_chains']>0 for r in rows)
+            for mode in ['tls','mtls']:
+                for action in ['rename_collection','drop_collection','drop_database']:
+                    result=json.loads((out/('management172-'+mode+'-'+action+'.json')).read_text())
+                    assert result['State']=='completed' and result['ReceiptConfirmed'] and result['HasVerification'] and result['Matched']
+                    assert result['Preview']['NonAtomicName'] and result['Preview']['Before']['DatabaseID'] and result['Preview']['Before']['ObjectID']
+            for action in ['rename_collection','drop_collection','drop_database']:
+                for mode in ['loss','partial','cancel','document_close','session_close','business','after_preflight_recreate']:
+                    if action=='drop_collection' and mode=='business':mode='missing_database'
+                    value=json.loads((out/('management172-fault-'+action+'-'+mode+'.json')).read_text())
+                    assert value['writes']==1 and value['no_replay']
+                    expected='completed'if mode in ['after_preflight_recreate','missing_database']else 'rejected'if mode=='business'else 'unknown'
+                    assert value['result']['State']==expected
+                    if expected=='unknown':assert not value['result']['ReceiptConfirmed'] and value['result']['Receipt']['OutcomeUnknown']
+            report.update(management_independent_groups=33 if args.management_ui else 27,management_independent_requests=62 if args.management_ui else 52,management_original_receipts=True,management_non_atomic_name=True)
+        if args.management_ui:
+            for action in ['rename_collection','drop_collection','drop_database']:
+                for mode in ['complete','unknown']:
+                    value=json.loads((out/('management172-ui-'+action+'-'+mode+'.json')).read_text())
+                    state='completed'if mode=='complete'else 'unknown'
+                    assert value['result']['State']==value['verification']['State']==state
+                    assert value['verification']['Matched'] and value['verification']['HasVerification']
+                    assert value['result']['Receipt']==value['verification']['Receipt']
+                    assert value['writes']==1 and all(value[k]for k in ['parked_original_profile','parked_original_document','guard_no_dispatch','cancel_guard_revokes_continuation'])
+                    assert not value['native_desktop']
+            images=list(out.glob('management172-ui-*.png'));assert len(images)==120
+            report.update(management_ui_screenshots=len(images),management_ui_original_parked=True,management_ui_guard=True)
+        if args.management_runtime:
+            for action in ['rename_collection','drop_collection','drop_database']:
+                for mode in ['complete','replace','cancel','disconnect','close']:
+                    value=json.loads((out/('management172-runtime-'+action+'-'+mode+'.json')).read_text())
+                    expected='completed' if mode=='complete' else 'unknown'
+                    assert value['result']['State']==expected and value['writes']==1
+                    assert value['public_generation']>1 and value['result']['Preview']['Generation']==value['public_generation']
+                    assert value['native_original_response']['code']==0 and value['independent_readback']['code']==0
+                    assert value['internal_profile_carrier'] and not value['public_provider']
+                    if mode!='close':assert value['result']['Receipt']==value['retained']['Receipt']
+            report.update(management_runtime_cases=15,management_runtime_independent_requests=15,management_runtime_original_generation=True)
+        if args.management_shell:
+            for action in ['rename_collection','drop_collection','drop_database']:
+                for mode in ['complete','unknown','stale_guard','parked_guard']:
+                    value=json.loads((out/('management172-shell-'+action+'-'+mode+'.json')).read_text())
+                    assert not value['public_provider']
+                    if mode=='parked_guard':
+                        assert value['writes']==0 and value['parked_guard_preserved']
+                        continue
+                    if mode=='stale_guard':
+                        assert value['writes']==0 and value['stale_guard_preserved'] and value['replacement_generation']>value['original_generation']
+                        continue
+                    expected='completed' if mode=='complete' else 'unknown'
+                    assert value['result']['State']==value['verification']['State']==expected
+                    assert value['result']['Receipt']==value['verification']['Receipt'] and value['verification']['Matched']
+                    assert value['writes']==1 and value['native_original_response']['code']==value['independent_readback']['code']==0
+                    assert all(value[k] for k in ['cancel_guard_preserved','parked_original','stale_event_preserved','disconnect_receipt_retained'])
+                    assert not value['native_desktop']
+            images=list(out.glob('management172-shell-*.png'));assert len(images)==48
+            report.update(management_shell_cases=12,management_shell_screenshots=len(images),management_shell_independent_requests=6)
         for name,mode in [('tls',1),('mtls',2)]:
             observed=json.loads((out/(name+'-native.json')).read_text());assert observed['native_tls'] and observed['external_etcd']
             assert len(observed['secondary_user_objects'])==1 and observed['secondary_user_structure']['Incarnation']
             readback=json.loads((out/(name+'-independent-readback.json')).read_text());assert len(readback)==3
+            report[name+'_database_count_observed']=len(readback['databases/list']['raw']['data'])
             rows=readback['entities/query']['raw']['data'];assert len(rows)==1 and rows[0]['id']==9007199254740993 and rows[0]['title']=='updated; 猫\nnext'
             for operation,v in readback.items():
                 assert v['status']==200 and v['verified_chains']>0 and v['tls_version']>=0x303
@@ -285,5 +372,5 @@ def run(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--vector',action='store_true');parser.add_argument('--write',action='store_true');parser.add_argument('--generated',action='store_true');parser.add_argument('--schema',action='store_true')
-    parser.add_argument('--types',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
+    parser.add_argument('--management-shell',action='store_true');parser.add_argument('--management-runtime',action='store_true');parser.add_argument('--management',action='store_true');parser.add_argument('--management-ui',action='store_true');parser.add_argument('--types',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
     run(parser.parse_args())

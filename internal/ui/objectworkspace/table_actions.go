@@ -99,6 +99,16 @@ func (s *State) ContextMenu(services ui.Services, m *ui.Menu, profileID int64, d
 		}
 		return
 	}
+	if (kind == "表" || kind == "集合") && s.deps.Namespace != nil && s.deps.OpenNativeObjects != nil {
+		object := s.deps.Namespace(profileID, database).Object("table", name)
+		for _, action := range []string{"rename_collection", "drop_collection"} {
+			if s.NativeObjectManagementSupported(object, action) {
+				if m.Item(locales.Text(nativeObjectActionLabel(action))).Chosen() && s.contextKindEntryValid(entryScope, profileID, database, name, kind) {
+					s.deps.OpenNativeObjects(services, object, entryScope.generation, action)
+				}
+			}
+		}
+	}
 	if !s.canOpenObject(profileID, kind) {
 		m.Item(locales.Text("打开文档")).Disabled(true)
 		if m.Item(locales.Text("刷新")).Shortcut(0, ui.KeyF5).Chosen() {

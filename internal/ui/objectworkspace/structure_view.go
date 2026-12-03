@@ -57,6 +57,10 @@ func (s *State) View(c *ui.Context, t *Document) {
 	if t == nil || t.closed {
 		return
 	}
+	if t.nativeObjects != nil {
+		s.nativeObjectsView(c, t)
+		return
+	}
 	if t.snapshots != nil {
 		s.snapshotsView(c, t)
 		return
