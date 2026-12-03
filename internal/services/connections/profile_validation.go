@@ -57,6 +57,9 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	if p.Kind != InfluxDB3 && p.InfluxDB3Options != (InfluxDB3Options{}) {
 		return p, ErrInvalid
 	}
+	if p.Kind != Milvus && p.MilvusOptions != (MilvusOptions{}) {
+		return p, ErrInvalid
+	}
 	if p.Kind != Weaviate && p.WeaviateOptions != (WeaviateOptions{}) {
 		return p, ErrInvalid
 	}
@@ -232,6 +235,8 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		return normalizeInfluxDBProfile(p)
 	case InfluxDB3:
 		return normalizeInfluxDB3Profile(p)
+	case Milvus:
+		return normalizeMilvusProfile(p)
 	case Weaviate:
 		return normalizeWeaviateProfile(p)
 	case ChromaDB:

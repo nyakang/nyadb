@@ -41,7 +41,7 @@ def run(args):
     source_before = snapshot(); (out/'source-before.json').write_text(json.dumps(source_before, indent=2))
     (out/'runner.py').write_bytes(Path(__file__).read_bytes())
     report = {'status':'running','version':args.server_version,'milvus_image':IMAGES[args.server_version], 'etcd_image':ETCD,
-              'race':args.race,'fixture_database_limit':512,'public_provider':False,'product_complete':False,'owned_removed':[]}
+              'race':args.race,'fixture_database_limit':512,'public_provider':bool(args.public_editor or args.public_shell or args.management_runtime or args.management_shell),'public_acceptance':False,'product_complete':False,'owned_removed':[]}
     containers, network = [], None
     ownership_label = 'nyadb.milvus.deployment'
     def save(): (out/'verification.json').write_text(json.dumps(report,indent=2)+'\n')
@@ -116,6 +116,7 @@ def run(args):
         (out/'fixture-readiness.json').write_text(json.dumps(readiness,indent=2))
         report['fixture_readiness']=readiness
         env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_MILVUS_DEPLOYMENT_IT':'1','NYADB_MILVUS_DEPLOYMENT_FIXTURE':str(path)}
+        if args.public_editor or args.public_shell:env['NYADB_MILVUS_PUBLIC_IT']='1'
         if args.data:env['NYADB_MILVUS_DATA_IT']='1'
         if args.vector:env['NYADB_MILVUS_VECTOR_IT']='1'
         if args.write:env['NYADB_MILVUS_WRITE_IT']='1'
@@ -146,11 +147,15 @@ def run(args):
             if args.management_ui and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementWorkspace)$'
             if args.management_runtime and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementRuntime)$'
             if args.management_shell and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementShell)$'
+            if args.public_shell and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusNativePublicChooserStorageGridDefinitionAndRecovery)$'
+            if args.public_editor and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusNativeEditorURIStorageVaultProbeAndLocalizedForms)$'
             command=['go','test','-count=1','-v','-timeout=900s','-run',pattern,'./internal/services/milvus']
             if (args.data or args.vector or args.write) and phase=='native':command.append('./internal/ui/dataworkspace')
             if args.management_ui and phase=='native':command.append('./internal/ui/objectworkspace')
             if args.management_runtime and phase=='native':command.append('./internal/services/dbruntime')
             if args.management_shell and phase=='native':command.append('./internal/ui/shell')
+            if args.public_editor and phase=='native':command.append('./internal/ui/connectioneditor')
+            if args.public_shell and phase=='native' and './internal/ui/shell' not in command:command.append('./internal/ui/shell')
             if args.race:command.insert(2,'-race')
             with (out/(phase+'-tests.log')).open('w') as log:
                 p=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=1200)
@@ -158,7 +163,7 @@ def run(args):
             log=(out/(phase+'-tests.log')).read_text();assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log
             tests.extend(re.findall(r'^\s*--- PASS: (\S+)',log,re.M))
         report['real_tests']=sum('/'not in name for name in tests);report['native_subcases']=sum('/'in name for name in tests)
-        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0)+(3 if args.types else 0)+(4 if args.generated else 0)+(4 if args.schema else 0)+(5 if args.management else 0)+(1 if args.management_ui else 0)+(1 if args.management_runtime else 0)+(1 if args.management_shell else 0)+(2 if args.management_recovery else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)+((9 if args.server_version=='2.5.10' else 10) if args.types else 0)+(38 if args.generated else 0)+(4 if args.schema else 0)+(39 if args.management else 0)+(6 if args.management_ui else 0)+(15 if args.management_runtime else 0)+(12 if args.management_shell else 0)+(32 if args.management_recovery else 0)
+        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0)+(3 if args.types else 0)+(4 if args.generated else 0)+(4 if args.schema else 0)+(5 if args.management else 0)+(1 if args.management_ui else 0)+(1 if args.management_runtime else 0)+(1 if args.management_shell else 0)+(2 if args.management_recovery else 0)+(1 if args.public_editor else 0)+(1 if args.public_shell else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)+((9 if args.server_version=='2.5.10' else 10) if args.types else 0)+(38 if args.generated else 0)+(4 if args.schema else 0)+(39 if args.management else 0)+(6 if args.management_ui else 0)+(15 if args.management_runtime else 0)+(12 if args.management_shell else 0)+(32 if args.management_recovery else 0)+(2 if args.public_editor else 0)+(2 if args.public_shell else 0)
         if args.management_recovery:
             evidence=list(out.glob('management173-recovery-*.json'));assert len(evidence)==22
             for path in evidence:
@@ -264,14 +269,14 @@ def run(args):
                     assert value['result']['State']==expected and value['writes']==1
                     assert value['public_generation']>1 and value['result']['Preview']['Generation']==value['public_generation']
                     assert value['native_original_response']['code']==0 and value['independent_readback']['code']==0
-                    assert value['internal_profile_carrier'] and not value['public_provider']
+                    assert not value['internal_profile_carrier'] and value['public_provider']
                     if mode!='close':assert value['result']['Receipt']==value['retained']['Receipt']
             report.update(management_runtime_cases=15,management_runtime_independent_requests=15,management_runtime_original_generation=True)
         if args.management_shell:
             for action in ['rename_collection','drop_collection','drop_database']:
                 for mode in ['complete','unknown','stale_guard','parked_guard']:
                     value=json.loads((out/('management172-shell-'+action+'-'+mode+'.json')).read_text())
-                    assert not value['public_provider']
+                    assert value['public_provider']
                     if mode=='parked_guard':
                         assert value['writes']==0 and value['parked_guard_preserved']
                         continue
@@ -282,7 +287,7 @@ def run(args):
                     assert value['result']['State']==value['verification']['State']==expected
                     assert value['result']['Receipt']==value['verification']['Receipt'] and value['verification']['Matched']
                     assert value['writes']==1 and value['native_original_response']['code']==value['independent_readback']['code']==0
-                    assert all(value[k] for k in ['cancel_guard_preserved','parked_original','stale_event_preserved','disconnect_receipt_retained'])
+                    assert all(value[k] for k in ['cancel_guard_preserved','parked_original','stale_event_preserved','disconnect_receipt_retained','public_session_menu'])
                     assert not value['native_desktop']
             images=list(out.glob('management172-shell-*.png'));assert len(images)==48
             report.update(management_shell_cases=12,management_shell_screenshots=len(images),management_shell_independent_requests=6)
@@ -438,6 +443,22 @@ def run(args):
                     else:assert value['native_defaults_reset'] and value['null_empty_distinct']
             images=list(out.glob('schema171-ui-*.png'));assert len(images)==(24 if args.server_version=='2.5.10' else 40)
             report.update(schema_independent_groups=5,schema_independent_requests=5,schema_screenshots=len(images),schema_native_default_observations=True,schema_original_unknown_no_replay=True,schema_geometry_unsupported=args.server_version=='2.5.10')
+        if args.public_editor:
+            for mode in ['TLS','MTLS']:
+                evidence=json.loads((out/('native174-editor-'+mode+'.json')).read_text())
+                assert evidence['late_native_results_discarded']==['replace','close','anonymous']
+                assert evidence['successful_probes_closed']==3 and all(evidence[k] for k in ['wrong_credential_rejected','persisted_native_identity','password_absent_from_profile'])
+                assert evidence['profile']['Kind']=='milvus' and evidence['profile']['Username']=='root' and evidence['profile']['MilvusOptions']['auth']=='password'
+            images=list(out.glob('native174-editor-*.png'));assert len(images)==12
+            report.update(public_editor_native_cases=2,public_editor_screenshots=len(images),public_editor_native_desktop=False)
+        if args.public_shell:
+            for mode in ['TLS','MTLS']:
+                evidence=json.loads((out/('native174-shell-'+mode+'.json')).read_text())
+                assert all(evidence[k] for k in ['public_entry','recovery_no_replay','original_data_document_reused','native_database_preserved','exact_native_key_preserved','public_grid_edit','native_collection_columns','native_metadata_parked','late_native_metadata_discarded','profile_edit_original_only'])
+                rows=evidence['independent_readback'];assert rows['code']==0 and len(rows['data'])==1
+                assert rows['data'][0]['id']==9007199254740993 and rows['data'][0]['title']=='updated 原始集合'
+            images=list(out.glob('native174-shell-*.png'));assert len(images)==12
+            report.update(public_shell_native_cases=2,public_shell_screenshots=len(images),public_shell_native_desktop=False)
         report.update(status='passed',native_tls_endpoints=2,independent_readback_groups=2,independent_native_requests=6,
                       secondary_users_accepted=True,captured_native_tls_files=True,negative_cases=13)
     finally:
@@ -463,6 +484,8 @@ def run(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--vector',action='store_true');parser.add_argument('--write',action='store_true');parser.add_argument('--generated',action='store_true');parser.add_argument('--schema',action='store_true')
+    parser.add_argument('--public-editor',action='store_true')
+    parser.add_argument('--public-shell',action='store_true')
     parser.add_argument('--management-recovery',action='store_true')
     parser.add_argument('--management-shell',action='store_true');parser.add_argument('--management-runtime',action='store_true');parser.add_argument('--management',action='store_true');parser.add_argument('--management-ui',action='store_true');parser.add_argument('--types',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
     run(parser.parse_args())

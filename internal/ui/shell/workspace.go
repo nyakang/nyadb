@@ -297,6 +297,14 @@ func (s *State) guardTabsLeave(matches func(*tab) bool, next func(ui.Services)) 
 func (s *State) guardMySQLProfileLeave(id int64, next func(ui.Services)) bool {
 	return s.guardTabsLeave(func(t *tab) bool { return id == 0 || t.profileID() == id }, next)
 }
+
+// Session changes preserve native management drafts and original receipts for
+// explicit read-only recovery. Closing their documents still uses the leave gate.
+func (s *State) guardMySQLSessionChange(id int64, next func(ui.Services)) bool {
+	return s.guardTabsLeave(func(t *tab) bool {
+		return (id == 0 || t.profileID() == id) && !(t.object != nil && t.object.NativeObjectManagementMode())
+	}, next)
+}
 func (s *State) RequestWorkbenchClose(next func()) bool {
 	if s.kvWorkspace.GuardWorkspaceClose(func(_ ui.Services) {
 		if !s.RequestWorkbenchClose(next) {

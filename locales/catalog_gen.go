@@ -49731,3 +49731,223 @@ func NativeObjectPreviousVerification() string {
 func (msgs Messages) NativeObjectPreviousVerification() string {
 	return Catalog.Format(msgs.locale, "nativeObjectPreviousVerification", nil)
 }
+
+// MilvusDataReadScope says "实时分页可能重复或遗漏记录；集合计数独立读取。"
+// in the language the app shows.
+func MilvusDataReadScope() string { return In(i18n.Locale()).MilvusDataReadScope() }
+
+// MilvusDataReadScope says "实时分页可能重复或遗漏记录；集合计数独立读取。"
+// in the language of msgs.
+func (msgs Messages) MilvusDataReadScope() string {
+	return Catalog.Format(msgs.locale, "milvusDataReadScope", nil)
+}
+
+// MilvusAuth says "Milvus 认证方式"
+// in the language the app shows.
+func MilvusAuth() string { return In(i18n.Locale()).MilvusAuth() }
+
+// MilvusAuth says "Milvus 认证方式"
+// in the language of msgs.
+func (msgs Messages) MilvusAuth() string {
+	return Catalog.Format(msgs.locale, "milvusAuth", nil)
+}
+
+// MilvusPassword says "Milvus 密码"
+// in the language the app shows.
+func MilvusPassword() string { return In(i18n.Locale()).MilvusPassword() }
+
+// MilvusPassword says "Milvus 密码"
+// in the language of msgs.
+func (msgs Messages) MilvusPassword() string {
+	return Catalog.Format(msgs.locale, "milvusPassword", nil)
+}
+
+// MilvusConnectTimeout says "Milvus 连接超时"
+// in the language the app shows.
+func MilvusConnectTimeout() string { return In(i18n.Locale()).MilvusConnectTimeout() }
+
+// MilvusConnectTimeout says "Milvus 连接超时"
+// in the language of msgs.
+func (msgs Messages) MilvusConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "milvusConnectTimeout", nil)
+}
+
+// MilvusRequestTimeout says "Milvus 请求超时"
+// in the language the app shows.
+func MilvusRequestTimeout() string { return In(i18n.Locale()).MilvusRequestTimeout() }
+
+// MilvusRequestTimeout says "Milvus 请求超时"
+// in the language of msgs.
+func (msgs Messages) MilvusRequestTimeout() string {
+	return Catalog.Format(msgs.locale, "milvusRequestTimeout", nil)
+}
+
+// MilvusTimeoutInvalid says "请检查 Milvus 超时设置"
+// in the language the app shows.
+func MilvusTimeoutInvalid() string { return In(i18n.Locale()).MilvusTimeoutInvalid() }
+
+// MilvusTimeoutInvalid says "请检查 Milvus 超时设置"
+// in the language of msgs.
+func (msgs Messages) MilvusTimeoutInvalid() string {
+	return Catalog.Format(msgs.locale, "milvusTimeoutInvalid", nil)
+}
+
+// MilvusAuthInvalid says "请检查 Milvus 认证设置"
+// in the language the app shows.
+func MilvusAuthInvalid() string { return In(i18n.Locale()).MilvusAuthInvalid() }
+
+// MilvusAuthInvalid says "请检查 Milvus 认证设置"
+// in the language of msgs.
+func (msgs Messages) MilvusAuthInvalid() string {
+	return Catalog.Format(msgs.locale, "milvusAuthInvalid", nil)
+}
+
+// MilvusPasswordInvalid says "请检查 Milvus 密码"
+// in the language the app shows.
+func MilvusPasswordInvalid() string { return In(i18n.Locale()).MilvusPasswordInvalid() }
+
+// MilvusPasswordInvalid says "请检查 Milvus 密码"
+// in the language of msgs.
+func (msgs Messages) MilvusPasswordInvalid() string {
+	return Catalog.Format(msgs.locale, "milvusPasswordInvalid", nil)
+}
+
+// MilvusTLSInvalid says "请检查 Milvus TLS 和客户端证书设置"
+// in the language the app shows.
+func MilvusTLSInvalid() string { return In(i18n.Locale()).MilvusTLSInvalid() }
+
+// MilvusTLSInvalid says "请检查 Milvus TLS 和客户端证书设置"
+// in the language of msgs.
+func (msgs Messages) MilvusTLSInvalid() string {
+	return Catalog.Format(msgs.locale, "milvusTLSInvalid", nil)
+}
+
+// MilvusTLSMode says "Milvus TLS 模式"
+// in the language the app shows.
+func MilvusTLSMode() string { return In(i18n.Locale()).MilvusTLSMode() }
+
+// MilvusTLSMode says "Milvus TLS 模式"
+// in the language of msgs.
+func (msgs Messages) MilvusTLSMode() string {
+	return Catalog.Format(msgs.locale, "milvusTLSMode", nil)
+}
+
+// MilvusCA says "Milvus CA 证书"
+// in the language the app shows.
+func MilvusCA() string { return In(i18n.Locale()).MilvusCA() }
+
+// MilvusCA says "Milvus CA 证书"
+// in the language of msgs.
+func (msgs Messages) MilvusCA() string {
+	return Catalog.Format(msgs.locale, "milvusCA", nil)
+}
+
+// MilvusCert says "Milvus 客户端证书"
+// in the language the app shows.
+func MilvusCert() string { return In(i18n.Locale()).MilvusCert() }
+
+// MilvusCert says "Milvus 客户端证书"
+// in the language of msgs.
+func (msgs Messages) MilvusCert() string {
+	return Catalog.Format(msgs.locale, "milvusCert", nil)
+}
+
+// MilvusKey says "Milvus 客户端私钥"
+// in the language the app shows.
+func MilvusKey() string { return In(i18n.Locale()).MilvusKey() }
+
+// MilvusKey says "Milvus 客户端私钥"
+// in the language of msgs.
+func (msgs Messages) MilvusKey() string {
+	return Catalog.Format(msgs.locale, "milvusKey", nil)
+}
+
+// MilvusTLSHelp says "Milvus REST 默认端口 19530。require 模式仅加密，不验证服务器证书。"
+// in the language the app shows.
+func MilvusTLSHelp() string { return In(i18n.Locale()).MilvusTLSHelp() }
+
+// MilvusTLSHelp says "Milvus REST 默认端口 19530。require 模式仅加密，不验证服务器证书。"
+// in the language of msgs.
+func (msgs Messages) MilvusTLSHelp() string {
+	return Catalog.Format(msgs.locale, "milvusTLSHelp", nil)
+}
+
+// MilvusSessionPassword says "Milvus 会话 密码"
+// in the language the app shows.
+func MilvusSessionPassword() string { return In(i18n.Locale()).MilvusSessionPassword() }
+
+// MilvusSessionPassword says "Milvus 会话 密码"
+// in the language of msgs.
+func (msgs Messages) MilvusSessionPassword() string {
+	return Catalog.Format(msgs.locale, "milvusSessionPassword", nil)
+}
+
+// MilvusUsername says "Milvus 用户名"
+// in the language the app shows.
+func MilvusUsername() string { return In(i18n.Locale()).MilvusUsername() }
+
+// MilvusUsername says "Milvus 用户名"
+// in the language of msgs.
+func (msgs Messages) MilvusUsername() string {
+	return Catalog.Format(msgs.locale, "milvusUsername", nil)
+}
+
+// MilvusDatabase says "Milvus 数据库"
+// in the language the app shows.
+func MilvusDatabase() string { return In(i18n.Locale()).MilvusDatabase() }
+
+// MilvusDatabase says "Milvus 数据库"
+// in the language of msgs.
+func (msgs Messages) MilvusDatabase() string {
+	return Catalog.Format(msgs.locale, "milvusDatabase", nil)
+}
+
+// MilvusUsernameRequired says "请输入 Milvus 用户名"
+// in the language the app shows.
+func MilvusUsernameRequired() string { return In(i18n.Locale()).MilvusUsernameRequired() }
+
+// MilvusUsernameRequired says "请输入 Milvus 用户名"
+// in the language of msgs.
+func (msgs Messages) MilvusUsernameRequired() string {
+	return Catalog.Format(msgs.locale, "milvusUsernameRequired", nil)
+}
+
+// MilvusUsernamePassword says "用户名和密码"
+// in the language the app shows.
+func MilvusUsernamePassword() string { return In(i18n.Locale()).MilvusUsernamePassword() }
+
+// MilvusUsernamePassword says "用户名和密码"
+// in the language of msgs.
+func (msgs Messages) MilvusUsernamePassword() string {
+	return Catalog.Format(msgs.locale, "milvusUsernamePassword", nil)
+}
+
+// MilvusDefinition says "Milvus 原生定义（只读）"
+// in the language the app shows.
+func MilvusDefinition() string { return In(i18n.Locale()).MilvusDefinition() }
+
+// MilvusDefinition says "Milvus 原生定义（只读）"
+// in the language of msgs.
+func (msgs Messages) MilvusDefinition() string {
+	return Catalog.Format(msgs.locale, "milvusDefinition", nil)
+}
+
+// MilvusDefinitionJSON says "Milvus 原生 JSON 定义"
+// in the language the app shows.
+func MilvusDefinitionJSON() string { return In(i18n.Locale()).MilvusDefinitionJSON() }
+
+// MilvusDefinitionJSON says "Milvus 原生 JSON 定义"
+// in the language of msgs.
+func (msgs Messages) MilvusDefinitionJSON() string {
+	return Catalog.Format(msgs.locale, "milvusDefinitionJSON", nil)
+}
+
+// MilvusViewDefinition says "查看 Milvus 原生定义"
+// in the language the app shows.
+func MilvusViewDefinition() string { return In(i18n.Locale()).MilvusViewDefinition() }
+
+// MilvusViewDefinition says "查看 Milvus 原生定义"
+// in the language of msgs.
+func (msgs Messages) MilvusViewDefinition() string {
+	return Catalog.Format(msgs.locale, "milvusViewDefinition", nil)
+}

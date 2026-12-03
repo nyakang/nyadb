@@ -60,7 +60,7 @@ func (s *State) openQualifiedData(services ui.Services, generation uint64, datab
 			return
 		}
 		kind = "指标"
-	case connections.ChromaDB, connections.Weaviate:
+	case connections.Milvus, connections.ChromaDB, connections.Weaviate:
 		if object.Kind != "collection" || !caps.Documents {
 			return
 		}

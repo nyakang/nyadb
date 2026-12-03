@@ -46,7 +46,7 @@ func (s *Session) SupportsObjectManagement(o contract.ObjectRef, action string) 
 		return false
 	}
 	switch o.Kind {
-	case "table":
+	case "collection", "table":
 		return validName(o.Name) && (action == "rename_collection" || action == "drop_collection")
 	case "database":
 		return o.Name == o.Catalog && o.Catalog != "default" && action == "drop_database"
@@ -149,7 +149,7 @@ func managementReceipt(r Receipt) contract.ObjectManagementReceipt {
 	return contract.ObjectManagementReceipt{Request: contract.ObjectManagementRequest{Method: r.Request.Method, Path: r.Request.Path, Body: r.Request.Clone().Body}, Submitted: r.Submitted, ResponseComplete: r.ResponseComplete, OutcomeUnknown: r.WriteOutcomeUnknown, Status: r.Status, ContentType: r.ContentType, Body: r.Clone().Body}
 }
 func (l *objectManagementLease) Read(ctx context.Context, destination string) (contract.ObjectManagementObservation, error) {
-	if destination != "" && (!validName(destination) || l.object.Kind != "table" || destination == l.object.Name) {
+	if destination != "" && (!validName(destination) || (l.object.Kind != "collection" && l.object.Kind != "table") || destination == l.object.Name) {
 		return nil, ErrInvalid
 	}
 	ctx, done, e := l.begin(ctx)

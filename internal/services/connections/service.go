@@ -81,6 +81,8 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: InfluxDB, Host: "localhost", Port: 8086, TLSMode: "disable", InfluxDBOptions: DefaultInfluxDBOptions()}, nil
 	case InfluxDB3:
 		return Profile{Kind: InfluxDB3, Host: "localhost", Port: 8181, TLSMode: "disable", InfluxDB3Options: DefaultInfluxDB3Options()}, nil
+	case Milvus:
+		return Profile{Kind: Milvus, Host: "localhost", Port: 19530, Database: "default", TLSMode: "disable", MilvusOptions: DefaultMilvusOptions()}, nil
 	case Weaviate:
 		return Profile{Kind: Weaviate, Host: "localhost", Port: 8080, TLSMode: "disable", WeaviateOptions: DefaultWeaviateOptions()}, nil
 	case ChromaDB:

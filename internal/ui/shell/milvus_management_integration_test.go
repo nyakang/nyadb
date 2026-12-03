@@ -2,7 +2,6 @@ package shell
 
 import (
 	"bytes"
-	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -11,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -159,14 +159,20 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 						close(release)
 					}
 				}()
-				cfg := connections.MilvusConfig{Endpoint: proxy.URL, Username: "root", Database: "default", TLSMode: "disable", ConnectTimeoutSeconds: 3, RequestTimeoutSeconds: 15}
 				s, _, profiles, _ := profileTestState(t)
 				defer s.CloseMySQLSessions()
-				// Internal test wiring uses a real Milvus session under a normalized carrier.
-				s.runtime.Register(connections.MySQL, dbruntime.ProviderFunc(func(ctx context.Context, p connections.Profile, _ string) (contract.Session, error) {
-					return milvus.OpenScopedSession(ctx, p.ID, cfg, f.Password)
-				}))
-				p, _ := connections.Defaults(connections.MySQL)
+				dbruntime.RegisterBuiltins(s.runtime, nil)
+				endpointURL, err := url.Parse(proxy.URL)
+				if err != nil {
+					t.Fatal(err)
+				}
+				endpointURL.Scheme, endpointURL.User, endpointURL.Path = "milvus", url.UserPassword("root", f.Password), "/default"
+				endpointURL.RawQuery = "connect_timeout=3&request_timeout=15"
+				imported, err := connections.ParseMilvusURI(endpointURL.String())
+				if err != nil {
+					t.Fatal(err)
+				}
+				p := imported.Profile
 				p.Name = "Original Milvus fixture"
 				profile, e := profiles.Create(t.Context(), p)
 				if e != nil {
@@ -201,7 +207,14 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 				}
 				connect := func(p connections.Profile) {
 					s.selectProfileByName(p.Name)
-					s.sessions.Connect(p, services.Invalidate)
+					s.sessions.Current().Password = f.Password
+					tt.Frame()
+					if e := tt.RightClick(p.Name); e != nil {
+						t.Fatal(e)
+					}
+					if e := tt.ChooseMenuItem(locales.Text("打开连接")); e != nil {
+						t.Fatal("public reconnect unavailable", e)
+					}
 					wait(func() bool { return s.sessions.StatusFor(p.ID) != "连接中" })
 					if s.sessions.StatusFor(p.ID) != "已连接" {
 						t.Fatal(s.sessions.Current().Error)
@@ -214,7 +227,7 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 				if generation == 1 {
 					t.Fatal("private generation")
 				}
-				object := s.runtime.Namespace(profile.ID, db).Object("table", "source")
+				object := s.runtime.Namespace(profile.ID, db).Object("collection", "source")
 				if action == "drop_database" {
 					object = s.runtime.Namespace(profile.ID, db).Object("database", db)
 				}
@@ -273,7 +286,7 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 				key := navigation.DatabaseNode(profile.ID, db).Key()
 				label := "删除数据库…"
 				if action != "drop_database" {
-					key = navigation.Node{Kind: "object", ProfileID: profile.ID, Database: db, Category: "表", Object: "source"}.Key()
+					key = navigation.Node{Kind: "object", ProfileID: profile.ID, Database: db, Category: "集合", Object: "source"}.Key()
 					label = "删除集合"
 					if action == "rename_collection" {
 						label = "重命名集合"
@@ -373,14 +386,14 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 					if !slices.Contains(s.tabs, query) || !slices.Contains(s.tabs, original) || !slices.Contains(s.tabs, unrelated) || data != nil && !slices.Contains(s.tabs, data) || writes.Load() != 0 || d.Loading() {
 						t.Fatalf("parked continuation: query=%t original=%t sibling=%t data=%t writes=%d loading=%t currentProfile=%d expectedOther=%d", slices.Contains(s.tabs, query), slices.Contains(s.tabs, original), slices.Contains(s.tabs, unrelated), data == nil || slices.Contains(s.tabs, data), writes.Load(), d.Loading(), s.sessions.Current().ProfileID, other.ID)
 					}
-					b, _ := json.Marshal(map[string]any{"writes": writes.Load(), "parked_guard_preserved": true, "original_generation": generation, "public_provider": false})
+					b, _ := json.Marshal(map[string]any{"writes": writes.Load(), "parked_guard_preserved": true, "original_generation": generation, "public_provider": true})
 					if e = os.WriteFile(filepath.Join(f.Evidence, "management172-shell-"+action+"-"+mode+".json"), b, 0600); e != nil {
 						t.Fatal(e)
 					}
 					return
 				}
 				if mode == "stale_guard" {
-					replacement, e := s.runtime.ConnectSession(t.Context(), profile, "")
+					replacement, e := s.runtime.ConnectSession(t.Context(), profile, f.Password)
 					if e != nil {
 						t.Fatal(e)
 					}
@@ -398,7 +411,7 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 					if d.Loading() {
 						t.Fatal("old read followed replacement")
 					}
-					b, _ := json.Marshal(map[string]any{"writes": writes.Load(), "stale_guard_preserved": true, "original_generation": generation, "replacement_generation": replacement.Generation(), "public_provider": false})
+					b, _ := json.Marshal(map[string]any{"writes": writes.Load(), "stale_guard_preserved": true, "original_generation": generation, "replacement_generation": replacement.Generation(), "public_provider": true})
 					if e = os.WriteFile(filepath.Join(f.Evidence, "management172-shell-"+action+"-"+mode+".json"), b, 0600); e != nil {
 						t.Fatal(e)
 					}
@@ -479,7 +492,7 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 					t.Fatal("unrelated metadata invalidated")
 				}
 				// Stale completion cannot invalidate a new publication's original cache.
-				replacement, e := s.runtime.ConnectSession(t.Context(), profile, "")
+				replacement, e := s.runtime.ConnectSession(t.Context(), profile, f.Password)
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -495,8 +508,19 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 				if d.Loading() || writes.Load() != 1 || !reflect.DeepEqual(verification.Receipt, s.objectWorkspace.NativeObjectManagementResult(d).Receipt) {
 					t.Fatal("replacement replayed or erased evidence")
 				}
-				s.sessions.Disconnect(profile.ID)
+				if e := tt.RightClick(profile.Name); e != nil {
+					t.Fatal(e)
+				}
+				if e := tt.ChooseMenuItem(locales.Text("关闭连接")); e != nil {
+					t.Fatal("public disconnect unavailable", e)
+				}
 				tt.Frame()
+				if s.runtime.IsConnected(profile.ID) || s.sessions.StatusFor(profile.ID) == "已连接" || tt.HasText(locales.Text("保留原对象草稿与证据？")) {
+					t.Fatal("public disconnect blocked on retained object evidence")
+				}
+				if !reflect.DeepEqual(verification.Receipt, s.objectWorkspace.NativeObjectManagementResult(d).Receipt) || writes.Load() != 1 {
+					t.Fatal("public disconnect changed original receipt or replayed mutation")
+				}
 				if !slices.Contains(s.tabs, original) || !d.NativeObjectManagementMode() {
 					t.Fatal("disconnect discarded original receipt")
 				}
@@ -577,7 +601,7 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 				} else if !reflect.DeepEqual(list.Data, []string{"renamed"}) {
 					t.Fatal("rename state", list.Data)
 				}
-				evidence := map[string]any{"result": result, "verification": verification, "native_original_response": json.RawMessage(ack), "independent_readback": independent, "writes": writes.Load(), "cancel_guard_preserved": true, "parked_original": true, "stale_event_preserved": true, "disconnect_receipt_retained": true, "public_provider": false, "native_desktop": false}
+				evidence := map[string]any{"result": result, "verification": verification, "native_original_response": json.RawMessage(ack), "independent_readback": independent, "writes": writes.Load(), "cancel_guard_preserved": true, "parked_original": true, "stale_event_preserved": true, "disconnect_receipt_retained": true, "public_session_menu": true, "public_provider": true, "native_desktop": false}
 				if recoveryEvidence != nil {
 					evidence["recovery"] = recoveryEvidence
 				}

@@ -15,6 +15,7 @@ type engineOptionsEnvelope struct {
 	InfluxDB        *connections.InfluxDBOptions        `json:"influxdb,omitempty"`
 	InfluxDB3       *connections.InfluxDB3Options       `json:"influxdb3,omitempty"`
 	VictoriaMetrics *connections.VictoriaMetricsOptions `json:"victoriametrics,omitempty"`
+	Milvus          *connections.MilvusOptions          `json:"milvus,omitempty"`
 	Weaviate        *connections.WeaviateOptions        `json:"weaviate,omitempty"`
 	Chroma          *connections.ChromaOptions          `json:"chromadb,omitempty"`
 	Manticore       *connections.ManticoreOptions       `json:"manticoresearch,omitempty"`
@@ -86,6 +87,8 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, InfluxDB: &p.InfluxDBOptions}
 	case connections.InfluxDB3:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, InfluxDB3: &p.InfluxDB3Options}
+	case connections.Milvus:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Milvus: &p.MilvusOptions}
 	case connections.Weaviate:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Weaviate: &p.WeaviateOptions}
 	case connections.ChromaDB:
@@ -150,6 +153,9 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 	if p.Kind == connections.InfluxDB3 {
 		return decodeInfluxDB3SavedOptions(p, raw)
 	}
+	if p.Kind == connections.Milvus {
+		return decodeMilvusSavedOptions(p, raw)
+	}
 	if p.Kind == connections.Weaviate {
 		return decodeWeaviateSavedOptions(p, raw)
 	}
@@ -203,7 +209,7 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 			return connections.ErrInvalid
 		}
 		for key := range fields {
-			if strings.EqualFold(key, "influxdb") || strings.EqualFold(key, "victoriametrics") || strings.EqualFold(key, "weaviate") || strings.EqualFold(key, "chromadb") || strings.EqualFold(key, "manticoresearch") || strings.EqualFold(key, "prestosql") || strings.EqualFold(key, "databend") || strings.EqualFold(key, "questdb") || strings.EqualFold(key, "tdengine") || strings.EqualFold(key, "zookeeper") {
+			if strings.EqualFold(key, "milvus") || strings.EqualFold(key, "influxdb") || strings.EqualFold(key, "victoriametrics") || strings.EqualFold(key, "weaviate") || strings.EqualFold(key, "chromadb") || strings.EqualFold(key, "manticoresearch") || strings.EqualFold(key, "prestosql") || strings.EqualFold(key, "databend") || strings.EqualFold(key, "questdb") || strings.EqualFold(key, "tdengine") || strings.EqualFold(key, "zookeeper") {
 				return connections.ErrInvalid
 			}
 		}

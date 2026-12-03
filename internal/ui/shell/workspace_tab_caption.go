@@ -69,6 +69,9 @@ func (s *State) workspaceTabCaption(t *tab) string {
 		if t.object != nil && t.object.NativeObjectManagementMode() {
 			suffix = " · " + locales.Text("原生对象管理")
 		}
+		if t.object != nil && !t.object.NativeObjectManagementMode() && t.object.Object().Kind == "collection" && s.sessions.EngineKind(key.profileID) == connections.Milvus {
+			suffix = " · " + locales.Text("定义")
+		}
 		if t.object != nil && t.object.Object().Kind == "metric" {
 			suffix = " · " + locales.Text("字段")
 		}
@@ -137,6 +140,9 @@ func (s *State) workspaceTabTooltip(t *tab) string {
 			key.database = t.query.RecoverySchema()
 		}
 		key.objectKind, key.name = "SQL", t.query.Name()
+		if s.sessions.EngineKind(key.profileID) == connections.Milvus {
+			key.objectKind = "Milvus REST"
+		}
 	}
 	if key.profileID == 0 {
 		return t.title

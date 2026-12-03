@@ -90,7 +90,7 @@ func TestMilvusSessionQualifiedMetadataAndNativeQueries(t *testing.T) {
 			t.Fatal("qualified namespace missing")
 		}
 		objects, e := s.Browse(ctx, s.Namespace("metadata163"))
-		if e != nil || len(objects) != 1 || objects[0].Ref != s.Namespace("metadata163").Object("table", "same163") {
+		if e != nil || len(objects) != 1 || objects[0].Ref != s.Namespace("metadata163").Object("collection", "same163") {
 			t.Fatal("qualified objects", e)
 		}
 		a, e := s.TableMetadata(ctx, s.Namespace("metadata163").Object("table", "same163"))

@@ -89,6 +89,8 @@ func ParseURI(raw string) (URIImport, error) {
 		return ParseInfluxDBURI(raw)
 	case "influxdb3":
 		return ParseInfluxDB3URI(raw)
+	case "milvus":
+		return ParseMilvusURI(raw)
 	case "weaviate":
 		return ParseWeaviateURI(raw)
 	case "chromadb":

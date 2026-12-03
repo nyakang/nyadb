@@ -120,7 +120,7 @@ func (s *State) databaseChildren(key string) []string {
 				categories = []string{"表", "查询"}
 			case connections.VictoriaMetrics:
 				categories = []string{"指标", "查询"}
-			case connections.ChromaDB, connections.Weaviate:
+			case connections.Milvus, connections.ChromaDB, connections.Weaviate:
 				categories = []string{"集合", "查询"}
 			case connections.Qdrant:
 				categories = []string{"集合信息", "向量点", "集合别名", "查询"}

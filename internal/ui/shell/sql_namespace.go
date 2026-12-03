@@ -19,7 +19,7 @@ func (s *State) sqlNamespace(id int64, database string) contract.NamespaceRef {
 			return contract.NamespaceRef{ProfileID: id}
 		case connections.ManticoreSearch:
 			return contract.NamespaceRef{ProfileID: id, Catalog: "Manticore"}
-		case connections.InfluxDB:
+		case connections.InfluxDB, connections.Milvus:
 			if database == "" {
 				database = p.Database
 			}

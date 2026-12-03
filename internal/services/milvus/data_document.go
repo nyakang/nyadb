@@ -36,7 +36,8 @@ func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocume
 	if e := s.checkNamespace(o.Namespace()); e != nil {
 		return nil, e
 	}
-	if o.Kind != "table" || !validName(o.Name) {
+	// Preserve original internal table handles; public metadata uses collection.
+	if (o.Kind != "collection" && o.Kind != "table") || !validName(o.Name) {
 		return nil, contract.ErrUnsupported
 	}
 	l := &dataLease{s: s, object: o, done: make(chan struct{}), slots: make(chan struct{}, 4)}

@@ -100,7 +100,11 @@ func (s *State) ContextMenu(services ui.Services, m *ui.Menu, profileID int64, d
 		return
 	}
 	if (kind == "表" || kind == "集合") && s.deps.Namespace != nil && s.deps.OpenNativeObjects != nil {
-		object := s.deps.Namespace(profileID, database).Object("table", name)
+		objectKind := "table"
+		if kind == "集合" {
+			objectKind = "collection"
+		}
+		object := s.deps.Namespace(profileID, database).Object(objectKind, name)
 		for _, action := range []string{"rename_collection", "drop_collection"} {
 			if s.NativeObjectManagementSupported(object, action) {
 				if m.Item(locales.Text(nativeObjectActionLabel(action))).Chosen() && s.contextKindEntryValid(entryScope, profileID, database, name, kind) {
@@ -117,7 +121,7 @@ func (s *State) ContextMenu(services ui.Services, m *ui.Menu, profileID int64, d
 		return
 	}
 	open, design := mysqlObjectActionLabels(kind)
-	if s.deps.Engine != nil && (s.deps.Engine(profileID) == "chromadb" || s.deps.Engine(profileID) == "weaviate") && kind == "集合" {
+	if s.deps.Engine != nil && (s.deps.Engine(profileID) == "milvus" || s.deps.Engine(profileID) == "chromadb" || s.deps.Engine(profileID) == "weaviate") && kind == "集合" {
 		open, design = "打开文档", "查看定义（只读）"
 	}
 	if s.deps.Engine != nil && s.deps.Engine(profileID) == "victoriametrics" && kind == "指标" {

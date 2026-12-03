@@ -42,6 +42,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "InfluxDB", "influxdb", "server", "influxql", 8086, contract.Capabilities{Query: true, Metadata: true, Objects: true, Documents: true, Count: true, FieldChunks: true, Export: true}}, true
 	case InfluxDB3:
 		return Descriptor{kind, "InfluxDB 3", "influxdb3", "server", "influxdb3", 8181, contract.Capabilities{Query: true, Metadata: true, Objects: true, Documents: true, Count: true, FieldChunks: true, Export: true}}, true
+	case Milvus:
+		return Descriptor{kind, "Milvus", "milvus", "server", "milvus", 19530, contract.Capabilities{Query: true, Metadata: true, Objects: true, Documents: true, Count: true, FieldChunks: true, EditableTables: true}}, true
 	case Weaviate:
 		return Descriptor{kind, "Weaviate", "weaviate", "server", "weaviate", 8080, contract.Capabilities{Query: true, Metadata: true, Objects: true, Documents: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case ChromaDB:

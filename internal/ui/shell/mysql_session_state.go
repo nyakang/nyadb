@@ -18,7 +18,7 @@ func (s *State) startMySQLSession(services ui.Services) {
 		s.status = "请选择 MySQL 连接"
 		return
 	}
-	if s.guardMySQLProfileLeave(p.ID, func(next ui.Services) { s.startMySQLSession(next) }) {
+	if s.guardMySQLSessionChange(p.ID, func(next ui.Services) { s.startMySQLSession(next) }) {
 		return
 	}
 	s.sessions.Connect(p, services.Invalidate)
@@ -27,13 +27,13 @@ func (s *State) disconnectMySQLSession() {
 	s.disconnectMySQLProfile(s.sessions.Current().ProfileID)
 }
 func (s *State) disconnectMySQLProfile(id int64) {
-	if s.guardMySQLProfileLeave(id, func(_ ui.Services) { s.disconnectMySQLProfile(id) }) {
+	if s.guardMySQLSessionChange(id, func(_ ui.Services) { s.disconnectMySQLProfile(id) }) {
 		return
 	}
 	s.sessions.Disconnect(id)
 }
 func (s *State) closeAllMySQLConnections() {
-	if s.guardMySQLProfileLeave(0, func(_ ui.Services) { s.closeAllMySQLConnections() }) {
+	if s.guardMySQLSessionChange(0, func(_ ui.Services) { s.closeAllMySQLConnections() }) {
 		return
 	}
 	s.sessions.DisconnectAll()

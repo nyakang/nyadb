@@ -54,7 +54,7 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 	}
 	out := make([]contract.DBObject, len(names))
 	for i, name := range names {
-		out[i] = contract.DBObject{Ref: n.Object("table", name), Name: name, Kind: "表", Engine: "Milvus"}
+		out[i] = contract.DBObject{Ref: n.Object("collection", name), Name: name, Kind: "集合", Engine: "Milvus"}
 	}
 	return out, nil
 }
@@ -62,7 +62,7 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 	if e := s.checkNamespace(o.Namespace()); e != nil {
 		return nil, e
 	}
-	if o.Kind != "table" {
+	if o.Kind != "collection" && o.Kind != "table" {
 		return nil, contract.ErrUnsupported
 	}
 	if !validName(o.Name) {
@@ -77,7 +77,7 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 	if e != nil {
 		return nil, e
 	}
-	out := &contract.TableStructure{Object: o, Database: o.Catalog, Name: o.Name, Kind: "table", Engine: "Milvus", Incarnation: collection.NativeID, Definition: string(collection.Schema)}
+	out := &contract.TableStructure{Object: o, Database: o.Catalog, Name: o.Name, Kind: o.Kind, Engine: "Milvus", Incarnation: collection.NativeID, Definition: string(collection.Schema)}
 	names := make([]string, len(collection.Fields))
 	for i, f := range collection.Fields {
 		names[i] = f.Name

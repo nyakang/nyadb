@@ -53,6 +53,7 @@ const (
 	VictoriaMetrics Kind = "victoriametrics"
 	InfluxDB        Kind = "influxdb"
 	InfluxDB3       Kind = "influxdb3"
+	Milvus          Kind = "milvus"
 	Weaviate        Kind = "weaviate"
 	ChromaDB        Kind = "chromadb"
 	Neo4j           Kind = "neo4j"
@@ -92,7 +93,7 @@ func (k Kind) IsRESTSearch() bool { return k == Elasticsearch || k == Easysearch
 
 // IsREST selects native request presentation while preserving product families.
 func (k Kind) IsREST() bool {
-	return k.IsRESTSearch() || k == CouchDB || k == Meilisearch || k == Qdrant || k == ChromaDB || k == Weaviate
+	return k.IsRESTSearch() || k == CouchDB || k == Meilisearch || k == Qdrant || k == ChromaDB || k == Weaviate || k == Milvus
 }
 
 var (
@@ -132,6 +133,7 @@ type Profile struct {
 	VictoriaMetricsOptions VictoriaMetricsOptions
 	InfluxDBOptions        InfluxDBOptions
 	InfluxDB3Options       InfluxDB3Options
+	MilvusOptions          MilvusOptions
 	WeaviateOptions        WeaviateOptions
 	ChromaOptions          ChromaOptions
 	MeilisearchOptions     MeilisearchOptions

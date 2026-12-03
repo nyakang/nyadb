@@ -87,7 +87,7 @@ func (s *State) openMySQLObject(services ui.Services, database, name, kind strin
 		}
 		return
 	}
-	if (s.sessions.Current().Kind == connections.ChromaDB || s.sessions.Current().Kind == connections.Weaviate) && kind == "集合" || s.sessions.Current().Kind == connections.Neo4j && (kind == "图标签" || kind == "关系类型") || s.sessions.Current().Kind.IsNativeKV() && kind == "键" {
+	if (s.sessions.Current().Kind == connections.Milvus || s.sessions.Current().Kind == connections.ChromaDB || s.sessions.Current().Kind == connections.Weaviate) && kind == "集合" || s.sessions.Current().Kind == connections.Neo4j && (kind == "图标签" || kind == "关系类型") || s.sessions.Current().Kind.IsNativeKV() && kind == "键" {
 		id := s.sessions.Current().ProfileID
 		if caps := s.objectCapabilitiesFor(id); !caps.Documents && !caps.KeyValues {
 			return
@@ -156,7 +156,7 @@ func (s *State) openMySQLData(services ui.Services, database, table string) {
 		s.openMySQLObject(services, database, table, "指标")
 		return
 	}
-	if w.Kind == connections.ChromaDB || w.Kind == connections.Weaviate {
+	if w.Kind == connections.Milvus || w.Kind == connections.ChromaDB || w.Kind == connections.Weaviate {
 		s.openMySQLObject(services, database, table, "集合")
 		return
 	}

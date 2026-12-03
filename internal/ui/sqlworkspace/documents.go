@@ -101,6 +101,9 @@ func (d *Document) Name() string {
 	if d.name != "" {
 		return d.name
 	}
+	if d.commandDialect == "milvus" {
+		return fmt.Sprintf("Milvus REST %d", d.id)
+	}
 	return d.queryText(fmt.Sprintf("SQL %d", d.id))
 }
 func (d *Document) Dirty() bool { return d.Editor != nil && d.Editor.Buffer.String() != d.savedText }

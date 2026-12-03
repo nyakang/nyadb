@@ -73,7 +73,7 @@ func (l *dataLease) metadata(ctx context.Context, id int64, db, name string) (*c
 	for i, f := range collection.Fields {
 		names[i] = f.Name
 	}
-	return &contract.TableStructure{Object: l.object, Database: db, Name: name, Kind: "table", Engine: "Milvus", Incarnation: collection.NativeID, Definition: string(collection.Schema), Columns: dataColumns(collection, names)}, ctx.Err()
+	return &contract.TableStructure{Object: l.object, Database: db, Name: name, Kind: l.object.Kind, Engine: "Milvus", Incarnation: collection.NativeID, Definition: string(collection.Schema), Columns: dataColumns(collection, names)}, ctx.Err()
 }
 func (l *dataLease) info(ctx context.Context, id int64, db, name string) (*contract.TableInfo, error) {
 	m, e := l.metadata(ctx, id, db, name)

@@ -76,7 +76,7 @@ func connectionEditorTabNames(kind connections.Kind) []string {
 	switch kind {
 	case connections.PrestoSQL, connections.Databend, connections.ZooKeeper:
 		return []string{"常规", "高级", "SSL", "备注"}
-	case connections.TDengine, connections.QuestDB, connections.RQLite, connections.Consul, connections.Etcd, connections.Neo4j, connections.VictoriaMetrics, connections.InfluxDB, connections.InfluxDB3, connections.Weaviate, connections.ChromaDB, connections.Qdrant, connections.Meilisearch:
+	case connections.TDengine, connections.QuestDB, connections.RQLite, connections.Consul, connections.Etcd, connections.Neo4j, connections.VictoriaMetrics, connections.InfluxDB, connections.InfluxDB3, connections.Milvus, connections.Weaviate, connections.ChromaDB, connections.Qdrant, connections.Meilisearch:
 		return []string{"常规", "高级", "SSL", "备注"}
 	case connections.Firebird, connections.ManticoreSearch, connections.DuckDB, connections.H2:
 		return []string{"常规", "高级", "备注"}
@@ -252,6 +252,10 @@ func (s *State) connectionEditorGeneral(c *ui.Context, width float32) {
 		}
 		if p.Kind == connections.InfluxDB3 {
 			s.editorInfluxDB3Fields(c, labelWidth, fieldWidth)
+			return
+		}
+		if p.Kind == connections.Milvus {
+			s.editorMilvusFields(c, labelWidth, fieldWidth)
 			return
 		}
 		if p.Kind == connections.Weaviate {

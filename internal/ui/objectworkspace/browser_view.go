@@ -217,7 +217,7 @@ func (s *State) BrowserView(c *ui.Context) {
 	couchdbEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "couchdb"
 	graphEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "neo4j"
 	metricEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "victoriametrics"
-	chromaEngine := s.deps.Engine != nil && (s.deps.Engine(a.scope.profile) == "chromadb" || s.deps.Engine(a.scope.profile) == "weaviate")
+	collectionEngine := s.deps.Engine != nil && (s.deps.Engine(a.scope.profile) == "milvus" || s.deps.Engine(a.scope.profile) == "chromadb" || s.deps.Engine(a.scope.profile) == "weaviate")
 	qdrantEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "qdrant"
 	meilisearchEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "meilisearch"
 	canOpen, canProgram := a.canOpen, a.canProgram
@@ -249,7 +249,7 @@ func (s *State) BrowserView(c *ui.Context) {
 							item.label, item.accessible = "查看结构（只读）", "查看指标字段"
 						}
 					}
-					if chromaEngine {
+					if collectionEngine {
 						if action.label == "设计表" {
 							continue
 						}
@@ -257,6 +257,9 @@ func (s *State) BrowserView(c *ui.Context) {
 							item.label, item.accessible = "打开文档", "打开选中对象文档"
 						} else {
 							item.label, item.accessible = "查看定义（只读）", "查看 ChromaDB 原生定义"
+							if s.deps.Engine(a.scope.profile) == "milvus" {
+								item.accessible = "查看 Milvus 原生定义"
+							}
 							if s.deps.Engine(a.scope.profile) == "weaviate" {
 								item.accessible = "查看 Weaviate 原生定义"
 							}
@@ -373,7 +376,7 @@ func (s *State) BrowserView(c *ui.Context) {
 					}
 				}
 				canCreate := a.canCreate
-				if !documentEngine && !keyEngine && !searchEngine && !couchdbEngine && !meilisearchEngine && !qdrantEngine && !chromaEngine && (s.deps.Engine == nil || s.deps.Engine(a.scope.profile) != "neo4j") {
+				if !documentEngine && !keyEngine && !searchEngine && !couchdbEngine && !meilisearchEngine && !qdrantEngine && !collectionEngine && (s.deps.Engine == nil || s.deps.Engine(a.scope.profile) != "neo4j") {
 					if ui.Button(c, "").Label(locales.Text("新建表")).Tooltip(locales.Text("新建表")).
 						Disabled(!canCreate).Padding(2, 4).Height(theme.RowHeight(c, 25)).Children(func() {
 						ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
@@ -392,7 +395,7 @@ func (s *State) BrowserView(c *ui.Context) {
 					}
 				}
 				kinds := []string{"全部", "表", "视图"}
-				if chromaEngine {
+				if collectionEngine {
 					kinds = []string{"全部", "集合"}
 				}
 				if s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "neo4j" {

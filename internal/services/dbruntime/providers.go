@@ -23,6 +23,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/influxdb3"
 	"github.com/nyakang/nyadb/internal/services/manticore"
 	"github.com/nyakang/nyadb/internal/services/meilisearch"
+	"github.com/nyakang/nyadb/internal/services/milvus"
 	mongosvc "github.com/nyakang/nyadb/internal/services/mongodb"
 	mysqlsvc "github.com/nyakang/nyadb/internal/services/mysql"
 	"github.com/nyakang/nyadb/internal/services/neo4j"
@@ -58,6 +59,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Consul, ProviderFunc(consul.OpenSession))
 	m.Register(connections.Neo4j, ProviderFunc(neo4j.OpenSession))
 	m.Register(connections.VictoriaMetrics, ProviderFunc(victoriametrics.OpenSession))
+	m.Register(connections.Milvus, ProviderFunc(milvus.OpenSession))
 	m.Register(connections.Weaviate, ProviderFunc(weaviate.OpenSession))
 	m.Register(connections.InfluxDB, ProviderFunc(influxdb.OpenSession))
 	m.Register(connections.InfluxDB3, ProviderFunc(influxdb3.OpenSession))

@@ -13,7 +13,7 @@ import (
 )
 
 // Session captures one original profile, endpoint, authentication and TLS policy.
-// It is internal until provider and complete workbench workflows are accepted.
+// Public runtime generations are assigned by the injected runtime manager.
 type Session struct {
 	mu                        sync.Mutex
 	profileID                 int64

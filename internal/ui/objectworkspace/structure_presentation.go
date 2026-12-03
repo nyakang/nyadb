@@ -189,6 +189,22 @@ func (s *State) InspectorView(c *ui.Context, d *Document) {
 			}
 			return
 		}
+		if s.deps.Engine != nil && s.deps.Engine(d.profileID) == "milvus" {
+			theme.Property(c, "允许 NULL", keyspaceYesNo(field.Nullable))
+			value := locales.Text("未设置")
+			if field.Default != nil {
+				// Milvus metadata already preserves the native JSON value,
+				// including string quotes and explicit null.
+				value = *field.Default
+			}
+			theme.Property(c, "默认值", value)
+			theme.Property(c, "主键", keyspaceYesNo(field.Key == "PRI"))
+			theme.Property(c, "生成字段", keyspaceYesNo(field.Generated))
+			if field.Extra != "" {
+				theme.Property(c, "附加属性", field.Extra)
+			}
+			return
+		}
 		if s.keyspaceStructure(d) || s.metricStructure(d) || s.influxDBStructure(d) {
 			theme.Property(c, "允许 NULL", keyspaceYesNo(field.Nullable))
 			if s.keyspaceStructure(d) {

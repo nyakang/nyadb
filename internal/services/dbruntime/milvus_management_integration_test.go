@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -24,8 +25,8 @@ import (
 	"github.com/nyakang/nyadb/internal/services/milvus"
 )
 
-// The existing normalized profile kind is only an internal fixture carrier.
-// This registers a real Milvus factory in an isolated manager, not a public product.
+// Use the public Milvus profile and built-in provider against owned native TLS
+// upstreams. Fault gateways retain the actual original response without replay.
 func TestMilvusObjectManagementRuntime(t *testing.T) {
 	if os.Getenv("NYADB_MILVUS_MANAGEMENT_RUNTIME_IT") != "1" {
 		t.Skip("owned native runtime fixture required")
@@ -152,20 +153,27 @@ func TestMilvusObjectManagementRuntime(t *testing.T) {
 				}))
 				defer proxy.Close()
 				defer close(release)
-				cfg := connections.MilvusConfig{Endpoint: proxy.URL, Username: "root", Database: "default", TLSMode: "disable", ConnectTimeoutSeconds: 3, RequestTimeoutSeconds: 10}
 				m := dbruntime.New()
 				defer m.Close()
-				m.Register(connections.MySQL, dbruntime.ProviderFunc(func(ctx context.Context, p connections.Profile, _ string) (contract.Session, error) {
-					return milvus.OpenScopedSession(ctx, p.ID, cfg, f.Password)
-				}))
-				profile, _ := connections.Defaults(connections.MySQL)
-				profile.ID, profile.Name = 172, "internal Milvus runtime fixture"
+				dbruntime.RegisterBuiltins(m, nil)
+				endpointURL, err := url.Parse(proxy.URL)
+				if err != nil {
+					t.Fatal(err)
+				}
+				endpointURL.Scheme, endpointURL.User, endpointURL.Path = "milvus", url.UserPassword("root", f.Password), "/default"
+				endpointURL.RawQuery = "connect_timeout=3&request_timeout=10"
+				imported, err := connections.ParseMilvusURI(endpointURL.String())
+				if err != nil {
+					t.Fatal(err)
+				}
+				profile := imported.Profile
+				profile.ID, profile.Name = 172, "public Milvus runtime fixture"
 				other := profile
 				other.ID = 173
-				if _, e := m.ConnectSession(t.Context(), other, ""); e != nil {
+				if _, e := m.ConnectSession(t.Context(), other, f.Password); e != nil {
 					t.Fatal(e)
 				}
-				first, e := m.ConnectSession(t.Context(), profile, "")
+				first, e := m.ConnectSession(t.Context(), profile, f.Password)
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -173,7 +181,7 @@ func TestMilvusObjectManagementRuntime(t *testing.T) {
 				if e != nil {
 					t.Fatal(e)
 				}
-				object := m.Namespace(profile.ID, db).Object("table", "source")
+				object := m.Namespace(profile.ID, db).Object("collection", "source")
 				if action == "drop_database" {
 					object = m.Namespace(profile.ID, db).Object("database", db)
 				}
@@ -254,7 +262,7 @@ func TestMilvusObjectManagementRuntime(t *testing.T) {
 				e = nil
 				switch mode {
 				case "replace":
-					replacement, e = m.ConnectSession(t.Context(), profile, "")
+					replacement, e = m.ConnectSession(t.Context(), profile, f.Password)
 				case "cancel":
 					cancel()
 				case "disconnect":
@@ -358,13 +366,13 @@ func TestMilvusObjectManagementRuntime(t *testing.T) {
 						t.Fatal("unexpected native objects", v.Data)
 					}
 				}
-				evidence := map[string]any{"result": result, "retained": retainedEvidence, "native_original_response": json.RawMessage(nativeReceipt), "independent_readback": readback, "writes": writes.Load(), "public_generation": first.Generation(), "internal_profile_carrier": true, "public_provider": false}
+				evidence := map[string]any{"result": result, "retained": retainedEvidence, "native_original_response": json.RawMessage(nativeReceipt), "independent_readback": readback, "writes": writes.Load(), "public_generation": first.Generation(), "internal_profile_carrier": false, "public_provider": true}
 
 				if os.Getenv("NYADB_MILVUS_MANAGEMENT_RECOVERY_IT") == "1" {
 					if result.Recovery == nil {
 						t.Fatal("missing public recovery evidence")
 					}
-					current, err := m.ConnectSession(t.Context(), profile, "")
+					current, err := m.ConnectSession(t.Context(), profile, f.Password)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -389,7 +397,7 @@ func TestMilvusObjectManagementRuntime(t *testing.T) {
 					if !reflect.DeepEqual(result, original) || writes.Load() != 1 {
 						t.Fatal("original changed or replayed")
 					}
-					if _, err = m.ConnectSession(t.Context(), other, ""); err != nil {
+					if _, err = m.ConnectSession(t.Context(), other, f.Password); err != nil {
 						t.Fatal(err)
 					}
 					foreignProvider, err := m.ObjectManagement(other.ID)
@@ -418,7 +426,7 @@ func TestMilvusObjectManagementRuntime(t *testing.T) {
 					case <-time.After(10 * time.Second):
 						t.Fatal("native verifier did not reach gate")
 					}
-					if _, err = m.ConnectSession(t.Context(), profile, ""); err != nil {
+					if _, err = m.ConnectSession(t.Context(), profile, f.Password); err != nil {
 						t.Fatal(err)
 					}
 					select {
