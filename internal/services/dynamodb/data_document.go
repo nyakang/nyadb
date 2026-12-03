@@ -75,8 +75,8 @@ func (l *dataLease) Runtime() contract.DataRuntime {
 		EditKinds: []string{}, FilterColumns: []string{}, SortColumns: []string{}, ExportFormats: []string{},
 		Selector:           contract.DataSelector{Dialect: "dynamodb", Column: "_dynamodb_request", Mode: "dynamodb_native", Validate: validateDataSelection},
 		ReadDescription:    func(contract.DataOptions) string { return "DynamoDB Query / Scan" },
-		ReadScopeHint:      "Live native cursor traversal; pages and whole-table counts are independent observations.",
-		FieldReadScopeHint: "Full item reads validate the original observed attributes; changed items require a new page.",
+		ReadScopeHint:      "实时原生游标读取；分页和全表计数是独立观测结果。",
+		FieldReadScopeHint: "完整条目读取会核验原始已观测属性；条目变化后须重新读取页面。",
 	}
 }
 func (l *dataLease) identity(id int64, db, name string) error {

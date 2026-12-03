@@ -42,10 +42,10 @@ func (s *State) jumpDataPage(services ui.Services, t *Document) bool {
 	return true
 }
 
-// A document-bound keyset never invents a seek boundary for an unseen page.
+// A document-bound cursor never invents a boundary for an unseen page.
 // Relational offset loaders retain their existing arbitrary-page behavior.
 func documentCursorAllows(t *Document, offset int64) bool {
-	if t.runtimeLease == nil || t.page == nil || !t.page.KeysetAvailable || offset == 0 {
+	if t.runtimeLease == nil || t.page == nil || (!t.page.KeysetAvailable && t.page.PagingMode != "cursor") || offset == 0 {
 		return true
 	}
 	if boundary := t.cursorHistory[offset]; boundary != nil {

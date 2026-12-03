@@ -38,7 +38,7 @@ func (l *dataLease) count(ctx context.Context, id int64, db, name string) (out *
 	if count.Value > math.MaxInt64 {
 		return nil, ErrBounds
 	}
-	return &contract.DataCount{Value: int64(count.Value), Label: "Whole-table items", ScopeHint: "Independent live COUNT traversal; not an estimate or a count of the displayed filter.", NativeJSON: l.readEvidence(receipts)}, ctx.Err()
+	return &contract.DataCount{Value: int64(count.Value), Label: "全表条目数", ScopeHint: "独立实时遍历 COUNT；不是估算值，也不是当前筛选的计数。", NativeJSON: l.readEvidence(receipts)}, ctx.Err()
 }
 func (l *dataLease) metadata(ctx context.Context, id int64, db, name string) (out *contract.TableStructure, err error) {
 	if e := l.identity(id, db, name); e != nil {

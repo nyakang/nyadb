@@ -203,7 +203,7 @@ func TestDynamoDBNativeDataPagingCountsAndTypedRows(t *testing.T) {
 		t.Fatal("native filtered COUNT", e)
 	}
 	count, e := l.count(ctx, 181, "us-east-1", f.Table)
-	if e != nil || count.Value != 1007 || count.Label != "Whole-table items" {
+	if e != nil || count.Value != 1007 || count.Label != "全表条目数" {
 		t.Fatal("whole table native COUNT", count, e)
 	}
 	independent := fixtureAdmin(t, f, "Scan", map[string]any{"TableName": f.Table, "Select": "COUNT"})

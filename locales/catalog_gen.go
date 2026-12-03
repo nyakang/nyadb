@@ -34,6 +34,136 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// DynamoDBDataToolbar says "DynamoDB 读取"
+// in the language the app shows.
+func DynamoDBDataToolbar() string { return In(i18n.Locale()).DynamoDBDataToolbar() }
+
+// DynamoDBDataToolbar says "DynamoDB 读取"
+// in the language of msgs.
+func (msgs Messages) DynamoDBDataToolbar() string {
+	return Catalog.Format(msgs.locale, "dynamoDBDataToolbar", nil)
+}
+
+// DynamoDBDataInput says "DynamoDB 读取 JSON"
+// in the language the app shows.
+func DynamoDBDataInput() string { return In(i18n.Locale()).DynamoDBDataInput() }
+
+// DynamoDBDataInput says "DynamoDB 读取 JSON"
+// in the language of msgs.
+func (msgs Messages) DynamoDBDataInput() string {
+	return Catalog.Format(msgs.locale, "dynamoDBDataInput", nil)
+}
+
+// DynamoDBDataHint says "输入 filter 和 sort 对象；使用 $index …"
+// in the language the app shows.
+func DynamoDBDataHint() string { return In(i18n.Locale()).DynamoDBDataHint() }
+
+// DynamoDBDataHint says "输入 filter 和 sort 对象；使用 $index …"
+// in the language of msgs.
+func (msgs Messages) DynamoDBDataHint() string {
+	return Catalog.Format(msgs.locale, "dynamoDBDataHint", nil)
+}
+
+// DynamoDBDataApply says "应用 DynamoDB 读取"
+// in the language the app shows.
+func DynamoDBDataApply() string { return In(i18n.Locale()).DynamoDBDataApply() }
+
+// DynamoDBDataApply says "应用 DynamoDB 读取"
+// in the language of msgs.
+func (msgs Messages) DynamoDBDataApply() string {
+	return Catalog.Format(msgs.locale, "dynamoDBDataApply", nil)
+}
+
+// DynamoDBDataClear says "清除 DynamoDB 读取"
+// in the language the app shows.
+func DynamoDBDataClear() string { return In(i18n.Locale()).DynamoDBDataClear() }
+
+// DynamoDBDataClear says "清除 DynamoDB 读取"
+// in the language of msgs.
+func (msgs Messages) DynamoDBDataClear() string {
+	return Catalog.Format(msgs.locale, "dynamoDBDataClear", nil)
+}
+
+// DynamoDBDataCollapse says "收起 DynamoDB 读取"
+// in the language the app shows.
+func DynamoDBDataCollapse() string { return In(i18n.Locale()).DynamoDBDataCollapse() }
+
+// DynamoDBDataCollapse says "收起 DynamoDB 读取"
+// in the language of msgs.
+func (msgs Messages) DynamoDBDataCollapse() string {
+	return Catalog.Format(msgs.locale, "dynamoDBDataCollapse", nil)
+}
+
+// DynamoDBDataInvalid says "请输入仅包含 filter 或 sort 对象的有效 DynamoDB 读取 JSON"
+// in the language the app shows.
+func DynamoDBDataInvalid() string { return In(i18n.Locale()).DynamoDBDataInvalid() }
+
+// DynamoDBDataInvalid says "请输入仅包含 filter 或 sort 对象的有效 DynamoDB 读取 JSON"
+// in the language of msgs.
+func (msgs Messages) DynamoDBDataInvalid() string {
+	return Catalog.Format(msgs.locale, "dynamoDBDataInvalid", nil)
+}
+
+// DynamoDBDataRestored says "DynamoDB 读取已恢复；请点击应用 DynamoDB 读取执行"
+// in the language the app shows.
+func DynamoDBDataRestored() string { return In(i18n.Locale()).DynamoDBDataRestored() }
+
+// DynamoDBDataRestored says "DynamoDB 读取已恢复；请点击应用 DynamoDB 读取执行"
+// in the language of msgs.
+func (msgs Messages) DynamoDBDataRestored() string {
+	return Catalog.Format(msgs.locale, "dynamoDBDataRestored", nil)
+}
+
+// DynamoDBLiveRead says "实时原生游标读取；分页和全表计数是独立观测结果。"
+// in the language the app shows.
+func DynamoDBLiveRead() string { return In(i18n.Locale()).DynamoDBLiveRead() }
+
+// DynamoDBLiveRead says "实时原生游标读取；分页和全表计数是独立观测结果。"
+// in the language of msgs.
+func (msgs Messages) DynamoDBLiveRead() string {
+	return Catalog.Format(msgs.locale, "dynamoDBLiveRead", nil)
+}
+
+// DynamoDBFieldScope says "完整条目读取会核验原始已观测属性；条目变化后须重新读取页面。"
+// in the language the app shows.
+func DynamoDBFieldScope() string { return In(i18n.Locale()).DynamoDBFieldScope() }
+
+// DynamoDBFieldScope says "完整条目读取会核验原始已观测属性；条目变化后须重新读取页面。"
+// in the language of msgs.
+func (msgs Messages) DynamoDBFieldScope() string {
+	return Catalog.Format(msgs.locale, "dynamoDBFieldScope", nil)
+}
+
+// DynamoDBProjection says "二级索引投影不完整；读取完整原表条目须显式操作并核验。"
+// in the language the app shows.
+func DynamoDBProjection() string { return In(i18n.Locale()).DynamoDBProjection() }
+
+// DynamoDBProjection says "二级索引投影不完整；读取完整原表条目须显式操作并核验。"
+// in the language of msgs.
+func (msgs Messages) DynamoDBProjection() string {
+	return Catalog.Format(msgs.locale, "dynamoDBProjection", nil)
+}
+
+// DynamoDBCountLabel says "全表条目数"
+// in the language the app shows.
+func DynamoDBCountLabel() string { return In(i18n.Locale()).DynamoDBCountLabel() }
+
+// DynamoDBCountLabel says "全表条目数"
+// in the language of msgs.
+func (msgs Messages) DynamoDBCountLabel() string {
+	return Catalog.Format(msgs.locale, "dynamoDBCountLabel", nil)
+}
+
+// DynamoDBCountScope says "独立实时遍历 COUNT；不是估算值，也不是当前筛选的计数。"
+// in the language the app shows.
+func DynamoDBCountScope() string { return In(i18n.Locale()).DynamoDBCountScope() }
+
+// DynamoDBCountScope says "独立实时遍历 COUNT；不是估算值，也不是当前筛选的计数。"
+// in the language of msgs.
+func (msgs Messages) DynamoDBCountScope() string {
+	return Catalog.Format(msgs.locale, "dynamoDBCountScope", nil)
+}
+
 // DynamoDBRequestPrompt says "请输入 DynamoDB PartiQL 或 DBX 请求"
 // in the language the app shows.
 func DynamoDBRequestPrompt() string { return In(i18n.Locale()).DynamoDBRequestPrompt() }

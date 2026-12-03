@@ -22,7 +22,7 @@ func (s *State) nativeDataReadNotice(c *ui.Context, d *Document) {
 		ui.Text(c, locales.Text(p.ReadNotice)).Padding(2, 6).FontSize(theme.Font(c, theme.SmallFontSize)).SingleLine().Tooltip(locales.Text(p.ReadNotice))
 	}
 	if p.ReadWarning != "" {
-		ui.Text(c, locales.Text("服务器返回警告；结果可能不完整，请查看原始读取回执。")).Padding(2, 6).TextColor(theme.Colors(c).Warning).SingleLine().Tooltip(nativeWriteReceiptPreview(p.ReadWarning))
+		ui.Text(c, locales.Text("服务器返回警告；结果可能不完整，请查看原始读取回执。")).Padding(2, 6).TextColor(theme.Colors(c).Warning).SingleLine().Tooltip(nativeWriteReceiptPreview(locales.Text(p.ReadWarning)))
 	}
 	if p.NativeReadJSON != "" && ui.Button(c, locales.Text("原始读取回执")).Clicked() {
 		// An open/exported receipt captures its original page. A later page does

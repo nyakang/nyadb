@@ -330,7 +330,8 @@ func mysqlDataQueryStatus(t *Document) string {
 		}
 		return locales.Text("参数化 Cypher：") + t.readInfo.QuerySQL
 	}
-	search := t.object.Kind == "index" || t.object.Kind == "alias" || t.object.Kind == "data_stream"
+	search := t.object.Kind == "index" || t.object.Kind == "alias" || t.object.Kind == "data_stream" ||
+		(t.boundRuntime != nil && t.boundRuntime.Selector.Dialect != "")
 	if t.loading || t.err != "" || t.readInfo.Canceled || t.page == nil {
 		if search {
 			return locales.Text("上次成功请求：") + t.readInfo.QuerySQL

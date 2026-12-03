@@ -3,7 +3,7 @@ import argparse,base64,datetime,hashlib,hmac,json,os,secrets,shutil,subprocess,t
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'3.3.2':'amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86','2.6.1':'amazon/dynamodb-local@sha256:1856c05cc66a0e49dc1099e483ad2851477eeebe2135250ac11a1d1227db54b1'}
-parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--values',action='store_true');parser.add_argument('--execution',action='store_true');parser.add_argument('--session',action='store_true');parser.add_argument('--workspace',action='store_true');parser.add_argument('--desktop',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();args.workspace=args.workspace or args.desktop or args.data;args.session=args.session or args.workspace;args.execution=args.execution or args.session;args.values=args.values or args.execution;args.metadata=args.metadata or args.values;BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--values',action='store_true');parser.add_argument('--execution',action='store_true');parser.add_argument('--session',action='store_true');parser.add_argument('--workspace',action='store_true');parser.add_argument('--desktop',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--grid',action='store_true');parser.add_argument('--grid-desktop',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();args.grid=args.grid or args.grid_desktop;args.data=args.data or args.grid;args.workspace=args.workspace or args.desktop or args.data;args.session=args.session or args.workspace;args.execution=args.execution or args.session;args.values=args.values or args.execution;args.metadata=args.metadata or args.values;BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
 def snapshot():
  names=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=ROOT).decode().split('\0')
  return {n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest()for n in sorted(set(names))if n and(ROOT/n).is_file()}
@@ -104,6 +104,40 @@ def run(image):
    assert data_reads['1']['Item']['payload']=={'S':'changed'} and data_reads['5']['Item']['payload']=={'S':'live insertion'}
    (out/'independent-data-readback.json').write_text(json.dumps(data_reads,ensure_ascii=False,indent=2))
    report.update(data_accepted=True,data_readbacks=3,data_command=data_command)
+  if args.grid:
+   for table_name in ['grid182','grid182desktop']:
+    native('CreateTable',{**data_schema,'TableName':table_name})
+    for n in range(1,5):
+     native('PutItem',{'TableName':table_name,'Item':{'pk':{'S':'page182'},'sk':{'N':str(n)},'gpk':{'S':'page182'},'rank':{'N':str(5-n)},'_id':{'S':'user real id'},'payload':{'S':'猫😀'*1200 if n==1 else 'row'+str(n)},'amount':{'N':'12345678901234567890.123456789012345678'},'binary':{'B':'AP+A'},'set':{'NS':['9007199254740993','1.25']},'keep':{'BOOL':n==4}}})
+   for start in range(0,1003,25):
+    items=[{'PutRequest':{'Item':{'pk':{'S':'count182'},'sk':{'N':str(n)},'payload':{'S':'count'}}}}for n in range(start,min(start+25,1003))]
+    assert not native('BatchWriteItem',{'RequestItems':{'grid182':items}}).get('UnprocessedItems')
+   for start in range(5,105,25):
+    items=[{'PutRequest':{'Item':{'pk':{'S':'page182'},'sk':{'N':str(n)},'payload':{'S':'desktop row '+str(n)}}}}for n in range(start,min(start+25,105))]
+    assert not native('BatchWriteItem',{'RequestItems':{'grid182desktop':items}}).get('UnprocessedItems')
+   grid_env={**env,'NYADB_DYNAMODB_GRID_IT':'1'}
+   grid_command=['go','test','-count=1','-v','-timeout=300s','-run','^TestDynamoDBGrid','./internal/ui/dataworkspace']
+   if args.race:grid_command.insert(2,'-race')
+   with (out/'native-tests.log').open('a')as log:grid_tested=subprocess.run(grid_command,cwd=ROOT,env=grid_env,stdout=log,stderr=subprocess.STDOUT,timeout=600)
+   assert grid_tested.returncode==0,'shared grid tests failed'
+   readback=native('GetItem',{'TableName':'grid182','Key':{'pk':{'S':'page182'},'sk':{'N':'1'}},'ConsistentRead':True})
+   assert readback['Item']['payload']=={'S':'changed through independent client'}
+   count=native('Scan',{'TableName':'grid182','Select':'COUNT'})
+   assert count['Count']==1007
+   (out/'independent-grid-readback.json').write_text(json.dumps({'row':readback,'count':count},ensure_ascii=False,indent=2))
+   replacement=native('DescribeTable',{'TableName':'grid182binary'})
+   assert replacement['Table']['AttributeDefinitions']==[{'AttributeName':'replacement','AttributeType':'S'}]
+   (out/'independent-grid-replacement.json').write_text(json.dumps(replacement,indent=2))
+   report.update(grid_accepted=True,grid_command=grid_command,grid_readbacks=3,grid_native_desktop=False)
+   if args.grid_desktop:
+    subprocess.run(['python3','tools/verify_dynamodb_grid_desktop.py'],cwd=ROOT,env={**grid_env,'NYADB_DYNAMODB_GRID_DESKTOP_OUT':str(out/'grid-desktop')},check=True,timeout=600)
+    grid_desktop=json.loads((out/'grid-desktop/verification.json').read_text())
+    assert grid_desktop['status']=='passed' and grid_desktop['accepted'] and grid_desktop['owned_processes_stopped'] and len(grid_desktop['languages'])==2
+    desktop_read=native('GetItem',{'TableName':'grid182desktop','Key':{'pk':{'S':'page182'},'sk':{'N':'1'}},'ConsistentRead':True})
+    assert desktop_read['Item']['payload']=={'S':'猫😀'*1200} and desktop_read['Item']['amount']=={'N':'12345678901234567890.123456789012345678'}
+    desktop_count=native('Scan',{'TableName':'grid182desktop','Select':'COUNT'});assert desktop_count['Count']==104
+    (out/'independent-grid-desktop-readback.json').write_text(json.dumps({'item':desktop_read,'count':desktop_count},ensure_ascii=False,indent=2))
+    report.update(grid_native_desktop=True,grid_desktop_readbacks=2)
   checks={}
   for name in ['client175','client175_moved','client175_delete','fault175_loss','fault175_cancel','fault175_close','fault175_tls','fault175_malformed','fault175_truncated','fault175_redirect','fault175_server_error','fault175_unexpected_success']:
    checks[name]=native('GetItem',{'TableName':table,'Key':{'pk':{'S':name},'sk':{'N':'9007199254740993'}},'ConsistentRead':True})

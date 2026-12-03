@@ -211,6 +211,8 @@ func (s *inspectorState) TableView(c *ui.Context, t *Panel) {
 				if !engine.IsMySQLFamily() {
 					if descriptor, ok := connections.Describe(engine); ok {
 						tableProperty(c, "数据库产品", descriptor.Label)
+					} else if info.Engine != "" {
+						tableProperty(c, "数据库产品", info.Engine)
 					}
 					if engine.IsRESTSearch() || engine == connections.Neo4j {
 						ui.Text(c, locales.Text("计数反映请求时的目标数据，不代表网格快照总数")).FontSize(theme.Font(c, 11)).TextColor(palette.Muted)
