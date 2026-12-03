@@ -4879,5 +4879,11 @@
   "nativeObjectWaiting": "Waiting for the original object request…",
   "nativeObjectStopping": "Waiting for the original object request to stop…",
   "nativeObjectRename": "Rename collection",
-  "nativeObjectDropDatabase": "Delete database"
+  "nativeObjectDropDatabase": "Delete database",
+  "nativeObjectVerifierLost": "The read-only verification connection is no longer valid. Recover it explicitly.",
+  "nativeObjectVerifierReady": "Read-only verification is ready. Verify explicitly; the original request will not be replayed.",
+  "nativeObjectRecoverVerification": "Recover read-only verification",
+  "nativeObjectReceiptSaved": "Original object receipt saved",
+  "nativeObjectCancelExport": "Cancel export",
+  "nativeObjectPreviousVerification": "This is an earlier verification result. Verify the current state explicitly."
 }

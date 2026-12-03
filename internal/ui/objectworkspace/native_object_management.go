@@ -9,7 +9,14 @@ import (
 )
 
 type nativeObjectDocument struct {
+	status                                                                                                                string
+	verificationFresh                                                                                                     bool
 	lease                                                                                                                 contract.ObjectManagementLease
+	verifier                                                                                                              contract.ObjectManagementVerificationLease
+	verificationGeneration                                                                                                uint64
+	lastVerificationGeneration                                                                                            uint64
+	export                                                                                                                *nativeObjectExport
+	exportPath, exportError                                                                                               string
 	generation, revision                                                                                                  uint64
 	form, baseline, readForm, preparedForm                                                                                contract.ObjectManagementDraft
 	observation                                                                                                           contract.ObjectManagementObservation
@@ -30,6 +37,7 @@ type nativeObjectReply struct {
 	observation         contract.ObjectManagementObservation
 	snapshot            contract.ObjectManagementSnapshot
 	result              contract.ObjectManagementResult
+	verification        contract.ObjectManagementVerification
 	err                 error
 }
 type NativeObjectManagementEvent struct {
@@ -234,10 +242,15 @@ func (s *State) CancelNativeObjectManagementGuard(d *Document) {
 	x.revision++
 }
 func (s *State) VerifyNativeObjectManagement(d *Document, invalidate func()) {
-	if !s.nativeObjectsReady(d) {
+	if !s.CanVerifyNativeObjectManagement(d) {
 		return
 	}
 	x := d.nativeObjects
+	if x.verifier != nil {
+		v := x.verifier
+		s.runRecoveredNativeObjects(d, invalidate, v)
+		return
+	}
 	if !x.attempted || x.last.Preview.Request.Path == "" || x.lease == nil {
 		return
 	}
@@ -253,6 +266,7 @@ func (s *State) runNativeObjects(d *Document, invalidate func(), operation strin
 	request := d.request
 	ctx, cancel := context.WithCancel(context.Background())
 	d.cancel, d.loading, d.err = cancel, true, ""
+	x.status, x.verificationFresh = "", false
 	x.cancelRequested, x.leaveAcknowledged = false, false
 	out := make(chan nativeObjectReply, 1)
 	x.results = out
@@ -288,9 +302,15 @@ func (s *State) consumeNativeObjects(services ui.Services) {
 			continue
 		}
 		w := s.sessionFor(d.profileID)
+		s.consumeNativeObjectExport(d)
 		if x.lease != nil && (!w.Connected || w.Generation != x.generation) {
 			x.lost = true
+			x.verificationFresh = false
 			d.err = "原对象管理会话已失效，草稿与回执保留"
+		}
+		if x.verifier != nil && (!w.Connected || w.Generation != x.verificationGeneration) {
+			x.verificationFresh = false
+			d.err = "只读核验连接已失效，请显式恢复"
 		}
 		if x.results == nil {
 			continue
@@ -307,6 +327,27 @@ func (s *State) consumeNativeObjects(services ui.Services) {
 				d.cancel()
 				d.cancel = nil
 			}
+			if r.operation == "recovery_verify" {
+				if !w.Connected || w.Generation != r.generation || r.generation != x.verificationGeneration {
+					d.err = "只读核验连接已失效，请显式恢复"
+					continue
+				}
+				d.err = ""
+				if r.err != nil {
+					d.err = r.err.Error()
+				} else if r.verification.Snapshot.Object != d.object || r.verification.Generation != r.generation {
+					d.err = contract.ErrRevoked.Error()
+				} else {
+					// Only the new observation changes; original generation, request,
+					// state, complete receipt and recovery authority stay immutable.
+					x.last.Verification = r.verification.Snapshot.Clone()
+					x.last.HasVerification, x.last.Matched = true, r.verification.Matched
+					x.lastVerificationGeneration = r.generation
+					x.verificationFresh = true
+				}
+				x.tab = 2
+				continue
+			}
 			if r.operation == "read" {
 				x.snapshot = r.snapshot.Clone()
 				if r.err == nil && r.form == x.form {
@@ -318,6 +359,11 @@ func (s *State) consumeNativeObjects(services ui.Services) {
 			if r.operation == "submit" || r.operation == "verify" {
 				if r.result.Preview.Request.Path != "" {
 					x.last = r.result.Clone()
+					x.lastVerificationGeneration = 0
+					if r.result.HasVerification {
+						x.lastVerificationGeneration = r.generation
+						x.verificationFresh = w.Connected && w.Generation == r.generation
+					}
 				}
 				x.tab = 2
 			}
@@ -346,17 +392,18 @@ func (s *State) NativeObjectManagementResult(d *Document) contract.ObjectManagem
 func nativeObjectJSON(v any) string { raw, _ := json.MarshalIndent(v, "", "  "); return string(raw) }
 func nativeObjectEvidence(x *nativeObjectDocument) string {
 	return nativeObjectJSON(struct {
-		Observation contract.ObjectManagementSnapshot
-		Preview     contract.ObjectManagementPreview
-		Result      contract.ObjectManagementResult
-	}{x.snapshot.Clone(), x.preview.Clone(), x.last.Clone()})
+		Observation            contract.ObjectManagementSnapshot
+		Preview                contract.ObjectManagementPreview
+		Result                 contract.ObjectManagementResult
+		VerificationGeneration uint64
+	}{x.snapshot.Clone(), x.preview.Clone(), x.last.Clone(), x.lastVerificationGeneration})
 }
 func (s *State) guardNativeObjectsLeave(d *Document, next func(ui.Services)) bool {
 	if !d.NativeObjectManagementMode() {
 		return false
 	}
 	x := d.nativeObjects
-	if !d.loading && !x.guarding && (x.leaveAcknowledged || !x.dirty() && !x.showingPreview) {
+	if !d.loading && x.export == nil && !x.guarding && (x.leaveAcknowledged || !x.dirty() && !x.showingPreview) {
 		return false
 	}
 	if s.deps.ActivateDesign != nil {
@@ -366,7 +413,7 @@ func (s *State) guardNativeObjectsLeave(d *Document, next func(ui.Services)) boo
 	return true
 }
 func (s *State) abandonNativeObjects(d *Document) {
-	if !d.NativeObjectManagementMode() || d.loading {
+	if !d.NativeObjectManagementMode() || d.loading || d.nativeObjects.export != nil {
 		return
 	}
 	x := d.nativeObjects
@@ -375,6 +422,10 @@ func (s *State) abandonNativeObjects(d *Document) {
 	if x.lease != nil {
 		x.lease.Close()
 		x.lease = nil
+	}
+	if x.verifier != nil {
+		x.verifier.Close()
+		x.verifier = nil
 	}
 	x.observation = nil
 	x.plan = nil
@@ -393,6 +444,13 @@ func (s *State) closeNativeObjects(d *Document) {
 	}
 	if x.lease != nil {
 		x.lease.Close()
+	}
+	if x.verifier != nil {
+		x.verifier.Close()
+	}
+	if x.export != nil {
+		x.export.cancel()
+		<-x.export.done
 	}
 	*x = nativeObjectDocument{}
 	d.nativeObjects = nil

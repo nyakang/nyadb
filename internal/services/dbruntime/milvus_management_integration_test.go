@@ -94,10 +94,15 @@ func TestMilvusObjectManagementRuntime(t *testing.T) {
 				if action != "drop_database" {
 					native(t, "collections/create", map[string]any{"dbName": db, "collectionName": "source", "dimension": 2, "metricType": "COSINE", "idType": "Int64", "autoID": false})
 				}
-				var writes atomic.Int32
+				var writes, calls atomic.Int32
+				var verifyGate atomic.Bool
+				verifyStarted := make(chan json.RawMessage, 1)
+				verifyRelease := make(chan struct{})
+				defer close(verifyRelease)
 				observed := make(chan []byte, 1)
 				release := make(chan struct{})
 				proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					calls.Add(1)
 					b, e := io.ReadAll(io.LimitReader(r.Body, milvus.RequestLimit))
 					if e != nil {
 						http.Error(w, "input", 502)
@@ -130,6 +135,15 @@ func TestMilvusObjectManagementRuntime(t *testing.T) {
 							case <-r.Context().Done():
 								return
 							}
+						}
+					}
+
+					if strings.HasSuffix(r.URL.Path, "/databases/describe") && verifyGate.CompareAndSwap(true, false) {
+						verifyStarted <- bytes.Clone(b)
+						select {
+						case <-verifyRelease:
+						case <-r.Context().Done():
+							return
 						}
 					}
 					w.Header().Set("Content-Type", res.Header.Get("Content-Type"))
@@ -345,6 +359,85 @@ func TestMilvusObjectManagementRuntime(t *testing.T) {
 					}
 				}
 				evidence := map[string]any{"result": result, "retained": retainedEvidence, "native_original_response": json.RawMessage(nativeReceipt), "independent_readback": readback, "writes": writes.Load(), "public_generation": first.Generation(), "internal_profile_carrier": true, "public_provider": false}
+
+				if os.Getenv("NYADB_MILVUS_MANAGEMENT_RECOVERY_IT") == "1" {
+					if result.Recovery == nil {
+						t.Fatal("missing public recovery evidence")
+					}
+					current, err := m.ConnectSession(t.Context(), profile, "")
+					if err != nil {
+						t.Fatal(err)
+					}
+					p, err := m.ObjectManagement(profile.ID)
+					if err != nil {
+						t.Fatal(err)
+					}
+					before := calls.Load()
+					v, err := p.(contract.ObjectManagementRecoveryProvider).RecoverObjectManagement(result.Recovery)
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer v.Close()
+					if calls.Load() != before || v.Generation() != current.Generation() || v.Generation() <= result.Preview.Generation {
+						t.Fatal("recovery I/O or generation")
+					}
+					original := result.Clone()
+					verification, err := v.Verify(t.Context())
+					if err != nil || !verification.Matched || verification.Generation != current.Generation() || verification.Snapshot.Object != object {
+						t.Fatal("public read-only verification", err)
+					}
+					if !reflect.DeepEqual(result, original) || writes.Load() != 1 {
+						t.Fatal("original changed or replayed")
+					}
+					if _, err = m.ConnectSession(t.Context(), other, ""); err != nil {
+						t.Fatal(err)
+					}
+					foreignProvider, err := m.ObjectManagement(other.ID)
+					if err != nil {
+						t.Fatal(err)
+					}
+					before = calls.Load()
+					if _, err = foreignProvider.(contract.ObjectManagementRecoveryProvider).RecoverObjectManagement(result.Recovery); !errors.Is(err, contract.ErrRevoked) {
+						t.Fatal("foreign recovery", err)
+					}
+					if calls.Load() != before {
+						t.Fatal("foreign recovery I/O")
+					}
+					// Hold a real response from the original verifier while the runtime
+					// publishes another session. The late read cannot publish its data.
+					verifyGate.Store(true)
+					type lateVerification struct {
+						result contract.ObjectManagementVerification
+						err    error
+					}
+					late := make(chan lateVerification, 1)
+					go func() { r, e := v.Verify(t.Context()); late <- lateVerification{r, e} }()
+					var nativeVerification json.RawMessage
+					select {
+					case nativeVerification = <-verifyStarted:
+					case <-time.After(10 * time.Second):
+						t.Fatal("native verifier did not reach gate")
+					}
+					if _, err = m.ConnectSession(t.Context(), profile, ""); err != nil {
+						t.Fatal(err)
+					}
+					select {
+					case stopped := <-late:
+						if !errors.Is(stopped.err, contract.ErrRevoked) || stopped.result.Snapshot.Object.ProfileID != 0 {
+							t.Fatal("late verifier published after replacement", stopped.err)
+						}
+					case <-time.After(10 * time.Second):
+						t.Fatal("original verifier executor did not acknowledge replacement")
+					}
+					before = calls.Load()
+					if _, err = v.Verify(t.Context()); !errors.Is(err, contract.ErrRevoked) {
+						t.Fatal("old verifier reached new session", err)
+					}
+					if calls.Load() != before {
+						t.Fatal("revoked verifier I/O")
+					}
+					evidence["recovery"] = map[string]any{"verification": verification, "original_generation": result.Preview.Generation, "current_generation": current.Generation(), "recovery_requests": 0, "writes": writes.Load(), "original_unchanged": true, "foreign_rejected": true, "revoked_verifier_no_io": true, "late_verifier_discarded": true, "native_verifier_response": nativeVerification}
+				}
 				b, e := json.MarshalIndent(evidence, "", "  ")
 				if e != nil {
 					t.Fatal(e)

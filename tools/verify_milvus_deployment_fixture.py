@@ -15,6 +15,10 @@ import re
 import secrets
 import shutil
 import subprocess
+import ssl
+import time
+import urllib.request
+import urllib.error
 
 from verify_milvus_fixture import IMAGES, snapshot
 
@@ -23,6 +27,7 @@ ETCD = 'gcr.io/etcd-development/etcd@sha256:a9a88f52af136ac171fda89952280f7ec1c7
 
 
 def run(args):
+    if args.management_recovery:assert args.management, "--management-recovery requires --management"
     if args.management_ui:assert args.management, "--management-ui requires --management"
     if args.management_runtime:assert args.management, "--management-runtime requires --management"
     if args.management_shell:assert args.management_runtime, "--management-shell requires --management-runtime"
@@ -54,7 +59,7 @@ def run(args):
         openssl('x509','-req','-in',name+'.csr','-CA','ca.pem','-CAkey','ca.key','-CAcreateserial','-out',name+'.pem','-days','2','-extfile',name+'.ext')
     print(out,flush=True); save()
     try:
-        openssl('req','-x509','-newkey','rsa:2048','-nodes','-keyout','ca.key','-out','ca.pem','-days','2','-subj','/CN=NyaDB native Milvus CA')
+        openssl('req','-x509','-newkey','rsa:2048','-nodes','-keyout','ca.key','-out','ca.pem','-days','2','-subj','/CN=NyaDB native Milvus CA','-addext','basicConstraints=critical,CA:TRUE','-addext','keyUsage=critical,keyCertSign,cRLSign')
         openssl('req','-x509','-newkey','rsa:2048','-nodes','-keyout','wrong.key','-out','wrong.pem','-days','2','-subj','/CN=NyaDB unrelated CA')
         cert('server','serverAuth'); cert('client','clientAuth')
         network=docker('network','create','--label',ownership_label+'='+nonce,'nyadb-milvus-deployment-'+nonce).strip()
@@ -82,6 +87,34 @@ def run(args):
         fixture={'Version':args.server_version,'Password':password,'CA':str(private/'ca.pem'),'WrongCA':str(private/'wrong.pem'),
                  'ClientCert':str(private/'client.pem'),'ClientKey':str(private/'client.key'),'Evidence':str(out),'Targets':targets}
         path=private/'fixture.json';path.write_text(json.dumps(fixture));path.chmod(0o600)
+        # Go executes package tests concurrently. Every package must begin
+        # only after both original TLS endpoints accept an authenticated read;
+        # readiness must never retry a fixture mutation.
+        readiness=[]
+        for target in targets:
+            context=ssl.create_default_context(cafile=str(private/'ca.pem'))
+            if target['Mode']==2:
+                context.load_cert_chain(str(private/'client.pem'),str(private/'client.key'))
+            deadline=time.monotonic()+120
+            observations=[]
+            while True:
+                request=urllib.request.Request(target['Endpoint']+'/v2/vectordb/collections/list',data=b'{"dbName":"default"}',headers={'Authorization':'Bearer root:'+password,'Content-Type':'application/json'})
+                ready=False
+                try:
+                    with urllib.request.urlopen(request,context=context,timeout=5) as response:
+                        value=json.loads(response.read(1<<20))
+                        observations.append({'status':response.status,'code':value.get('code')})
+                        ready=response.status==200 and value.get('code')==0 and isinstance(value.get('data'),list)
+                except (OSError,ValueError,urllib.error.URLError) as error:
+                    observations.append({'error_type':type(error).__name__})
+                if ready:break
+                if time.monotonic()>=deadline:
+                    (out/'fixture-readiness-failed.json').write_text(json.dumps({'mode':target['Mode'],'observations':observations},indent=2))
+                    raise TimeoutError('original native TLS endpoint did not become ready')
+                time.sleep(.2)
+            readiness.append({'mode':target['Mode'],'authenticated_read_only':True,'certificate_hostname_verified':True,'observations':observations})
+        (out/'fixture-readiness.json').write_text(json.dumps(readiness,indent=2))
+        report['fixture_readiness']=readiness
         env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_MILVUS_DEPLOYMENT_IT':'1','NYADB_MILVUS_DEPLOYMENT_FIXTURE':str(path)}
         if args.data:env['NYADB_MILVUS_DATA_IT']='1'
         if args.vector:env['NYADB_MILVUS_VECTOR_IT']='1'
@@ -90,6 +123,7 @@ def run(args):
         if args.generated:env['NYADB_MILVUS_GENERATED_IT']='1'
         if args.schema:env['NYADB_MILVUS_SCHEMA_IT']='1'
         if args.management:env['NYADB_MILVUS_MANAGEMENT_IT']='1'
+        if args.management_recovery:env['NYADB_MILVUS_MANAGEMENT_RECOVERY_IT']='1'
         if args.management_ui:env['NYADB_MILVUS_MANAGEMENT_UI_IT']='1'
         if args.management_runtime:env['NYADB_MILVUS_MANAGEMENT_RUNTIME_IT']='1'
         if args.management_shell:env['NYADB_MILVUS_MANAGEMENT_SHELL_IT']='1'
@@ -108,6 +142,7 @@ def run(args):
             if args.schema and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusSchemaIndependentReadback)$'
             if args.management and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementNative|TestMilvusObjectManagementNativeGuards|TestMilvusObjectManagementNativeFaults|TestMilvusObjectManagementNativePermissionRejection)$'
             if args.management and phase=='independent':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementIndependentReadback)$'
+            if args.management_recovery and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementRecoveryNative|TestMilvusObjectManagementRecoveryBindingsNative)$'
             if args.management_ui and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementWorkspace)$'
             if args.management_runtime and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementRuntime)$'
             if args.management_shell and phase=='native':pattern='^(?:'+pattern.removeprefix('^').removesuffix('$')+'|TestMilvusObjectManagementShell)$'
@@ -123,7 +158,63 @@ def run(args):
             log=(out/(phase+'-tests.log')).read_text();assert '--- SKIP:'not in log and 'WARNING: DATA RACE'not in log
             tests.extend(re.findall(r'^\s*--- PASS: (\S+)',log,re.M))
         report['real_tests']=sum('/'not in name for name in tests);report['native_subcases']=sum('/'in name for name in tests)
-        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0)+(3 if args.types else 0)+(4 if args.generated else 0)+(4 if args.schema else 0)+(5 if args.management else 0)+(1 if args.management_ui else 0)+(1 if args.management_runtime else 0)+(1 if args.management_shell else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)+((9 if args.server_version=='2.5.10' else 10) if args.types else 0)+(38 if args.generated else 0)+(4 if args.schema else 0)+(39 if args.management else 0)+(6 if args.management_ui else 0)+(15 if args.management_runtime else 0)+(12 if args.management_shell else 0)
+        assert report['real_tests']==(6 if args.data else 2)+(5 if args.vector else 0)+(4 if args.write else 0)+(3 if args.types else 0)+(4 if args.generated else 0)+(4 if args.schema else 0)+(5 if args.management else 0)+(1 if args.management_ui else 0)+(1 if args.management_runtime else 0)+(1 if args.management_shell else 0)+(2 if args.management_recovery else 0) and report['native_subcases']==(34 if args.data else 23)+(13 if args.vector else 0)+(15 if args.write else 0)+((9 if args.server_version=='2.5.10' else 10) if args.types else 0)+(38 if args.generated else 0)+(4 if args.schema else 0)+(39 if args.management else 0)+(6 if args.management_ui else 0)+(15 if args.management_runtime else 0)+(12 if args.management_shell else 0)+(32 if args.management_recovery else 0)
+        if args.management_recovery:
+            evidence=list(out.glob('management173-recovery-*.json'));assert len(evidence)==22
+            for path in evidence:
+                v=json.loads(path.read_text())
+                assert v['writes']==1 and v['recovery_requests']==0 and v['verified_chains']>0
+                assert all(v[k]for k in ['original_unchanged','read_only','foreign_profile_rejected','forged_evidence_rejected'])
+                expected='unknown'if path.stem.endswith('-unknown')else'rejected'if path.stem.endswith('-rejected')else'completed'
+                assert v['original']['State']==expected and v['verification']['Matched']==(not path.stem.endswith(('-rejected','-recreated')))
+                assert v['native_original_response']['code']!=0 if expected=='rejected'else v['native_original_response']['code']==0
+            report.update(management_recovery_cases=22,management_recovery_independent_requests=22,management_recovery_read_only=True)
+            for mode in ['tls','mtls']:
+                permission=json.loads((out/('management172-permission-'+mode+'.json')).read_text());recovery=permission['recovery']
+                assert permission['result']['State']=='rejected' and recovery['writes']==1 and recovery['original_rejection_preserved']
+                assert not recovery['verification']['Matched'] and recovery['verification']['Snapshot']['ObjectID']==permission['result']['Preview']['Before']['ObjectID']
+                assert recovery['reads'] and 'error'not in recovery['reads'][-1]
+            report.update(management_permission_recovery_cases=2)
+
+            for mode in ['tls','mtls']:
+                binding=json.loads((out/('management173-bindings-'+mode+'.json')).read_text())
+                assert binding['independent_readback']['code']==100 and binding['verified_chains']>0 and len(binding['variants'])==5
+                assert {r['variant']for r in binding['variants']}=={'original','default_database','endpoint_alias','tls_policy','principal'}
+                for row in binding['variants']:
+                    assert row['native_connection_opened'] and row['recovery_rejected']==(row['variant']not in ['original','default_database'])
+            report.update(management_recovery_binding_cases=10,management_recovery_binding_independent_requests=2)
+
+            if args.management_ui:
+                records=list(out.glob('management173-ui-*.json'));assert len(records)==6
+                for path in records:
+                    value=json.loads(path.read_text())
+                    assert value['recovery_requests']==0 and value['writes']==1 and value['recovered']['Matched']
+                    assert value['original']['State']==value['recovered']['State'] and value['original']['Receipt']==value['recovered']['Receipt']
+                    assert all(value[k]for k in ['parked_verifier','cancel_preserved_file','failure_preserved_file','export_offline','cancel_during_write_preserved_file','partial_failure_preserved_file','close_waited_for_export','cancel_waited_for_verifier'])
+                    saved=json.loads((out/value['file']).read_text())
+                    assert saved['Version']==1 and saved['Kind']=='native-object-management-receipt' and saved['Result']['Receipt']==value['original']['Receipt'] and 'Recovery' not in saved['Result']
+                pictures=list(out.glob('management173-ui-*.png'));assert len(pictures)==72
+                report.update(management_recovery_ui_cases=6,management_recovery_ui_screenshots=len(pictures),management_recovery_receipt_files=6)
+            if args.management_shell:
+                for action in ['rename_collection','drop_collection','drop_database']:
+                    for mode in ['complete','unknown']:
+                        value=json.loads((out/('management172-shell-'+action+'-'+mode+'.json')).read_text());recovery=value['recovery']
+                        assert all(recovery[k]for k in ['original_profile_reconnected','foreign_active_profile_blocked','cache_preserved','no_replay'])
+                        assert recovery['result']['Receipt']==value['result']['Receipt'] and recovery['result']['State']==value['result']['State']
+                        saved=json.loads((out/recovery['file']).read_text())
+                        assert saved['VerificationCurrent'] and saved['VerificationGeneration']==recovery['verification_generation']>recovery['original_generation']
+                        assert saved['Result']['Preview']['Generation']==recovery['original_generation'] and saved['Result']['Receipt']==value['result']['Receipt']
+                pictures=list(out.glob('management173-shell-*.png'));assert len(pictures)==72
+                report.update(management_recovery_shell_cases=6,management_recovery_shell_screenshots=len(pictures),management_recovery_shell_receipt_files=6)
+            if args.management_runtime:
+                records=list(out.glob('management172-runtime-*.json'));assert len(records)==15
+                for path in records:
+                    value=json.loads(path.read_text());recovery=value['recovery']
+                    assert recovery['recovery_requests']==0 and recovery['writes']==1
+                    assert recovery['verification']['Matched'] and recovery['verification']['Generation']==recovery['current_generation']>recovery['original_generation']>1
+                    assert all(recovery[k]for k in ['original_unchanged','foreign_rejected','revoked_verifier_no_io','late_verifier_discarded'])
+                report.update(management_recovery_runtime_cases=15)
+
         if args.management:
             for mode in ['tls','mtls']:
                 value=json.loads((out/('management172-permission-'+mode+'.json')).read_text())
@@ -372,5 +463,6 @@ def run(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--data',action='store_true');parser.add_argument('--vector',action='store_true');parser.add_argument('--write',action='store_true');parser.add_argument('--generated',action='store_true');parser.add_argument('--schema',action='store_true')
+    parser.add_argument('--management-recovery',action='store_true')
     parser.add_argument('--management-shell',action='store_true');parser.add_argument('--management-runtime',action='store_true');parser.add_argument('--management',action='store_true');parser.add_argument('--management-ui',action='store_true');parser.add_argument('--types',action='store_true');parser.add_argument('--evidence',type=Path,required=True)
     run(parser.parse_args())

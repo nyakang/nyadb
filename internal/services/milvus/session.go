@@ -19,6 +19,7 @@ type Session struct {
 	profileID                 int64
 	config                    connections.MilvusConfig
 	secret, binding, security string
+	managementBinding         string
 	tlsConfig                 *tls.Config
 	ctx                       context.Context
 	cancel                    context.CancelFunc
@@ -58,8 +59,18 @@ func OpenScopedSession(ctx context.Context, profileID int64, cfg connections.Mil
 		Secret, Security string
 	}{cfg, secret, security})
 	digest := sha256.Sum256(raw)
+	// Management targets carry an explicit dbName. A user may explicitly change
+	// the connection's default database after deleting it, without changing the
+	// original endpoint, principal, secret or captured TLS policy of verification.
+	managementConfig := cfg
+	managementConfig.Database = ""
+	managementRaw, _ := json.Marshal(struct {
+		Config           connections.MilvusConfig
+		Secret, Security string
+	}{managementConfig, secret, security})
+	managementDigest := sha256.Sum256(managementRaw)
 	root, cancel := context.WithCancel(context.Background())
-	return &Session{profileID: profileID, config: cfg, secret: secret, security: security, binding: hex.EncodeToString(digest[:]), tlsConfig: policy, ctx: root, cancel: cancel, closeDone: make(chan struct{}), leases: make(map[*queryLease]bool)}, nil
+	return &Session{profileID: profileID, config: cfg, secret: secret, security: security, binding: hex.EncodeToString(digest[:]), managementBinding: hex.EncodeToString(managementDigest[:]), tlsConfig: policy, ctx: root, cancel: cancel, closeDone: make(chan struct{}), leases: make(map[*queryLease]bool)}, nil
 }
 func (s *Session) ProfileID() int64 { return s.profileID }
 

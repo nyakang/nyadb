@@ -25,6 +25,7 @@ type Session struct {
 
 type Dependencies struct {
 	OpenNativeObjects           func(ui.Services, contract.ObjectRef, uint64, string)
+	NativeObjectConnection      func(*ui.Context, int64)
 	NativeObjectManagementFor   func(int64) (contract.ObjectManagementProvider, error)
 	BeforeNativeObjects         func(ui.Services, uint64, uint64, contract.ObjectManagementPreview, func(ui.Services)) bool
 	NativeObjectsChanged        func(ui.Services, NativeObjectManagementEvent)

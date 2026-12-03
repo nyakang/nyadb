@@ -21,6 +21,7 @@ import (
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/connections"
 	"github.com/nyakang/nyadb/internal/services/milvus"
+	"github.com/nyakang/nyadb/internal/services/queries"
 	"github.com/nyakang/nyadb/internal/ui/theme"
 	"github.com/nyakang/nyadb/locales"
 )
@@ -83,8 +84,12 @@ func TestMilvusObjectManagementWorkspace(t *testing.T) {
 				defer transport.CloseIdleConnections()
 				client := &http.Client{Transport: transport, Timeout: 15 * time.Second}
 				observed := make(chan []byte, 1)
-				var writes atomic.Int32
+				var writes, calls atomic.Int32
+				var verifyGate atomic.Bool
+				verifyStarted, verifyRelease := make(chan struct{}), make(chan struct{})
+				defer close(verifyRelease)
 				proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					calls.Add(1)
 					input, e := io.ReadAll(io.LimitReader(r.Body, milvus.RequestLimit))
 					if e != nil {
 						http.Error(w, "input", 502)
@@ -116,6 +121,15 @@ func TestMilvusObjectManagementWorkspace(t *testing.T) {
 							if e == nil {
 								connection.Close()
 							}
+							return
+						}
+					}
+
+					if strings.HasSuffix(r.URL.Path, "/databases/describe") && verifyGate.CompareAndSwap(true, false) {
+						close(verifyStarted)
+						select {
+						case <-verifyRelease:
+						case <-r.Context().Done():
 							return
 						}
 					}
@@ -207,7 +221,11 @@ func TestMilvusObjectManagementWorkspace(t *testing.T) {
 								image.Frame()
 							}
 
-							filename := "management172-ui-" + action + "-" + mode + "-" + language + "-" + stage
+							prefix := "management172-ui-"
+							if strings.HasPrefix(stage, "recovery") {
+								prefix = "management173-ui-"
+							}
+							filename := prefix + action + "-" + mode + "-" + language + "-" + stage
 							if size[0] == 720 {
 								filename += "-720"
 							} else {
@@ -335,6 +353,215 @@ func TestMilvusObjectManagementWorkspace(t *testing.T) {
 				if e = os.WriteFile(filepath.Join(f.Evidence, "management172-ui-"+action+"-"+mode+".json"), raw, 0600); e != nil {
 					t.Fatal(e)
 				}
+
+				if os.Getenv("NYADB_MILVUS_MANAGEMENT_RECOVERY_IT") == "1" {
+					d.nativeObjects.guard = false
+					session.Close()
+					current.Connected = false
+					s.Consume(services)
+					if !d.nativeObjects.lost || d.nativeObjects.verificationFresh || s.CanVerifyNativeObjectManagement(d) {
+						t.Fatal("disconnect did not lock verification")
+					}
+					path := filepath.Join(f.Evidence, "receipt173-ui-"+action+"-"+mode+".json")
+					s.SetSchemaReceiptFiles(func(string) (string, error) { return path, nil }, queries.WriteStream)
+					s.ExportNativeObjectManagement(d, services)
+					waitExport := func() {
+						t.Helper()
+						until := time.Now().Add(10 * time.Second)
+						for d.nativeObjects.export != nil {
+							if time.Now().After(until) {
+								t.Fatal("export did not settle")
+							}
+							s.Consume(services)
+							time.Sleep(time.Millisecond)
+						}
+					}
+					waitExport()
+					if d.nativeObjects.exportError != "" || d.nativeObjects.exportPath != path {
+						t.Fatal("durable export", d.nativeObjects.exportError)
+					}
+					file, err := os.ReadFile(path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					var saved struct {
+						Version                int
+						Kind                   string
+						Result                 contract.ObjectManagementResult
+						VerificationGeneration uint64
+					}
+					if json.Unmarshal(file, &saved) != nil || saved.Version != 1 || saved.Kind != "native-object-management-receipt" || saved.Result.State != state || !bytes.Equal(saved.Result.Receipt.Body, result.Receipt.Body) || saved.Result.Recovery != nil {
+						t.Fatal("file altered receipt or serialized authority")
+					}
+					picked, release := make(chan struct{}), make(chan struct{})
+					s.SetSchemaReceiptFiles(func(string) (string, error) { close(picked); <-release; return path, nil }, queries.WriteStream)
+					s.ExportNativeObjectManagement(d, services)
+					select {
+					case <-picked:
+					case <-time.After(5 * time.Second):
+						t.Fatal("picker")
+					}
+					s.CancelNativeObjectExport(d)
+					close(release)
+					waitExport()
+					after, err := os.ReadFile(path)
+					if err != nil || !bytes.Equal(file, after) {
+						t.Fatal("canceled export replaced durable file", err)
+					}
+					s.SetSchemaReceiptFiles(func(string) (string, error) { return filepath.Join(f.Evidence, "absent173", "receipt.json"), nil }, queries.WriteStream)
+					s.ExportNativeObjectManagement(d, services)
+					waitExport()
+					if d.nativeObjects.exportError == "" {
+						t.Fatal("missing filesystem failure")
+					}
+					after, err = os.ReadFile(path)
+					if err != nil || !bytes.Equal(file, after) {
+						t.Fatal("failed export replaced durable file", err)
+					}
+					s.SetSchemaReceiptFiles(func(string) (string, error) { return path, nil }, queries.WriteStream)
+					s.ExportNativeObjectManagement(d, services)
+					waitExport()
+
+					// Write real temporary bytes, then cancel before atomic publication.
+					writing, releaseWrite := make(chan struct{}), make(chan struct{})
+					s.SetSchemaReceiptFiles(func(string) (string, error) { return path, nil }, func(path string, work func(io.Writer) error) error {
+						return queries.WriteStream(path, func(w io.Writer) error {
+							return work(&heldNativeReceiptWriter{writer: w, started: writing, release: releaseWrite})
+						})
+					})
+					s.ExportNativeObjectManagement(d, services)
+					select {
+					case <-writing:
+					case <-time.After(5 * time.Second):
+						t.Fatal("real file writer did not start")
+					}
+					s.CancelNativeObjectExport(d)
+					s.Consume(services)
+					if d.nativeObjects.export == nil {
+						t.Fatal("cancellation did not wait for original writer")
+					}
+					close(releaseWrite)
+					waitExport()
+					after, err = os.ReadFile(path)
+					if err != nil || !bytes.Equal(file, after) {
+						t.Fatal("partial canceled write published", err)
+					}
+					// The atomic writer also keeps an existing file after an actual
+					// temporary-file write followed by the callback's failure.
+					s.SetSchemaReceiptFiles(func(string) (string, error) { return path, nil }, func(path string, work func(io.Writer) error) error {
+						return queries.WriteStream(path, func(w io.Writer) error {
+							if e := work(w); e != nil {
+								return e
+							}
+							return os.ErrPermission
+						})
+					})
+					s.ExportNativeObjectManagement(d, services)
+					waitExport()
+					if d.nativeObjects.exportError == "" {
+						t.Fatal("partial file failure lost")
+					}
+					after, err = os.ReadFile(path)
+					if err != nil || !bytes.Equal(file, after) {
+						t.Fatal("failed partial file write published", err)
+					}
+					s.SetSchemaReceiptFiles(func(string) (string, error) { return path, nil }, queries.WriteStream)
+					s.ExportNativeObjectManagement(d, services)
+					waitExport()
+					capture("recovery_exported")
+					session, err = milvus.OpenScopedSession(t.Context(), 172, config, f.Password)
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer session.Close()
+					current.Connected = true
+					before := calls.Load()
+					s.RecoverNativeObjectManagement(d)
+					if calls.Load() != before || writes.Load() != 1 || d.nativeObjects.verificationFresh || !s.CanVerifyNativeObjectManagement(d) || s.CanSubmitNativeObjectManagement(d) {
+						t.Fatal("recovery performed I/O or enabled replay", d.err)
+					}
+					capture("recovery_ready")
+					eventCount := len(events)
+					s.VerifyNativeObjectManagement(d, services.Invalidate)
+					current.ProfileID = 173
+					until := time.Now().Add(10 * time.Second)
+					for len(d.nativeObjects.results) == 0 {
+						if time.Now().After(until) {
+							t.Fatal("recovery read did not finish")
+						}
+						time.Sleep(time.Millisecond)
+					}
+					s.Consume(services)
+					if !d.loading {
+						t.Fatal("parked verifier consumed by foreign profile")
+					}
+					current.ProfileID = 172
+					wait()
+					recovered := s.NativeObjectManagementResult(d)
+					if !d.nativeObjects.verificationFresh || !recovered.Matched || recovered.State != result.State || !bytes.Equal(recovered.Receipt.Body, result.Receipt.Body) || len(events) != eventCount || writes.Load() != 1 {
+						t.Fatal("recovery altered original receipt or metadata events")
+					}
+					capture("recovery_verified")
+					verifyGate.Store(true)
+					s.VerifyNativeObjectManagement(d, services.Invalidate)
+					select {
+					case <-verifyStarted:
+					case <-time.After(10 * time.Second):
+						t.Fatal("original verifier did not reach native gate")
+					}
+					s.CancelNativeObjectManagement(d)
+					if !d.loading {
+						t.Fatal("verification cancellation settled before original acknowledgement")
+					}
+					wait()
+					canceled := s.NativeObjectManagementResult(d)
+					if canceled.State != state || !bytes.Equal(canceled.Receipt.Body, result.Receipt.Body) || d.nativeObjects.verificationFresh || writes.Load() != 1 {
+						t.Fatal("canceled verifier altered original receipt")
+					}
+					s.VerifyNativeObjectManagement(d, services.Invalidate)
+					wait()
+					if !d.nativeObjects.verificationFresh || !s.NativeObjectManagementResult(d).Matched {
+						t.Fatal("explicit verifier read after cancellation", d.err)
+					}
+
+					// Terminal disposal waits for the captured real writer, even though
+					// its cancellation is acknowledged only after the blocked write.
+					writing, releaseWrite = make(chan struct{}), make(chan struct{})
+					s.SetSchemaReceiptFiles(func(string) (string, error) { return path, nil }, func(path string, work func(io.Writer) error) error {
+						return queries.WriteStream(path, func(w io.Writer) error {
+							return work(&heldNativeReceiptWriter{writer: w, started: writing, release: releaseWrite})
+						})
+					})
+					s.ExportNativeObjectManagement(d, services)
+					select {
+					case <-writing:
+					case <-time.After(5 * time.Second):
+						t.Fatal("closing writer did not start")
+					}
+					transfer := d.nativeObjects.export
+					cancelled := make(chan struct{})
+					cancelOriginal := transfer.cancel
+					transfer.cancel = func() { cancelOriginal(); close(cancelled) }
+					go func() { <-cancelled; close(releaseWrite) }()
+					s.Close(d)
+					select {
+					case <-transfer.done:
+					default:
+						t.Fatal("close did not wait for original writer")
+					}
+					after, err = os.ReadFile(path)
+					if err != nil || !bytes.Equal(file, after) {
+						t.Fatal("close published partial export", err)
+					}
+					evidence := map[string]any{"original": result, "recovered": recovered, "file": filepath.Base(path), "recovery_requests": 0, "writes": writes.Load(), "parked_verifier": true, "cancel_preserved_file": true, "failure_preserved_file": true, "export_offline": true, "cancel_during_write_preserved_file": true, "partial_failure_preserved_file": true, "close_waited_for_export": true, "cancel_waited_for_verifier": true, "native_desktop": false}
+					b, err := json.MarshalIndent(evidence, "", "  ")
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err = os.WriteFile(filepath.Join(f.Evidence, "management173-ui-"+action+"-"+mode+".json"), b, 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
 				s.Close(d)
 				s.Close(d)
 				if d.nativeObjects != nil || !d.closed {
@@ -343,4 +570,18 @@ func TestMilvusObjectManagementWorkspace(t *testing.T) {
 			})
 		}
 	}
+}
+
+// This gate wraps an actual filesystem writer; no database response is mocked.
+type heldNativeReceiptWriter struct {
+	writer  io.Writer
+	started chan struct{}
+	release <-chan struct{}
+}
+
+func (w *heldNativeReceiptWriter) Write(p []byte) (int, error) {
+	n, e := w.writer.Write(p)
+	close(w.started)
+	<-w.release
+	return n, e
 }

@@ -4879,5 +4879,11 @@
   "nativeObjectWaiting": "正在等待原对象管理请求…",
   "nativeObjectStopping": "正在等待原对象管理请求停止…",
   "nativeObjectRename": "重命名集合",
-  "nativeObjectDropDatabase": "删除数据库"
+  "nativeObjectDropDatabase": "删除数据库",
+  "nativeObjectVerifierLost": "只读核验连接已失效，请显式恢复",
+  "nativeObjectVerifierReady": "只读核验已恢复，请显式核验；原请求不会重放",
+  "nativeObjectRecoverVerification": "恢复只读对象核验",
+  "nativeObjectReceiptSaved": "原对象回执已保存",
+  "nativeObjectCancelExport": "取消导出",
+  "nativeObjectPreviousVerification": "保留的是先前核验结果，请显式核验当前状态"
 }

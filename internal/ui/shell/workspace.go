@@ -769,6 +769,11 @@ func (s *State) objectWorkspaceDependencies() objectworkspace.Dependencies {
 			return s.runtime.CollectionManagement(id)
 		},
 		OpenNativeObjects: s.openNativeObjectManagement,
+		NativeObjectConnection: func(c *ui.Context, id int64) {
+			if p, ok := s.currentProfile(); ok && p.ID == id && (s.sessions.Current().ProfileID == 0 || s.sessions.Current().ProfileID == id) {
+				s.mysqlSessionToolbar(c)
+			}
+		},
 		NativeObjectManagementFor: func(id int64) (contract.ObjectManagementProvider, error) {
 			if s.runtime == nil {
 				return nil, contract.ErrUnsupported

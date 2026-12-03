@@ -34,6 +34,7 @@ func (l *objectManagementLease) Submit(ctx context.Context, plan contract.Object
 	result = contract.ObjectManagementResult{State: "not_submitted", Preview: p.preview.Clone()}
 	l.mu.Unlock()
 	defer func() {
+		result.Recovery = &objectManagementRecovery{object: l.object, binding: l.s.managementBinding, preview: result.Preview.Clone()}
 		l.mu.Lock()
 		saved := result.Clone()
 		l.last = &saved

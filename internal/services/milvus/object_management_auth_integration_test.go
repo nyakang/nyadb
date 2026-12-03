@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -48,6 +49,7 @@ func TestMilvusObjectManagementNativePermissionRejection(t *testing.T) {
 				body            []byte
 				revocation      Receipt
 				permissionReads []managementPermissionRead
+				failure         string
 			}
 			observed := make(chan original, 1)
 			proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -59,6 +61,17 @@ func TestMilvusObjectManagementNativePermissionRejection(t *testing.T) {
 				mutation := strings.HasSuffix(r.URL.Path, "/collections/drop")
 				var revoked Receipt
 				var permissionReads []managementPermissionRead
+				captured := original{}
+				if mutation {
+					defer func() {
+						captured.revocation, captured.permissionReads = revoked, permissionReads
+						observed <- captured
+					}()
+				}
+				fail := func(reason string) {
+					captured.failure = reason
+					http.Error(w, reason, http.StatusBadGateway)
+				}
 				if mutation {
 					writes.Add(1)
 					// Revoke this actual principal only after the original lease's last read.
@@ -66,20 +79,23 @@ func TestMilvusObjectManagementNativePermissionRejection(t *testing.T) {
 					before, readErr := managementReadPermission(r.Context(), client, target.Endpoint, r.Header.Get("Authorization"))
 					permissionReads = append(permissionReads, before)
 					if _, nativeErr := envelope(before.Body); readErr != nil || nativeErr != nil || before.Status != http.StatusOK {
-						http.Error(w, "native permission baseline failed", 502)
+						fail("native permission baseline failed")
 						return
 					}
 					revoked, e = admin.Do(r.Context(), request("users/revoke_role", map[string]any{"userName": user, "roleName": "admin"}))
 					if e != nil {
-						http.Error(w, "native revocation failed", 502)
+						fail("native revocation failed")
 						return
 					}
 					// Native role revocation propagates asynchronously. Wait only
 					// through read-only authorization probes, never repeated drops.
 					ready := false
-					deadline := time.Now().Add(5 * time.Second)
-					for attempts := 0; attempts < 128 && time.Now().Before(deadline); attempts++ {
-						probe, probeErr := managementReadPermission(r.Context(), client, target.Endpoint, r.Header.Get("Authorization"))
+					// Permission invalidation is asynchronous; use the same bounded
+					// readiness interval as regrant, without a probe-count shortcut.
+					readyContext, stopReadiness := context.WithTimeout(r.Context(), 30*time.Second)
+					defer stopReadiness()
+					for readyContext.Err() == nil {
+						probe, probeErr := managementReadPermission(readyContext, client, target.Endpoint, r.Header.Get("Authorization"))
 						permissionReads = append(permissionReads, probe)
 						var native *BusinessError
 						_, nativeErr := envelope(probe.Body)
@@ -91,36 +107,35 @@ func TestMilvusObjectManagementNativePermissionRejection(t *testing.T) {
 							break
 						}
 						select {
-						case <-r.Context().Done():
-							return
+						case <-readyContext.Done():
 						case <-time.After(20 * time.Millisecond):
 						}
 					}
 					if !ready {
-						http.Error(w, "native permission did not propagate", 502)
+						fail("native permission did not propagate")
 						return
 					}
 				}
 				req, e := http.NewRequestWithContext(r.Context(), r.Method, target.Endpoint+r.URL.RequestURI(), bytes.NewReader(input))
 				if e != nil {
-					http.Error(w, "request", 502)
+					fail("request")
 					return
 				}
 				req.Header.Set("Authorization", r.Header.Get("Authorization"))
 				req.Header.Set("Content-Type", "application/json")
 				response, e := client.Do(req)
 				if e != nil {
-					http.Error(w, "upstream", 502)
+					fail("upstream")
 					return
 				}
 				defer response.Body.Close()
 				body, e := io.ReadAll(io.LimitReader(response.Body, ResponseLimit))
 				if e != nil {
-					http.Error(w, "native reply", 502)
+					fail("native reply")
 					return
 				}
 				if mutation {
-					observed <- original{bytes.Clone(body), revoked, permissionReads}
+					captured.body = bytes.Clone(body)
 				}
 				w.Header().Set("Content-Type", response.Header.Get("Content-Type"))
 				w.WriteHeader(response.StatusCode)
@@ -133,7 +148,9 @@ func TestMilvusObjectManagementNativePermissionRejection(t *testing.T) {
 			named.ServerName = ""
 			named.ClientCertFile = ""
 			named.ClientKeyFile = ""
-			named.RequestTimeoutSeconds = 15
+			// This request includes bounded fixture revocation readiness followed
+			// by exactly one native mutation. Production defaults are unchanged.
+			named.RequestTimeoutSeconds = 45
 			s := scopedSession(t, 172, named, f.Password+"a")
 			lease := managementLease(t, s, s.Namespace(db).Object("table", "source"))
 			// Granting the initial admin role is asynchronous too. Prepare
@@ -164,15 +181,19 @@ func TestMilvusObjectManagementNativePermissionRejection(t *testing.T) {
 				t.Fatal(e)
 			}
 			result, e := lease.Submit(t.Context(), plan, managementConfirm(lease))
-			var business *BusinessError
-			if !errors.As(e, &business) || result.State != "rejected" || result.ReceiptConfirmed || !result.Receipt.ResponseComplete {
-				t.Fatal("native permission rejection lost", result.State, e)
-			}
 			var captured original
 			select {
 			case captured = <-observed:
 			case <-time.After(10 * time.Second):
 				t.Fatal("native rejection not observed")
+			}
+			var business *BusinessError
+			if !errors.As(e, &business) || result.State != "rejected" || result.ReceiptConfirmed || !result.Receipt.ResponseComplete {
+				deploymentEvidence(t, f, "management173-permission-submit-failed-"+mode, map[string]any{
+					"result": result, "failure": captured.failure, "revocation": captured.revocation,
+					"permission_readiness": captured.permissionReads, "writes": writes.Load(),
+				})
+				t.Fatal("native permission rejection lost", result.State, e, captured.failure)
 			}
 			var envelope struct {
 				Code    int
@@ -216,7 +237,53 @@ func TestMilvusObjectManagementNativePermissionRejection(t *testing.T) {
 			if json.Unmarshal(body, &readback) != nil || readback.Code != 0 || readback.Data.CollectionID.String() != result.Preview.Before.ObjectID {
 				t.Fatal("original collection changed after rejected mutation")
 			}
-			deploymentEvidence(t, f, "management172-permission-"+mode, map[string]any{"result": result, "verification": verified, "native_rejection": json.RawMessage(captured.body), "native_revocation": captured.revocation, "permission_readiness": captured.permissionReads, "grant_readiness": grantReadiness, "independent_readback": json.RawMessage(body), "verified_chains": len(res.TLS.VerifiedChains), "writes": writes.Load(), "no_replay": true})
+
+			var recoveryEvidence any
+			if os.Getenv("NYADB_MILVUS_MANAGEMENT_RECOVERY_IT") == "1" {
+				if result.Recovery == nil {
+					t.Fatal("native403 lost recovery authority")
+				}
+				s.Close()
+				grant, err := admin.Do(t.Context(), request("users/grant_role", map[string]any{"userName": user, "roleName": "admin"}))
+				if err != nil {
+					t.Fatal("actual regrant", err)
+				}
+				deploymentReady(t, named, f.Password+"a")
+				current := scopedSession(t, 172, named, f.Password+"a")
+				verifier, err := current.RecoverObjectManagement(result.Recovery)
+				if err != nil {
+					t.Fatal("recovery after actual regrant", err)
+				}
+				defer verifier.Close()
+				var observed contract.ObjectManagementVerification
+				reads := []map[string]any{}
+				// Regranting a role may propagate more slowly than the original
+				// grant under a full native workload. Bound only read-only probes
+				// by the same30s readiness window used for secondary principals.
+				readyContext, stopReadiness := context.WithTimeout(t.Context(), 30*time.Second)
+				defer stopReadiness()
+				for {
+					observed, err = verifier.Verify(readyContext)
+					row := map[string]any{"verification": observed}
+					if err != nil {
+						row["error"] = err.Error()
+					}
+					reads = append(reads, row)
+					if err == nil || readyContext.Err() != nil {
+						break
+					}
+					select {
+					case <-readyContext.Done():
+					case <-time.After(20 * time.Millisecond):
+					}
+				}
+				if err != nil || observed.Matched || !observed.Snapshot.ObjectExists || observed.Snapshot.ObjectID != result.Preview.Before.ObjectID || writes.Load() != 1 || result.State != "rejected" {
+					deploymentEvidence(t, f, "management173-permission-recovery-failed-"+mode, map[string]any{"original": result, "grant": grant, "reads": reads, "writes": writes.Load()})
+					t.Fatal("native403 recovery changed outcome or replayed", err)
+				}
+				recoveryEvidence = map[string]any{"grant": grant, "reads": reads, "verification": observed, "writes": writes.Load(), "original_rejection_preserved": true}
+			}
+			deploymentEvidence(t, f, "management172-permission-"+mode, map[string]any{"result": result, "verification": verified, "native_rejection": json.RawMessage(captured.body), "native_revocation": captured.revocation, "permission_readiness": captured.permissionReads, "grant_readiness": grantReadiness, "independent_readback": json.RawMessage(body), "verified_chains": len(res.TLS.VerifiedChains), "writes": writes.Load(), "no_replay": true, "recovery": recoveryEvidence})
 		})
 	}
 }

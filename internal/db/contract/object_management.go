@@ -58,6 +58,33 @@ type ObjectManagementResult struct {
 	Preflight, Verification                    ObjectManagementSnapshot
 	Receipt                                    ObjectManagementReceipt
 	ReceiptConfirmed, HasVerification, Matched bool
+	Recovery                                   ObjectManagementRecoveryEvidence `json:"-"`
+}
+
+// Recovery evidence is immutable adapter-owned authority, never reconstructed
+// from a receipt file. Reserving a verifier performs no I/O and cannot submit.
+type ObjectManagementRecoveryEvidence interface {
+	Object() ObjectRef
+}
+type ObjectManagementVerification struct {
+	Generation uint64
+	Snapshot   ObjectManagementSnapshot
+	Matched    bool
+}
+
+func (v ObjectManagementVerification) Clone() ObjectManagementVerification {
+	v.Snapshot = v.Snapshot.Clone()
+	return v
+}
+
+type ObjectManagementVerificationLease interface {
+	Object() ObjectRef
+	Generation() uint64
+	Verify(context.Context) (ObjectManagementVerification, error)
+	Close() error
+}
+type ObjectManagementRecoveryProvider interface {
+	RecoverObjectManagement(ObjectManagementRecoveryEvidence) (ObjectManagementVerificationLease, error)
 }
 type ObjectManagementObservation interface {
 	Snapshot() ObjectManagementSnapshot

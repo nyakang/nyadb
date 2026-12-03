@@ -23,6 +23,9 @@ func (s *State) nativeObjectsView(c *ui.Context, d *Document) {
 	x := d.nativeObjects
 	p := theme.Colors(c)
 	ui.Column(c).Fill().MinHeight(0).Background(p.App).Children(func() {
+		if x.lost && !s.sessionFor(d.profileID).Connected && s.deps.NativeObjectConnection != nil {
+			s.deps.NativeObjectConnection(c, d.profileID)
+		}
 		ui.Row(c).Padding(4, 8).Shrink(0).Children(func() {
 			ui.Toolbar(c, func() {
 				if ui.Button(c, locales.Text("读取原对象信息")).Disabled(!s.nativeObjectsReady(d) || x.attempted || x.showingPreview || x.guarding).Clicked() {
@@ -31,8 +34,11 @@ func (s *State) nativeObjectsView(c *ui.Context, d *Document) {
 				if ui.Button(c, locales.Text("预览对象操作")).Disabled(!s.nativeObjectsReady(d) || x.attempted || x.observation == nil || x.guarding).Clicked() {
 					_ = s.PrepareNativeObjectManagement(d)
 				}
-				if ui.Button(c, locales.Text("核验原对象操作")).Disabled(!s.nativeObjectsReady(d) || !x.attempted || x.last.Preview.Request.Path == "").Clicked() {
+				if ui.Button(c, locales.Text("核验原对象操作")).Disabled(!s.CanVerifyNativeObjectManagement(d)).Clicked() {
 					s.VerifyNativeObjectManagement(d, c.Services().Invalidate)
+				}
+				if x.lost && ui.Button(c, locales.Text("恢复只读对象核验")).Disabled(!s.CanRecoverNativeObjectManagement(d)).Clicked() {
+					s.RecoverNativeObjectManagement(d)
 				}
 				if d.loading && ui.Button(c, locales.Text("停止管理等待")).Disabled(x.cancelRequested).Clicked() {
 					s.CancelNativeObjectManagement(d)
@@ -52,6 +58,8 @@ func (s *State) nativeObjectsView(c *ui.Context, d *Document) {
 		}
 		if message != "" {
 			ui.Text(c, locales.Text(message)).SingleLine().Tooltip(locales.Text(message)).TextColor(p.Error).Padding(2, 8).Shrink(0)
+		} else if x.status != "" {
+			ui.Text(c, locales.Text(x.status)).SingleLine().Tooltip(locales.Text(x.status)).Padding(2, 8).Shrink(0)
 		}
 		ui.Tabs(c, &x.tab, locales.Text("管理草稿"), locales.Text("原对象信息"), locales.Text("原请求与核验证据")).FillWidth().Shrink(0)
 		switch x.tab {
@@ -89,6 +97,9 @@ func (s *State) nativeObjectsView(c *ui.Context, d *Document) {
 				if x.last.Matched {
 					message = "当前状态与预期一致，不代表原执行回执已补齐"
 				}
+				if !x.verificationFresh {
+					message = "保留的是先前核验结果，请显式核验当前状态"
+				}
 				ui.Text(c, locales.Text(message)).Padding(2, 8).Shrink(0)
 			}
 			s.nativeObjectText(c, d, nativeObjectEvidence(x), "原请求与核验证据")
@@ -101,6 +112,12 @@ func (s *State) nativeObjectsView(c *ui.Context, d *Document) {
 				if ui.Button(c, locales.Text("复制完整核验证据")).Clicked() {
 					c.WriteClipboard(nativeObjectEvidence(x))
 				}
+				if ui.Button(c, locales.Text("导出完整回执")).Disabled(!s.CanExportNativeObjectManagement(d)).Clicked() {
+					s.ExportNativeObjectManagement(d, c.Services())
+				}
+				if x.export != nil && ui.Button(c, locales.Text("取消导出")).Clicked() {
+					s.CancelNativeObjectExport(d)
+				}
 				if ui.Button(c, locales.Text("返回对象列表")).Clicked() && s.deps.Back != nil {
 					if !s.guardNativeObjectsLeave(d, func(ui.Services) { s.deps.Back() }) {
 						s.deps.Back()
@@ -108,6 +125,11 @@ func (s *State) nativeObjectsView(c *ui.Context, d *Document) {
 				}
 			}).Label(locales.Text("原对象证据操作")).Grow(1).MinWidth(0).Gap(4)
 		})
+		if x.exportError != "" {
+			ui.Text(c, x.exportError).SingleLine().Tooltip(x.exportError).TextColor(p.Error).Padding(2, 8).Shrink(0)
+		} else if x.exportPath != "" {
+			ui.Text(c, locales.Text("原对象回执已保存")+" · "+x.exportPath).SingleLine().Tooltip(x.exportPath).Padding(2, 8).Shrink(0)
+		}
 	})
 	s.nativeObjectModals(c, d)
 }
@@ -181,7 +203,10 @@ func (s *State) nativeObjectModals(c *ui.Context, d *Document) {
 					if d.loading && ui.Button(c, locales.Text("停止管理等待")).Disabled(x.cancelRequested).Clicked() {
 						s.CancelNativeObjectManagement(d)
 					}
-					if ui.Button(c, locales.Text("放弃原对象草稿并离开")).Disabled(d.loading).Clicked() {
+					if x.export != nil && ui.Button(c, locales.Text("取消导出")).Clicked() {
+						s.CancelNativeObjectExport(d)
+					}
+					if ui.Button(c, locales.Text("放弃原对象草稿并离开")).Disabled(d.loading || x.export != nil).Clicked() {
 						next := x.next
 						s.abandonNativeObjects(d)
 						x.guard = false

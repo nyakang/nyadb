@@ -145,6 +145,12 @@ func (d *objectManagementLease) publish(r contract.ObjectManagementResult) (cont
 	}
 	r = r.Clone()
 	r.Preview.Generation = d.Generation()
+	if r.Recovery != nil {
+		if r.Recovery.Object() != d.object {
+			return d.retained(), contract.ErrRevoked
+		}
+		r.Recovery = &objectManagementRecovery{manager: d.session.manager, object: d.object, kind: d.session.kind, generation: d.Generation(), raw: r.Recovery}
+	}
 	d.mu.Lock()
 	if !d.closed.Load() {
 		d.last = r.Clone()

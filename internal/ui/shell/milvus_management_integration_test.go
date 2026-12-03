@@ -26,6 +26,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/connections"
 	"github.com/nyakang/nyadb/internal/services/dbruntime"
 	"github.com/nyakang/nyadb/internal/services/milvus"
+	"github.com/nyakang/nyadb/internal/services/queries"
 	"github.com/nyakang/nyadb/internal/ui/navigation"
 	"github.com/nyakang/nyadb/internal/ui/objectworkspace"
 	"github.com/nyakang/nyadb/locales"
@@ -321,7 +322,7 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 				}
 				capture := func(stage string) {
 					t.Helper()
-					if mode != "complete" {
+					if mode != "complete" && !strings.HasPrefix(stage, "recovery") {
 						return
 					}
 					defer i18n.SetLocaleFunc(nil)
@@ -331,6 +332,9 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 							picture := ui.NewTester(s.View, size[0], size[1])
 							picture.Frame()
 							path := filepath.Join(f.Evidence, fmt.Sprintf("management172-shell-%s-%s-%s-%d.png", action, stage, lang, size[0]))
+							if strings.HasPrefix(stage, "recovery") {
+								path = filepath.Join(f.Evidence, fmt.Sprintf("management173-shell-%s-%s-%s-%s-%d.png", action, mode, stage, lang, size[0]))
+							}
 							file, e := os.Create(path)
 							if e != nil {
 								t.Fatal(e)
@@ -498,6 +502,62 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 				}
 				s.selectTab(original.id)
 				capture("disconnected")
+				var recoveryEvidence any
+				if os.Getenv("NYADB_MILVUS_MANAGEMENT_RECOVERY_IT") == "1" {
+					if s.objectWorkspace.CanRecoverNativeObjectManagement(d) {
+						t.Fatal("disconnected recovery admitted")
+					}
+					s.selectProfileByName(other.Name)
+					tt.Frame()
+					if s.objectWorkspace.CanRecoverNativeObjectManagement(d) {
+						t.Fatal("foreign active profile recovery admitted")
+					}
+					connect(profile)
+					s.selectTab(original.id)
+					tt.Frame()
+					newGeneration := s.sessions.Current().Generation
+					if newGeneration <= generation || !s.objectWorkspace.CanRecoverNativeObjectManagement(d) {
+						t.Fatal("explicit original reconnect", d.Error())
+					}
+					click("恢复只读对象核验")
+					if d.Loading() || writes.Load() != 1 || !s.objectWorkspace.CanVerifyNativeObjectManagement(d) || s.objectWorkspace.CanSubmitNativeObjectManagement(d) {
+						t.Fatal("shell recovery replayed or reserved mutation", d.Error())
+					}
+					capture("recovery_ready")
+					currentWorkspace := s.sessions.Current()
+					currentWorkspace.Cache[db] = []contract.DBObject{{Name: "read-only verification cache"}}
+					click("核验原对象操作")
+					wait(func() bool { return !d.Loading() })
+					recovered := s.objectWorkspace.NativeObjectManagementResult(d)
+					if d.Error() != "" || !recovered.Matched || recovered.State != expected || recovered.Preview.Generation != generation || !reflect.DeepEqual(recovered.Receipt, result.Receipt) || writes.Load() != 1 {
+						t.Fatal("shell recovered original receipt", d.Error())
+					}
+					if len(currentWorkspace.Cache[db]) != 1 || currentWorkspace.Cache[db][0].Name != "read-only verification cache" {
+						t.Fatal("read-only recovery invalidated current cache")
+					}
+					capture("recovery_verified")
+					path := filepath.Join(f.Evidence, "receipt173-shell-"+action+"-"+mode+".json")
+					s.SetEngineFiles(func(string) (string, error) { return path, nil }, queries.WriteStream)
+					tt.Frame()
+					click("导出完整回执")
+					wait(func() bool { _, e := os.Stat(path); return e == nil })
+					file, err := os.ReadFile(path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					var saved struct {
+						Version                int
+						Result                 contract.ObjectManagementResult
+						VerificationGeneration uint64
+						VerificationCurrent    bool
+					}
+					if json.Unmarshal(file, &saved) != nil || saved.Version != 1 || saved.Result.State != expected || saved.Result.Preview.Generation != generation || saved.VerificationGeneration != newGeneration || !saved.VerificationCurrent || !reflect.DeepEqual(saved.Result.Receipt, result.Receipt) {
+						t.Fatal("shell durable original/public generation evidence")
+					}
+					capture("recovery_exported")
+					recoveryEvidence = map[string]any{"result": recovered, "original_generation": generation, "verification_generation": newGeneration, "file": filepath.Base(path), "original_profile_reconnected": true, "foreign_active_profile_blocked": true, "cache_preserved": true, "no_replay": writes.Load() == 1}
+				}
+
 				independent := native(t, "databases/list", map[string]any{})
 				if action != "drop_database" {
 					independent = native(t, "collections/list", map[string]any{"dbName": db})
@@ -518,6 +578,9 @@ func TestMilvusObjectManagementShell(t *testing.T) {
 					t.Fatal("rename state", list.Data)
 				}
 				evidence := map[string]any{"result": result, "verification": verification, "native_original_response": json.RawMessage(ack), "independent_readback": independent, "writes": writes.Load(), "cancel_guard_preserved": true, "parked_original": true, "stale_event_preserved": true, "disconnect_receipt_retained": true, "public_provider": false, "native_desktop": false}
+				if recoveryEvidence != nil {
+					evidence["recovery"] = recoveryEvidence
+				}
 				b, e := json.MarshalIndent(evidence, "", "  ")
 				if e != nil {
 					t.Fatal(e)

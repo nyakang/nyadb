@@ -49667,3 +49667,67 @@ func NativeObjectDropDatabase() string { return In(i18n.Locale()).NativeObjectDr
 func (msgs Messages) NativeObjectDropDatabase() string {
 	return Catalog.Format(msgs.locale, "nativeObjectDropDatabase", nil)
 }
+
+// NativeObjectVerifierLost says "只读核验连接已失效，请显式恢复"
+// in the language the app shows.
+func NativeObjectVerifierLost() string { return In(i18n.Locale()).NativeObjectVerifierLost() }
+
+// NativeObjectVerifierLost says "只读核验连接已失效，请显式恢复"
+// in the language of msgs.
+func (msgs Messages) NativeObjectVerifierLost() string {
+	return Catalog.Format(msgs.locale, "nativeObjectVerifierLost", nil)
+}
+
+// NativeObjectVerifierReady says "只读核验已恢复，请显式核验；原请求不会重放"
+// in the language the app shows.
+func NativeObjectVerifierReady() string { return In(i18n.Locale()).NativeObjectVerifierReady() }
+
+// NativeObjectVerifierReady says "只读核验已恢复，请显式核验；原请求不会重放"
+// in the language of msgs.
+func (msgs Messages) NativeObjectVerifierReady() string {
+	return Catalog.Format(msgs.locale, "nativeObjectVerifierReady", nil)
+}
+
+// NativeObjectRecoverVerification says "恢复只读对象核验"
+// in the language the app shows.
+func NativeObjectRecoverVerification() string {
+	return In(i18n.Locale()).NativeObjectRecoverVerification()
+}
+
+// NativeObjectRecoverVerification says "恢复只读对象核验"
+// in the language of msgs.
+func (msgs Messages) NativeObjectRecoverVerification() string {
+	return Catalog.Format(msgs.locale, "nativeObjectRecoverVerification", nil)
+}
+
+// NativeObjectReceiptSaved says "原对象回执已保存"
+// in the language the app shows.
+func NativeObjectReceiptSaved() string { return In(i18n.Locale()).NativeObjectReceiptSaved() }
+
+// NativeObjectReceiptSaved says "原对象回执已保存"
+// in the language of msgs.
+func (msgs Messages) NativeObjectReceiptSaved() string {
+	return Catalog.Format(msgs.locale, "nativeObjectReceiptSaved", nil)
+}
+
+// NativeObjectCancelExport says "取消导出"
+// in the language the app shows.
+func NativeObjectCancelExport() string { return In(i18n.Locale()).NativeObjectCancelExport() }
+
+// NativeObjectCancelExport says "取消导出"
+// in the language of msgs.
+func (msgs Messages) NativeObjectCancelExport() string {
+	return Catalog.Format(msgs.locale, "nativeObjectCancelExport", nil)
+}
+
+// NativeObjectPreviousVerification says "保留的是先前核验结果，请显式核验当前状态"
+// in the language the app shows.
+func NativeObjectPreviousVerification() string {
+	return In(i18n.Locale()).NativeObjectPreviousVerification()
+}
+
+// NativeObjectPreviousVerification says "保留的是先前核验结果，请显式核验当前状态"
+// in the language of msgs.
+func (msgs Messages) NativeObjectPreviousVerification() string {
+	return Catalog.Format(msgs.locale, "nativeObjectPreviousVerification", nil)
+}
