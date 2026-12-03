@@ -34,6 +34,96 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// DynamoDBRequestPrompt says "请输入 DynamoDB PartiQL 或 DBX 请求"
+// in the language the app shows.
+func DynamoDBRequestPrompt() string { return In(i18n.Locale()).DynamoDBRequestPrompt() }
+
+// DynamoDBRequestPrompt says "请输入 DynamoDB PartiQL 或 DBX 请求"
+// in the language of msgs.
+func (msgs Messages) DynamoDBRequestPrompt() string {
+	return Catalog.Format(msgs.locale, "dynamoDBRequestPrompt", nil)
+}
+
+// DynamoDBExecuting says "正在执行 DynamoDB 请求"
+// in the language the app shows.
+func DynamoDBExecuting() string { return In(i18n.Locale()).DynamoDBExecuting() }
+
+// DynamoDBExecuting says "正在执行 DynamoDB 请求"
+// in the language of msgs.
+func (msgs Messages) DynamoDBExecuting() string {
+	return Catalog.Format(msgs.locale, "dynamoDBExecuting", nil)
+}
+
+// DynamoDBRunRequest says "运行完整或选中的 DynamoDB 请求"
+// in the language the app shows.
+func DynamoDBRunRequest() string { return In(i18n.Locale()).DynamoDBRunRequest() }
+
+// DynamoDBRunRequest says "运行完整或选中的 DynamoDB 请求"
+// in the language of msgs.
+func (msgs Messages) DynamoDBRunRequest() string {
+	return Catalog.Format(msgs.locale, "dynamoDBRunRequest", nil)
+}
+
+// DynamoDBEditor says "DynamoDB 请求编辑器"
+// in the language the app shows.
+func DynamoDBEditor() string { return In(i18n.Locale()).DynamoDBEditor() }
+
+// DynamoDBEditor says "DynamoDB 请求编辑器"
+// in the language of msgs.
+func (msgs Messages) DynamoDBEditor() string {
+	return Catalog.Format(msgs.locale, "dynamoDBEditor", nil)
+}
+
+// DynamoDBExplainUnsupported says "DynamoDB 不支持 SQL EXPLAIN"
+// in the language the app shows.
+func DynamoDBExplainUnsupported() string { return In(i18n.Locale()).DynamoDBExplainUnsupported() }
+
+// DynamoDBExplainUnsupported says "DynamoDB 不支持 SQL EXPLAIN"
+// in the language of msgs.
+func (msgs Messages) DynamoDBExplainUnsupported() string {
+	return Catalog.Format(msgs.locale, "dynamoDBExplainUnsupported", nil)
+}
+
+// DynamoDBDisconnected says "连接已断开；DynamoDB 请求已保留。请恢复原连接，不会自动执行请求"
+// in the language the app shows.
+func DynamoDBDisconnected() string { return In(i18n.Locale()).DynamoDBDisconnected() }
+
+// DynamoDBDisconnected says "连接已断开；DynamoDB 请求已保留。请恢复原连接，不会自动执行请求"
+// in the language of msgs.
+func (msgs Messages) DynamoDBDisconnected() string {
+	return Catalog.Format(msgs.locale, "dynamoDBDisconnected", nil)
+}
+
+// DynamoDBRequest says "DynamoDB 请求"
+// in the language the app shows.
+func DynamoDBRequest() string { return In(i18n.Locale()).DynamoDBRequest() }
+
+// DynamoDBRequest says "DynamoDB 请求"
+// in the language of msgs.
+func (msgs Messages) DynamoDBRequest() string {
+	return Catalog.Format(msgs.locale, "dynamoDBRequest", nil)
+}
+
+// DynamoDBFormatUnavailable says "DynamoDB 原生请求格式化暂不可用"
+// in the language the app shows.
+func DynamoDBFormatUnavailable() string { return In(i18n.Locale()).DynamoDBFormatUnavailable() }
+
+// DynamoDBFormatUnavailable says "DynamoDB 原生请求格式化暂不可用"
+// in the language of msgs.
+func (msgs Messages) DynamoDBFormatUnavailable() string {
+	return Catalog.Format(msgs.locale, "dynamoDBFormatUnavailable", nil)
+}
+
+// DynamoDBRegionContext says "%s\n区域：%s"
+// in the language the app shows.
+func DynamoDBRegionContext() string { return In(i18n.Locale()).DynamoDBRegionContext() }
+
+// DynamoDBRegionContext says "%s\n区域：%s"
+// in the language of msgs.
+func (msgs Messages) DynamoDBRegionContext() string {
+	return Catalog.Format(msgs.locale, "dynamoDBRegionContext", nil)
+}
+
 // StructureDefinitions says "定义"
 // in the language the app shows.
 func StructureDefinitions() string { return In(i18n.Locale()).StructureDefinitions() }

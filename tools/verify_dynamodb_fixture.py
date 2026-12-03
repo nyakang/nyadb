@@ -3,7 +3,7 @@ import argparse,base64,datetime,hashlib,hmac,json,os,secrets,shutil,subprocess,t
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 IMAGES={'3.3.2':'amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86','2.6.1':'amazon/dynamodb-local@sha256:1856c05cc66a0e49dc1099e483ad2851477eeebe2135250ac11a1d1227db54b1'}
-parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--values',action='store_true');parser.add_argument('--execution',action='store_true');parser.add_argument('--session',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();args.execution=args.execution or args.session;args.values=args.values or args.execution;args.metadata=args.metadata or args.values;BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--server-version',choices=IMAGES,required=True);parser.add_argument('--race',action='store_true');parser.add_argument('--metadata',action='store_true');parser.add_argument('--values',action='store_true');parser.add_argument('--execution',action='store_true');parser.add_argument('--session',action='store_true');parser.add_argument('--workspace',action='store_true');parser.add_argument('--desktop',action='store_true');parser.add_argument('--evidence',type=Path,required=True);args=parser.parse_args();args.workspace=args.workspace or args.desktop;args.session=args.session or args.workspace;args.execution=args.execution or args.session;args.values=args.values or args.execution;args.metadata=args.metadata or args.values;BASE=args.evidence.resolve();BASE.mkdir(parents=True,exist_ok=True)
 def snapshot():
  names=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','-z'],cwd=ROOT).decode().split('\0')
  return {n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest()for n in sorted(set(names))if n and(ROOT/n).is_file()}
@@ -70,13 +70,18 @@ def run(image):
   fixture={'Endpoint':endpoint,'AccessKeyID':access,'Secret':secret,'Token':secrets.token_urlsafe(24),'Table':table,'Evidence':str(out)}
   fixture_path=private/'fixture.json';fixture_path.write_text(json.dumps(fixture));fixture_path.chmod(0o600)
   command=['go','test','-count=1','-v','-timeout=180s','-run','^TestDynamoDBNative','./internal/services/dynamodb']
+  if args.workspace:
+   command[command.index('^TestDynamoDBNative')]='^TestDynamoDB(Native|Workspace)'
+   command[command.index('-timeout=180s')]='-timeout=300s'
+   command.append('./internal/ui/sqlworkspace')
   if args.race:command.insert(2,'-race')
   env={**os.environ,'GOWORK':'off','GOMAXPROCS':'4','GOFLAGS':'-p=4','NYADB_DYNAMODB_NATIVE_IT':'1','NYADB_DYNAMODB_NATIVE_FIXTURE':str(fixture_path)}
   if args.metadata:env['NYADB_DYNAMODB_METADATA_IT']='1'
   if args.values:env['NYADB_DYNAMODB_VALUES_IT']='1'
   if args.execution:env['NYADB_DYNAMODB_EXECUTION_IT']='1'
   if args.session:env['NYADB_DYNAMODB_SESSION_IT']='1'
-  with (out/'native-tests.log').open('w')as log:tested=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=240)
+  if args.workspace:env['NYADB_DYNAMODB_WORKSPACE_IT']='1'
+  with (out/'native-tests.log').open('w')as log:tested=subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=600 if args.workspace else 240)
   assert tested.returncode==0,'native NyaDB client tests failed; see native-tests.log'
   checks={}
   for name in ['client175','client175_moved','client175_delete','fault175_loss','fault175_cancel','fault175_close','fault175_tls','fault175_malformed','fault175_truncated','fault175_redirect','fault175_server_error','fault175_unexpected_success']:
@@ -162,6 +167,34 @@ def run(image):
     row=json.loads((out/('native-session179-preconnect-'+mode+'.json')).read_text());assert row['native_response'] and row['original_probe_waited'] and row['executor_acknowledged']
    (out/'independent-session-readback.json').write_text(json.dumps(reads,ensure_ascii=False,indent=2))
    report.update(session_accepted=True,session_tests=4,session_subcases=14,session_readbacks=9,public_acceptance=False)
+  if args.workspace:
+   reads={}
+   for pk,sk in [('workspace180','1'),('workspace180','2'),('recovery180','9007199254740993'),('recovery180_replay','9007199254740993')]:
+    reads[pk+'_'+sk]=native('GetItem',{'TableName':table,'Key':{'pk':{'S':pk},'sk':{'N':sk}},'ConsistentRead':True})
+   assert reads['workspace180_1']['Item']['amount']=={'N':'12345678901234567890.123456789012345678'} and reads['workspace180_2']['Item']['_id']=={'S':'second user id'}
+   assert reads['recovery180_9007199254740993']['Item']['_id']=={'S':'real user id'} and 'Item'not in reads['recovery180_replay_9007199254740993']
+   language=json.loads((out/'native180-language.json').read_text());assert not language['native_desktop'] and all(language[k]for k in ['partiql_original_bytes','dbx_native_put','real_sqlite_encrypted_restart','original_parser_restored','actual_sqlite_replacement_rejected','unsupported_file_picker_not_opened','text_import_did_not_execute','explicit_recovery_did_not_replay','unsupported_format_explain_no_io'])
+   ui=json.loads((out/'native180-workspace.json').read_text());assert not ui['native_desktop'] and ui['writes']==1 and all(ui[k]for k in ['parked_completion_preserved','explicit_recovery_no_replay','later_read_keeps_unknown','foreign_profile_document_endpoint_rejected','actual_sqlite_replacement_rejects_unknown','complete_clipboard_and_export','close_releases_private_caches','original_region_preserved'])
+   for stage,key in [('uncertain','original_receipt'),('recovered','original_receipt'),('read','after_read'),('blocked','blocked_receipt')]:
+    for language in ['en','zh-Hans']:
+     assert json.loads((out/(language+'-dynamodb180-'+stage+'-receipt.json')).read_text())==ui[key]
+     assert (out/(language+'-dynamodb180-'+stage+'.png')).stat().st_size>5000
+   assert normalize(json.loads(base64.b64decode(ui['original_read']['Body'])))==normalize(reads['recovery180_9007199254740993'])
+   assert json.loads(base64.b64decode(ui['absent_read']['Body']))==reads['recovery180_replay_9007199254740993']
+   (out/'independent-workspace-readback.json').write_text(json.dumps(reads,ensure_ascii=False,indent=2))
+   report.update(workspace_accepted=True,workspace_tests=2,workspace_subcases=0,workspace_readbacks=4,workspace_images=8,native_desktop=False,public_acceptance=False)
+  if args.desktop:
+   subprocess.run(['python3','tools/verify_dynamodb_desktop.py'],cwd=ROOT,env={**env,'NYADB_DYNAMODB_DESKTOP_OUT':str(out/'desktop')},check=True,timeout=600)
+   desktop=json.loads((out/'desktop/verification.json').read_text());assert desktop['status']=='passed' and desktop['owned_processes_stopped']
+   desktop_reads={}
+   for language in ['en','zh-Hans']:
+    for suffix in ['', '_replay']:
+     pk='desktop180_'+language+suffix
+     desktop_reads[pk]=native('GetItem',{'TableName':table,'Key':{'pk':{'S':pk},'sk':{'N':'9007199254740993'}},'ConsistentRead':True})
+     if suffix:assert 'Item'not in desktop_reads[pk]
+     else:assert desktop_reads[pk]['Item']['_id']=={'S':'real user id'}
+   (out/'independent-desktop-readback.json').write_text(json.dumps(desktop_reads,ensure_ascii=False,indent=2))
+   report.update(native_desktop=True,desktop_readbacks=4)
   report.update(status='passed',native_requests=len(records),client_tests=2,client_subcases=9,client_command=command,independent_client_readbacks=12,local_credential_enforcement_claimed=False)
  finally:
   if cid:

@@ -59,6 +59,9 @@ func (s *State) View(c *ui.Context, t *Document) {
 				if t.commandDialect == "milvus" {
 					label, hint = name, name
 				}
+				if t.dynamodb() {
+					hint = fmt.Sprintf(locales.Text("%s\n区域：%s"), name, t.Namespace().Catalog)
+				}
 				ui.Text(c, label).MaxWidth(contextWidth).MinWidth(0).Shrink(1).
 					TextColor(p.Muted).FontSize(theme.Font(c, 11)).SingleLine().Tooltip(hint)
 			}
@@ -113,7 +116,7 @@ func (s *State) View(c *ui.Context, t *Document) {
 					s.sqlLayoutMenu(c, t)
 					s.graphOptionsView(c, t)
 					s.graphPropertyControls(c, t)
-					if !t.restRequests() && !t.cql() && !t.cypher() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() {
+					if !t.restRequests() && !t.dynamodb() && !t.cql() && !t.cypher() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() {
 						if ui.Button(c, formatLabel).Clicked() {
 							s.Format(t)
 						}

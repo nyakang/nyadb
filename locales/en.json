@@ -1,4 +1,13 @@
 {
+  "dynamoDBRequestPrompt": "Enter a DynamoDB PartiQL or DBX request",
+  "dynamoDBExecuting": "Executing DynamoDB request",
+  "dynamoDBRunRequest": "Run the complete or selected DynamoDB request",
+  "dynamoDBEditor": "DynamoDB request editor",
+  "dynamoDBExplainUnsupported": "DynamoDB does not support SQL EXPLAIN",
+  "dynamoDBDisconnected": "Disconnected; DynamoDB request text is retained. Restore the original connection; requests will not run automatically.",
+  "dynamoDBRequest": "DynamoDB request",
+  "dynamoDBFormatUnavailable": "DynamoDB native request formatting is not available",
+  "dynamoDBRegionContext": "%s\nRegion: %s",
   "structureDefinitions": "Definitions",
   "databaseCreateConfirm": "Confirm database creation",
   "databaseCreateRead": "Read database again",

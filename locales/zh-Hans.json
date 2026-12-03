@@ -1,4 +1,13 @@
 {
+  "dynamoDBRequestPrompt": "请输入 DynamoDB PartiQL 或 DBX 请求",
+  "dynamoDBExecuting": "正在执行 DynamoDB 请求",
+  "dynamoDBRunRequest": "运行完整或选中的 DynamoDB 请求",
+  "dynamoDBEditor": "DynamoDB 请求编辑器",
+  "dynamoDBExplainUnsupported": "DynamoDB 不支持 SQL EXPLAIN",
+  "dynamoDBDisconnected": "连接已断开；DynamoDB 请求已保留。请恢复原连接，不会自动执行请求",
+  "dynamoDBRequest": "DynamoDB 请求",
+  "dynamoDBFormatUnavailable": "DynamoDB 原生请求格式化暂不可用",
+  "dynamoDBRegionContext": "%s\n区域：%s",
   "structureDefinitions": "定义",
   "databaseCreateConfirm": "确认创建数据库",
   "databaseCreateRead": "重新读取数据库",

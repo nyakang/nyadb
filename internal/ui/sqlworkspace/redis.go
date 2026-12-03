@@ -10,6 +10,9 @@ func (d *Document) restRequests() bool {
 }
 
 func (d *Document) commandText(mongo, redis, elasticsearch, easysearch, solr, couchdb, meilisearch, qdrant string) string {
+	if d.dynamodb() {
+		return dynamoDBCommandText(mongo)
+	}
 	if d.commandDialect == "milvus" {
 		return strings.ReplaceAll(locales.Text(qdrant), "Qdrant", "Milvus")
 	}

@@ -12,6 +12,10 @@ import (
 )
 
 func (s *State) Format(d *Document) {
+	if d != nil && d.dynamodb() {
+		d.err = locales.Text("DynamoDB 原生请求格式化暂不可用")
+		return
+	}
 	if d != nil && d.influxDB() {
 		d.err = locales.Text("InfluxDB 原生语言格式化暂不可用")
 		return

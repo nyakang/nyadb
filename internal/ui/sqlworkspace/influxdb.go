@@ -16,7 +16,7 @@ var fluxLanguage = &editor.Language{Name: "Flux", Extensions: []string{".flux"},
 
 // Native scripts and selections retain their original bytes, including comments.
 func (d *Document) executionText(text string) string {
-	if d.influxDB() {
+	if d.influxDB() || d.dynamodb() {
 		if strings.TrimSpace(text) == "" {
 			return ""
 		}

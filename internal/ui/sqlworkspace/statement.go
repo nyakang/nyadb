@@ -85,7 +85,7 @@ func sqlAtCaret(source string, cursor int) string {
 }
 
 func (s *State) statementAtCaret(d *Document) string {
-	if d.flux() {
+	if d.flux() || d.dynamodb() {
 		return d.executionText(d.Editor.Buffer.String())
 	}
 	if d.commandDialect == "influxql" {

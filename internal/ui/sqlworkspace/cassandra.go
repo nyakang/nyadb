@@ -40,10 +40,14 @@ func (s *State) applyQueryDialect(d *Document, profile int64) {
 func (s *State) applyDocumentDialect(d *Document, dialect string) {
 	d.commandDialect = dialect
 	d.queryLanguage = ""
-	if d.influxDB() || dialect == "milvus" {
+	if d.influxDB() || dialect == "milvus" || d.dynamodb() {
 		d.queryLanguage = dialect
 	}
-	d.nativeCommands = d.restRequests() || d.commandDialect == "mongodb" || d.commandDialect == "redis"
+	d.nativeCommands = d.dynamodb() || d.restRequests() || d.commandDialect == "mongodb" || d.commandDialect == "redis"
+	if d.dynamodb() {
+		d.Editor.Buffer.SetLanguage(dynamoDBLanguage)
+		return
+	}
 	if d.influxDB() {
 		language := influxQLLanguage
 		if d.flux() {

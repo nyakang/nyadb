@@ -101,6 +101,9 @@ func (d *Document) Name() string {
 	if d.name != "" {
 		return d.name
 	}
+	if d.dynamodb() {
+		return fmt.Sprintf("DynamoDB %d", d.id)
+	}
 	if d.commandDialect == "milvus" {
 		return fmt.Sprintf("Milvus REST %d", d.id)
 	}
@@ -304,7 +307,7 @@ func (s *State) Save(d *Document, asFile bool, next func(ui.Services)) {
 		}
 		path := d.path
 		name := d.Name() + ".sql"
-		if d.influxDB() || d.commandDialect == "milvus" {
+		if d.influxDB() || d.commandDialect == "milvus" || d.dynamodb() {
 			name = d.Name() + "." + d.commandDialect
 		}
 		if d.cypher() {
