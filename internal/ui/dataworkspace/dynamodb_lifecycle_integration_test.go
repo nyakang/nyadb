@@ -245,7 +245,12 @@ func TestDynamoDBGridRejectsSameNameTableReplacement(t *testing.T) {
 	if p.CountError() == "" || p.Count() != nil {
 		t.Fatal("replacement count accepted")
 	}
-	saveDynamoGrid(t, f, "grid182-replacement", map[string]any{"original": original, "failure": json.RawMessage(d.nativeReadFailure.JSON), "real_table_recreated": true, "cached_original_preserved": true, "whole_count_rejected": true, "incarnation_guarantee": false})
+	s.inspector.LoadFilteredCount(p, nil)
+	waitDynamoGrid(t, s, func() bool { return !p.FilteredCountLoading() })
+	if p.FilteredCountError() == "" || p.FilteredCount() != nil || p.filtered.failure == "" {
+		t.Fatal("replacement filtered count accepted or receipt lost")
+	}
+	saveDynamoGrid(t, f, "grid182-replacement", map[string]any{"original": original, "failure": json.RawMessage(d.nativeReadFailure.JSON), "real_table_recreated": true, "cached_original_preserved": true, "whole_count_rejected": true, "filtered_count_rejected": true, "filtered_count_failure": p.filtered.failure, "incarnation_guarantee": false})
 }
 
 func adminDynamoGrid(t *testing.T, f dynamoGridFixture, operation string, body any) json.RawMessage {

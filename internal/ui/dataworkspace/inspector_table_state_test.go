@@ -71,7 +71,7 @@ func TestMySQLTableInspectorDefaultsToTableAndExplicitlySelectsField(t *testing.
 		t.Fatal(err)
 	}
 	waitTableInfo(t, tt, func() bool { return p.info.countLoading })
-	if counts.Load() != 1 || p.info.count == nil || *p.info.count != 37 || !tt.HasText("行数统计不应用当前筛选条件") {
+	if counts.Load() != 1 || p.info.count == nil || *p.info.count != 37 || !tt.HasText("全表计数不应用当前筛选条件") {
 		t.Fatalf("count semantics: %v", tt.Texts())
 	}
 }

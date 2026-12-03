@@ -59,8 +59,26 @@ try:
    return raw if sum(counts)==104 and native_count['Object']['Name']=='grid182desktop' else None
   count_receipt=wait(complete_count_clipboard)
   (root/'count-clipboard.json').write_text(count_receipt)
+  click(1320 if language=='en' else 1260,56)
+  wait(lambda:status()['filtered_count'] is not None and not status()['filtered_count_busy'])
+  assert status()['filtered_count']['Count']['Value']==1 and status()['filtered_count_current'] and not status()['filtered_count_error']
+  capture('filtered-count')
+  original_count=status()['filtered_count']
+  click(1270,600 if language=='en' else 595);capture('filter-count-receipt')
+  click(440 if language=='en' else 405,617 if language=='en' else 620)
+  wait(lambda:json.loads(clipboard_text())==original_count)
+  count_clipboard=clipboard_text();(root/'filtered-count-clipboard.json').write_text(count_clipboard)
+  click(610 if language=='en' else 510,617 if language=='en' else 620)
+  count_dialog=wait(lambda:xd('getactivewindow').strip() if xd('getactivewindow').strip()!=window else None)
+  time.sleep(.5);subprocess.run(['import','-window',count_dialog,str(root/'filtered-count-save-dialog.png')],env=env,check=True)
+  count_export=root/'filtered-count-export.json';xd('key','ctrl+l');xd('key','ctrl+a');xd('type','--clearmodifiers','--delay','0',str(count_export));xd('key','Return');time.sleep(.6)
+  if not count_export.exists():xd('key','Return')
+  wait(lambda:count_export.exists()and count_export.read_text()==count_clipboard);xd('windowactivate','--sync',window);capture('filtered-count-exported')
+  click(730 if language=='en' else 590,617 if language=='en' else 620)
 
   apply('{"filter":{"pk":"page182"},"sort":{"sk":1}}')
+  assert not status()['filtered_count_current'] and status()['filtered_count']['Count']['Value']==1
+  capture('previous-filter-count')
   click(350,320);click(1210 if language=='en' else 1190,20);capture('field')
   assert status()['field_mode']
   click(1180,56);wait(lambda:not status()['chunk_busy']and status()['chunk_next']==1024)
@@ -77,17 +95,21 @@ try:
   assert clipboard==original; (root/'read-clipboard.json').write_text(clipboard)
   click(610 if language=='en' else 510,617 if language=='en' else 620)
   dialog=wait(lambda:xd('getactivewindow').strip() if xd('getactivewindow').strip()!=window else None)
+  time.sleep(.5)
   subprocess.run(['import','-window',dialog,str(root/'save-dialog.png')],env=env,check=True)
   export=root/'read-export.json';xd('key','ctrl+l');xd('key','ctrl+a');xd('type','--clearmodifiers','--delay','0',str(export));xd('key','Return');time.sleep(.6)
   if not export.exists():xd('key','Return')
   wait(lambda:export.exists()and export.read_text()==original);xd('windowactivate','--sync',window);capture('exported')
   click(730 if language=='en' else 590,617 if language=='en' else 620)
+  click(1140 if language=='en' else 1130,20)
   for width,height in [(900,700),(720,600)]:
    xd('windowsize',window,width,height);time.sleep(.5)
    apply('{"filter":{"pk":"page182","keep":true}}')
    assert len(status()['page']['Rows'])==1 and status()['count']==104
+   assert status()['filtered_count_current'] and status()['filtered_count']['Count']['Value']==1
    capture('filtered-'+str(width))
-  accepted.append({'language':language,'native_desktop':True,'native_apply_next_back_filter':True,'whole_table_count':True,'count_receipt_native_scan':True,'bounded_field_chunks_and_clipboard':True,'complete_receipt_clipboard_and_native_save_dialog':True,'constrained_widths':[900,720],'screenshots':sorted(p.name for p in root.glob('*.png'))})
+   xd('mousemove','--window',window,width-100,height-150,'click','--repeat','5','5');capture('filtered-count-'+str(width))
+  accepted.append({'language':language,'native_desktop':True,'native_apply_next_back_filter':True,'whole_table_count':True,'captured_filter_count':True,'old_filter_count_retained':True,'filtered_count_clipboard_and_native_save':True,'count_receipt_native_scan':True,'bounded_field_chunks_and_clipboard':True,'complete_receipt_clipboard_and_native_save_dialog':True,'constrained_widths':[900,720],'screenshots':sorted(p.name for p in root.glob('*.png'))})
 
   (root/'command').write_text('quit');app.wait(timeout=20)
  (out/'verification.json').write_text(json.dumps({'status':'passed','native_desktop':True,'accepted':True,'languages':accepted},indent=2))

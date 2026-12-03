@@ -78,6 +78,10 @@ func run() error {
 			state.Modals(c)
 			status := map[string]any{"busy": doc.Busy(), "error": doc.Error(), "page": doc.Page(), "offset": doc.Offset(), "command": string(command)}
 			if p := doc.Inspector(); p != nil {
+				status["filtered_count"] = p.FilteredCount()
+				status["filtered_count_busy"] = p.FilteredCountLoading()
+				status["filtered_count_error"] = p.FilteredCountError()
+				status["filtered_count_current"] = p.FilteredCountCurrent()
 				status["count"] = p.Count()
 				status["count_busy"] = p.CountLoading()
 				status["count_error"] = p.CountError()

@@ -100,6 +100,7 @@ func (s *inspectorState) TableView(c *ui.Context, t *Panel) {
 				Height(theme.RowHeight(c, theme.ControlHeight)).Disabled(!connected).Clicked() {
 				s.LoadCount(t, c.Services().Invalidate)
 			}
+			s.filteredCountButton(c, t)
 		}).Height(theme.RowHeight(c, theme.CommandBarHeight)).FillWidth().Padding(1, 4).Gap(3)
 		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
 			ui.Column(c).Padding(12, 10).Gap(9).Children(func() {
@@ -170,8 +171,9 @@ func (s *inspectorState) TableView(c *ui.Context, t *Panel) {
 					ui.Text(c, locales.Text("行数统计：")+d.countErr).FontSize(theme.Font(c, 11)).TextColor(palette.Error)
 				}
 				if s.countAvailable(t) {
-					ui.Text(c, locales.Text("行数统计不应用当前筛选条件")).FontSize(theme.Font(c, 11)).TextColor(palette.Muted)
+					ui.Text(c, locales.Text("全表计数不应用当前筛选条件")).FontSize(theme.Font(c, 11)).TextColor(palette.Muted)
 				}
+				s.filteredCountView(c, t)
 				if d.info == nil {
 					return
 				}

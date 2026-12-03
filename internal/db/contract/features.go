@@ -137,6 +137,10 @@ type DataRuntime struct {
 	// relational nullability, defaults, keys and auto-increment are unestablished.
 	NativeFieldMetadata bool
 	CountObservation    func(context.Context, int64, string, string) (*DataCount, error)
+	// CountRequest is a pure normalization of an original page request. It must
+	// not perform I/O or inspect mutable provider/page state.
+	CountRequest  func(DataOptions) (DataCountRequest, error)
+	FilteredCount func(context.Context, int64, string, string, DataCountRequest) (*DataFilteredCount, error)
 	// CaptureKVKeyRead verifies the original complete row/page observations and
 	// captured read grants. It may perform I/O on its own original read channel.
 	CaptureKVKeyRead func(context.Context, int64, string, string, KVKeyReadRequest) (*KVKeyRead, error)

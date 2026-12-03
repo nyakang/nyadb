@@ -72,6 +72,7 @@ func (l *dataLease) Runtime() contract.DataRuntime {
 	return contract.DataRuntime{
 		Capabilities: dataCapabilities(), PageFailureRequiresReopen: true, NativeFieldMetadata: true,
 		AdvancedLoader: l.page, RowReader: l.row, Chunk: l.chunk, CountObservation: l.count, TableMetadata: l.metadata, TableInfo: l.info,
+		CountRequest: dataCountRequest, FilteredCount: l.filteredCount,
 		EditKinds: []string{}, FilterColumns: []string{}, SortColumns: []string{}, ExportFormats: []string{},
 		Selector:           contract.DataSelector{Dialect: "dynamodb", Column: "_dynamodb_request", Mode: "dynamodb_native", Validate: validateDataSelection},
 		ReadDescription:    func(contract.DataOptions) string { return "DynamoDB Query / Scan" },

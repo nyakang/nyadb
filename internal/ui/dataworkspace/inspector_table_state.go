@@ -172,6 +172,7 @@ func (s *inspectorState) consumeInfo() {
 		}
 		consumePanelInfo(p, session)
 		consumePanelCount(p, session)
+		consumeFilteredCount(p, session)
 	}
 }
 func consumePanelInfo(p *Panel, session Session) {

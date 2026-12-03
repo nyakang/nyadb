@@ -39,6 +39,9 @@ func (s *State) nativeReadReceiptModal(c *ui.Context, d *Document) {
 	if d == nil {
 		return
 	}
+	if d.panel != nil {
+		s.nativeDataEvidenceModal(c, d, &d.panel.filtered.evidence, "原筛选计数回执", "保留原始筛选和计数回执；后续筛选不会修改此记录。", "filtered-count.json")
+	}
 	s.nativeDataEvidenceModal(c, d, &d.nativeReadReceipt, "原始读取回执", "保留原始来源、返回字段和诊断；后续读取不会修改此回执。", "read-receipt.json")
 }
 

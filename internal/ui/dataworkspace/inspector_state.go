@@ -23,6 +23,8 @@ type InspectorDependencies struct {
 // Panel belongs to one data tab. Identity is immutable; private channels and
 // cancellation functions are consumed only on the UI thread.
 type Panel struct {
+	countSelection          func() *contract.DataCountRequest
+	filtered                filteredCountState
 	runtime                 *Runtime
 	chunkError              func(error)
 	chunkLoader             func() ChunkLoader
@@ -102,9 +104,11 @@ func (s *inspectorState) Close(p *Panel) {
 		return
 	}
 	s.CancelInfo(p)
+	s.closeFilteredCount(p)
 	s.CancelChunk(p)
 	p.closed = true
 	p.selection = nil
+	p.countSelection = nil
 	p.chunkLoader = nil
 	p.runtime = nil
 	p.chunkError = nil

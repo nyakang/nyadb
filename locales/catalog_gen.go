@@ -34,6 +34,156 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// FilteredCountItems says "原筛选条目数"
+// in the language the app shows.
+func FilteredCountItems() string { return In(i18n.Locale()).FilteredCountItems() }
+
+// FilteredCountItems says "原筛选条目数"
+// in the language of msgs.
+func (msgs Messages) FilteredCountItems() string {
+	return Catalog.Format(msgs.locale, "filteredCountItems", nil)
+}
+
+// FilteredCountScope says "按请求时的筛选独立实时遍历 COUNT；不是网格快照，也不随后续筛选变化。"
+// in the language the app shows.
+func FilteredCountScope() string { return In(i18n.Locale()).FilteredCountScope() }
+
+// FilteredCountScope says "按请求时的筛选独立实时遍历 COUNT；不是网格快照，也不随后续筛选变化。"
+// in the language of msgs.
+func (msgs Messages) FilteredCountScope() string {
+	return Catalog.Format(msgs.locale, "filteredCountScope", nil)
+}
+
+// FilteredCountCanceled says "筛选计数已取消"
+// in the language the app shows.
+func FilteredCountCanceled() string { return In(i18n.Locale()).FilteredCountCanceled() }
+
+// FilteredCountCanceled says "筛选计数已取消"
+// in the language of msgs.
+func (msgs Messages) FilteredCountCanceled() string {
+	return Catalog.Format(msgs.locale, "filteredCountCanceled", nil)
+}
+
+// FilteredCountCancel says "取消筛选计数"
+// in the language the app shows.
+func FilteredCountCancel() string { return In(i18n.Locale()).FilteredCountCancel() }
+
+// FilteredCountCancel says "取消筛选计数"
+// in the language of msgs.
+func (msgs Messages) FilteredCountCancel() string {
+	return Catalog.Format(msgs.locale, "filteredCountCancel", nil)
+}
+
+// FilteredCount says "筛选计数"
+// in the language the app shows.
+func FilteredCount() string { return In(i18n.Locale()).FilteredCount() }
+
+// FilteredCount says "筛选计数"
+// in the language of msgs.
+func (msgs Messages) FilteredCount() string {
+	return Catalog.Format(msgs.locale, "filteredCount", nil)
+}
+
+// FilteredCountAction says "统计当前页面的原筛选"
+// in the language the app shows.
+func FilteredCountAction() string { return In(i18n.Locale()).FilteredCountAction() }
+
+// FilteredCountAction says "统计当前页面的原筛选"
+// in the language of msgs.
+func (msgs Messages) FilteredCountAction() string {
+	return Catalog.Format(msgs.locale, "filteredCountAction", nil)
+}
+
+// FilteredCountOriginal says "原筛选计数"
+// in the language the app shows.
+func FilteredCountOriginal() string { return In(i18n.Locale()).FilteredCountOriginal() }
+
+// FilteredCountOriginal says "原筛选计数"
+// in the language of msgs.
+func (msgs Messages) FilteredCountOriginal() string {
+	return Catalog.Format(msgs.locale, "filteredCountOriginal", nil)
+}
+
+// FilteredCountPrevious says "之前筛选的计数"
+// in the language the app shows.
+func FilteredCountPrevious() string { return In(i18n.Locale()).FilteredCountPrevious() }
+
+// FilteredCountPrevious says "之前筛选的计数"
+// in the language of msgs.
+func (msgs Messages) FilteredCountPrevious() string {
+	return Catalog.Format(msgs.locale, "filteredCountPrevious", nil)
+}
+
+// FilteredCountTime says "计数观测时间"
+// in the language the app shows.
+func FilteredCountTime() string { return In(i18n.Locale()).FilteredCountTime() }
+
+// FilteredCountTime says "计数观测时间"
+// in the language of msgs.
+func (msgs Messages) FilteredCountTime() string {
+	return Catalog.Format(msgs.locale, "filteredCountTime", nil)
+}
+
+// FilteredCountChanged says "页面筛选已变化；此数值仅属于之前的原筛选。"
+// in the language the app shows.
+func FilteredCountChanged() string { return In(i18n.Locale()).FilteredCountChanged() }
+
+// FilteredCountChanged says "页面筛选已变化；此数值仅属于之前的原筛选。"
+// in the language of msgs.
+func (msgs Messages) FilteredCountChanged() string {
+	return Catalog.Format(msgs.locale, "filteredCountChanged", nil)
+}
+
+// FilteredCountReceipt says "原筛选计数回执"
+// in the language the app shows.
+func FilteredCountReceipt() string { return In(i18n.Locale()).FilteredCountReceipt() }
+
+// FilteredCountReceipt says "原筛选计数回执"
+// in the language of msgs.
+func (msgs Messages) FilteredCountReceipt() string {
+	return Catalog.Format(msgs.locale, "filteredCountReceipt", nil)
+}
+
+// FilteredCountLoading says "正在统计原筛选…"
+// in the language the app shows.
+func FilteredCountLoading() string { return In(i18n.Locale()).FilteredCountLoading() }
+
+// FilteredCountLoading says "正在统计原筛选…"
+// in the language of msgs.
+func (msgs Messages) FilteredCountLoading() string {
+	return Catalog.Format(msgs.locale, "filteredCountLoading", nil)
+}
+
+// FilteredCountStopping says "正在等待原筛选计数停止…"
+// in the language the app shows.
+func FilteredCountStopping() string { return In(i18n.Locale()).FilteredCountStopping() }
+
+// FilteredCountStopping says "正在等待原筛选计数停止…"
+// in the language of msgs.
+func (msgs Messages) FilteredCountStopping() string {
+	return Catalog.Format(msgs.locale, "filteredCountStopping", nil)
+}
+
+// FilteredCountFailure says "原筛选计数失败回执"
+// in the language the app shows.
+func FilteredCountFailure() string { return In(i18n.Locale()).FilteredCountFailure() }
+
+// FilteredCountFailure says "原筛选计数失败回执"
+// in the language of msgs.
+func (msgs Messages) FilteredCountFailure() string {
+	return Catalog.Format(msgs.locale, "filteredCountFailure", nil)
+}
+
+// FilteredCountReceiptHint says "保留原始筛选和计数回执；后续筛选不会修改此记录。"
+// in the language the app shows.
+func FilteredCountReceiptHint() string { return In(i18n.Locale()).FilteredCountReceiptHint() }
+
+// FilteredCountReceiptHint says "保留原始筛选和计数回执；后续筛选不会修改此记录。"
+// in the language of msgs.
+func (msgs Messages) FilteredCountReceiptHint() string {
+	return Catalog.Format(msgs.locale, "filteredCountReceiptHint", nil)
+}
+
 // DynamoDBDataToolbar says "DynamoDB 读取"
 // in the language the app shows.
 func DynamoDBDataToolbar() string { return In(i18n.Locale()).DynamoDBDataToolbar() }
@@ -4666,11 +4816,11 @@ func (msgs Messages) MysqlFieldRowNumber() string {
 	return Catalog.Format(msgs.locale, "mysqlFieldRowNumber", nil)
 }
 
-// TableCountIgnoresFilters says "行数统计不应用当前筛选条件"
+// TableCountIgnoresFilters says "全表计数不应用当前筛选条件"
 // in the language the app shows.
 func TableCountIgnoresFilters() string { return In(i18n.Locale()).TableCountIgnoresFilters() }
 
-// TableCountIgnoresFilters says "行数统计不应用当前筛选条件"
+// TableCountIgnoresFilters says "全表计数不应用当前筛选条件"
 // in the language of msgs.
 func (msgs Messages) TableCountIgnoresFilters() string {
 	return Catalog.Format(msgs.locale, "tableCountIgnoresFilters", nil)

@@ -6,6 +6,7 @@ import (
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/connections"
 	"io"
+	"reflect"
 	"slices"
 )
 
@@ -388,6 +389,36 @@ func mSessionData(s *session, r contract.DataRuntime) contract.DataRuntime {
 				return 0, e
 			}
 			return r.Count(ctx, id, s.dataDatabase(db), table)
+		}
+	}
+	if r.FilteredCount != nil {
+		out.FilteredCount = func(ctx context.Context, id int64, db, table string, request contract.DataCountRequest) (*contract.DataFilteredCount, error) {
+			if e := s.require(r.Capabilities.Count, id); e != nil {
+				return nil, e
+			}
+			if request.Object.ProfileID != id {
+				return nil, connections.ErrInvalid
+			}
+			if e := s.dataObject(id, db, table, request.Object); e != nil {
+				return nil, e
+			}
+			captured := request.Clone()
+			value, err := r.FilteredCount(ctx, id, s.dataDatabase(db), table, captured.Clone())
+			if err != nil {
+				return nil, err
+			}
+			if err := s.require(r.Capabilities.Count, id); err != nil {
+				return nil, err
+			}
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if value == nil || value.Count.Value < 0 || !reflect.DeepEqual(value.Request, captured) {
+				return nil, connections.ErrInvalid
+			}
+			copy := *value
+			copy.Request = value.Request.Clone()
+			return &copy, nil
 		}
 	}
 	if r.CountObservation != nil {

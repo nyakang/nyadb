@@ -46,6 +46,7 @@ type Dependencies struct {
 // Document has stable qualified identity. All mutable grid, draft and request
 // state belongs to this module and is accessed only on the UI thread.
 type Document struct {
+	countSelection                   *contract.DataCountRequest
 	keyRead                          *kvKeyReadOperation
 	keyReadError                     string
 	selectorOpen                     bool
@@ -268,6 +269,13 @@ func (s *State) inspectorPanel(t *Document) *Panel {
 		t.panel = s.inspector.Open(t.profileID, t.database, t.table, func() Selection {
 			return Selection{Page: t.page, Column: t.grid.Cells.Cursor, Row: t.selectedRow, Hidden: t.hiddenColumns, Offset: t.offset, Loading: t.loading, Error: t.err}
 		})
+	}
+	t.panel.countSelection = func() *contract.DataCountRequest {
+		if t.closed || t.countSelection == nil || t.page == nil || t.generation != s.sessionFor(t).Generation {
+			return nil
+		}
+		copy := t.countSelection.Clone()
+		return &copy
 	}
 	t.panel.runtime = t.boundRuntime
 	t.panel.chunkError = func(err error) { s.dataTransactionReadFailed(t, err) }

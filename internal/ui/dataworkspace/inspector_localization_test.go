@@ -60,7 +60,7 @@ func TestMySQLTableInspectorTranslatesLabelsAndPreservesServerError(t *testing.T
 	p.info.info = &mysqlsvc.MySQLTableInfo{Database: p.database, Name: p.table, Kind: "BASE TABLE", Engine: "InnoDB", Comment: "刷新"}
 
 	tt := tableInfoTester(s, p)
-	for _, label := range []string{"Data table information panel", "Table info", "Estimated rows", "Get row count", "Row counts ignore the current filters.", "Unable to load table information: 表信息"} {
+	for _, label := range []string{"Data table information panel", "Table info", "Estimated rows", "Get row count", "Whole-table counts ignore the current filters.", "Unable to load table information: 表信息"} {
 		if !tt.HasText(label) {
 			t.Fatalf("missing English table label or changed error %q: %v", label, tt.Texts())
 		}

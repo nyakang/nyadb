@@ -15,13 +15,14 @@ type mysqlDataLoader func(context.Context, int64, string, string, int64, int) (*
 type mysqlDataAdvancedLoader func(context.Context, int64, string, string, contract.DataOptions) (*contract.DataPage, error)
 
 type mysqlDataResult struct {
-	History    mysqlDataHistoryEntry
-	generation uint64
-	profileID  int64
-	request    uint64
-	offset     int64
-	page       *contract.DataPage
-	err        error
+	CountRequest *contract.DataCountRequest
+	History      mysqlDataHistoryEntry
+	generation   uint64
+	profileID    int64
+	request      uint64
+	offset       int64
+	page         *contract.DataPage
+	err          error
 }
 
 func (s *State) Cancel(t *Document) {
@@ -108,6 +109,13 @@ func (s *State) Load(services ui.Services, t *Document, refresh bool) {
 		FilterMode: t.filterMode, SortColumn: t.sortColumn,
 		SortDescending: t.sortDescending, UseKeyset: t.useKeyset, After: cloneCursor(t.after),
 		Filters: append([]contract.DataFilterRule(nil), t.filterRules...), Sorts: append([]contract.DataSortRule(nil), t.sortRules...)}
+	var countRequest *contract.DataCountRequest
+	if prepare := s.runtimeFor(t).CountRequest; prepare != nil && s.runtimeFor(t).FilteredCount != nil {
+		if captured, e := prepare(options); e == nil && captured.Object == t.object {
+			copy := captured.Clone()
+			countRequest = &copy
+		}
+	}
 	advanced := s.advancedLoaderFor(t)
 	legacy := s.pageLoader()
 	if s.Loader == nil {
@@ -151,7 +159,7 @@ func (s *State) Load(services ui.Services, t *Document, refresh bool) {
 			activity.Rows = int64(len(page.Rows))
 		}
 		contract.CompleteActivity(complete, activity)
-		out <- mysqlDataResult{History: history, generation: gen, profileID: profile, request: request, offset: offset, page: page, err: err}
+		out <- mysqlDataResult{CountRequest: countRequest, History: history, generation: gen, profileID: profile, request: request, offset: offset, page: page, err: err}
 		services.Invalidate()
 	}()
 }
@@ -270,6 +278,11 @@ func (s *State) consumePages(services ui.Services) {
 				continue
 			}
 			clearDraftHistory(t)
+			t.countSelection = nil
+			if result.CountRequest != nil {
+				copy := result.CountRequest.Clone()
+				t.countSelection = &copy
+			}
 			t.page = result.page
 			t.page.EditKinds = appendOptionalColumns(result.page.EditKinds)
 			t.page.ColumnEditKinds = contract.CloneDataColumnEditKinds(result.page.ColumnEditKinds)
@@ -393,6 +406,7 @@ func (s *State) Close(t *Document) {
 	t.layout.filterFocus = ""
 	t.closed = true
 	t.page, t.panel, t.columns = nil, nil, nil
+	t.countSelection = nil
 	t.edit = mysqlDataEditState{}
 	t.mutation = dataMutationState{}
 	t.deleteChoice = nil

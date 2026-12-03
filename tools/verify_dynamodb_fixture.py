@@ -128,7 +128,26 @@ def run(image):
    replacement=native('DescribeTable',{'TableName':'grid182binary'})
    assert replacement['Table']['AttributeDefinitions']==[{'AttributeName':'replacement','AttributeType':'S'}]
    (out/'independent-grid-replacement.json').write_text(json.dumps(replacement,indent=2))
-   report.update(grid_accepted=True,grid_command=grid_command,grid_readbacks=3,grid_native_desktop=False)
+   count_reference={}
+   for name,operation,extra,expected in [
+    ('query','Query',{'KeyConditionExpression':'pk=:pk','ExpressionAttributeValues':{':pk':{'S':'page182'}}},4),
+    ('query_sparse','Query',{'KeyConditionExpression':'pk=:pk AND sk>=:sk','ExpressionAttributeValues':{':pk':{'S':'count182'},':sk':{'N':'1001'}}},2),
+    ('scan_sparse','Scan',{'FilterExpression':'keep=:yes','ExpressionAttributeValues':{':yes':{'BOOL':True}}},1),
+    ('gsi_all','Query',{'IndexName':'by_group','KeyConditionExpression':'gpk=:pk','FilterExpression':'keep=:yes','ExpressionAttributeValues':{':pk':{'S':'page182'},':yes':{'BOOL':True}}},1),
+    ('gsi_keys','Query',{'IndexName':'only_keys','KeyConditionExpression':'gpk=:pk','ExpressionAttributeValues':{':pk':{'S':'page182'}}},4),
+    ('lsi_include','Query',{'IndexName':'by_rank','KeyConditionExpression':'pk=:pk AND #r>=:r','ExpressionAttributeNames':{'#r':'rank'},'ExpressionAttributeValues':{':pk':{'S':'page182'},':r':{'N':'2'}}},3),
+    ('empty','Query',{'KeyConditionExpression':'pk=:pk','ExpressionAttributeValues':{':pk':{'S':'absent'}}},0),
+    ('multi_page_query','Query',{'KeyConditionExpression':'pk=:pk','ExpressionAttributeValues':{':pk':{'S':'count182'}}},1003),
+    ('whole_scan','Scan',{},1007)]:
+    request={'TableName':'grid182','Select':'COUNT','Limit':1000,**extra};pages=[]
+    while True:
+     reply=native(operation,request);pages.append(reply)
+     if not reply.get('LastEvaluatedKey'):break
+     request={**request,'ExclusiveStartKey':reply['LastEvaluatedKey']}
+    assert sum(reply['Count']for reply in pages)==expected
+    count_reference[name]={'count':expected,'pages':pages}
+   (out/'independent-grid-counts.json').write_text(json.dumps(count_reference,ensure_ascii=False,indent=2))
+   report.update(grid_accepted=True,grid_command=grid_command,grid_readbacks=3,grid_count_readbacks=len(count_reference),grid_native_desktop=False)
    if args.grid_desktop:
     subprocess.run(['python3','tools/verify_dynamodb_grid_desktop.py'],cwd=ROOT,env={**grid_env,'NYADB_DYNAMODB_GRID_DESKTOP_OUT':str(out/'grid-desktop')},check=True,timeout=600)
     grid_desktop=json.loads((out/'grid-desktop/verification.json').read_text())
