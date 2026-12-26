@@ -30,16 +30,19 @@ type dataLease struct {
 	key             [32]byte
 	table           *Table
 	// Only the page executor owns these fields; Close waits for its acknowledgement.
-	client     *Client
-	reader     *ItemReader
-	selection  string
-	limit      int
-	sequence   uint64
-	boundaries map[string]dataBoundary
+	client       *Client
+	reader       *ItemReader
+	selection    string
+	limit        int
+	sequence     uint64
+	boundaries   map[string]dataBoundary
+	plan         *dataWritePlan
+	planning     bool
+	writeBlocked bool
 }
 
 func dataCapabilities() contract.Capabilities {
-	return contract.Capabilities{Documents: true, Metadata: true, Count: true, FieldChunks: true}
+	return contract.Capabilities{Documents: true, Metadata: true, Count: true, FieldChunks: true, EditableTables: true}
 }
 func (s *Session) DataDocumentCapabilities() contract.Capabilities { return dataCapabilities() }
 func (s *Session) ReserveDataDocument(o contract.ObjectRef) (contract.DataDocumentLease, error) {
@@ -73,7 +76,14 @@ func (l *dataLease) Runtime() contract.DataRuntime {
 		Capabilities: dataCapabilities(), PageFailureRequiresReopen: true, NativeFieldMetadata: true,
 		AdvancedLoader: l.page, RowReader: l.row, Chunk: l.chunk, CountObservation: l.count, TableMetadata: l.metadata, TableInfo: l.info,
 		CountRequest: dataCountRequest, FilteredCount: l.filteredCount,
-		EditKinds: []string{}, FilterColumns: []string{}, SortColumns: []string{}, ExportFormats: []string{},
+		NativeReceipts: true, SequentialWrites: true,
+		EditKinds: []string{"insert", "update", "delete", "replace"}, PreviewEditKinds: []string{"insert", "update", "delete", "replace"},
+		// DynamoDB writes use one complete JSON document editor so native number,
+		// binary, set, null and nested values keep their exact typed encoding.
+		EditValueKinds:       []contract.CellKind{contract.JSON},
+		MutationPresentation: dynamodbWritePresentation(), ReceiptPresentation: dynamodbReceiptPresentation(),
+		PreviewEdits: l.previewEdits, SubmitEdits: l.submitEdits,
+		FilterColumns: []string{}, SortColumns: []string{}, ExportFormats: []string{},
 		Selector:           contract.DataSelector{Dialect: "dynamodb", Column: "_dynamodb_request", Mode: "dynamodb_native", Validate: validateDataSelection},
 		ReadDescription:    func(contract.DataOptions) string { return "DynamoDB Query / Scan" },
 		ReadScopeHint:      "实时原生游标读取；分页和全表计数是独立观测结果。",
@@ -127,7 +137,9 @@ func (l *dataLease) sign(v any) string {
 }
 func (l *dataLease) original(ctx context.Context, c *Client, receipts *[]Receipt) (Table, error) {
 	t, r, e := c.Table(ctx, l.object.Name)
-	*receipts = append(*receipts, r.Clone())
+	if receipts != nil {
+		*receipts = append(*receipts, r.Clone())
+	}
 	if e != nil {
 		return t, e
 	}
@@ -179,6 +191,10 @@ func (l *dataLease) Close() error {
 	l.mu.Lock()
 	clear(l.key[:])
 	l.table = nil
+	if l.plan != nil && !l.plan.consumed {
+		l.plan.releaseLocked()
+		l.plan = nil
+	}
 	l.mu.Unlock()
 	l.s.mu.Lock()
 	delete(l.s.documents, l)

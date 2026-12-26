@@ -134,8 +134,8 @@ func TestDynamoDBGridOriginalPagingSelectorsAndInspector(t *testing.T) {
 	if len(a.page.Rows) != 2 || !a.page.Rows[0][1].Truncated || len([]rune(a.page.Rows[0][1].Text)) != 1024 || a.page.StableOrder || !a.page.LiveRead || a.page.NextCursor == nil {
 		t.Fatal("original bounded page")
 	}
-	if a.editable() || a.capabilities.EditableTables || a.capabilities.Import || a.capabilities.Export || len(s.filterColumns(a, a.page.Columns)) != 0 {
-		t.Fatal("unaccepted tools enabled")
+	if !a.editable() || !a.capabilities.EditableTables || a.capabilities.Import || a.capabilities.Export || len(s.filterColumns(a, a.page.Columns)) != 0 {
+		t.Fatal("complete DynamoDB base table did not expose only supported tools")
 	}
 	for _, c := range a.columns {
 		if c.Sortable {
@@ -303,7 +303,7 @@ func TestDynamoDBGridIndexProjectionsStayReadOnly(t *testing.T) {
 			d := s.OpenObject(uint64(10+i), h.Namespace("").Object("table", "grid182"), h.Capabilities())
 			d.limit = 2
 			readDynamoGrid(t, s, d, tc.raw)
-			if len(d.page.Rows) != 2 || d.editable() || (d.page.ReadWarning != "") != tc.partial {
+			if len(d.page.Rows) != 2 || d.editable() == tc.partial || (d.page.ReadWarning != "") != tc.partial {
 				t.Fatal("projection permissions")
 			}
 			full, e := s.runtimeFor(d).RowReader(t.Context(), 182, "us-east-1", "grid182", *d.page.RowRefs[0])
@@ -320,7 +320,7 @@ func TestDynamoDBGridIndexProjectionsStayReadOnly(t *testing.T) {
 			if p.ChunkError() != "" || p.ChunkText() == "" {
 				t.Fatal("explicit base-item field", p.ChunkError())
 			}
-			observed[tc.name] = map[string]any{"page": d.page, "full": full, "explicit_field": p.ChunkText(), "partial": tc.partial, "no_write_grant": true}
+			observed[tc.name] = map[string]any{"page": d.page, "full": full, "explicit_field": p.ChunkText(), "partial": tc.partial, "no_write_grant": tc.partial}
 			s.Close(d)
 		})
 	}

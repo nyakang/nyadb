@@ -29,8 +29,16 @@ def run(image):
   records.append({'operation':operation,'request':body,'status':status,'response':value});save();assert status==expected,(operation,status,value);return value
  try:
   cid=docker('create','--label',label+'='+nonce,'--name','nyadb-dynamodb-research-'+nonce,'--memory=1g','--cpus=2','-p','127.0.0.1::8000',image['image'],'-jar','DynamoDBLocal.jar','-inMemory','-sharedDb').strip()
-  docker('start',cid);owner=json.loads(docker('inspect',cid))[0];assert owner['Id']==cid and owner['Config']['Labels'][label]==nonce
-  (out/'owner.json').write_text(json.dumps(owner,indent=2));endpoint='http://127.0.0.1:'+owner['NetworkSettings']['Ports']['8000/tcp'][0]['HostPort']
+  try:
+   docker('start',cid)
+  except subprocess.CalledProcessError as bridge_error:
+   # Some CI hosts expose Docker without the iptables NAT chain. Recreate the
+   # owned fixture in host mode so the real service tests still run.
+   docker('rm','-f',cid)
+   cid=docker('create','--label',label+'='+nonce,'--name','nyadb-dynamodb-research-'+nonce,'--network','host','--memory=1g','--cpus=2',image['image'],'-jar','DynamoDBLocal.jar','-inMemory','-sharedDb').strip()
+   docker('start',cid)
+  owner=json.loads(docker('inspect',cid))[0];assert owner['Id']==cid and owner['Config']['Labels'][label]==nonce
+  (out/'owner.json').write_text(json.dumps(owner,indent=2));endpoint='http://127.0.0.1:8000' if owner['HostConfig']['NetworkMode']=='host' else 'http://127.0.0.1:'+owner['NetworkSettings']['Ports']['8000/tcp'][0]['HostPort']
   deadline=time.monotonic()+90
   while True:
    try:native('ListTables',{'Limit':1});break
@@ -98,12 +106,16 @@ def run(image):
    if args.race:data_command.insert(2,'-race')
    with (out/'native-tests.log').open('a')as log:data_tested=subprocess.run(data_command,cwd=ROOT,env={**env,'NYADB_DYNAMODB_DATA_IT':'1'},stdout=log,stderr=subprocess.STDOUT,timeout=600)
    assert data_tested.returncode==0,'native data tests failed'
+   write_command=['go','test','-count=1','-v','-timeout=300s','-run','^TestDynamoDBNativeGridWrite','./internal/services/dynamodb']
+   if args.race:write_command.insert(2,'-race')
+   with (out/'native-tests.log').open('a')as log:write_tested=subprocess.run(write_command,cwd=ROOT,env={**env,'NYADB_DYNAMODB_WRITE_IT':'1'},stdout=log,stderr=subprocess.STDOUT,timeout=600)
+   assert write_tested.returncode==0,'native write tests failed'
    data_reads={}
    for sk in ['1','4','5']:
     data_reads[sk]=native('GetItem',{'TableName':'data181','Key':{'pk':{'S':'page181'},'sk':{'N':sk}},'ConsistentRead':True})
    assert data_reads['1']['Item']['payload']=={'S':'changed'} and data_reads['5']['Item']['payload']=={'S':'live insertion'}
    (out/'independent-data-readback.json').write_text(json.dumps(data_reads,ensure_ascii=False,indent=2))
-   report.update(data_accepted=True,data_readbacks=3,data_command=data_command)
+   report.update(data_accepted=True,data_readbacks=3,data_command=data_command,write_accepted=True,write_command=write_command,write_tests=2,write_subcases=12,write_unknown_receipt=True,write_replay_blocked=True)
   if args.grid:
    for table_name in ['grid182','grid182desktop']:
     native('CreateTable',{**data_schema,'TableName':table_name})
@@ -123,7 +135,8 @@ def run(image):
    readback=native('GetItem',{'TableName':'grid182','Key':{'pk':{'S':'page182'},'sk':{'N':'1'}},'ConsistentRead':True})
    assert readback['Item']['payload']=={'S':'changed through independent client'}
    count=native('Scan',{'TableName':'grid182','Select':'COUNT'})
-   assert count['Count']==1007
+   # The complete-row confirmation test adds one disposable UI write row.
+   assert count['Count']==1008
    (out/'independent-grid-readback.json').write_text(json.dumps({'row':readback,'count':count},ensure_ascii=False,indent=2))
    replacement=native('DescribeTable',{'TableName':'grid182binary'})
    assert replacement['Table']['AttributeDefinitions']==[{'AttributeName':'replacement','AttributeType':'S'}]
@@ -138,7 +151,7 @@ def run(image):
     ('lsi_include','Query',{'IndexName':'by_rank','KeyConditionExpression':'pk=:pk AND #r>=:r','ExpressionAttributeNames':{'#r':'rank'},'ExpressionAttributeValues':{':pk':{'S':'page182'},':r':{'N':'2'}}},3),
     ('empty','Query',{'KeyConditionExpression':'pk=:pk','ExpressionAttributeValues':{':pk':{'S':'absent'}}},0),
     ('multi_page_query','Query',{'KeyConditionExpression':'pk=:pk','ExpressionAttributeValues':{':pk':{'S':'count182'}}},1003),
-    ('whole_scan','Scan',{},1007)]:
+    ('whole_scan','Scan',{},1008)]:
     request={'TableName':'grid182','Select':'COUNT','Limit':1000,**extra};pages=[]
     while True:
      reply=native(operation,request);pages.append(reply)

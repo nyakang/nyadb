@@ -63,7 +63,7 @@ func OpenScopedSession(ctx context.Context, profileID int64, cfg connections.Dyn
 func (s *Session) ProfileID() int64   { return s.profileID }
 func (s *Session) Generation() uint64 { return 1 }
 func (s *Session) Capabilities() contract.Capabilities {
-	return contract.Capabilities{Query: true, Objects: true, Documents: true, Metadata: true, Count: true, FieldChunks: true}
+	return contract.Capabilities{Query: true, Objects: true, Documents: true, Metadata: true, Count: true, FieldChunks: true, EditableTables: true}
 }
 func (s *Session) Alive() bool { s.mu.Lock(); defer s.mu.Unlock(); return !s.closed }
 func (s *Session) Namespace(region string) contract.NamespaceRef {

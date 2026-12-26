@@ -66,8 +66,8 @@ func TestDynamoDBNativeDataPagingCountsAndTypedRows(t *testing.T) {
 	before := calls.Load()
 	l := data181(t, s, f.Table)
 	other := data181(t, s, f.Table)
-	if calls.Load() != before || l.Runtime().Saver != nil || l.Runtime().Capabilities.EditableTables {
-		t.Fatal("reservation performed IO or enabled unverified writes")
+	if calls.Load() != before || l.Runtime().Saver != nil || l.Runtime().PreviewEdits == nil || l.Runtime().SubmitEdits == nil || !l.Runtime().Capabilities.EditableTables {
+		t.Fatal("reservation performed IO or failed to bind native write executors")
 	}
 	for _, o := range []contract.ObjectRef{s.Namespace("").Object("view", f.Table), {ProfileID: 182, Catalog: "us-east-1", Kind: "table", Name: f.Table}, {ProfileID: 181, Catalog: "other", Kind: "table", Name: f.Table}} {
 		if _, e := s.ReserveDataDocument(o); e == nil {
@@ -178,6 +178,13 @@ func TestDynamoDBNativeDataPagingCountsAndTypedRows(t *testing.T) {
 	projected := page181(t, index, options181(index, `{"filter":{"$index":"only_keys","gpk":"page181"}}`, 2))
 	if projected.ReadWarning == "" || strings.Contains(projected.Rows[0][1].Text, "payload") {
 		t.Fatal("projected item incorrectly complete")
+	}
+	if _, e := index.Runtime().PreviewEdits(ctx, 181, "us-east-1", f.Table, []contract.DataEdit{{
+		Kind: "update", Original: projected.RowSnapshots[0], Values: map[string]contract.DataValue{
+			"document": {Kind: contract.JSON, Text: projected.Rows[0][1].Text},
+		},
+	}}); !errors.Is(e, contract.ErrUnsupported) {
+		t.Fatal("partial projection unexpectedly accepted a write", e)
 	}
 	projectedFull := row181(t, index, projected, 0)
 	if !strings.Contains(projectedFull.Values["document"].Text, "payload") {

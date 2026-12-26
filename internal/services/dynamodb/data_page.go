@@ -109,8 +109,17 @@ func (l *dataLease) page(ctx context.Context, id int64, db, name string, o contr
 	if _, e = l.original(ctx, l.client, &receipts); e != nil {
 		return nil, e
 	}
-	editable := false
-	page = &contract.DataPage{Object: l.object, Database: db, Table: name, Columns: []string{"key", "document"}, ColumnKinds: []string{"DynamoDB composite key", "DynamoDB typed document"}, ColumnMetadata: dataColumns(), Editable: &editable, EditKinds: []string{}, FilterColumns: []string{}, SortColumns: []string{}, Offset: o.Offset, Limit: o.Limit, HasMore: result.Next != nil, PagingMode: "cursor", LiveRead: true, CurrentCursor: current, QuerySQL: "DynamoDB " + l.reader.request.Operation, ReadNotice: "实时原生游标读取；分页和全表计数是独立观测结果。", NativeReadJSON: l.readEvidence(receipts)}
+	editable := l.reader.completeItems
+	editKinds := []string(nil)
+	columnEditKinds := map[string][]string(nil)
+	if editable {
+		editKinds = []string{"insert", "update", "delete", "replace"}
+		columnEditKinds = map[string][]string{
+			"key":      {"insert", "update"},
+			"document": {"insert", "update"},
+		}
+	}
+	page = &contract.DataPage{Object: l.object, Database: db, Table: name, Columns: []string{"key", "document"}, ColumnKinds: []string{"DynamoDB composite key", "DynamoDB typed document"}, ColumnMetadata: dataColumns(), Editable: &editable, EditKinds: editKinds, ColumnEditKinds: columnEditKinds, FilterColumns: []string{}, SortColumns: []string{}, Offset: o.Offset, Limit: o.Limit, HasMore: result.Next != nil, PagingMode: "cursor", LiveRead: true, CurrentCursor: current, QuerySQL: "DynamoDB " + l.reader.request.Operation, ReadNotice: "实时原生游标读取；分页和全表计数是独立观测结果。", NativeReadJSON: l.readEvidence(receipts)}
 	if result.Next != nil {
 		page.NextCursor, e = l.boundary(o.Offset+int64(o.Limit), result.Next)
 		if e != nil {
