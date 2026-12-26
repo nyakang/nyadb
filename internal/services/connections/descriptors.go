@@ -76,6 +76,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "Redis", "redis", "server", "redis", 6379, contract.Capabilities{KeyValues: true, Query: true, Metadata: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case MongoDB:
 		return Descriptor{kind, "MongoDB", "mongodb", "server", "mongodb", 27017, contract.Capabilities{Documents: true, Query: true, Metadata: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
+	case DynamoDB:
+		return Descriptor{kind, "Amazon DynamoDB", "dynamodb", "server", "dynamodb", 443, contract.Capabilities{Query: true, Objects: true, Documents: true, Metadata: true, EditableTables: true, Count: true, FieldChunks: true}}, true
 	case Oracle:
 		return Descriptor{kind, "Oracle", "oracle", "server", "oracle", 1521, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Transactions: true, EditableTables: true, Explain: true, Count: true, FieldChunks: true, Analysis: true, Export: true, JSONL: true, Import: true}}, true
 	case DuckDB:

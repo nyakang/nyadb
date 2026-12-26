@@ -13,6 +13,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/databend"
 	"github.com/nyakang/nyadb/internal/services/doris"
 	"github.com/nyakang/nyadb/internal/services/duckdb"
+	"github.com/nyakang/nyadb/internal/services/dynamodb"
 	"github.com/nyakang/nyadb/internal/services/easysearch"
 	"github.com/nyakang/nyadb/internal/services/elasticsearch"
 	"github.com/nyakang/nyadb/internal/services/engines"
@@ -59,6 +60,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Consul, ProviderFunc(consul.OpenSession))
 	m.Register(connections.Neo4j, ProviderFunc(neo4j.OpenSession))
 	m.Register(connections.VictoriaMetrics, ProviderFunc(victoriametrics.OpenSession))
+	m.Register(connections.DynamoDB, ProviderFunc(dynamodb.OpenSession))
 	m.Register(connections.Milvus, ProviderFunc(milvus.OpenSession))
 	m.Register(connections.Weaviate, ProviderFunc(weaviate.OpenSession))
 	m.Register(connections.InfluxDB, ProviderFunc(influxdb.OpenSession))

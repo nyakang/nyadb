@@ -351,6 +351,10 @@ func (s *State) initEngineOptionsInputs() {
 		a := s.connectionDraft.InfluxDB3Options
 		s.engineNumbers[0], s.engineNumbers[1] = strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.RequestTimeoutSeconds)
 	}
+	if s.connectionDraft.Kind == connections.DynamoDB {
+		a := s.connectionDraft.DynamoDBOptions
+		s.engineNumbers[0], s.engineNumbers[1] = strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.RequestTimeoutSeconds)
+	}
 	if s.connectionDraft.Kind == connections.Milvus {
 		a := s.connectionDraft.MilvusOptions
 		s.engineNumbers[0], s.engineNumbers[1] = strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.RequestTimeoutSeconds)
@@ -483,6 +487,9 @@ func (s *State) advanceEngineOptions(p *connections.Profile) error {
 	}
 	if p.Kind == connections.InfluxDB3 {
 		return s.advanceInfluxDB3Options(p)
+	}
+	if p.Kind == connections.DynamoDB {
+		return s.advanceDynamoDBOptions(p)
 	}
 	if p.Kind == connections.Milvus {
 		return s.advanceMilvusOptions(p)
@@ -661,6 +668,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.neo4jOptions(c, width, tab)
 	case connections.Meilisearch:
 		return s.meilisearchOptions(c, width, tab)
+	case connections.DynamoDB:
+		return s.dynamodbOptions(c, width, tab)
 	case connections.CouchDB:
 		return s.couchdbSSL(c, width, tab)
 	case connections.Cassandra:

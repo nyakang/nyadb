@@ -79,9 +79,10 @@ var databaseCatalog = []catalogEntry{
 	{"TDengine", "TDengine", "", "全部", "database", "#0089d0", connections.TDengine},
 	{"QuestDB", "QuestDB", "", "全部", "database", "#e43957", connections.QuestDB},
 	{"Manticore Search", "Manticore Search", "", "全部", "database", "#e27632", connections.ManticoreSearch},
+	{"Amazon DynamoDB", "Amazon DynamoDB", "AWS", "全部", "database", "#4053a5", connections.DynamoDB},
 }
 
-var catalogEngines = []string{"Firebird", "MySQL", "PostgreSQL", "Apache Cloudberry", "OpenTenBase", "SQL Server", "Oracle", "SQLite", "DuckDB", "ClickHouse", "Apache Doris", "SelectDB", "StarRocks", "PrestoSQL", "Trino", "Databend", "MariaDB", "TiDB", "TDSQL", "PolarDB", "GreatSQL", "Dolt", "OceanBase", "CockroachDB", "openGauss", "GaussDB", "KingbaseES", "达梦", "MongoDB", "Redis", "Elasticsearch", "Easysearch", "Apache Solr", "Apache Cassandra", "Apache CouchDB", "Meilisearch", "Qdrant", "ChromaDB", "Milvus", "Weaviate", "InfluxDB", "InfluxDB 3", "VictoriaMetrics", "Neo4j", "etcd", "Consul", "ZooKeeper", "Snowflake", "H2", "RQLite", "QuestDB", "TDengine", "Manticore Search"}
+var catalogEngines = []string{"Firebird", "MySQL", "PostgreSQL", "Apache Cloudberry", "OpenTenBase", "SQL Server", "Oracle", "SQLite", "DuckDB", "ClickHouse", "Apache Doris", "SelectDB", "StarRocks", "PrestoSQL", "Trino", "Databend", "MariaDB", "TiDB", "TDSQL", "PolarDB", "GreatSQL", "Dolt", "OceanBase", "CockroachDB", "openGauss", "GaussDB", "KingbaseES", "达梦", "MongoDB", "Redis", "Elasticsearch", "Easysearch", "Apache Solr", "Apache Cassandra", "Apache CouchDB", "Meilisearch", "Qdrant", "ChromaDB", "Milvus", "Weaviate", "InfluxDB", "InfluxDB 3", "VictoriaMetrics", "Neo4j", "etcd", "Consul", "ZooKeeper", "Snowflake", "H2", "RQLite", "QuestDB", "TDengine", "Manticore Search", "Amazon DynamoDB"}
 var catalogVendors = catalogTreeVendorOrder
 
 func catalogMatch(e catalogEntry, query string, engines, vendors map[string]bool) bool {

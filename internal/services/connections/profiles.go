@@ -63,6 +63,7 @@ const (
 	Oracle          Kind = "oracle"
 	MongoDB         Kind = "mongodb"
 	Redis           Kind = "redis"
+	DynamoDB        Kind = "dynamodb"
 )
 
 // IsMySQLFamily identifies products sharing the MySQL client and connection
@@ -149,6 +150,7 @@ type Profile struct {
 	GaussDBOptions         GaussDBOptions
 	RedisOptions           RedisOptions
 	MongoDBOptions         MongoDBOptions
+	DynamoDBOptions        DynamoDBOptions
 	OracleOptions          OracleOptions
 	SQLServerOptions       SQLServerOptions
 	DuckDBOptions          DuckDBOptions

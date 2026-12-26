@@ -68,6 +68,8 @@ func profileBrand(kind connections.Kind, p theme.Palette) (asset, fallback strin
 		return "Redis", "redis-type", p.Error
 	case connections.MongoDB:
 		return "MongoDB", "mongo-type", p.Green
+	case connections.DynamoDB:
+		return "", "database", ui.Hex("#4053a5")
 	case connections.Oracle:
 		return "Oracle", "oracle-type", p.Error
 	case connections.SQLServer:

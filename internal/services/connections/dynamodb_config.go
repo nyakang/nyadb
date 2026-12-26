@@ -34,10 +34,8 @@ func NormalizeDynamoDBConfig(c DynamoDBConfig) (DynamoDBConfig, error) {
 			return c, ErrInvalid
 		}
 	}
-	for _, ch := range c.AccessKeyID {
-		if !(ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9') {
-			return c, ErrInvalid
-		}
+	if strings.IndexFunc(c.AccessKeyID, unicode.IsSpace) >= 0 {
+		return c, ErrInvalid
 	}
 	u, e := url.Parse(c.Endpoint)
 	if e != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.Opaque != "" || (u.Path != "" && u.Path != "/") || u.RawPath != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.ContainsAny(c.Endpoint, "#?\\") || strings.IndexFunc(c.Endpoint, unicode.IsSpace) >= 0 {

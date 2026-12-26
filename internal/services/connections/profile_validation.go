@@ -121,6 +121,9 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	if p.Kind != SQLServer && p.SQLServerOptions != (SQLServerOptions{}) {
 		return p, fmt.Errorf("%w: SQL Server options on another engine", ErrInvalid)
 	}
+	if p.Kind != DynamoDB && p.DynamoDBOptions != (DynamoDBOptions{}) {
+		return p, fmt.Errorf("%w: DynamoDB options on another engine", ErrInvalid)
+	}
 	p.GroupName = strings.TrimSpace(p.GroupName)
 	if p.GroupName != "" {
 		if err := ValidateGroupName(p.GroupName); err != nil {
@@ -292,6 +295,8 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		return normalizeRedisProfile(p)
 	case MongoDB:
 		return normalizeMongoDBProfile(p)
+	case DynamoDB:
+		return normalizeDynamoDBProfile(p)
 	case DuckDB:
 		var err error
 		p.DuckDBOptions, err = NormalizeDuckDBOptions(p.DuckDBOptions)

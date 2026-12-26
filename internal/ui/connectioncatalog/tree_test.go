@@ -8,7 +8,7 @@ import (
 
 func TestNavicatObservedTreeGroupHierarchy(t *testing.T) {
 	s := New()
-	if got := s.catalogTreeDirect(); len(got) != 42 {
+	if got := s.catalogTreeDirect(); len(got) != 43 {
 		t.Fatalf("database rows including Databend; got %d", len(got))
 	}
 	groups := s.catalogTreeGroups()

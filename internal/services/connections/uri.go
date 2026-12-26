@@ -117,6 +117,8 @@ func ParseURI(raw string) (URIImport, error) {
 		return parseRedisURI(u)
 	case "mongodb", "mongodb+srv":
 		return parseMongoDBURI(u)
+	case "dynamodb", "dynamodbs":
+		return ParseDynamoDBURI(raw, Profile{})
 	case "oracle":
 		kind = Oracle
 	case "duckdb":

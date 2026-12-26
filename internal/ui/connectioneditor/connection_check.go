@@ -82,6 +82,13 @@ func (s *State) startMySQLConnectionTest(services ui.Services) {
 			return
 		}
 	}
+	if p.Kind == connections.DynamoDB {
+		_, e := connections.DynamoDBProfileConfig(p)
+		if e != nil || connections.ValidateDynamoDBSecrets(s.connectionSecret, s.dynamodbSessionToken) != nil {
+			s.validationError(fieldError("DynamoDB Secret Access Key", "常规", "请检查 DynamoDB 凭据"))
+			return
+		}
+	}
 	s.connectionTestGeneration++
 	generation := s.connectionTestGeneration
 	ctx, cancel := context.WithCancel(context.Background())
@@ -92,6 +99,17 @@ func (s *State) startMySQLConnectionTest(services ui.Services) {
 	}
 	s.connectionTesting = true
 	secret := s.connectionSecret // never log or persist this value
+	rawDynamoSecret, rawDynamoToken := "", ""
+	if p.Kind == connections.DynamoDB {
+		rawDynamoSecret, rawDynamoToken = s.connectionSecret, s.dynamodbSessionToken
+		secret, err = connections.EncodeDynamoDBCredentials(s.connectionSecret, s.dynamodbSessionToken)
+		if err != nil {
+			cancel()
+			s.connectionTesting = false
+			s.connectionError = locales.Text("请检查 DynamoDB 凭据")
+			return
+		}
+	}
 	prestoSecrets := []string{}
 	if p.Kind == connections.PrestoSQL {
 		c := s.prestoCredentials()
@@ -130,7 +148,7 @@ func (s *State) startMySQLConnectionTest(services ui.Services) {
 			err = tester(ctx, settings, secret)
 		}
 		if err != nil {
-			for _, sensitive := range append([]string{secret, sentinelPassword, tunnelSecrets.SSHPassword, tunnelSecrets.SSHPassphrase, tunnelSecrets.HTTPToken, tunnelSecrets.ProxyPassword, tunnelSecrets.HTTPKeyPassphrase}, prestoSecrets...) {
+			for _, sensitive := range append([]string{secret, rawDynamoSecret, rawDynamoToken, sentinelPassword, tunnelSecrets.SSHPassword, tunnelSecrets.SSHPassphrase, tunnelSecrets.HTTPToken, tunnelSecrets.ProxyPassword, tunnelSecrets.HTTPKeyPassphrase}, prestoSecrets...) {
 				if sensitive != "" {
 					err = errors.New(strings.ReplaceAll(err.Error(), sensitive, "[已隐藏]"))
 				}

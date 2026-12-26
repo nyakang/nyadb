@@ -220,6 +220,7 @@ func (s *State) BrowserView(c *ui.Context) {
 	collectionEngine := s.deps.Engine != nil && (s.deps.Engine(a.scope.profile) == "milvus" || s.deps.Engine(a.scope.profile) == "chromadb" || s.deps.Engine(a.scope.profile) == "weaviate")
 	qdrantEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "qdrant"
 	meilisearchEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "meilisearch"
+	dynamoEngine := s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "dynamodb"
 	canOpen, canProgram := a.canOpen, a.canProgram
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).Height(theme.RowHeight(c, 30)).Gap(3).Padding(1, 4).AlignItems(ui.Center).Background(palette.Header).Children(func() {
@@ -285,6 +286,17 @@ func (s *State) BrowserView(c *ui.Context) {
 							item.label, item.accessible = "查看定义（只读）", "查看 Meilisearch 原生定义"
 						}
 					}
+					if dynamoEngine {
+						if action.label == "设计表" {
+							continue
+						}
+						if action.label == "打开表" {
+							item.label, item.accessible = "打开表数据", "打开选中 DynamoDB 表数据"
+						}
+						if action.label == "查看结构" {
+							item.accessible = "查看 DynamoDB 表结构（只读）"
+						}
+					}
 					if couchdbEngine {
 						if action.label == "设计表" {
 							continue
@@ -344,6 +356,9 @@ func (s *State) BrowserView(c *ui.Context) {
 					if meilisearchEngine && action.label == "打开表" {
 						canAction = canOpen && items[a.frame.Row].Kind == "文档" && s.capabilities(a.scope.profile).Documents
 					}
+					if dynamoEngine && action.label == "打开表" {
+						canAction = canOpen && a.frame.Row >= 0 && a.frame.Row < len(items) && items[a.frame.Row].Kind == "表"
+					}
 					if couchdbEngine && action.label == "打开表" {
 						canAction = canOpen && items[a.frame.Row].Kind == "文档"
 					}
@@ -366,7 +381,7 @@ func (s *State) BrowserView(c *ui.Context) {
 							s.openQualifiedData(c.Services(), a.scope.profile, database, obj.Name, obj.Kind)
 							return
 						}
-						if (item.label == "打开表" || item.label == "打开集合" || item.label == "打开键" || item.label == "打开文档" || item.label == "浏览向量点") && s.deps.OpenData != nil {
+						if (item.label == "打开表" || item.label == "打开表数据" || item.label == "打开集合" || item.label == "打开键" || item.label == "打开文档" || item.label == "浏览向量点") && s.deps.OpenData != nil {
 							s.deps.OpenData(c.Services(), a.scope.profile, database, obj.Name)
 						} else if action.label == "查看结构" {
 							s.openStructure(c.Services(), database, obj.Name)
@@ -376,7 +391,7 @@ func (s *State) BrowserView(c *ui.Context) {
 					}
 				}
 				canCreate := a.canCreate
-				if !documentEngine && !keyEngine && !searchEngine && !couchdbEngine && !meilisearchEngine && !qdrantEngine && !collectionEngine && (s.deps.Engine == nil || s.deps.Engine(a.scope.profile) != "neo4j") {
+				if !dynamoEngine && !documentEngine && !keyEngine && !searchEngine && !couchdbEngine && !meilisearchEngine && !qdrantEngine && !collectionEngine && (s.deps.Engine == nil || s.deps.Engine(a.scope.profile) != "neo4j") {
 					if ui.Button(c, "").Label(locales.Text("新建表")).Tooltip(locales.Text("新建表")).
 						Disabled(!canCreate).Padding(2, 4).Height(theme.RowHeight(c, 25)).Children(func() {
 						ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
@@ -421,6 +436,9 @@ func (s *State) BrowserView(c *ui.Context) {
 				}
 				if documentEngine {
 					kinds = []string{"全部", "集合", "视图"}
+				}
+				if dynamoEngine {
+					kinds = []string{"全部", "表"}
 				}
 				chosen := 0
 				for i, kind := range kinds {

@@ -113,34 +113,38 @@ type State struct {
 	initialSQLLoadFailed bool
 	customDatabaseName   string
 
-	tunnelSecrets                *credentials.TunnelStore
-	mysqlTunnelTester            func(context.Context, connections.ActiveSettings, string, transport.Secrets) error
-	mysqlSaveTunnelSecrets       bool
-	tunnelSecretsLoadFailed      bool
-	connectionEditorTab          int
-	connectionDraft              connections.Profile
-	connectionPort               string
-	mysqlAdvancedNumbers         [5]string
-	mysqlCompatibilityVisible    bool
-	mysqlDatabaseTable           ui.ListState
-	mysqlInitialQuery            string
-	mysqlInitialQueryPreview     string
-	mysqlInitialQueryDraft       string
-	mysqlInitialQueryOpen        bool
-	mysqlInitialQueryError       string
-	mysqlSSLPassphrase           string
-	mysqlSSLSessionVersion       uint64
-	mysqlSSHPort                 string
-	mysqlSSHPassword             string
-	mysqlSSHPassphrase           string
-	mysqlSSHSessionVersion       uint64
-	mysqlHTTPSubtab              int
-	mysqlHTTPProxyPort           string
-	mysqlHTTPPassword            string
-	mysqlHTTPProxyPassword       string
-	mysqlHTTPPassphrase          string
-	mysqlHTTPSessionVersion      uint64
-	connectionSecret             string
+	tunnelSecrets             *credentials.TunnelStore
+	mysqlTunnelTester         func(context.Context, connections.ActiveSettings, string, transport.Secrets) error
+	mysqlSaveTunnelSecrets    bool
+	tunnelSecretsLoadFailed   bool
+	connectionEditorTab       int
+	connectionDraft           connections.Profile
+	connectionPort            string
+	mysqlAdvancedNumbers      [5]string
+	mysqlCompatibilityVisible bool
+	mysqlDatabaseTable        ui.ListState
+	mysqlInitialQuery         string
+	mysqlInitialQueryPreview  string
+	mysqlInitialQueryDraft    string
+	mysqlInitialQueryOpen     bool
+	mysqlInitialQueryError    string
+	mysqlSSLPassphrase        string
+	mysqlSSLSessionVersion    uint64
+	mysqlSSHPort              string
+	mysqlSSHPassword          string
+	mysqlSSHPassphrase        string
+	mysqlSSHSessionVersion    uint64
+	mysqlHTTPSubtab           int
+	mysqlHTTPProxyPort        string
+	mysqlHTTPPassword         string
+	mysqlHTTPProxyPassword    string
+	mysqlHTTPPassphrase       string
+	mysqlHTTPSessionVersion   uint64
+	connectionSecret          string
+	// DynamoDB keeps its optional STS session token beside the secret access
+	// key. Both values are short-lived editor state and are stored together in
+	// the vault only when Save credentials is checked.
+	dynamodbSessionToken         string
 	connectionSavePassword       bool
 	credentialVault              credentials.Vault
 	connectionPasswordLoadFailed bool
@@ -226,7 +230,7 @@ func (s *State) OpenProfile(profile connections.Profile) {
 	if profile.Kind.IsMySQLFamily() {
 		s.loadSavedConnectionPasswords()
 		s.loadTunnelSecrets()
-	} else if profile.Kind == connections.ManticoreSearch || profile.Kind == connections.PrestoSQL || profile.Kind == connections.Databend || profile.Kind == connections.Firebird || profile.Kind == connections.TDengine || profile.Kind == connections.QuestDB || profile.Kind == connections.RQLite || profile.Kind == connections.H2 || profile.Kind.IsPostgreSQLFamily() || profile.Kind == connections.ZooKeeper || profile.Kind == connections.Consul || profile.Kind == connections.Etcd || profile.Kind == connections.Neo4j || profile.Kind == connections.VictoriaMetrics || profile.Kind == connections.InfluxDB || profile.Kind == connections.InfluxDB3 || profile.Kind == connections.Milvus || profile.Kind == connections.Weaviate || profile.Kind == connections.ChromaDB || profile.Kind == connections.Qdrant || profile.Kind == connections.Meilisearch || profile.Kind == connections.CouchDB || profile.Kind == connections.Cassandra || profile.Kind == connections.Solr || profile.Kind == connections.Elasticsearch || profile.Kind == connections.Easysearch || profile.Kind == connections.ClickHouse || profile.Kind == connections.Doris || profile.Kind == connections.SelectDB || profile.Kind == connections.StarRocks || profile.Kind == connections.Trino || profile.Kind == connections.SQLServer || profile.Kind == connections.Oracle || profile.Kind == connections.Dameng || profile.Kind == connections.MongoDB || profile.Kind == connections.Redis {
+	} else if profile.Kind == connections.ManticoreSearch || profile.Kind == connections.PrestoSQL || profile.Kind == connections.Databend || profile.Kind == connections.Firebird || profile.Kind == connections.TDengine || profile.Kind == connections.QuestDB || profile.Kind == connections.RQLite || profile.Kind == connections.H2 || profile.Kind.IsPostgreSQLFamily() || profile.Kind == connections.ZooKeeper || profile.Kind == connections.Consul || profile.Kind == connections.Etcd || profile.Kind == connections.Neo4j || profile.Kind == connections.VictoriaMetrics || profile.Kind == connections.InfluxDB || profile.Kind == connections.InfluxDB3 || profile.Kind == connections.Milvus || profile.Kind == connections.Weaviate || profile.Kind == connections.ChromaDB || profile.Kind == connections.Qdrant || profile.Kind == connections.Meilisearch || profile.Kind == connections.CouchDB || profile.Kind == connections.Cassandra || profile.Kind == connections.Solr || profile.Kind == connections.Elasticsearch || profile.Kind == connections.Easysearch || profile.Kind == connections.ClickHouse || profile.Kind == connections.Doris || profile.Kind == connections.SelectDB || profile.Kind == connections.StarRocks || profile.Kind == connections.Trino || profile.Kind == connections.SQLServer || profile.Kind == connections.Oracle || profile.Kind == connections.Dameng || profile.Kind == connections.MongoDB || profile.Kind == connections.Redis || profile.Kind == connections.DynamoDB {
 		s.loadSavedConnectionPasswords()
 	}
 	s.RefreshDriverPackages()
@@ -318,6 +322,9 @@ func (s *State) initializeInputs() {
 	if s.connectionDraft.Kind == connections.SQLite {
 		s.connectionPort = ""
 	}
+	if s.connectionDraft.Kind == connections.DynamoDB && s.connectionDraft.Port == 0 {
+		s.connectionPort = "443"
+	}
 }
 
 // Close discards configuration drafts and secrets and invalidates async work.
@@ -359,6 +366,7 @@ func (s *State) Close() {
 	s.resetConnectionConfigurations()
 	s.active = false
 	s.connectionSecret = ""
+	s.dynamodbSessionToken = ""
 	s.prestosqlSecrets = [4]string{}
 	s.prestosqlRemoveOpen = false
 	s.prestosqlRemoveOriginal = nil
@@ -394,6 +402,7 @@ func (s *State) Back() {
 	s.active = false
 	s.connectionEditorTab = 0
 	s.connectionSecret = ""
+	s.dynamodbSessionToken = ""
 	s.prestosqlSecrets = [4]string{}
 	s.prestosqlRemoveOpen = false
 	s.prestosqlRemoveOriginal = nil

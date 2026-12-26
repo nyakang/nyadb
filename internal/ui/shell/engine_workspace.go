@@ -40,6 +40,11 @@ func (s *State) engineSessionToolbar(c *ui.Context) bool {
 	}
 	status := s.sessions.StatusFor(p.ID)
 	ui.Column(c).Gap(5).Children(func() {
+		if p.Kind == connections.DynamoDB && status != "已连接" && status != "连接中" {
+			w := s.sessions.Current()
+			ui.TextInput(c, &w.Password).Password().Label(locales.Text("本次 DynamoDB 访问密钥")).Placeholder("Secret Access Key")
+			ui.TextInput(c, &w.DynamoDBToken).Password().Label(locales.Text("本次 DynamoDB 会话令牌（可选）")).Placeholder(locales.Text("本次 DynamoDB 会话令牌（可选）"))
+		}
 		if p.Kind == connections.PrestoSQL && status != "已连接" {
 			draft := &s.sessions.Current().PrestoSQLCredentials
 			ui.TextInput(c, &draft.Password).Password().Label(locales.Text("PrestoSQL 会话密码"))
@@ -226,7 +231,7 @@ func (s *State) sqlStatementAtCaret(id int64, source string, cursor int) string 
 		if p.ID == id && p.Kind == connections.Redis {
 			return rediscommand.StatementAt(source, cursor)
 		}
-		if p.ID == id && (p.Kind == connections.Neo4j || p.Kind == connections.MongoDB || p.Kind.IsREST()) {
+		if p.ID == id && (p.Kind == connections.DynamoDB || p.Kind == connections.Neo4j || p.Kind == connections.MongoDB || p.Kind.IsREST()) {
 			return strings.TrimSpace(source)
 		}
 		if p.ID == id && p.Kind == connections.Dameng {
@@ -262,7 +267,7 @@ func (s *State) sqlFormat(id int64, source string) (string, error) {
 		if p.ID == id && p.Kind == connections.Databend {
 			return sqltext.FormatDatabend(source)
 		}
-		if p.ID == id && (p.Kind == connections.InfluxDB || p.Kind == connections.InfluxDB3 || p.Kind == connections.VictoriaMetrics || p.Kind == connections.Firebird || p.Kind == connections.Neo4j || p.Kind == connections.Cassandra) {
+		if p.ID == id && (p.Kind == connections.DynamoDB || p.Kind == connections.InfluxDB || p.Kind == connections.InfluxDB3 || p.Kind == connections.VictoriaMetrics || p.Kind == connections.Firebird || p.Kind == connections.Neo4j || p.Kind == connections.Cassandra) {
 			return "", contract.ErrUnsupported
 		}
 	}
@@ -310,7 +315,7 @@ func (s *State) sqlFormat(id int64, source string) (string, error) {
 
 func (s *State) sqlValidateExplain(id int64, source string) error {
 	for _, p := range s.navigation.Profiles() {
-		if p.ID == id && (p.Kind == connections.InfluxDB || p.Kind == connections.InfluxDB3 || p.Kind == connections.VictoriaMetrics || p.Kind == connections.Firebird || p.Kind == connections.Neo4j || p.Kind == connections.Cassandra) {
+		if p.ID == id && (p.Kind == connections.DynamoDB || p.Kind == connections.InfluxDB || p.Kind == connections.InfluxDB3 || p.Kind == connections.VictoriaMetrics || p.Kind == connections.Firebird || p.Kind == connections.Neo4j || p.Kind == connections.Cassandra) {
 			return contract.ErrUnsupported
 		}
 	}
@@ -351,10 +356,11 @@ func (s *State) sqlPlanEngine(id int64) string {
 	return "mysql"
 }
 func (s *State) sqlBuildExplain(id int64, text string) (string, error) {
-	if s.sqlPlanEngine(id) == "cassandra" {
+	engine := s.sqlPlanEngine(id)
+	if engine == "cassandra" || engine == "dynamodb" {
 		return "", contract.ErrUnsupported
 	}
-	return queryplan.Build(s.sqlPlanEngine(id), text)
+	return queryplan.Build(engine, text)
 }
 func (s *State) sqlParsePlan(id int64, result contract.SQLResult) (*contract.ExecutionPlan, error) {
 	return queryplan.Parse(s.sqlPlanEngine(id), result)

@@ -23,6 +23,7 @@ type connectionEditorSnapshot struct {
 
 	profile                    connections.Profile
 	secret                     string
+	dynamodbSessionToken       string
 	savePassword               bool
 	hadSavedPassword           bool
 	name                       string // alternative name; empty on main
@@ -40,8 +41,9 @@ func (s *State) currentConnectionSnapshot() connectionEditorSnapshot {
 		initialSQL:       s.mysqlInitialQuery, initialSaved: s.initialSQLSavedText, initialLoadFailed: s.initialSQLLoadFailed,
 		profile: s.connectionDraft, port: s.connectionPort,
 		secret: s.connectionSecret, savePassword: s.connectionSavePassword,
-		hadSavedPassword: s.currentCredentialWasSaved(),
-		numbers:          s.mysqlAdvancedNumbers, sshPort: s.mysqlSSHPort,
+		dynamodbSessionToken: s.dynamodbSessionToken,
+		hadSavedPassword:     s.currentCredentialWasSaved(),
+		numbers:              s.mysqlAdvancedNumbers, sshPort: s.mysqlSSHPort,
 		httpProxyPort: s.mysqlHTTPProxyPort,
 		tunnel:        s.tunnelSnapshot(), saveTunnel: s.mysqlSaveTunnelSecrets, hadSavedTunnel: s.currentTunnelWasSaved(),
 	}
@@ -133,6 +135,7 @@ func (s *State) restoreConnectionConfiguration(snap connectionEditorSnapshot) {
 	s.mysqlCompatibilityVisible = false
 	s.mysqlHTTPSubtab = 0
 	s.connectionSecret = snap.secret
+	s.dynamodbSessionToken = snap.dynamodbSessionToken
 	s.prestosqlSecrets = snap.prestosqlSecrets
 	s.connectionSavePassword = snap.savePassword
 	s.clearMySQLSSLPassphrase()

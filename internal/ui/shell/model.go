@@ -185,7 +185,7 @@ func (s *State) openQuery() {
 	database := ""
 	if s.profileMode {
 		initial = "-- 输入 SQL；点击运行后发送至当前连接\n"
-		if p, ok := s.currentProfile(); ok && (p.Kind == connections.InfluxDB || p.Kind == connections.InfluxDB3 || p.Kind == connections.ManticoreSearch || p.Kind == connections.PrestoSQL || p.Kind == connections.TDengine || p.Kind == connections.Databend || p.Kind == connections.Firebird || p.Kind == connections.QuestDB || p.Kind == connections.RQLite || p.Kind == connections.H2 || p.Kind.IsMySQLFamily() || p.Kind.IsPostgreSQLFamily() || p.Kind == connections.SQLite || p.Kind == connections.ClickHouse || p.Kind == connections.Doris || p.Kind == connections.SelectDB || p.Kind == connections.StarRocks || p.Kind == connections.Trino || p.Kind == connections.SQLServer || p.Kind == connections.Oracle || p.Kind == connections.Dameng || p.Kind == connections.DuckDB || p.Kind == connections.VictoriaMetrics || p.Kind.IsREST() || p.Kind == connections.MongoDB || p.Kind == connections.Redis || p.Kind == connections.Cassandra || p.Kind == connections.Neo4j) {
+		if p, ok := s.currentProfile(); ok && (p.Kind == connections.InfluxDB || p.Kind == connections.InfluxDB3 || p.Kind == connections.ManticoreSearch || p.Kind == connections.PrestoSQL || p.Kind == connections.TDengine || p.Kind == connections.Databend || p.Kind == connections.Firebird || p.Kind == connections.QuestDB || p.Kind == connections.RQLite || p.Kind == connections.H2 || p.Kind.IsMySQLFamily() || p.Kind.IsPostgreSQLFamily() || p.Kind == connections.SQLite || p.Kind == connections.ClickHouse || p.Kind == connections.Doris || p.Kind == connections.SelectDB || p.Kind == connections.StarRocks || p.Kind == connections.Trino || p.Kind == connections.SQLServer || p.Kind == connections.Oracle || p.Kind == connections.Dameng || p.Kind == connections.DuckDB || p.Kind == connections.VictoriaMetrics || p.Kind.IsREST() || p.Kind == connections.MongoDB || p.Kind == connections.Redis || p.Kind == connections.DynamoDB || p.Kind == connections.Cassandra || p.Kind == connections.Neo4j) {
 			profileID = p.ID
 			if p.Kind == connections.InfluxDB {
 				initial = "-- InfluxQL\n"
@@ -229,6 +229,9 @@ func (s *State) openQuery() {
 			if p.Kind == connections.MongoDB {
 				initial = "{\"ping\": 1}"
 			}
+			if p.Kind == connections.DynamoDB {
+				initial = "{\"Operation\":\"ListTables\",\"Limit\":25}"
+			}
 			if s.sessions.StatusFor(profileID) == "已连接" {
 				database = s.sessions.Current().Database
 			}
@@ -259,6 +262,9 @@ func (s *State) openQuery() {
 	}
 	if s.sessions.EngineKind(profileID) == connections.MongoDB {
 		t.title = fmt.Sprintf("MongoDB %d", s.nextTabID-1)
+	}
+	if s.sessions.EngineKind(profileID) == connections.DynamoDB {
+		t.title = fmt.Sprintf("DynamoDB %d", s.nextTabID-1)
 	}
 	t.query = s.sqlWorkspace.Open(t.id, initial, profileID, database, !s.profileMode)
 	s.tabs = append(s.tabs, t)

@@ -48,6 +48,7 @@ type engineOptionsEnvelope struct {
 	Oracle          *connections.OracleOptions          `json:"oracle,omitempty"`
 	DuckDB          *connections.DuckDBOptions          `json:"duckdb,omitempty"`
 	SQLServer       *connections.SQLServerOptions       `json:"sqlserver,omitempty"`
+	DynamoDB        *connections.DynamoDBOptions        `json:"dynamodb,omitempty"`
 	Version         int                                 `json:"version"`
 	Kind            connections.Kind                    `json:"kind"`
 	PostgreSQL      *connections.PostgreSQLOptions      `json:"postgresql,omitempty"`
@@ -129,6 +130,8 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, DuckDB: &p.DuckDBOptions}
 	case connections.SQLServer:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, SQLServer: &p.SQLServerOptions}
+	case connections.DynamoDB:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, DynamoDB: &p.DynamoDBOptions}
 	case connections.MySQL, connections.MariaDB, connections.TiDB, connections.OceanBase, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt:
 		value = p.MySQLAdvanced
 	case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.OpenGauss, connections.Kingbase:
@@ -144,6 +147,9 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 	return string(raw), err
 }
 func decodeEngineOptions(p *connections.Profile, raw string) error {
+	if p.Kind == connections.DynamoDB {
+		return decodeDynamoDBSavedOptions(p, raw)
+	}
 	if p.Kind == connections.InfluxDB {
 		return decodeInfluxDBSavedOptions(p, raw)
 	}

@@ -48,6 +48,15 @@ func (s *State) loadSavedConnectionPasswords() {
 			snap.secret = c.Password
 			snap.prestosqlSecrets = [4]string{c.TrustStorePassword, c.KeyStorePassword, c.AccessToken, c.ExtraCredentials}
 		}
+		if s.connectionDraft.Kind == connections.DynamoDB {
+			secret, token, e := connections.DecodeDynamoDBCredentials(password)
+			if e != nil {
+				return e
+			}
+			snap.secret = secret
+			snap.dynamodbSessionToken = token
+			s.dynamodbSessionToken = token
+		}
 		snap.savePassword = found
 		snap.hadSavedPassword = found
 		return nil
@@ -129,6 +138,20 @@ func (s *State) persistConnectionPasswords(saved, previous connections.Profile) 
 			encoded, e := connections.EncodePrestoSQLCredentials(prestoSnapshotCredentials(snapshots[i]))
 			if e != nil {
 				return invalidPrestoCredentialError()
+			}
+			snapshots[i].secret = encoded
+		}
+		primary = snapshots[0]
+	}
+	if saved.Kind == connections.DynamoDB {
+		for i := range snapshots {
+			if snapshots[i].secret == "" && snapshots[i].dynamodbSessionToken == "" {
+				snapshots[i].secret = ""
+				continue
+			}
+			encoded, e := connections.EncodeDynamoDBCredentials(snapshots[i].secret, snapshots[i].dynamodbSessionToken)
+			if e != nil {
+				return fmt.Errorf("%s", locales.Text("请检查 DynamoDB 凭据"))
 			}
 			snapshots[i].secret = encoded
 		}

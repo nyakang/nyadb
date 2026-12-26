@@ -69,6 +69,16 @@ func (s *State) connectEngine(p connections.Profile, invalidate func()) {
 			return
 		}
 	}
+	// A manual key always replaces the entire saved pair, even when the
+	// optional token is blank. Never combine a draft token with a saved key.
+	if p.Kind == connections.DynamoDB && (password != "" || w.DynamoDBToken != "") {
+		var err error
+		password, err = connections.EncodeDynamoDBCredentials(password, w.DynamoDBToken)
+		if err != nil {
+			w.Error = locales.Text("请检查 DynamoDB 凭据")
+			return
+		}
+	}
 	var vaultErr error
 	if password == "" && s.deps.ReadSecret != nil {
 		var exists bool
@@ -81,6 +91,15 @@ func (s *State) connectEngine(p connections.Profile, invalidate func()) {
 		var e error
 		sentinelPassword, _, e = s.deps.ReadSecret(p.ID, connections.RedisSentinelCredential)
 		vaultErr = errors.Join(vaultErr, e)
+	}
+	var dynamoSecret, dynamoToken string
+	if p.Kind == connections.DynamoDB {
+		var err error
+		dynamoSecret, dynamoToken, err = connections.DecodeDynamoDBCredentials(password)
+		if err != nil || dynamoSecret == "" || vaultErr != nil {
+			w.Error = locales.Text("请检查 DynamoDB 凭据")
+			return
+		}
 	}
 	var prestoSecrets connections.PrestoSQLCredentials
 	if p.Kind == connections.PrestoSQL {
@@ -119,6 +138,7 @@ func (s *State) connectEngine(p connections.Profile, invalidate func()) {
 	}
 	w.Password = ""
 	w.SentinelPassword = ""
+	w.DynamoDBToken = ""
 	w.PrestoSQLCredentials = connections.PrestoSQLCredentials{}
 	w.Databases = nil
 	w.Namespaces = nil
@@ -164,7 +184,7 @@ func (s *State) connectEngine(p connections.Profile, invalidate func()) {
 			if sentinelPassword != "" {
 				message = strings.ReplaceAll(message, sentinelPassword, "[已隐藏]")
 			}
-			for _, secret := range []string{prestoSecrets.Password, prestoSecrets.TrustStorePassword, prestoSecrets.KeyStorePassword, prestoSecrets.AccessToken, prestoSecrets.ExtraCredentials} {
+			for _, secret := range []string{dynamoSecret, dynamoToken, prestoSecrets.Password, prestoSecrets.TrustStorePassword, prestoSecrets.KeyStorePassword, prestoSecrets.AccessToken, prestoSecrets.ExtraCredentials} {
 				if secret != "" {
 					message = strings.ReplaceAll(message, secret, "[已隐藏]")
 				}
@@ -249,7 +269,7 @@ func (s *State) engineLabel(w *Workspace) string {
 	if w.Kind == connections.Etcd {
 		return "etcd"
 	}
-	if w.Kind.IsREST() {
+	if w.Kind == connections.DynamoDB || w.Kind.IsREST() {
 		if descriptor, ok := connections.Describe(w.Kind); ok {
 			return descriptor.Label
 		}
