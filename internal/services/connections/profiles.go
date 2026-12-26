@@ -33,6 +33,7 @@ const (
 	Cloudberry      Kind = "cloudberry"
 	OpenTenBase     Kind = "opentenbase"
 	CockroachDB     Kind = "cockroachdb"
+	KWDB            Kind = "kwdb"
 	OpenGauss       Kind = "opengauss"
 	GaussDB         Kind = "gaussdb"
 	Kingbase        Kind = "kingbase"
@@ -81,7 +82,7 @@ func (k Kind) IsNativeKV() bool { return k == Etcd || k == Consul || k == ZooKee
 
 // IsPostgreSQLFamily identifies products sharing PostgreSQL wire transport and options.
 func (k Kind) IsPostgreSQLFamily() bool {
-	return k == PostgreSQL || k == Cloudberry || k == OpenTenBase || k == CockroachDB || k == OpenGauss || k == GaussDB || k == Kingbase
+	return k == PostgreSQL || k == Cloudberry || k == OpenTenBase || k == CockroachDB || k == KWDB || k == OpenGauss || k == GaussDB || k == Kingbase
 }
 
 // IsGaussFamily identifies native Gauss syntax and catalog rules. Each product

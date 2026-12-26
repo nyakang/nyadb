@@ -9,10 +9,10 @@ import (
 
 func TestEngineInferenceKeepsExactNumericAndBinaryTargets(t *testing.T) {
 	source := []contract.DataImportColumn{{Name: "number", Type: "DECIMAL(65,30)"}, {Name: "bytes", Type: "LONGBLOB"}, {Name: "id", Type: "BIGINT"}}
-	for _, engine := range []string{"sqlite", "postgresql"} {
+	for _, engine := range []string{"sqlite", "postgresql", "kwdb"} {
 		cols := importspec.AdaptInference(engine, source)
 		want := "TEXT"
-		if engine == "postgresql" {
+		if engine == "postgresql" || engine == "kwdb" {
 			want = "NUMERIC"
 		}
 		if cols[0].Type != want || source[0].Type != "DECIMAL(65,30)" {
@@ -30,7 +30,7 @@ func TestEngineInferenceKeepsExactNumericAndBinaryTargets(t *testing.T) {
 
 func TestImportRejectsGeneratedFieldsAndPartialKeys(t *testing.T) {
 	cols := []contract.StructureColumn{{Name: "id", Type: "INTEGER"}, {Name: "generated", Generated: true}}
-	for _, engine := range []string{"postgresql", "sqlite"} {
+	for _, engine := range []string{"postgresql", "kwdb", "sqlite"} {
 		for _, request := range []contract.DataImportRequest{
 			{Edits: []contract.DataEdit{{Kind: "insert", Values: map[string]contract.DataValue{"generated": {Text: "1"}}}}},
 			{Mode: "update", MatchColumns: []string{"id"}, Edits: []contract.DataEdit{{Kind: "insert", Values: map[string]contract.DataValue{"id": {Null: true}}}}},

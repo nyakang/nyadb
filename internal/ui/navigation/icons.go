@@ -76,6 +76,8 @@ func profileBrand(kind connections.Kind, p theme.Palette) (asset, fallback strin
 		return "SQL Server", "mssql-type", p.Gold
 	case connections.CockroachDB:
 		return "CockroachDB", "database", p.Purple
+	case connections.KWDB:
+		return "KWDB", "database", ui.Hex("#1c60e0")
 	case connections.OpenGauss:
 		return "openGauss", "database", p.Blue
 	case connections.GaussDB:

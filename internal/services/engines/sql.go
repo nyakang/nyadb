@@ -199,7 +199,7 @@ func cell(v any, decl string, kind connections.Kind) contract.Cell {
 	typ := strings.ToUpper(decl)
 	switch n := v.(type) {
 	case []byte:
-		if kind.IsPostgreSQLFamily() && typ != "BYTEA" {
+		if kind.IsPostgreSQLFamily() && typ != "BYTEA" && !(kind == connections.KWDB && typ == "BYTES") {
 			return cell(string(n), decl, kind)
 		}
 		return contract.Cell{Kind: contract.Binary, Bytes: bytes.Clone(n)}

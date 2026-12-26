@@ -143,6 +143,8 @@ func ParseURI(raw string) (URIImport, error) {
 		kind = Dolt
 	case "cockroachdb", "cockroach":
 		kind = CockroachDB
+	case "kwdb":
+		kind = KWDB
 	case "opengauss":
 		kind = OpenGauss
 	case "kingbase":
@@ -264,6 +266,9 @@ func ParseURI(raw string) (URIImport, error) {
 		p.Database = "master"
 	}
 	if kind == CockroachDB && p.Database == "" {
+		p.Database = "defaultdb"
+	}
+	if kind == KWDB && p.Database == "" {
 		p.Database = "defaultdb"
 	}
 	if kind == OpenGauss && p.Database == "" {
@@ -390,7 +395,7 @@ func ParseURI(raw string) (URIImport, error) {
 			}
 			continue
 		}
-		if (kind == Cloudberry || kind == OpenTenBase) && key == "schema" {
+		if (kind == Cloudberry || kind == OpenTenBase || kind == KWDB) && key == "schema" {
 			if len(values) != 1 || values[0] == "" {
 				return fail(ErrURIOptions)
 			}
@@ -413,7 +418,7 @@ func ParseURI(raw string) (URIImport, error) {
 		if kind.IsMySQLFamily() && mode != "disable" && mode != "require" && mode != "verify-full" {
 			return fail(ErrURIOptions)
 		}
-		if (kind == PostgreSQL || kind == Cloudberry || kind == OpenTenBase) && mode != "disable" && mode != "prefer" && mode != "require" && mode != "verify-ca" && mode != "verify-full" {
+		if (kind == PostgreSQL || kind == Cloudberry || kind == OpenTenBase || kind == KWDB) && mode != "disable" && mode != "prefer" && mode != "require" && mode != "verify-ca" && mode != "verify-full" {
 			return fail(ErrURIOptions)
 		}
 		p.TLSMode = mode

@@ -82,7 +82,7 @@ func connectionEditorTabNames(kind connections.Kind) []string {
 		return []string{"常规", "高级", "备注"}
 	case connections.SQLite:
 		return []string{"常规", "高级", "附加的数据库", "HTTP", "备注"}
-	case connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
+	case connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
 		return []string{"常规", "高级", "SSL", "备注"}
 	case connections.PostgreSQL:
 		return []string{"常规", "高级", "SSL", "SSH", "HTTP", "备注"}

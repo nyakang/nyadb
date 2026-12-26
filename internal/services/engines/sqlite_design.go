@@ -26,6 +26,16 @@ func (s *Session) SchemaDesign() contract.SchemaDesignOperations {
 			CanCopy: func(t contract.SchemaDesignTarget) bool { return s.checkOpenGaussTable(t) == nil }, Copy: s.openGaussCopyTable,
 			CanDrop: func(t contract.SchemaDesignTarget) bool { return s.checkOpenGaussTable(t) == nil }, Drop: s.openGaussDropTable}
 	}
+	if s.kind == connections.KWDB {
+		return contract.SchemaDesignOperations{
+			CanApply: func(t contract.SchemaDesignTarget) bool { return s.checkKWDBDesign(t) == nil },
+			Plan:     s.kwdbDesignPlan,
+			Snapshot: s.kwdbDesignSnapshot,
+			Apply:    s.kwdbDesignApply,
+			CanDrop:  func(t contract.SchemaDesignTarget) bool { return s.checkKWDBDesign(t) == nil },
+			Drop:     s.kwdbDesignDrop,
+		}
+	}
 	if s.kind == connections.PostgreSQL {
 		return contract.SchemaDesignOperations{
 			CanApply: func(t contract.SchemaDesignTarget) bool { return s.checkPostgresDesign(t) == nil },

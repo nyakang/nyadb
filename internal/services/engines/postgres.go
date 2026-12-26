@@ -63,6 +63,8 @@ func postgresConnectionURL(p connections.Profile, password string) (string, conn
 		mode = "require"
 		if p.Kind == connections.CockroachDB || p.Kind == connections.OpenGauss {
 			mode = "verify-full"
+		} else if p.Kind == connections.KWDB {
+			mode = "disable"
 		}
 	}
 	switch mode {

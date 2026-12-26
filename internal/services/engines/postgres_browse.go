@@ -37,11 +37,13 @@ func (s *Session) postgresBrowse(ctx context.Context, namespace contract.Namespa
 		return nil, err
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, "SET LOCAL search_path = pg_catalog"); err != nil {
-		return nil, err
-	}
-	if _, err = tx.ExecContext(ctx, "SET LOCAL standard_conforming_strings = on"); err != nil {
-		return nil, err
+	if s.kind != connections.KWDB {
+		if _, err = tx.ExecContext(ctx, "SET LOCAL search_path = pg_catalog"); err != nil {
+			return nil, err
+		}
+		if _, err = tx.ExecContext(ctx, "SET LOCAL standard_conforming_strings = on"); err != nil {
+			return nil, err
+		}
 	}
 	used := 0
 	appendObject := func(object contract.DBObject) error {
@@ -54,12 +56,16 @@ func (s *Session) postgresBrowse(ctx context.Context, namespace contract.Namespa
 		out = append(out, object)
 		return nil
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT c.relname,c.relkind,COALESCE(obj_description(c.oid,'pg_class'),''),pg_get_userbyid(c.relowner),
+	relationSize := "pg_total_relation_size(c.oid)"
+	if s.kind == connections.KWDB {
+		relationSize = "NULL::bigint"
+	}
+	rows, err := tx.QueryContext(ctx, fmt.Sprintf(`SELECT c.relname,c.relkind,COALESCE(obj_description(c.oid,'pg_class'),''),COALESCE(pg_get_userbyid(c.relowner),''),
  COALESCE(format_type(seq.seqtypid,NULL),''),seq.seqstart,seq.seqincrement,seq.seqmin,seq.seqmax,seq.seqcache,seq.seqcycle,
  CASE WHEN c.relkind IN ('r','p','m','f') AND c.reltuples>=0 THEN c.reltuples::bigint END,
- CASE WHEN c.relkind IN ('r','p','m') THEN pg_total_relation_size(c.oid) END
+ CASE WHEN c.relkind IN ('r','p','m') THEN %s END
  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace LEFT JOIN pg_sequence seq ON seq.seqrelid=c.oid
- WHERE n.nspname=$1 AND has_schema_privilege(n.oid,'USAGE') AND CASE WHEN c.relkind='S' THEN has_sequence_privilege(c.oid,'USAGE,SELECT') ELSE has_table_privilege(c.oid,'SELECT') END AND c.relkind IN ('r','p','v','m','f','S') ORDER BY c.relname LIMIT 50001`, namespace.Schema)
+ WHERE n.nspname=$1 AND has_schema_privilege(n.oid,'USAGE') AND CASE WHEN c.relkind='S' THEN has_sequence_privilege(c.oid,'USAGE,SELECT') ELSE has_table_privilege(c.oid,'SELECT') END AND c.relkind IN ('r','p','v','m','f','S') ORDER BY c.relname LIMIT 50001`, relationSize), namespace.Schema)
 	if err != nil {
 		return nil, err
 	}
@@ -110,6 +116,22 @@ func (s *Session) postgresBrowse(ctx context.Context, namespace contract.Namespa
 	}
 	// Input types, including qualified user types, distinguish all overloads.
 	// OUT names/types and argument defaults do not change a routine's identity.
+	if s.kind == connections.KWDB {
+		// KWDB's PostgreSQL-compatible catalog predates pg_proc.prokind.
+		if err = s.check(ref); err != nil {
+			return nil, err
+		}
+		if err = tx.Commit(); err != nil {
+			return nil, err
+		}
+		sort.Slice(out, func(i, j int) bool {
+			if out[i].Name == out[j].Name {
+				return out[i].Kind < out[j].Kind
+			}
+			return out[i].Name < out[j].Name
+		})
+		return out, nil
+	}
 	rows, err = tx.QueryContext(ctx, `SELECT format('%I(%s)',p.proname,oidvectortypes(p.proargtypes)),p.prokind,
  COALESCE(obj_description(p.oid,'pg_proc'),''),pg_get_userbyid(p.proowner),pg_get_function_arguments(p.oid),
  COALESCE(pg_get_function_result(p.oid),''),CASE WHEN p.prosecdef THEN 'DEFINER' ELSE 'INVOKER' END,

@@ -135,6 +135,9 @@ func (s *Session) dataProjection(t contract.Table, units int) string {
 			cols[i] = fmt.Sprintf("CASE WHEN typeof(%s)='text' AND instr(%s,char(0))>0 THEN _nyadb_text_slice_v1(%s,1,%d) WHEN typeof(%s) IN ('text','blob') AND length(%s)>0 THEN substr(%s,1,%d) ELSE %s END", c, c, c, units+1, c, c, c, units+1, c)
 		} else if pgDataScalar(f.DatabaseType) {
 			cols[i] = c
+		} else if s.kind == connections.KWDB && (canonicalDataType(f.DatabaseType) == "bytea" || canonicalDataType(f.DatabaseType) == "bytes") {
+			// KWDB supports left(BYTES, n) but only text substring.
+			cols[i] = fmt.Sprintf("left(%s,%d)", c, units+1)
 		} else if canonicalDataType(f.DatabaseType) == "bytea" {
 			cols[i] = fmt.Sprintf("substring(%s from 1 for %d)", c, units+1)
 		} else {
@@ -246,7 +249,7 @@ func (s *Session) dataOrder(ctx context.Context, q queryer, t contract.Table, r 
 			return nil, false, "", err
 		}
 		identity = fmt.Sprint(version)
-	} else if s.kind == connections.CockroachDB {
+	} else if s.kind == connections.CockroachDB || s.kind == connections.KWDB {
 		identity, err := cockroachTableIdentity(ctx, q, t.Object)
 		if err != nil {
 			return nil, false, "", err
@@ -279,10 +282,17 @@ func (s *Session) dataOrder(ctx context.Context, q queryer, t contract.Table, r 
 			keyArg = kingbasepq.Array(t.Key)
 		}
 		keyCount, keyFlags := "i.indnkeyatts", ""
+		opclassClause := ` AND NOT EXISTS(SELECT 1 FROM unnest(i.indclass) ocid JOIN pg_opclass oc ON oc.oid=ocid JOIN pg_namespace ns ON ns.oid=oc.opcnamespace WHERE NOT oc.opcdefault OR ns.nspname<>'pg_catalog')`
+		accessMethod := "btree"
 		if s.kind == connections.OpenTenBase {
 			keyCount, keyFlags = "i.indnatts", " AND i.indisready AND i.indislive AND i.indimmediate"
 		}
-		err := queryOne(ctx, q, fmt.Sprintf(`SELECT c.oid, EXISTS(SELECT 1 FROM pg_index i JOIN pg_class ic ON ic.oid=i.indexrelid JOIN pg_am am ON am.oid=ic.relam WHERE i.indrelid=c.oid AND i.indisunique AND i.indisvalid%s AND i.indpred IS NULL AND i.indexprs IS NULL AND am.amname='btree' AND ARRAY(SELECT a.attname::text FROM unnest(i.indkey) WITH ORDINALITY k(num,ord) JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum=k.num WHERE k.ord<=%s ORDER BY k.ord)=$3::text[] AND NOT EXISTS(SELECT 1 FROM unnest(i.indclass) ocid JOIN pg_opclass oc ON oc.oid=ocid JOIN pg_namespace ns ON ns.oid=oc.opcnamespace WHERE NOT oc.opcdefault OR ns.nspname<>'pg_catalog')) FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname=$1 AND c.relname=$2`, keyFlags, keyCount), []any{t.Object.Schema, t.Object.Name, keyArg}, &oid, &approved)
+		if s.kind == connections.KWDB {
+			keyCount = "i.indnatts"
+			opclassClause = ""
+			accessMethod = "prefix"
+		}
+		err := queryOne(ctx, q, fmt.Sprintf(`SELECT c.oid, EXISTS(SELECT 1 FROM pg_index i JOIN pg_class ic ON ic.oid=i.indexrelid JOIN pg_am am ON am.oid=ic.relam WHERE i.indrelid=c.oid AND i.indisunique AND i.indisvalid%s AND i.indpred IS NULL AND i.indexprs IS NULL AND am.amname='%s' AND ARRAY(SELECT a.attname::text FROM unnest(i.indkey) WITH ORDINALITY k(num,ord) JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum=k.num WHERE k.ord<=%s ORDER BY k.ord)=$3::text[]%s) FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname=$1 AND c.relname=$2`, keyFlags, accessMethod, keyCount, opclassClause), []any{t.Object.Schema, t.Object.Name, keyArg}, &oid, &approved)
 		if err != nil {
 			return nil, false, "", err
 		}
@@ -311,7 +321,7 @@ func (s *Session) dataOrder(ctx context.Context, q queryer, t contract.Table, r 
 		expr := quote(key)
 		if s.kind == connections.SQLite {
 			expr += " COLLATE BINARY"
-		} else if pgDataText(f.DatabaseType) {
+		} else if pgDataText(f.DatabaseType) && s.kind != connections.KWDB {
 			expr += ` COLLATE "C"`
 		}
 		// Even the same column needs a binary tie breaker if its declared collation

@@ -48,7 +48,7 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 	if s.kind == connections.CockroachDB {
 		return s.cockroachBrowse(ctx, n)
 	}
-	if s.kind == connections.PostgreSQL || s.kind == connections.Cloudberry || s.kind == connections.OpenTenBase || s.kind == connections.Kingbase {
+	if s.kind == connections.PostgreSQL || s.kind == connections.Cloudberry || s.kind == connections.OpenTenBase || s.kind == connections.KWDB || s.kind == connections.Kingbase {
 		return s.postgresBrowse(ctx, n)
 	}
 	if s.kind == connections.SQLite {
@@ -102,9 +102,12 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 	if s.kind == connections.Kingbase {
 		out.Engine = "KingbaseES"
 	}
+	if s.kind == connections.KWDB {
+		out.Engine = "KWDB"
+	}
 	if s.kind == connections.SQLite {
 		e = s.sqlitePresentationMetadata(ctx, s.db, out)
-	} else if s.kind == connections.CockroachDB {
+	} else if s.kind == connections.CockroachDB || s.kind == connections.KWDB {
 		e = s.cockroachPresentationMetadata(ctx, s.db, out)
 	} else if s.kind.IsGaussFamily() {
 		e = s.openGaussPresentationMetadata(ctx, s.db, out)
@@ -119,7 +122,7 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 func typeKind(t string) contract.CellKind {
 	t = strings.ToLower(t)
 	switch {
-	case t == "bytea" || strings.Contains(t, "blob"):
+	case t == "bytea" || t == "bytes" || strings.Contains(t, "blob"):
 		return contract.Binary
 	case strings.Contains(t, "bool"):
 		return contract.Boolean

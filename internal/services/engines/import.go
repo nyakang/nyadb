@@ -122,6 +122,10 @@ func (s *Session) importStream(ctx context.Context, id int64, db, table string, 
 	begin := "BEGIN"
 	if s.kind == connections.SQLite {
 		begin = "BEGIN IMMEDIATE"
+	} else if s.kind == connections.KWDB {
+		// KWDB has no LOCK TABLE. Keep key checks and writes in one
+		// serializable transaction even if the session default changes.
+		begin = "BEGIN ISOLATION LEVEL SERIALIZABLE"
 	}
 	if _, err = c.ExecContext(ctx, begin); err != nil {
 		return
@@ -467,7 +471,7 @@ func (s *Session) importKeys(ctx context.Context, c *sql.Conn, t contract.Table)
 	if len(t.Key) > 0 {
 		keys = append(keys, t.Key)
 	}
-	if s.kind == connections.CockroachDB {
+	if s.kind == connections.CockroachDB || s.kind == connections.KWDB {
 		indexes, err := cockroachIndexes(ctx, c, t.Object)
 		if err != nil {
 			return nil, err

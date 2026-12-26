@@ -54,6 +54,10 @@ func (s *State) schemaDesignView(c *ui.Context, d *Document) {
 			s.manticoreSchemaFields(c, d, locked)
 			return
 		}
+		if x.original.Schema.Engine == "kwdb" {
+			s.kwdbSchemaFields(c, d, locked)
+			return
+		}
 		names := []string{locales.Text("字段"), locales.Text("约束"), locales.Text("索引"), locales.Text("触发器"), locales.Text("表选项"), locales.Text("原始 DDL")}
 		if x.owner != nil {
 			names = append(names, locales.Text("原始结构回执"))

@@ -107,6 +107,9 @@ func (s *State) engineSessionToolbar(c *ui.Context) bool {
 			if p.Kind == connections.CockroachDB {
 				label = locales.Text("CockroachDB 会话密码")
 			}
+			if p.Kind == connections.KWDB {
+				label = fmt.Sprintf(locales.Text("本次 %s 会话密码"), "KWDB")
+			}
 			if p.Kind.IsGaussFamily() {
 				label = locales.Text("openGauss 会话密码")
 				if p.Kind == connections.GaussDB {
@@ -267,7 +270,7 @@ func (s *State) sqlFormat(id int64, source string) (string, error) {
 		if p.ID == id && p.Kind == connections.Databend {
 			return sqltext.FormatDatabend(source)
 		}
-		if p.ID == id && (p.Kind == connections.DynamoDB || p.Kind == connections.InfluxDB || p.Kind == connections.InfluxDB3 || p.Kind == connections.VictoriaMetrics || p.Kind == connections.Firebird || p.Kind == connections.Neo4j || p.Kind == connections.Cassandra) {
+		if p.ID == id && (p.Kind == connections.DynamoDB || p.Kind == connections.InfluxDB || p.Kind == connections.InfluxDB3 || p.Kind == connections.VictoriaMetrics || p.Kind == connections.Firebird || p.Kind == connections.Neo4j || p.Kind == connections.Cassandra || p.Kind == connections.KWDB) {
 			return "", contract.ErrUnsupported
 		}
 	}
@@ -357,7 +360,7 @@ func (s *State) sqlPlanEngine(id int64) string {
 }
 func (s *State) sqlBuildExplain(id int64, text string) (string, error) {
 	engine := s.sqlPlanEngine(id)
-	if engine == "cassandra" || engine == "dynamodb" {
+	if engine == "cassandra" || engine == "dynamodb" || engine == "kwdb" {
 		return "", contract.ErrUnsupported
 	}
 	return queryplan.Build(engine, text)

@@ -68,6 +68,15 @@ func (s *Session) chunkData(ctx context.Context, id int64, schema, name, field s
 			projection = "substring(" + c + " from " + s.arg(1) + "::integer for " + s.arg(2) + "::integer)"
 		}
 		args := []any{offset + 1, units}
+		if s.kind == connections.KWDB && storage == "'blob'" {
+			projection = "left(right(" + c + ",$1::int8),$2::int8)"
+			if offset == 0 {
+				args[0] = int64(units)
+				projection = "left(left(" + c + ",$1::int8),$2::int8)"
+			} else {
+				args[0] = -offset
+			}
+		}
 		var conditions []string
 		cols := validColumns(t)
 		for i, k := range ref.Columns {

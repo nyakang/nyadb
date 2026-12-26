@@ -4973,5 +4973,10 @@
   "dynamoDBViewDefinition": "View DynamoDB native definition",
   "dynamoDBSessionAccessKey": "DynamoDB access key for this session",
   "dynamoDBSessionTokenPrompt": "DynamoDB session token for this session (optional)",
-  "dynamoDBCredentialError": "Check DynamoDB credentials"
+  "dynamoDBCredentialError": "Check DynamoDB credentials",
+  "kwdbSchemaExistingHint": "Existing KWDB fields are read-only. Add one nullable field at a time or rename the table separately.",
+  "kwdbSchemaNewHint": "KWDB new tables support INT, INT8, BOOL, BYTES, temporal, DECIMAL and VARCHAR fields, with NOT NULL or one primary key on new fields.",
+  "kwdbColumnName": "KWDB field name %d",
+  "kwdbColumnType": "KWDB field type %d",
+  "kwdbRemoveColumn": "Delete KWDB field %s"
 }

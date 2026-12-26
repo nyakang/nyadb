@@ -16,13 +16,18 @@ func (s *Session) postgresStructure(ctx context.Context, q queryer, o contract.O
 	}
 
 	// OpenTenBase's PG10-derived catalog has identity columns and indnatts,
-	// but no PG12 generated column or INCLUDE-key count fields.
+	// but no PG12 generated column or INCLUDE-key count fields. KWDB exposes
+	// the same older index shape and does not expose either attgenerated or
+	// attidentity in pg_attribute.
 	generated, keyCount, keyFlags := "a.attgenerated<>''", "i.indnkeyatts", ""
 	if s.kind == connections.OpenTenBase {
 		generated, keyCount = "a.attidentity='a'", "i.indnatts"
 		keyFlags = ` AND i.indisready AND i.indislive AND i.indimmediate
  AND EXISTS (SELECT 1 FROM pg_class ic JOIN pg_am am ON am.oid=ic.relam WHERE ic.oid=i.indexrelid AND am.amname='btree')
  AND NOT EXISTS (SELECT 1 FROM unnest(i.indclass) ocid JOIN pg_opclass oc ON oc.oid=ocid JOIN pg_namespace ons ON ons.oid=oc.opcnamespace WHERE NOT oc.opcdefault OR ons.nspname<>'pg_catalog')`
+	}
+	if s.kind == connections.KWDB {
+		generated, keyCount = `EXISTS (SELECT 1 FROM information_schema.columns ic WHERE ic.table_schema=n.nspname AND ic.table_name=c.relname AND ic.column_name=a.attname AND ic.is_generated='YES')`, "i.indnatts"
 	}
 	var relkind string
 	kr, ke := q.QueryContext(ctx, `SELECT c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname=$2`, o.Schema, o.Name)

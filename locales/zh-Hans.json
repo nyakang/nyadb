@@ -4973,5 +4973,10 @@
   "dynamoDBViewDefinition": "查看 DynamoDB 原生定义",
   "dynamoDBSessionAccessKey": "本次 DynamoDB 访问密钥",
   "dynamoDBSessionTokenPrompt": "本次 DynamoDB 会话令牌（可选）",
-  "dynamoDBCredentialError": "请检查 DynamoDB 凭据"
+  "dynamoDBCredentialError": "请检查 DynamoDB 凭据",
+  "kwdbSchemaExistingHint": "KWDB 现有字段只读；每次只能添加一个可空字段或单独修改表名。",
+  "kwdbSchemaNewHint": "KWDB 新表支持 INT、INT8、BOOL、BYTES、时间、DECIMAL 和 VARCHAR 等字段类型，可为新字段声明 NOT NULL 或单个主键。",
+  "kwdbColumnName": "KWDB 字段名称 %d",
+  "kwdbColumnType": "KWDB 字段类型 %d",
+  "kwdbRemoveColumn": "删除 KWDB 字段 %s"
 }

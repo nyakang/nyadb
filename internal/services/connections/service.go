@@ -132,6 +132,8 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: kind, Host: "localhost", Port: 4000, Username: "root", MySQLAdvanced: DefaultMySQLAdvanced()}, nil
 	case CockroachDB:
 		return Profile{Kind: CockroachDB, Host: "localhost", Port: 26257, Database: "defaultdb", Username: "root", TLSMode: "verify-full", PostgreSQLOptions: DefaultPostgreSQLOptions()}, nil
+	case KWDB:
+		return Profile{Kind: KWDB, Host: "localhost", Port: 26257, Database: "defaultdb", Username: "root", TLSMode: "disable", PostgreSQLOptions: DefaultPostgreSQLOptions()}, nil
 	case OpenGauss:
 		return Profile{Kind: OpenGauss, Host: "localhost", Port: 5432, Database: "postgres", Username: "gaussdb", TLSMode: "verify-full", PostgreSQLOptions: DefaultPostgreSQLOptions()}, nil
 	case GaussDB:

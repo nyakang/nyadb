@@ -50321,3 +50321,343 @@ func MilvusViewDefinition() string { return In(i18n.Locale()).MilvusViewDefiniti
 func (msgs Messages) MilvusViewDefinition() string {
 	return Catalog.Format(msgs.locale, "milvusViewDefinition", nil)
 }
+
+// DynamoDBEndpointCaption says "DynamoDB 端点"
+// in the language the app shows.
+func DynamoDBEndpointCaption() string { return In(i18n.Locale()).DynamoDBEndpointCaption() }
+
+// DynamoDBEndpointCaption says "DynamoDB 端点"
+// in the language of msgs.
+func (msgs Messages) DynamoDBEndpointCaption() string {
+	return Catalog.Format(msgs.locale, "dynamoDBEndpointCaption", nil)
+}
+
+// DynamoDBPortCaption says "DynamoDB 端口"
+// in the language the app shows.
+func DynamoDBPortCaption() string { return In(i18n.Locale()).DynamoDBPortCaption() }
+
+// DynamoDBPortCaption says "DynamoDB 端口"
+// in the language of msgs.
+func (msgs Messages) DynamoDBPortCaption() string {
+	return Catalog.Format(msgs.locale, "dynamoDBPortCaption", nil)
+}
+
+// DynamoDBTLSMode says "DynamoDB TLS 模式"
+// in the language the app shows.
+func DynamoDBTLSMode() string { return In(i18n.Locale()).DynamoDBTLSMode() }
+
+// DynamoDBTLSMode says "DynamoDB TLS 模式"
+// in the language of msgs.
+func (msgs Messages) DynamoDBTLSMode() string {
+	return Catalog.Format(msgs.locale, "dynamoDBTLSMode", nil)
+}
+
+// DynamoDBRegionCaption says "DynamoDB 区域"
+// in the language the app shows.
+func DynamoDBRegionCaption() string { return In(i18n.Locale()).DynamoDBRegionCaption() }
+
+// DynamoDBRegionCaption says "DynamoDB 区域"
+// in the language of msgs.
+func (msgs Messages) DynamoDBRegionCaption() string {
+	return Catalog.Format(msgs.locale, "dynamoDBRegionCaption", nil)
+}
+
+// DynamoDBAccessKeyCaption says "DynamoDB 访问密钥"
+// in the language the app shows.
+func DynamoDBAccessKeyCaption() string { return In(i18n.Locale()).DynamoDBAccessKeyCaption() }
+
+// DynamoDBAccessKeyCaption says "DynamoDB 访问密钥"
+// in the language of msgs.
+func (msgs Messages) DynamoDBAccessKeyCaption() string {
+	return Catalog.Format(msgs.locale, "dynamoDBAccessKeyCaption", nil)
+}
+
+// DynamoDBSecretAccessKey says "DynamoDB Secret Access Key"
+// in the language the app shows.
+func DynamoDBSecretAccessKey() string { return In(i18n.Locale()).DynamoDBSecretAccessKey() }
+
+// DynamoDBSecretAccessKey says "DynamoDB Secret Access Key"
+// in the language of msgs.
+func (msgs Messages) DynamoDBSecretAccessKey() string {
+	return Catalog.Format(msgs.locale, "dynamoDBSecretAccessKey", nil)
+}
+
+// DynamoDBSessionToken says "DynamoDB Session Token"
+// in the language the app shows.
+func DynamoDBSessionToken() string { return In(i18n.Locale()).DynamoDBSessionToken() }
+
+// DynamoDBSessionToken says "DynamoDB Session Token"
+// in the language of msgs.
+func (msgs Messages) DynamoDBSessionToken() string {
+	return Catalog.Format(msgs.locale, "dynamoDBSessionToken", nil)
+}
+
+// DynamoDBSaveCredentials says "保存 DynamoDB 凭据"
+// in the language the app shows.
+func DynamoDBSaveCredentials() string { return In(i18n.Locale()).DynamoDBSaveCredentials() }
+
+// DynamoDBSaveCredentials says "保存 DynamoDB 凭据"
+// in the language of msgs.
+func (msgs Messages) DynamoDBSaveCredentials() string {
+	return Catalog.Format(msgs.locale, "dynamoDBSaveCredentials", nil)
+}
+
+// DynamoDBConnectTimeout says "DynamoDB 连接超时"
+// in the language the app shows.
+func DynamoDBConnectTimeout() string { return In(i18n.Locale()).DynamoDBConnectTimeout() }
+
+// DynamoDBConnectTimeout says "DynamoDB 连接超时"
+// in the language of msgs.
+func (msgs Messages) DynamoDBConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "dynamoDBConnectTimeout", nil)
+}
+
+// DynamoDBRequestTimeout says "DynamoDB 请求超时"
+// in the language the app shows.
+func DynamoDBRequestTimeout() string { return In(i18n.Locale()).DynamoDBRequestTimeout() }
+
+// DynamoDBRequestTimeout says "DynamoDB 请求超时"
+// in the language of msgs.
+func (msgs Messages) DynamoDBRequestTimeout() string {
+	return Catalog.Format(msgs.locale, "dynamoDBRequestTimeout", nil)
+}
+
+// DynamoDBTimeoutInvalid says "请检查 DynamoDB 超时设置"
+// in the language the app shows.
+func DynamoDBTimeoutInvalid() string { return In(i18n.Locale()).DynamoDBTimeoutInvalid() }
+
+// DynamoDBTimeoutInvalid says "请检查 DynamoDB 超时设置"
+// in the language of msgs.
+func (msgs Messages) DynamoDBTimeoutInvalid() string {
+	return Catalog.Format(msgs.locale, "dynamoDBTimeoutInvalid", nil)
+}
+
+// DynamoDBCredentialInvalid says "请检查 DynamoDB 凭据"
+// in the language the app shows.
+func DynamoDBCredentialInvalid() string { return In(i18n.Locale()).DynamoDBCredentialInvalid() }
+
+// DynamoDBCredentialInvalid says "请检查 DynamoDB 凭据"
+// in the language of msgs.
+func (msgs Messages) DynamoDBCredentialInvalid() string {
+	return Catalog.Format(msgs.locale, "dynamoDBCredentialInvalid", nil)
+}
+
+// DynamoDBTLSHelp says "DynamoDB TLS 使用 HTTPS 端点并校验证书；HTTP 仅适用于本地兼容服务。"
+// in the language the app shows.
+func DynamoDBTLSHelp() string { return In(i18n.Locale()).DynamoDBTLSHelp() }
+
+// DynamoDBTLSHelp says "DynamoDB TLS 使用 HTTPS 端点并校验证书；HTTP 仅适用于本地兼容服务。"
+// in the language of msgs.
+func (msgs Messages) DynamoDBTLSHelp() string {
+	return Catalog.Format(msgs.locale, "dynamoDBTLSHelp", nil)
+}
+
+// DynamoDBCA says "DynamoDB CA 证书"
+// in the language the app shows.
+func DynamoDBCA() string { return In(i18n.Locale()).DynamoDBCA() }
+
+// DynamoDBCA says "DynamoDB CA 证书"
+// in the language of msgs.
+func (msgs Messages) DynamoDBCA() string {
+	return Catalog.Format(msgs.locale, "dynamoDBCA", nil)
+}
+
+// DynamoDBServerName says "DynamoDB 证书服务器名"
+// in the language the app shows.
+func DynamoDBServerName() string { return In(i18n.Locale()).DynamoDBServerName() }
+
+// DynamoDBServerName says "DynamoDB 证书服务器名"
+// in the language of msgs.
+func (msgs Messages) DynamoDBServerName() string {
+	return Catalog.Format(msgs.locale, "dynamoDBServerName", nil)
+}
+
+// DynamoDBEndpointLabel says "Endpoint："
+// in the language the app shows.
+func DynamoDBEndpointLabel() string { return In(i18n.Locale()).DynamoDBEndpointLabel() }
+
+// DynamoDBEndpointLabel says "Endpoint："
+// in the language of msgs.
+func (msgs Messages) DynamoDBEndpointLabel() string {
+	return Catalog.Format(msgs.locale, "dynamoDBEndpointLabel", nil)
+}
+
+// DynamoDBPortLabel says "端口："
+// in the language the app shows.
+func DynamoDBPortLabel() string { return In(i18n.Locale()).DynamoDBPortLabel() }
+
+// DynamoDBPortLabel says "端口："
+// in the language of msgs.
+func (msgs Messages) DynamoDBPortLabel() string {
+	return Catalog.Format(msgs.locale, "dynamoDBPortLabel", nil)
+}
+
+// DynamoDBTLSLabel says "TLS 模式："
+// in the language the app shows.
+func DynamoDBTLSLabel() string { return In(i18n.Locale()).DynamoDBTLSLabel() }
+
+// DynamoDBTLSLabel says "TLS 模式："
+// in the language of msgs.
+func (msgs Messages) DynamoDBTLSLabel() string {
+	return Catalog.Format(msgs.locale, "dynamoDBTLSLabel", nil)
+}
+
+// DynamoDBRegionLabel says "区域："
+// in the language the app shows.
+func DynamoDBRegionLabel() string { return In(i18n.Locale()).DynamoDBRegionLabel() }
+
+// DynamoDBRegionLabel says "区域："
+// in the language of msgs.
+func (msgs Messages) DynamoDBRegionLabel() string {
+	return Catalog.Format(msgs.locale, "dynamoDBRegionLabel", nil)
+}
+
+// DynamoDBAccessKeyLabel says "访问密钥 ID："
+// in the language the app shows.
+func DynamoDBAccessKeyLabel() string { return In(i18n.Locale()).DynamoDBAccessKeyLabel() }
+
+// DynamoDBAccessKeyLabel says "访问密钥 ID："
+// in the language of msgs.
+func (msgs Messages) DynamoDBAccessKeyLabel() string {
+	return Catalog.Format(msgs.locale, "dynamoDBAccessKeyLabel", nil)
+}
+
+// DynamoDBSecretLabel says "Secret Access Key："
+// in the language the app shows.
+func DynamoDBSecretLabel() string { return In(i18n.Locale()).DynamoDBSecretLabel() }
+
+// DynamoDBSecretLabel says "Secret Access Key："
+// in the language of msgs.
+func (msgs Messages) DynamoDBSecretLabel() string {
+	return Catalog.Format(msgs.locale, "dynamoDBSecretLabel", nil)
+}
+
+// DynamoDBSessionLabel says "Session Token（可选）："
+// in the language the app shows.
+func DynamoDBSessionLabel() string { return In(i18n.Locale()).DynamoDBSessionLabel() }
+
+// DynamoDBSessionLabel says "Session Token（可选）："
+// in the language of msgs.
+func (msgs Messages) DynamoDBSessionLabel() string {
+	return Catalog.Format(msgs.locale, "dynamoDBSessionLabel", nil)
+}
+
+// DynamoDBURIHelp says "支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant、Chroma…"
+// in the language the app shows.
+func DynamoDBURIHelp() string { return In(i18n.Locale()).DynamoDBURIHelp() }
+
+// DynamoDBURIHelp says "支持关系数据库、MongoDB、Redis、Elasticsearch、Easysearch、Solr、CouchDB、Meilisearch、Qdrant、Chroma…"
+// in the language of msgs.
+func (msgs Messages) DynamoDBURIHelp() string {
+	return Catalog.Format(msgs.locale, "dynamoDBURIHelp", nil)
+}
+
+// DynamoDBDefinition says "DynamoDB 原生定义（只读）"
+// in the language the app shows.
+func DynamoDBDefinition() string { return In(i18n.Locale()).DynamoDBDefinition() }
+
+// DynamoDBDefinition says "DynamoDB 原生定义（只读）"
+// in the language of msgs.
+func (msgs Messages) DynamoDBDefinition() string {
+	return Catalog.Format(msgs.locale, "dynamoDBDefinition", nil)
+}
+
+// DynamoDBDefinitionJSON says "DynamoDB 原生 JSON 定义"
+// in the language the app shows.
+func DynamoDBDefinitionJSON() string { return In(i18n.Locale()).DynamoDBDefinitionJSON() }
+
+// DynamoDBDefinitionJSON says "DynamoDB 原生 JSON 定义"
+// in the language of msgs.
+func (msgs Messages) DynamoDBDefinitionJSON() string {
+	return Catalog.Format(msgs.locale, "dynamoDBDefinitionJSON", nil)
+}
+
+// DynamoDBViewDefinition says "查看 DynamoDB 原生定义"
+// in the language the app shows.
+func DynamoDBViewDefinition() string { return In(i18n.Locale()).DynamoDBViewDefinition() }
+
+// DynamoDBViewDefinition says "查看 DynamoDB 原生定义"
+// in the language of msgs.
+func (msgs Messages) DynamoDBViewDefinition() string {
+	return Catalog.Format(msgs.locale, "dynamoDBViewDefinition", nil)
+}
+
+// DynamoDBSessionAccessKey says "本次 DynamoDB 访问密钥"
+// in the language the app shows.
+func DynamoDBSessionAccessKey() string { return In(i18n.Locale()).DynamoDBSessionAccessKey() }
+
+// DynamoDBSessionAccessKey says "本次 DynamoDB 访问密钥"
+// in the language of msgs.
+func (msgs Messages) DynamoDBSessionAccessKey() string {
+	return Catalog.Format(msgs.locale, "dynamoDBSessionAccessKey", nil)
+}
+
+// DynamoDBSessionTokenPrompt says "本次 DynamoDB 会话令牌（可选）"
+// in the language the app shows.
+func DynamoDBSessionTokenPrompt() string { return In(i18n.Locale()).DynamoDBSessionTokenPrompt() }
+
+// DynamoDBSessionTokenPrompt says "本次 DynamoDB 会话令牌（可选）"
+// in the language of msgs.
+func (msgs Messages) DynamoDBSessionTokenPrompt() string {
+	return Catalog.Format(msgs.locale, "dynamoDBSessionTokenPrompt", nil)
+}
+
+// DynamoDBCredentialError says "请检查 DynamoDB 凭据"
+// in the language the app shows.
+func DynamoDBCredentialError() string { return In(i18n.Locale()).DynamoDBCredentialError() }
+
+// DynamoDBCredentialError says "请检查 DynamoDB 凭据"
+// in the language of msgs.
+func (msgs Messages) DynamoDBCredentialError() string {
+	return Catalog.Format(msgs.locale, "dynamoDBCredentialError", nil)
+}
+
+// KwdbSchemaExistingHint says "KWDB 现有字段只读；每次只能添加一个可空字段或单独修改表名。"
+// in the language the app shows.
+func KwdbSchemaExistingHint() string { return In(i18n.Locale()).KwdbSchemaExistingHint() }
+
+// KwdbSchemaExistingHint says "KWDB 现有字段只读；每次只能添加一个可空字段或单独修改表名。"
+// in the language of msgs.
+func (msgs Messages) KwdbSchemaExistingHint() string {
+	return Catalog.Format(msgs.locale, "kwdbSchemaExistingHint", nil)
+}
+
+// KwdbSchemaNewHint says "KWDB 新表支持 INT、INT8、BOOL、BYTES、时间、DECIMAL 和 VARCHAR 等字段类型，可为新字段声明 NO…"
+// in the language the app shows.
+func KwdbSchemaNewHint() string { return In(i18n.Locale()).KwdbSchemaNewHint() }
+
+// KwdbSchemaNewHint says "KWDB 新表支持 INT、INT8、BOOL、BYTES、时间、DECIMAL 和 VARCHAR 等字段类型，可为新字段声明 NO…"
+// in the language of msgs.
+func (msgs Messages) KwdbSchemaNewHint() string {
+	return Catalog.Format(msgs.locale, "kwdbSchemaNewHint", nil)
+}
+
+// KwdbColumnName says "KWDB 字段名称 %d"
+// in the language the app shows.
+func KwdbColumnName() string { return In(i18n.Locale()).KwdbColumnName() }
+
+// KwdbColumnName says "KWDB 字段名称 %d"
+// in the language of msgs.
+func (msgs Messages) KwdbColumnName() string {
+	return Catalog.Format(msgs.locale, "kwdbColumnName", nil)
+}
+
+// KwdbColumnType says "KWDB 字段类型 %d"
+// in the language the app shows.
+func KwdbColumnType() string { return In(i18n.Locale()).KwdbColumnType() }
+
+// KwdbColumnType says "KWDB 字段类型 %d"
+// in the language of msgs.
+func (msgs Messages) KwdbColumnType() string {
+	return Catalog.Format(msgs.locale, "kwdbColumnType", nil)
+}
+
+// KwdbRemoveColumn says "删除 KWDB 字段 %s"
+// in the language the app shows.
+func KwdbRemoveColumn() string { return In(i18n.Locale()).KwdbRemoveColumn() }
+
+// KwdbRemoveColumn says "删除 KWDB 字段 %s"
+// in the language of msgs.
+func (msgs Messages) KwdbRemoveColumn() string {
+	return Catalog.Format(msgs.locale, "kwdbRemoveColumn", nil)
+}

@@ -77,10 +77,13 @@ func (s *Session) analyzeColumn(ctx context.Context, q queryer, f contract.Field
 	if s.kind.IsPostgreSQLFamily() {
 		if !pgDataScalar(f.DatabaseType) && !pgDataNumeric(f.DatabaseType) && canonicalDataType(f.DatabaseType) != "bytea" {
 			group = c + `::text COLLATE "C"`
-			if s.kind == connections.CockroachDB {
+			if s.kind == connections.CockroachDB || s.kind == connections.KWDB {
 				group = c + "::text"
 			}
 			stats.Collation = "C (text representation)"
+			if s.kind == connections.KWDB {
+				stats.Collation = "KWDB (text representation)"
+			}
 		} else if canonicalDataType(f.DatabaseType) == "bytea" {
 			stats.Collation = "binary"
 		}
@@ -195,6 +198,9 @@ func (s *Session) analyzeColumn(ctx context.Context, q queryer, f contract.Field
 		truncated = "char_length(v::text)>128"
 		if canonicalDataType(f.DatabaseType) == "bytea" {
 			preview = "substring(v from 1 for 128)"
+			if s.kind == connections.KWDB {
+				preview = "left(v,128)"
+			}
 			storage = "'blob'"
 			truncated = "octet_length(v)>128"
 		}

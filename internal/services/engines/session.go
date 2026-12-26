@@ -36,6 +36,20 @@ type Manager struct {
 func NewManager() *Manager {
 	return &Manager{sessions: make(map[int64]*Session), intents: make(map[int64]uint64)}
 }
+
+func validateKWDBServer(ctx context.Context, db *sql.DB) error {
+	var version string
+	if err := db.QueryRowContext(ctx, "SELECT pg_catalog.version()").Scan(&version); err != nil {
+		return err
+	}
+	// KWDB and CockroachDB share the wire protocol and default port.
+	product, _, _ := strings.Cut(version, " ")
+	if !strings.EqualFold(product, "KaiwuDB") && !strings.EqualFold(product, "KWDB") {
+		return fmt.Errorf("%w: KWDB connection requires a KWDB server", contract.ErrUnsupported)
+	}
+	return nil
+}
+
 func (m *Manager) Connect(ctx context.Context, p connections.Profile, password string) error {
 	if !p.Kind.IsPostgreSQLFamily() && p.Kind != connections.SQLite {
 		return fmt.Errorf("unsupported engine %s", p.Kind)
@@ -100,6 +114,12 @@ func (m *Manager) Connect(ctx context.Context, p connections.Profile, password s
 	}
 	if p.Kind == connections.CockroachDB {
 		if err := validateCockroachServer(ctx, db); err != nil {
+			db.Close()
+			return redact(err, password)
+		}
+	}
+	if p.Kind == connections.KWDB {
+		if err := validateKWDBServer(ctx, db); err != nil {
 			db.Close()
 			return redact(err, password)
 		}

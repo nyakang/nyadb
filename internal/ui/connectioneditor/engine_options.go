@@ -427,6 +427,9 @@ func (s *State) initEngineOptionsInputs() {
 		s.sqlMaxConnections = strconv.Itoa(a.SQLMaxConnections)
 		if s.connectionDraft.TLSMode == "" {
 			s.connectionDraft.TLSMode = "require"
+			if s.connectionDraft.Kind == connections.KWDB {
+				s.connectionDraft.TLSMode = "disable"
+			}
 		}
 	} else if s.connectionDraft.Kind == connections.SQLite {
 		a, err := connections.NormalizeSQLiteOptions(s.connectionDraft.SQLiteOptions)
@@ -587,7 +590,7 @@ func (s *State) advanceEngineOptions(p *connections.Profile) error {
 		}
 	}
 	switch p.Kind {
-	case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
+	case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
 		values := [4]int{}
 		labels := []string{"连接超时（秒）", "最大连接数", "语句超时（毫秒）", "锁等待超时（毫秒）"}
 		for i, raw := range s.engineNumbers {
@@ -810,7 +813,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 			ui.Text(c, locales.Text("verify-full 校验证书链和主机名；disable 关闭 TLS。"))
 		})
 		return true
-	case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
+	case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
 		a := &s.connectionDraft.PostgreSQLOptions
 		descriptor, _ := connections.Describe(s.connectionDraft.Kind)
 		product := descriptor.Label
@@ -835,7 +838,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 					ui.Text(c, locales.Text("其他端点用逗号分隔；IPv6 和端口写作 [地址]:端口。"))
 				}
 				for i, label := range []string{"连接超时（秒）", "最大连接数", "语句超时（毫秒）", "锁等待超时（毫秒）"} {
-					if i == 3 && (s.connectionDraft.Kind.IsGaussFamily() || s.connectionDraft.Kind == connections.Kingbase) {
+					if i == 3 && (s.connectionDraft.Kind.IsGaussFamily() || s.connectionDraft.Kind == connections.Kingbase || s.connectionDraft.Kind == connections.KWDB) {
 						continue
 					}
 					display := label
@@ -850,7 +853,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 					s.editorInputRow(c, "备份工具目录：", "PostgreSQL 工具目录", &a.ToolsDirectory, labelWidth, fieldWidth)
 				}
 				s.editorInputRow(c, "默认模式：", "默认模式", &a.DefaultSchema, labelWidth, fieldWidth)
-				if s.connectionDraft.Kind.IsGaussFamily() || s.connectionDraft.Kind == connections.Kingbase {
+				if s.connectionDraft.Kind.IsGaussFamily() || s.connectionDraft.Kind == connections.Kingbase || s.connectionDraft.Kind == connections.KWDB {
 					ui.Text(c, locales.Text("锁等待使用服务器配置；默认模式在每条物理连接初始化。"))
 				} else {
 					ui.Text(c, locales.Text("语句及锁等待超时为 0 时不设置超时；默认模式在每条物理连接初始化。"))

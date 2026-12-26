@@ -309,7 +309,7 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		if p.Database == ":memory:" && p.DuckDBOptions.ReadOnly {
 			return p, fmt.Errorf("%w: an in-memory DuckDB database cannot be read-only", ErrInvalid)
 		}
-	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt, PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, OpenGauss, ClickHouse, SQLServer, Oracle:
+	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt, PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, ClickHouse, SQLServer, Oracle:
 		if p.Kind == Oracle {
 			var err error
 			p.OracleOptions, err = NormalizeOracleOptions(p.OracleOptions)
@@ -369,6 +369,20 @@ func NormalizeProfile(p Profile) (Profile, error) {
 			}
 			if p.PostgreSQLOptions.ToolsDirectory != "" {
 				return p, fmt.Errorf("%w: CockroachDB does not use PostgreSQL backup tools", ErrInvalid)
+			}
+		}
+		if p.Kind == KWDB {
+			if p.Database == "" || p.Username == "" || strings.ContainsAny(p.Host, "@/?!#\\ \t\r\n") {
+				return p, fmt.Errorf("%w: KWDB requires a hostname, database and username", ErrInvalid)
+			}
+			if p.TLSMode == "" {
+				p.TLSMode = "disable"
+			}
+			if p.PostgreSQLOptions.ToolsDirectory != "" {
+				return p, fmt.Errorf("%w: KWDB does not use PostgreSQL backup tools", ErrInvalid)
+			}
+			if p.PostgreSQLOptions.LockTimeoutMS != 0 {
+				return p, fmt.Errorf("%w: KWDB does not support a per-connection lock timeout", ErrInvalid)
 			}
 		}
 		if p.Kind == OpenGauss {

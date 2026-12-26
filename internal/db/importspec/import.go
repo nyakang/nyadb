@@ -13,13 +13,20 @@ import (
 	"github.com/nyakang/nyadb/internal/db/mysqlspec"
 )
 
+func importDialect(engine string) string {
+	switch engine {
+	case "cockroachdb", "opengauss", "gaussdb", "kingbase", "kwdb":
+		return "postgresql"
+	default:
+		return engine
+	}
+}
+
 func Identifier(engine, name string) error {
 	if engine == "dameng" && len(name) > 128 {
 		return contract.ErrDataPage
 	}
-	if engine == "cockroachdb" || engine == "opengauss" || engine == "gaussdb" || engine == "kingbase" {
-		engine = "postgresql"
-	}
+	engine = importDialect(engine)
 	if engine == "" || engine == "mysql" {
 		if !utf8.ValidString(name) || utf8.RuneCountInString(name) > 64 || strings.HasSuffix(name, " ") {
 			return contract.ErrDataPage
@@ -40,9 +47,7 @@ func Columns(engine string, cols []contract.DataImportColumn) ([]contract.Struct
 	if engine == "dameng" {
 		return damengColumns(cols)
 	}
-	if engine == "cockroachdb" || engine == "opengauss" || engine == "gaussdb" || engine == "kingbase" {
-		engine = "postgresql"
-	}
+	engine = importDialect(engine)
 	if engine == "" || engine == "mysql" {
 		return mysqlspec.ImportColumnMetadata(cols)
 	}
@@ -85,9 +90,7 @@ func Columns(engine string, cols []contract.DataImportColumn) ([]contract.Struct
 	return out, nil
 }
 func DDL(engine, schema, table string, cols []contract.DataImportColumn) (string, error) {
-	if engine == "cockroachdb" || engine == "opengauss" || engine == "gaussdb" || engine == "kingbase" {
-		engine = "postgresql"
-	}
+	engine = importDialect(engine)
 	if err := Identifier(engine, schema); err != nil {
 		return "", err
 	}
@@ -118,9 +121,7 @@ func DDL(engine, schema, table string, cols []contract.DataImportColumn) (string
 // AdaptInference keeps the existing format readers' whole-file inference while
 // mapping its suggestions to types with lossless storage in the target engine.
 func AdaptInference(engine string, cols []contract.DataImportColumn) []contract.DataImportColumn {
-	if engine == "cockroachdb" || engine == "opengauss" || engine == "gaussdb" || engine == "kingbase" {
-		engine = "postgresql"
-	}
+	engine = importDialect(engine)
 	out := slices.Clone(cols)
 	for i, c := range out {
 		t := strings.ToUpper(c.Type)
@@ -203,9 +204,7 @@ func Validate(engine string, metadata []contract.StructureColumn, r contract.Dat
 	if engine == "dameng" {
 		return damengValidate(metadata, r)
 	}
-	if engine == "cockroachdb" || engine == "opengauss" || engine == "gaussdb" || engine == "kingbase" {
-		engine = "postgresql"
-	}
+	engine = importDialect(engine)
 	if (engine == "sqlserver" || engine == "duckdb" || engine == "oracle") && (r.NewTable || r.ContinueOnError || r.Mode != "" && r.Mode != "append") {
 		return contract.ErrUnsupported
 	}

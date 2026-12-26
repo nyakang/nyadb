@@ -146,7 +146,7 @@ func (s *State) databaseChildren(key string) []string {
 				categories = []string{"表", "查询"}
 			case connections.Oracle, connections.Dameng:
 				categories = oracleNavigationCategories
-			case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase, connections.SQLServer, connections.DuckDB:
+			case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase, connections.SQLServer, connections.DuckDB:
 				categories = postgresNavigationCategories
 			case connections.MySQL, connections.MariaDB, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt:
 			case connections.TiDB:

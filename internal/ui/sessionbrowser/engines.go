@@ -331,6 +331,9 @@ func (s *State) engineLabel(w *Workspace) string {
 	if w.Kind == connections.CockroachDB {
 		return "CockroachDB"
 	}
+	if w.Kind == connections.KWDB {
+		return "KWDB"
+	}
 	if w.Kind == connections.Kingbase {
 		return "KingbaseES"
 	}

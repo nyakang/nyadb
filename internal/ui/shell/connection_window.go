@@ -72,6 +72,8 @@ func (s *State) ConnectionWindowIcon() ([]byte, error) {
 		file = "tidb.png"
 	case connections.CockroachDB:
 		file = "cockroachdb.png"
+	case connections.KWDB:
+		file = "postgresql.png"
 	case connections.OpenGauss:
 		file = "opengauss.png"
 	case connections.Kingbase:
