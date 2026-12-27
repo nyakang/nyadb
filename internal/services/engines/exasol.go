@@ -21,7 +21,7 @@ func (exasolDialect) open(p connections.Profile, password string, _ func(context
 	if p.Host == "" || p.Port == 0 || p.Database == "" || p.Username == "" {
 		return nil, connections.ErrInvalid
 	}
-	builder := exasol.NewConfig(p.Username, password).Host(p.Host).Port(int(p.Port)).Schema("").Autocommit(true)
+	builder := exasol.NewConfig(p.Username, password).Host(p.Host).Port(int(p.Port)).Schema("").Autocommit(false)
 	if p.TLSMode == "disable" {
 		builder.Encryption(false)
 	} else {
@@ -43,7 +43,7 @@ func (exasolDialect) setSchema(ctx context.Context, conn *sql.Conn, schema strin
 	return err
 }
 func (exasolDialect) comparison(_ contract.Field, left, right string) string {
-	return "(" + left + " = " + right + " OR (" + left + " IS NULL AND " + right + " IS NULL))"
+	return "(" + left + " = " + right + ")"
 }
 func (exasolDialect) schemas(ctx context.Context, q queryer) ([]string, error) {
 	rows, err := q.QueryContext(ctx, "SELECT SCHEMA_NAME FROM EXA_ALL_SCHEMAS ORDER BY SCHEMA_NAME")

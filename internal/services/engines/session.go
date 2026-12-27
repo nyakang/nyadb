@@ -414,6 +414,11 @@ func (l *Lease) Stream(ctx context.Context, q string, sink contract.StreamSink) 
 	}
 	start := time.Now()
 	r, e := execute(ctx, l.c, l.s.kind, q, sink)
+	if e == nil && l.s.kind == connections.Exasol {
+		// Exasol requires autocommit=false for explicit edit transactions, so
+		// finish standalone SQL documents explicitly after each statement.
+		_, e = l.c.ExecContext(ctx, "COMMIT")
+	}
 	r.Duration = time.Since(start)
 	r.SetLegacyView()
 	e = l.connectionError(ctx, e)

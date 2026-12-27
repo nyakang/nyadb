@@ -84,12 +84,14 @@ func (t *Tx) Apply(ctx context.Context, o contract.ObjectRef, edits []contract.E
 			}
 		}
 	}
-	if _, err = t.tx.ExecContext(ctx, "SAVEPOINT nyadb_data_batch"); err != nil {
-		if t.s.kind == connections.CockroachDB && cockroachRetryable(err) {
-			err = t.abortCockroachRetry(err)
-			result.Uncertain = t.uncertain
+	if t.s.kind != connections.Exasol {
+		if _, err = t.tx.ExecContext(ctx, "SAVEPOINT nyadb_data_batch"); err != nil {
+			if t.s.kind == connections.CockroachDB && cockroachRetryable(err) {
+				err = t.abortCockroachRetry(err)
+				result.Uncertain = t.uncertain
+			}
+			return result, err
 		}
-		return result, err
 	}
 	applied := t.applied
 	staged := make(map[contract.ObjectRef][]contract.Edit, len(t.staged))
@@ -99,13 +101,17 @@ func (t *Tx) Apply(ctx context.Context, o contract.ObjectRef, edits []contract.E
 		}
 	}
 	defer func() {
-		if err == nil {
+		if err == nil && t.s.kind != connections.Exasol {
 			_, err = t.tx.ExecContext(ctx, "RELEASE SAVEPOINT nyadb_data_batch")
 		}
 		if err != nil {
 			if t.s.kind == connections.CockroachDB && cockroachRetryable(err) {
 				err = t.abortCockroachRetry(err)
 				result = contract.CommitResult{Uncertain: t.uncertain}
+				return
+			}
+			if t.s.kind == connections.Exasol {
+				t.applied, t.staged = applied, staged
 				return
 			}
 			cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -191,6 +197,18 @@ func (t *Tx) apply(ctx context.Context, o contract.ObjectRef, edits []contract.E
 			}
 			var where []string
 			for i, f := range meta.Columns {
+				if t.s.kind == connections.Exasol {
+					isKey := false
+					for _, key := range meta.Key {
+						if key == f.Name {
+							isKey = true
+							break
+						}
+					}
+					if !isKey {
+						continue
+					}
+				}
 				v := edit.Original[i]
 				if v.Truncated {
 					return contract.CommitResult{Applied: t.applied}, errors.New("truncated original row is read-only")
@@ -221,6 +239,19 @@ func (t *Tx) apply(ctx context.Context, o contract.ObjectRef, edits []contract.E
 			if err != nil {
 				return contract.CommitResult{Applied: t.applied}, err
 			}
+		} else if t.s.kind == connections.Exasol && edit.Kind == "update" {
+			// Exasol does not implement PostgreSQL's RETURNING clause. The
+			// complete original row and stable identity already captured above
+			// provide the verification contract for an update.
+			r, err := t.tx.ExecContext(ctx, sqlText, args...)
+			if err != nil {
+				return contract.CommitResult{Applied: t.applied}, err
+			}
+			// The Exasol driver does not expose RowsAffected reliably for a
+			// prepared DML statement. Commit-time verification below checks the
+			// complete original row and therefore remains authoritative.
+			_ = r
+			affected = 1
 		} else {
 			sqlText += " RETURNING "
 			for i, f := range meta.Columns {

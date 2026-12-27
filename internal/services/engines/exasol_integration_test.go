@@ -85,6 +85,26 @@ func TestExasolRealSQLMetadataPagingAndRecovery(t *testing.T) {
 		raw.Close()
 		t.Fatalf("Exasol page=%+v err=%v", page, err)
 	}
+	tx, err := raw.(*Session).Begin(ctx)
+	if err != nil {
+		raw.Close()
+		t.Fatal("Exasol edit begin failed: ", err)
+	}
+	edit := contract.Edit{Kind: "update", Identity: page.Identities[0], Original: page.Rows[0], Values: map[string]contract.Cell{"NAME": {Kind: contract.Text, Text: "exa-updated"}}}
+	if result, applyErr := tx.Apply(ctx, page.Table.Object, []contract.Edit{edit}); applyErr != nil || result.Applied != 1 {
+		tx.Close()
+		raw.Close()
+		t.Fatalf("Exasol edit apply result=%+v err=%v", result, applyErr)
+	}
+	if result, commitErr := tx.Commit(ctx); commitErr != nil || !result.CommitConfirmed || !result.Verified {
+		raw.Close()
+		t.Fatalf("Exasol edit commit result=%+v err=%v", result, commitErr)
+	}
+	updated, err := raw.(*Session).Page(ctx, contract.PageRequest{Object: page.Table.Object, Limit: 10})
+	if err != nil || len(updated.Rows) != 1 || updated.Rows[0][1].Text != "exa-updated" {
+		raw.Close()
+		t.Fatalf("Exasol updated page=%+v err=%v", updated, err)
+	}
 	if err := raw.Close(); err != nil {
 		t.Fatal(err)
 	}
