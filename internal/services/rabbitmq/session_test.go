@@ -1,0 +1,59 @@
+package rabbitmq
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/nyakang/nyadb/internal/services/connections"
+)
+
+func TestRabbitMQNativeRoundTripAndManagement(t *testing.T) {
+	if os.Getenv("NYADB_RABBITMQ_IT") != "1" {
+		t.Skip("requires explicit disposable RabbitMQ broker")
+	}
+	p, err := connections.Defaults(connections.RabbitMQ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.Name, p.Host, p.Port, p.Username = 41, "RabbitMQ IT", "127.0.0.1", 5672, "nyadb"
+	p.RabbitMQOptions.Queue, p.RabbitMQOptions.RoutingKey = "nyadb-it", "nyadb-it"
+	s, err := OpenSession(context.Background(), p, "nyadb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	x := s.(*Session)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := x.DeclareQueue(ctx, "nyadb-it"); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.Publish(ctx, "", "nyadb-it", []byte{0xff, 'o', 'k'}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := x.Receive(ctx, "nyadb-it")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.RoutingKey != "nyadb-it" || string(got.Body) != string([]byte{0xff, 'o', 'k'}) {
+		t.Fatalf("unexpected delivery %+v", got)
+	}
+	queues, err := x.Queues(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, q := range queues {
+		if q.Name == "nyadb-it" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("management API omitted queue: %+v", queues)
+	}
+	if _, err := x.Exchanges(ctx); err != nil {
+		t.Fatal(err)
+	}
+}

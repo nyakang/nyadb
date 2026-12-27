@@ -17,6 +17,7 @@ import (
 	"github.com/nyakang/nyadb/internal/ui/favoritesworkspace"
 	"github.com/nyakang/nyadb/internal/ui/kvworkspace"
 	"github.com/nyakang/nyadb/internal/ui/mqttworkspace"
+	"github.com/nyakang/nyadb/internal/ui/mqworkspace"
 	"github.com/nyakang/nyadb/internal/ui/navigation"
 	"github.com/nyakang/nyadb/internal/ui/objectworkspace"
 	"github.com/nyakang/nyadb/internal/ui/sessionbrowser"
@@ -38,6 +39,7 @@ const (
 	tabConnections
 	tabKV
 	tabMQTT
+	tabMQ
 )
 
 type tab struct {
@@ -49,6 +51,7 @@ type tab struct {
 	query       *sqlworkspace.Document
 	kv          *kvworkspace.Document
 	mqtt        *mqttworkspace.Document
+	mq          *mqworkspace.Document
 
 	object *objectworkspace.Document
 
@@ -109,6 +112,7 @@ type State struct {
 	sqlWorkspace    *sqlworkspace.State
 	kvWorkspace     *kvworkspace.State
 	mqttWorkspace   *mqttworkspace.State
+	mqWorkspace     *mqworkspace.State
 	sessions        *sessionbrowser.State
 	navigation      *navigation.State
 
@@ -142,6 +146,7 @@ func newState(preview bool) *State {
 	s.sqlWorkspace = sqlworkspace.New(s.sqlWorkspaceDependencies())
 	s.kvWorkspace = kvworkspace.New(s.kvWorkspaceDependencies())
 	s.mqttWorkspace = mqttworkspace.New(s.mqttWorkspaceDependencies())
+	s.mqWorkspace = mqworkspace.New(s.mqWorkspaceDependencies())
 	s.sessions = sessionbrowser.New(s.sessionBrowserDependencies())
 	s.navigation = navigation.New(s.navigationDependencies())
 	s.initRuntime()
@@ -176,6 +181,10 @@ func (s *State) currentTab() *tab {
 func (s *State) openQuery() {
 	if p, ok := s.currentProfile(); s.profileMode && ok && p.Kind == connections.MQTT {
 		s.OpenMQTTConsole(p.ID)
+		return
+	}
+	if p, ok := s.currentProfile(); s.profileMode && ok && p.Kind == connections.RabbitMQ {
+		s.OpenRabbitMQConsole(p.ID)
 		return
 	}
 	if p, ok := s.currentProfile(); s.profileMode && ok && p.Kind.IsNativeKV() {

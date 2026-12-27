@@ -324,6 +324,9 @@ func (s *State) initEngineOptionsInputs() {
 	if s.connectionDraft.Kind == connections.Databend {
 		s.initializeDatabendInputs()
 	}
+	if s.connectionDraft.Kind == connections.RabbitMQ {
+		s.initializeRabbitMQInputs()
+	}
 	if s.connectionDraft.Kind == connections.ZooKeeper {
 		s.initializeZooKeeperInputs()
 	}
@@ -454,6 +457,9 @@ func (s *State) advanceEngineOptions(p *connections.Profile) error {
 	}
 	if p.Kind == connections.Databend {
 		return s.advanceDatabendOptions(p)
+	}
+	if p.Kind == connections.RabbitMQ {
+		return s.advanceRabbitMQOptions(p)
 	}
 	if p.Kind == connections.ZooKeeper {
 		return s.advanceZooKeeperOptions(p)
@@ -700,6 +706,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.elasticsearchSSL(c, width, tab)
 	case connections.MQTT:
 		return s.mqttOptions(c, width, tab)
+	case connections.RabbitMQ:
+		return s.rabbitMQOptions(c, width, tab)
 	case connections.Dameng:
 		return s.damengOptions(c, formWidth, tab)
 	case connections.Redis:

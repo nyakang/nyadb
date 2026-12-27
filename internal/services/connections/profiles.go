@@ -69,6 +69,7 @@ const (
 	Redis           Kind = "redis"
 	DynamoDB        Kind = "dynamodb"
 	MQTT            Kind = "mqtt"
+	RabbitMQ        Kind = "rabbitmq"
 	Nacos           Kind = "nacos"
 )
 
@@ -161,6 +162,7 @@ type Profile struct {
 	MongoDBOptions         MongoDBOptions
 	DynamoDBOptions        DynamoDBOptions
 	MQTTOptions            MQTTOptions
+	RabbitMQOptions        RabbitMQOptions
 	NacosOptions           NacosOptions
 	OracleOptions          OracleOptions
 	SQLServerOptions       SQLServerOptions

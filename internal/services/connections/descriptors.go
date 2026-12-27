@@ -149,6 +149,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "ClickHouse", "clickhouse", "server", "clickhouse", 9000, contract.Capabilities{Query: true, Metadata: true, Explain: true, Count: true, Export: true, JSONL: true}}, true
 	case MQTT:
 		return Descriptor{kind, "MQTT", "mqtt", "server", "", 1883, contract.Capabilities{}}, true
+	case RabbitMQ:
+		return Descriptor{kind, "RabbitMQ", "rabbitmq", "server", "", 5672, contract.Capabilities{Metadata: true, Objects: true, Documents: true, Export: true}}, true
 	case Nacos:
 		return Descriptor{kind, "Nacos", "nacos", "server", "", 8848, contract.Capabilities{}}, true
 	}

@@ -36,6 +36,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/prestosql"
 	"github.com/nyakang/nyadb/internal/services/qdrant"
 	"github.com/nyakang/nyadb/internal/services/questdb"
+	"github.com/nyakang/nyadb/internal/services/rabbitmq"
 	redissvc "github.com/nyakang/nyadb/internal/services/redis"
 	"github.com/nyakang/nyadb/internal/services/rqlite"
 	"github.com/nyakang/nyadb/internal/services/selectdb"
@@ -92,6 +93,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.SQLServer, ProviderFunc(sqlserver.OpenSession))
 	m.Register(connections.ClickHouse, ProviderFunc(clickhousesvc.OpenSession))
 	m.Register(connections.MQTT, ProviderFunc(mqtt.OpenSession))
+	m.Register(connections.RabbitMQ, ProviderFunc(rabbitmq.OpenSession))
 	m.Register(connections.Nacos, ProviderFunc(nacos.OpenSession))
 	for _, kind := range []connections.Kind{connections.MySQL, connections.MariaDB, connections.TiDB, connections.OceanBase, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt} {
 		m.Register(kind, ProviderFunc(func(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {

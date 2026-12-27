@@ -1,0 +1,48 @@
+package mqworkspace
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/nyakang/nyadb/internal/services/rabbitmq"
+	"github.com/nyakang/nyadb/internal/ui/theme"
+)
+
+type fakeProvider struct{ declared, published int }
+
+func (f *fakeProvider) Queues(context.Context) ([]rabbitmq.Queue, error) {
+	return []rabbitmq.Queue{{Name: "nyadb", Messages: 1}}, nil
+}
+func (f *fakeProvider) Exchanges(context.Context) ([]rabbitmq.Exchange, error) {
+	return []rabbitmq.Exchange{{Name: "", Type: "direct"}}, nil
+}
+func (f *fakeProvider) DeclareQueue(context.Context, string) error { f.declared++; return nil }
+func (f *fakeProvider) Publish(context.Context, string, string, []byte) error {
+	f.published++
+	return nil
+}
+func (f *fakeProvider) Receive(ctx context.Context, _ string) (rabbitmq.Message, error) {
+	<-ctx.Done()
+	return rabbitmq.Message{}, ctx.Err()
+}
+
+func TestRabbitMQWorkspaceLoadsManagementAndRendersControls(t *testing.T) {
+	fake := &fakeProvider{}
+	d, err := Open(7, Dependencies{ProviderFor: func(int64) (Provider, error) { return fake, nil }, ProfileName: func(int64) string { return "broker" }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(func(c *ui.Context) { theme.Apply(c); d.View(c) }, 900, 600)
+	for i := 0; i < 20 && len(d.queues) == 0; i++ {
+		tt.Frame()
+		tt.Advance(time.Millisecond)
+	}
+	for _, label := range []string{"队列", "声明队列", "发布消息", "刷新", "开始实时接收", "队列 nyadb", "Exchange"} {
+		if !tt.HasText(label) {
+			t.Fatalf("missing %q", label)
+		}
+	}
+	d.Close()
+}

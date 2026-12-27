@@ -133,6 +133,8 @@ func ParseURI(raw string) (URIImport, error) {
 		}
 	case "nacos", "nacoss":
 		kind = Nacos
+	case "amqp", "amqps":
+		kind = RabbitMQ
 	case "oracle":
 		kind = Oracle
 	case "duckdb":
@@ -297,6 +299,24 @@ func ParseURI(raw string) (URIImport, error) {
 		}
 		p.Database = ""
 		p.Name = "Nacos · " + p.Host
+		p, err = NormalizeProfile(p)
+		if err != nil {
+			return fail(ErrURI)
+		}
+		return URIImport{Profile: p, Password: password}, nil
+	}
+	if kind == RabbitMQ {
+		if strings.EqualFold(u.Scheme, "amqps") {
+			p.TLSMode = "require"
+		}
+		if p.Database == "" {
+			p.Database = "/"
+		}
+		opts := DefaultRabbitMQOptions()
+		opts.VHost = p.Database
+		p.RabbitMQOptions = opts
+		p.Database = ""
+		p.Name = "RabbitMQ · " + p.Host
 		p, err = NormalizeProfile(p)
 		if err != nil {
 			return fail(ErrURI)

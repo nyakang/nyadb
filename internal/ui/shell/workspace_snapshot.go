@@ -44,7 +44,7 @@ func validateWorkspace(w queries.Workspace) error {
 			if !docs[t.ID] {
 				return errors.New("SQL tab document is missing")
 			}
-		case tabObjects, tabMySQLData, tabStructure, tabProgram, tabSettings, tabConnections, tabMQTT:
+		case tabObjects, tabMySQLData, tabStructure, tabProgram, tabSettings, tabConnections, tabMQTT, tabMQ:
 		default:
 			return errors.New("unsupported workspace tab kind")
 		}
@@ -70,7 +70,7 @@ func (s *State) workspaceSnapshot() queries.Workspace {
 	for _, t := range s.tabs {
 		// Native execution and unconfirmed management receipts are never
 		// reconstructed as SQL/object documents by workspace restoration.
-		if t.kv != nil || t.mqtt != nil || t.object != nil && t.object.NativeObjectManagementMode() {
+		if t.kv != nil || t.mqtt != nil || t.mq != nil || t.object != nil && t.object.NativeObjectManagementMode() {
 			continue
 		}
 		key := t.identity()

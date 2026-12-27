@@ -112,6 +112,8 @@ func (s *State) workspace(c *ui.Context) {
 			s.kvWorkspace.View(c, tab.kv)
 		case tabMQTT:
 			tab.mqtt.View(c)
+		case tabMQ:
+			tab.mq.View(c)
 		case tabSettings:
 			s.settingsWorkspace(c)
 		case tabData:
@@ -865,6 +867,7 @@ func (s *State) disposeTab(t *tab) {
 	s.sqlWorkspace.Close(t.query)
 	s.kvWorkspace.Close(t.kv)
 	s.mqttWorkspace.Close(t.mqtt)
+	s.mqWorkspace.Close(t.mq)
 }
 func (t *tab) profileID() int64 {
 	if t.kv != nil {
@@ -872,6 +875,9 @@ func (t *tab) profileID() int64 {
 	}
 	if t.mqtt != nil {
 		return t.mqtt.ProfileID()
+	}
+	if t.mq != nil {
+		return t.mq.ProfileID()
 	}
 	if t.placeholder != nil {
 		return t.placeholder.ProfileID
