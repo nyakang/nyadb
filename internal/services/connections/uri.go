@@ -81,6 +81,8 @@ func ParseURI(raw string) (URIImport, error) {
 		return parseQuestDBURI(u)
 	case "rqlite", "rqlites":
 		return ParseRQLiteURI(raw)
+	case "turso":
+		return parseTursoURI(u)
 	case "consul", "consuls":
 		return ParseConsulURI(raw)
 	case "etcd", "etcds":

@@ -476,6 +476,9 @@ func (s *State) advanceEngineOptions(p *connections.Profile) error {
 	if p.Kind == connections.RQLite {
 		return s.advanceRQLiteOptions(p)
 	}
+	if p.Kind == connections.Turso {
+		return s.advanceTursoOptions(p)
+	}
 	if p.Kind == connections.H2 {
 		return s.advanceH2Options(p)
 	}
@@ -653,6 +656,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.questDBOptions(c, width, tab)
 	case connections.RQLite:
 		return s.rqliteOptions(c, width, tab)
+	case connections.Turso:
+		return s.tursoOptions(c, width, tab)
 	case connections.H2:
 		if tab == "高级" {
 			s.h2Advanced(c, width)

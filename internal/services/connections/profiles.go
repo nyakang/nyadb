@@ -21,6 +21,7 @@ const (
 	HBase           Kind = "hbase"
 	QuestDB         Kind = "questdb"
 	RQLite          Kind = "rqlite"
+	Turso           Kind = "turso"
 	Consul          Kind = "consul"
 	Etcd            Kind = "etcd"
 	MySQL           Kind = "mysql"
@@ -130,6 +131,7 @@ type Profile struct {
 	HBaseOptions           HBaseOptions
 	QuestDBOptions         QuestDBOptions
 	RQLiteOptions          RQLiteOptions
+	TursoOptions           TursoOptions
 	H2Options              H2Options
 	SelectDBOptions        SelectDBOptions
 	ConsulOptions          ConsulOptions

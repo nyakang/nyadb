@@ -42,6 +42,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/starrocks"
 	"github.com/nyakang/nyadb/internal/services/tdengine"
 	"github.com/nyakang/nyadb/internal/services/trino"
+	"github.com/nyakang/nyadb/internal/services/turso"
 	"github.com/nyakang/nyadb/internal/services/victoriametrics"
 	"github.com/nyakang/nyadb/internal/services/weaviate"
 	"github.com/nyakang/nyadb/internal/services/zookeeper"
@@ -58,6 +59,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.HBase, ProviderFunc(hbase.OpenSession))
 	m.Register(connections.QuestDB, ProviderFunc(questdb.OpenSession))
 	m.Register(connections.RQLite, ProviderFunc(rqlite.OpenSession))
+	m.Register(connections.Turso, ProviderFunc(turso.OpenSession))
 	m.Register(connections.H2, ProviderFunc(h2svc.OpenSession))
 	m.Register(connections.SelectDB, ProviderFunc(selectdb.OpenSession))
 	m.Register(connections.Etcd, ProviderFunc(etcd.OpenSession))

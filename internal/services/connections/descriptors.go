@@ -30,6 +30,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "QuestDB", "questdb", "server", "questdb", 8812, contract.Capabilities{Query: true, Metadata: true, Objects: true, EditableTables: true, Count: true, Export: true, JSONL: true, Explain: true}}, true
 	case RQLite:
 		return Descriptor{kind, "RQLite", "rqlite", "rqlite", "sqlite", 4001, contract.Capabilities{Query: true, Metadata: true, EditableTables: true, Import: true, Keyset: true, Count: true, FieldChunks: true, Analysis: true, Export: true, JSONL: true, DesignTables: true, Objects: true}}, true
+	case Turso:
+		return Descriptor{kind, "Turso", "turso", "server", "sqlite", 443, contract.Capabilities{Query: true, Metadata: true, Objects: true, EditableTables: true, Count: true, Export: true, JSONL: true, DesignTables: true}}, true
 	case H2:
 		return Descriptor{kind, "H2", "h2", "h2", "h2", 9092, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Transactions: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case Consul:

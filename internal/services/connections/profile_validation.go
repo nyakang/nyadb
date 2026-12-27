@@ -39,6 +39,9 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	if p.Kind != RQLite && p.RQLiteOptions != (RQLiteOptions{}) {
 		return p, fmt.Errorf("%w: RQLite options on another engine", ErrInvalid)
 	}
+	if p.Kind != Turso && p.TursoOptions != (TursoOptions{}) {
+		return p, fmt.Errorf("%w: Turso options on another engine", ErrInvalid)
+	}
 	if p.Kind != H2 && p.H2Options != (H2Options{}) {
 		return p, fmt.Errorf("%w: H2 options on another engine", ErrInvalid)
 	}
@@ -196,7 +199,7 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		if p.Kind != ManticoreSearch && p.Kind != PrestoSQL && p.Kind != Firebird && p.Kind != Databend && p.Kind != H2 && p.Kind != ZooKeeper && p.Kind != Consul && p.Kind != Etcd && p.Kind != Cassandra && p.Kind != Qdrant && p.Kind != ChromaDB && p.Kind != InfluxDB && p.Kind != InfluxDB3 && p.Kind != Weaviate && p.Kind != VictoriaMetrics && p.Kind != Neo4j {
 			p.Database = strings.TrimSpace(p.Database)
 		}
-		if p.Kind != ManticoreSearch && p.Kind != PrestoSQL && p.Kind != Firebird && p.Kind != Databend && p.Kind != RQLite && p.Kind != H2 && p.Kind != ZooKeeper && p.Kind != Consul && p.Kind != Etcd && p.Kind != Qdrant && p.Kind != ChromaDB && p.Kind != InfluxDB && p.Kind != InfluxDB3 && p.Kind != Weaviate && p.Kind != VictoriaMetrics && p.Kind != Meilisearch && p.Kind != CouchDB && p.Kind != Solr && p.Kind != Cassandra && p.Kind != Neo4j {
+		if p.Kind != ManticoreSearch && p.Kind != PrestoSQL && p.Kind != Firebird && p.Kind != Databend && p.Kind != RQLite && p.Kind != Turso && p.Kind != H2 && p.Kind != ZooKeeper && p.Kind != Consul && p.Kind != Etcd && p.Kind != Qdrant && p.Kind != ChromaDB && p.Kind != InfluxDB && p.Kind != InfluxDB3 && p.Kind != Weaviate && p.Kind != VictoriaMetrics && p.Kind != Meilisearch && p.Kind != CouchDB && p.Kind != Solr && p.Kind != Cassandra && p.Kind != Neo4j {
 			p.Username = strings.TrimSpace(p.Username)
 		}
 	}
@@ -234,6 +237,8 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		return normalizeQuestDBProfile(p)
 	case RQLite:
 		return normalizeRQLiteProfile(p)
+	case Turso:
+		return normalizeTursoProfile(p)
 	case H2:
 		return normalizeH2Profile(p)
 	case Consul:

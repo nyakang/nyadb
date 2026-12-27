@@ -71,6 +71,8 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: QuestDB, Host: "localhost", Port: 8812, Database: "qdb", Username: "questdb", TLSMode: "disable", QuestDBOptions: DefaultQuestDBOptions()}, nil
 	case RQLite:
 		return Profile{Kind: RQLite, Host: "localhost", Port: 4001, Database: "main", TLSMode: "disable", RQLiteOptions: DefaultRQLiteOptions()}, nil
+	case Turso:
+		return Profile{Kind: Turso, Host: "localhost", Port: 443, TLSMode: "require", TursoOptions: DefaultTursoOptions()}, nil
 	case H2:
 		return Profile{Kind: H2, Username: "sa", H2Options: DefaultH2Options()}, nil
 	case Consul:

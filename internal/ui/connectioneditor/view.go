@@ -76,7 +76,7 @@ func connectionEditorTabNames(kind connections.Kind) []string {
 	switch kind {
 	case connections.PrestoSQL, connections.Databend, connections.ZooKeeper:
 		return []string{"常规", "高级", "SSL", "备注"}
-	case connections.TDengine, connections.IoTDB, connections.HBase, connections.QuestDB, connections.RQLite, connections.Consul, connections.Etcd, connections.Neo4j, connections.VictoriaMetrics, connections.InfluxDB, connections.InfluxDB3, connections.Milvus, connections.Weaviate, connections.ChromaDB, connections.Qdrant, connections.Meilisearch, connections.DynamoDB:
+	case connections.TDengine, connections.IoTDB, connections.HBase, connections.QuestDB, connections.RQLite, connections.Turso, connections.Consul, connections.Etcd, connections.Neo4j, connections.VictoriaMetrics, connections.InfluxDB, connections.InfluxDB3, connections.Milvus, connections.Weaviate, connections.ChromaDB, connections.Qdrant, connections.Meilisearch, connections.DynamoDB:
 		return []string{"常规", "高级", "SSL", "备注"}
 	case connections.Firebird, connections.ManticoreSearch, connections.DuckDB, connections.H2:
 		return []string{"常规", "高级", "备注"}
