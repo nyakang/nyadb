@@ -73,6 +73,8 @@ func ParseURI(raw string) (URIImport, error) {
 		return parseDatabendURI(u, jdbcDatabend)
 	case "tdengine", "taosws", "taoswss", "ws", "wss":
 		return parseTDengineURI(u)
+	case "hbase":
+		return parseHBaseURI(u)
 	case "iotdb":
 		return parseIoTDBURI(u)
 	case "questdb":

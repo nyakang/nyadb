@@ -140,6 +140,8 @@ func (s *State) databaseChildren(key string) []string {
 				categories = []string{"键", "查询"}
 			case connections.IoTDB:
 				categories = []string{"表", "查询"}
+			case connections.HBase:
+				categories = []string{"表"}
 			case connections.MongoDB:
 				categories = []string{"集合", "视图", "查询"}
 			case connections.DynamoDB:

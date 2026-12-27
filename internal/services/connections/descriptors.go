@@ -22,6 +22,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "Databend", "databend", "server", "databend", 8000, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Objects: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case TDengine:
 		return Descriptor{kind, "TDengine", "tdengine", "server", "tdengine", 6041, contract.Capabilities{Query: true, Metadata: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
+	case HBase:
+		return Descriptor{kind, "Apache HBase", "hbase", "server", "", 8080, contract.Capabilities{Metadata: true, Objects: true, EditableTables: true}}, true
 	case IoTDB:
 		return Descriptor{kind, "Apache IoTDB", "iotdb", "server", "iotdb", 6667, contract.Capabilities{Query: true, Metadata: true, Objects: true, Export: true, JSONL: true}}, true
 	case QuestDB:

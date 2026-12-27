@@ -18,6 +18,7 @@ const (
 	ZooKeeper       Kind = "zookeeper"
 	TDengine        Kind = "tdengine"
 	IoTDB           Kind = "iotdb"
+	HBase           Kind = "hbase"
 	QuestDB         Kind = "questdb"
 	RQLite          Kind = "rqlite"
 	Consul          Kind = "consul"
@@ -126,6 +127,7 @@ type Profile struct {
 	ZooKeeperOptions       ZooKeeperOptions
 	TDengineOptions        TDengineOptions
 	IoTDBOptions           IoTDBOptions
+	HBaseOptions           HBaseOptions
 	QuestDBOptions         QuestDBOptions
 	RQLiteOptions          RQLiteOptions
 	H2Options              H2Options
