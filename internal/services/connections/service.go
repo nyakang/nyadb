@@ -83,6 +83,8 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: Hive, Host: "localhost", Port: 10000, Database: "default", Username: "hive", TLSMode: "disable"}, nil
 	case Spark:
 		return Profile{Kind: Spark, Host: "localhost", Port: 10001, Database: "default", Username: "spark", TLSMode: "disable"}, nil
+	case NebulaGraph:
+		return Profile{Kind: NebulaGraph, Host: "localhost", Port: 9669, Database: "default_space", Username: "root", TLSMode: "disable"}, nil
 	case Consul:
 		return Profile{Kind: Consul, Host: "localhost", Port: 8500, TLSMode: "disable", ConsulOptions: DefaultConsulOptions()}, nil
 	case Etcd:

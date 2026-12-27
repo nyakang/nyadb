@@ -61,8 +61,8 @@ func TestRecentConnectionsDeduplicateAndKeepFiveNewest(t *testing.T) {
 
 func TestConnectionCatalogFiltering(t *testing.T) {
 	s := New()
-	if n := len(s.catalogItems("全部")); n != 68 {
-		t.Fatalf("catalog should offer 68 local choices including Kafka, RabbitMQ, RocketMQ, Pulsar, DynamoDB, KWDB, IoTDB, HBase, Turso, Ignite 3 and Spark SQL, got %d", n)
+	if n := len(s.catalogItems("全部")); n != 69 {
+		t.Fatalf("catalog should offer 69 local choices including Kafka, RabbitMQ, RocketMQ, Pulsar, DynamoDB, KWDB, IoTDB, HBase, Turso, Ignite 3, Spark SQL and NebulaGraph, got %d", n)
 	}
 	s.search = "sql"
 	if items := s.catalogItems("全部"); len(items) != 8 {
@@ -123,7 +123,7 @@ func TestExpandedCatalogMirrorsObservedGroups(t *testing.T) {
 	if len(databaseCatalog) < 60 {
 		t.Fatalf("expected expanded connection browser with at least 60 choices, got %d", len(databaseCatalog))
 	}
-	if len(catalogVendors) < 12 || len(catalogEngines) != 68 {
+	if len(catalogVendors) < 12 || len(catalogEngines) != 69 {
 		t.Fatalf("missing engine/vendor filters: %d/%d", len(catalogEngines), len(catalogVendors))
 	}
 	seen := map[string]bool{}

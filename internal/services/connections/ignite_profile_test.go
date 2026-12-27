@@ -81,3 +81,22 @@ func TestSparkDefaultsDescriptorAndURI(t *testing.T) {
 		t.Fatalf("Spark URI=%+v err=%v", parsed, err)
 	}
 }
+
+func TestNebulaGraphDefaultsDescriptorAndURI(t *testing.T) {
+	p, err := connections.Defaults(connections.NebulaGraph)
+	if err != nil || p.Port != 9669 || p.Database != "default_space" {
+		t.Fatalf("NebulaGraph defaults=%+v err=%v", p, err)
+	}
+	p.ID, p.Name = 5, "NebulaGraph"
+	if _, err := connections.NormalizeProfile(p); err != nil {
+		t.Fatal(err)
+	}
+	d, ok := connections.Describe(connections.NebulaGraph)
+	if !ok || d.DefaultPort != 9669 || d.ClientFamily != "nebula" || !d.Capabilities.Query || !d.Capabilities.Metadata {
+		t.Fatalf("NebulaGraph descriptor=%+v registered=%v", d, ok)
+	}
+	parsed, err := connections.ParseURI("nebula://root@127.0.0.1:9669/default_space")
+	if err != nil || parsed.Profile.Kind != connections.NebulaGraph || parsed.Profile.Database != "default_space" {
+		t.Fatalf("NebulaGraph URI=%+v err=%v", parsed, err)
+	}
+}

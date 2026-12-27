@@ -155,6 +155,8 @@ func ParseURI(raw string) (URIImport, error) {
 		kind = Hive
 	case "spark", "sparks":
 		kind = Spark
+	case "nebula", "nebulagraph", "nebulas":
+		kind = NebulaGraph
 	case "mysql":
 		kind = MySQL
 	case "mariadb":

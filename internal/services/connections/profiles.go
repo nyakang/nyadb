@@ -68,6 +68,7 @@ const (
 	Ignite3         Kind = "ignite3"
 	Hive            Kind = "hive"
 	Spark           Kind = "spark"
+	NebulaGraph     Kind = "nebulagraph"
 	Oracle          Kind = "oracle"
 	MongoDB         Kind = "mongodb"
 	Redis           Kind = "redis"

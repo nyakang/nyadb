@@ -42,6 +42,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "Apache Hive", "hive", "server", "hive", 10000, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case Spark:
 		return Descriptor{kind, "Apache Spark SQL", "spark", "server", "spark", 10001, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
+	case NebulaGraph:
+		return Descriptor{kind, "NebulaGraph", "nebula", "server", "ngql", 9669, contract.Capabilities{Query: true, Metadata: true, Objects: true, Export: true, JSONL: true}}, true
 	case Consul:
 		return Descriptor{kind, "Consul", "consul", "server", "", 8500, contract.Capabilities{KeyValues: true, Metadata: true, EditableTables: true, Keyset: true, Count: true, FieldChunks: true, Export: true}}, true
 	case ZooKeeper:

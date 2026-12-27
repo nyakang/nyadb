@@ -342,7 +342,7 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		if p.Database == ":memory:" && p.DuckDBOptions.ReadOnly {
 			return p, fmt.Errorf("%w: an in-memory DuckDB database cannot be read-only", ErrInvalid)
 		}
-	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt, PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, ClickHouse, SQLServer, Oracle, MQTT, RabbitMQ, Kafka, RocketMQ, Pulsar, Nacos, Ignite, Ignite3, Hive, Spark:
+	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt, PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, ClickHouse, SQLServer, Oracle, MQTT, RabbitMQ, Kafka, RocketMQ, Pulsar, Nacos, Ignite, Ignite3, Hive, Spark, NebulaGraph:
 		if p.Kind == Oracle {
 			var err error
 			p.OracleOptions, err = NormalizeOracleOptions(p.OracleOptions)
@@ -553,6 +553,17 @@ func NormalizeProfile(p Profile) (Profile, error) {
 			}
 			if p.TLSMode != "disable" && p.TLSMode != "require" && p.TLSMode != "verify-full" {
 				return p, fmt.Errorf("%w: %s TLS must be disable, require or verify-full", ErrInvalid, p.Kind)
+			}
+		}
+		if p.Kind == NebulaGraph {
+			if strings.ContainsAny(p.Host, "@/?#\\") || strings.ContainsAny(p.Host, " \t\r\n") || p.Database == "" || p.Username == "" || !validEngineText(p.Database, 128) {
+				return p, fmt.Errorf("%w: NebulaGraph requires a valid graphd hostname and space", ErrInvalid)
+			}
+			if p.TLSMode == "" {
+				p.TLSMode = "disable"
+			}
+			if p.TLSMode != "disable" && p.TLSMode != "require" && p.TLSMode != "verify-full" {
+				return p, fmt.Errorf("%w: NebulaGraph TLS must be disable, require or verify-full", ErrInvalid)
 			}
 		}
 		switch p.TLSMode {

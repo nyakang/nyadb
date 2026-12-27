@@ -32,6 +32,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/mqtt"
 	mysqlsvc "github.com/nyakang/nyadb/internal/services/mysql"
 	"github.com/nyakang/nyadb/internal/services/nacos"
+	"github.com/nyakang/nyadb/internal/services/nebula"
 	"github.com/nyakang/nyadb/internal/services/neo4j"
 	oraclesvc "github.com/nyakang/nyadb/internal/services/oracle"
 	"github.com/nyakang/nyadb/internal/services/prestosql"
@@ -71,6 +72,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Etcd, ProviderFunc(etcd.OpenSession))
 	m.Register(connections.Consul, ProviderFunc(consul.OpenSession))
 	m.Register(connections.Neo4j, ProviderFunc(neo4j.OpenSession))
+	m.Register(connections.NebulaGraph, ProviderFunc(nebula.OpenSession))
 	m.Register(connections.VictoriaMetrics, ProviderFunc(victoriametrics.OpenSession))
 	m.Register(connections.DynamoDB, ProviderFunc(dynamodb.OpenSession))
 	m.Register(connections.Milvus, ProviderFunc(milvus.OpenSession))
