@@ -290,7 +290,55 @@ func (s *Session) ReserveQuery(doc uint64) (contract.QueryLease, error) {
 	if !s.Alive() {
 		return nil, contract.ErrRevoked
 	}
-	return s.queries.ReserveQuery(doc)
+	lease, err := s.queries.ReserveQuery(doc)
+	if err != nil {
+		return nil, err
+	}
+	return &sqlLease{inner: lease}, nil
+}
+
+// sqlLease keeps H2's complete native envelopes available through the
+// explicit receipt API while exposing ordinary SQL results as workbench data.
+// A normal read must not be mistaken for an uncertain write receipt during
+// explicit session recovery.
+type sqlLease struct{ inner contract.QueryLease }
+
+func (l *sqlLease) Preconnect(ctx context.Context) error { return l.inner.Preconnect(ctx) }
+
+func (l *sqlLease) Execute(ctx context.Context, schema, source string) (contract.SQLResult, error) {
+	result, err := l.inner.Execute(ctx, schema, source)
+	result.NativeJSON = ""
+	return result, err
+}
+
+func (l *sqlLease) ExecuteStream(ctx context.Context, schema, source string, sink func(int, []contract.Column, []contract.Cell) error) (contract.SQLResult, error) {
+	result, err := l.inner.ExecuteStream(ctx, schema, source, sink)
+	result.NativeJSON = ""
+	return result, err
+}
+
+func (l *sqlLease) Replace() (contract.QueryLease, error) {
+	lease, err := l.inner.Replace()
+	if err != nil {
+		return nil, err
+	}
+	return &sqlLease{inner: lease}, nil
+}
+
+func (l *sqlLease) Release() { l.inner.Release() }
+
+func (l *sqlLease) CheckQueryLease() error {
+	if status, ok := l.inner.(contract.QueryLeaseStatus); ok {
+		return status.CheckQueryLease()
+	}
+	return nil
+}
+
+func (l *sqlLease) OriginalQueryReceipts() []agentbridge.Receipt {
+	if receipts, ok := l.inner.(interface{ OriginalQueryReceipts() []agentbridge.Receipt }); ok {
+		return receipts.OriginalQueryReceipts()
+	}
+	return nil
 }
 func (s *Session) Close() error {
 	s.closeOnce.Do(func() {
