@@ -55,6 +55,7 @@ type engineOptionsEnvelope struct {
 	MQTT            *connections.MQTTOptions            `json:"mqtt,omitempty"`
 	RabbitMQ        *connections.RabbitMQOptions        `json:"rabbitmq,omitempty"`
 	Kafka           *connections.KafkaOptions           `json:"kafka,omitempty"`
+	RocketMQ        *connections.RocketMQOptions        `json:"rocketmq,omitempty"`
 	Nacos           *connections.NacosOptions           `json:"nacos,omitempty"`
 	Version         int                                 `json:"version"`
 	Kind            connections.Kind                    `json:"kind"`
@@ -151,6 +152,8 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, RabbitMQ: &p.RabbitMQOptions}
 	case connections.Kafka:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Kafka: &p.KafkaOptions}
+	case connections.RocketMQ:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, RocketMQ: &p.RocketMQOptions}
 	case connections.Nacos:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Nacos: &p.NacosOptions}
 	case connections.MySQL, connections.MariaDB, connections.TiDB, connections.OceanBase, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt:
@@ -444,6 +447,16 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 			return connections.ErrInvalid
 		}
 		p.KafkaOptions = *envelope.Kafka
+		checked, err := connections.NormalizeProfile(*p)
+		*p = checked
+		return err
+	}
+	if p.Kind == connections.RocketMQ {
+		var fields map[string]json.RawMessage
+		if !uniqueNativeAuthOptionsJSON(raw) || envelope.RocketMQ == nil || json.Unmarshal([]byte(raw), &fields) != nil || len(fields) != 3 || fields["kind"] == nil || fields["version"] == nil || fields["rocketmq"] == nil {
+			return connections.ErrInvalid
+		}
+		p.RocketMQOptions = *envelope.RocketMQ
 		checked, err := connections.NormalizeProfile(*p)
 		*p = checked
 		return err

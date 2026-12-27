@@ -191,6 +191,10 @@ func (s *State) openQuery() {
 		s.OpenKafkaConsole(p.ID)
 		return
 	}
+	if p, ok := s.currentProfile(); s.profileMode && ok && p.Kind == connections.RocketMQ {
+		s.OpenRocketMQConsole(p.ID)
+		return
+	}
 	if p, ok := s.currentProfile(); s.profileMode && ok && p.Kind.IsNativeKV() {
 		if !s.OpenKVRequests(p.ID) {
 			s.status = locales.Text("请先连接原连接")
