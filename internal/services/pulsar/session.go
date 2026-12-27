@@ -44,6 +44,7 @@ type Session struct {
 	host                            string
 	adminPort                       uint16
 	tenant, namespace, subscription string
+	token                           string
 	http                            *http.Client
 	ws                              *websocket.Dialer
 	topics                          map[string]struct{}
@@ -71,6 +72,9 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 	if err != nil {
 		return nil, err
 	}
+	if password != "" {
+		req.Header.Set("Authorization", "Bearer "+password)
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, safeError(err)
@@ -84,7 +88,7 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 	if p.TLSMode != "disable" {
 		wsScheme = "wss"
 	}
-	return &Session{id: p.ID, host: wsScheme + "://" + p.Host, adminPort: o.AdminPort, tenant: o.Tenant, namespace: o.Namespace, subscription: o.Subscription, http: client, ws: &websocket.Dialer{TLSClientConfig: tlsCfg, HandshakeTimeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second}, topics: map[string]struct{}{}, consumers: map[string]*websocket.Conn{}}, nil
+	return &Session{id: p.ID, host: wsScheme + "://" + p.Host, adminPort: o.AdminPort, tenant: o.Tenant, namespace: o.Namespace, subscription: o.Subscription, token: password, http: client, ws: &websocket.Dialer{TLSClientConfig: tlsCfg, HandshakeTimeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second}, topics: map[string]struct{}{}, consumers: map[string]*websocket.Conn{}}, nil
 }
 func (s *Session) ProfileID() int64   { return s.id }
 func (s *Session) Generation() uint64 { return 0 }
@@ -118,6 +122,16 @@ func (s *Session) adminBase() string {
 	return fmt.Sprintf("%s://%s:%d", scheme, strings.TrimPrefix(strings.TrimPrefix(s.host, "ws://"), "wss://"), s.adminPort)
 }
 func (s *Session) wsBase() string { return s.host + fmt.Sprintf(":%d", s.adminPort) }
+func (s *Session) adminRequest(ctx context.Context, method, path string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, s.adminBase()+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	if s.token != "" {
+		req.Header.Set("Authorization", "Bearer "+s.token)
+	}
+	return s.http.Do(req)
+}
 func (s *Session) topicPath(name string) string {
 	return "/admin/v2/persistent/" + url.PathEscape(s.tenant) + "/" + url.PathEscape(s.namespace) + "/" + url.PathEscape(name)
 }
@@ -132,19 +146,16 @@ func (s *Session) Queues(ctx context.Context) ([]Queue, error) {
 		fallback[n] = struct{}{}
 	}
 	s.mu.Unlock()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.adminBase()+"/admin/v2/persistent/"+url.PathEscape(s.tenant)+"/"+url.PathEscape(s.namespace), nil)
+	resp, err := s.adminRequest(ctx, http.MethodGet, "/admin/v2/persistent/"+url.PathEscape(s.tenant)+"/"+url.PathEscape(s.namespace))
 	if err == nil {
-		resp, e := s.http.Do(req)
-		if e == nil {
-			defer resp.Body.Close()
-			if resp.StatusCode < 300 {
-				var names []string
-				if json.NewDecoder(resp.Body).Decode(&names) == nil {
-					for _, full := range names {
-						parts := strings.Split(full, "/")
-						if len(parts) > 0 {
-							fallback[parts[len(parts)-1]] = struct{}{}
-						}
+		defer resp.Body.Close()
+		if resp.StatusCode < 300 {
+			var names []string
+			if json.NewDecoder(resp.Body).Decode(&names) == nil {
+				for _, full := range names {
+					parts := strings.Split(full, "/")
+					if len(parts) > 0 {
+						fallback[parts[len(parts)-1]] = struct{}{}
 					}
 				}
 			}
@@ -182,11 +193,7 @@ func (s *Session) DeclareQueue(ctx context.Context, name string) error {
 	}
 	s.topics[name] = struct{}{}
 	s.mu.Unlock()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, s.adminBase()+s.topicPath(name), nil)
-	if err != nil {
-		return safeError(err)
-	}
-	resp, err := s.http.Do(req)
+	resp, err := s.adminRequest(ctx, http.MethodPut, s.topicPath(name))
 	if err != nil {
 		return safeError(err)
 	}
@@ -208,7 +215,11 @@ func (s *Session) Publish(ctx context.Context, exchange, key string, body []byte
 	s.topics[key] = struct{}{}
 	s.mu.Unlock()
 	u := s.wsBase() + "/ws/v2/producer/persistent/" + url.PathEscape(s.tenant) + "/" + url.PathEscape(s.namespace) + "/" + url.PathEscape(key)
-	conn, _, err := s.ws.DialContext(ctx, u, nil)
+	headers := http.Header{}
+	if s.token != "" {
+		headers.Set("Authorization", "Bearer "+s.token)
+	}
+	conn, _, err := s.ws.DialContext(ctx, u, headers)
 	if err != nil {
 		return safeError(err)
 	}
@@ -232,7 +243,11 @@ func (s *Session) Receive(ctx context.Context, topic string) (Message, error) {
 	if conn == nil {
 		u := s.wsBase() + "/ws/v2/consumer/persistent/" + url.PathEscape(s.tenant) + "/" + url.PathEscape(s.namespace) + "/" + url.PathEscape(topic) + "/" + url.PathEscape(s.subscription)
 		var err error
-		conn, _, err = s.ws.DialContext(ctx, u, nil)
+		headers := http.Header{}
+		if s.token != "" {
+			headers.Set("Authorization", "Bearer "+s.token)
+		}
+		conn, _, err = s.ws.DialContext(ctx, u, headers)
 		if err != nil {
 			s.mu.Unlock()
 			return Message{}, safeError(err)
