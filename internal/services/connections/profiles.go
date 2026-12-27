@@ -72,6 +72,7 @@ const (
 	RabbitMQ        Kind = "rabbitmq"
 	Kafka           Kind = "kafka"
 	RocketMQ        Kind = "rocketmq"
+	Pulsar          Kind = "pulsar"
 	Nacos           Kind = "nacos"
 )
 
@@ -167,6 +168,7 @@ type Profile struct {
 	RabbitMQOptions        RabbitMQOptions
 	KafkaOptions           KafkaOptions
 	RocketMQOptions        RocketMQOptions
+	PulsarOptions          PulsarOptions
 	NacosOptions           NacosOptions
 	OracleOptions          OracleOptions
 	SQLServerOptions       SQLServerOptions

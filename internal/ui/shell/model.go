@@ -195,6 +195,10 @@ func (s *State) openQuery() {
 		s.OpenRocketMQConsole(p.ID)
 		return
 	}
+	if p, ok := s.currentProfile(); s.profileMode && ok && p.Kind == connections.Pulsar {
+		s.OpenPulsarConsole(p.ID)
+		return
+	}
 	if p, ok := s.currentProfile(); s.profileMode && ok && p.Kind.IsNativeKV() {
 		if !s.OpenKVRequests(p.ID) {
 			s.status = locales.Text("请先连接原连接")

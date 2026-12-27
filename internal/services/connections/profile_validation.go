@@ -148,6 +148,9 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	if p.Kind != RocketMQ && p.RocketMQOptions != (RocketMQOptions{}) {
 		return p, fmt.Errorf("%w: RocketMQ options on another engine", ErrInvalid)
 	}
+	if p.Kind != Pulsar && p.PulsarOptions != (PulsarOptions{}) {
+		return p, fmt.Errorf("%w: Pulsar options on another engine", ErrInvalid)
+	}
 	p.GroupName = strings.TrimSpace(p.GroupName)
 	if p.GroupName != "" {
 		if err := ValidateGroupName(p.GroupName); err != nil {
@@ -339,7 +342,7 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		if p.Database == ":memory:" && p.DuckDBOptions.ReadOnly {
 			return p, fmt.Errorf("%w: an in-memory DuckDB database cannot be read-only", ErrInvalid)
 		}
-	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt, PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, ClickHouse, SQLServer, Oracle, MQTT, RabbitMQ, Kafka, RocketMQ, Nacos:
+	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt, PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, ClickHouse, SQLServer, Oracle, MQTT, RabbitMQ, Kafka, RocketMQ, Pulsar, Nacos:
 		if p.Kind == Oracle {
 			var err error
 			p.OracleOptions, err = NormalizeOracleOptions(p.OracleOptions)
@@ -515,6 +518,19 @@ func NormalizeProfile(p Profile) (Profile, error) {
 			}
 			if p.Port == 0 {
 				p.Port = p.RocketMQOptions.NameServerPort
+			}
+		}
+		if p.Kind == Pulsar {
+			var err error
+			p.PulsarOptions, err = NormalizePulsarOptions(p.PulsarOptions)
+			if err != nil {
+				return p, err
+			}
+			if strings.ContainsAny(p.Host, "@/?#\\") || strings.ContainsAny(p.Host, " \t\r\n") {
+				return p, fmt.Errorf("%w: Pulsar requires a valid hostname", ErrInvalid)
+			}
+			if p.Port == 0 {
+				p.Port = 6650
 			}
 		}
 		switch p.TLSMode {

@@ -1,0 +1,274 @@
+// Package pulsar provides a native Apache Pulsar Admin REST and WebSocket session.
+package pulsar
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gorilla/websocket"
+	"github.com/nyakang/nyadb/internal/db/contract"
+	"github.com/nyakang/nyadb/internal/services/connections"
+)
+
+type Message struct {
+	Body        []byte
+	RoutingKey  string
+	Exchange    string
+	DeliveryTag uint64
+	Redelivered bool
+}
+type Queue struct {
+	Name      string
+	Messages  int
+	Consumers int
+}
+type Exchange struct {
+	Name string
+	Type string
+}
+
+type Session struct {
+	mu                              sync.Mutex
+	id                              int64
+	host                            string
+	adminPort                       uint16
+	tenant, namespace, subscription string
+	http                            *http.Client
+	ws                              *websocket.Dialer
+	topics                          map[string]struct{}
+	consumers                       map[string]*websocket.Conn
+	closed                          bool
+}
+
+func OpenSession(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {
+	if ctx == nil || p.ID <= 0 {
+		return nil, connections.ErrInvalid
+	}
+	p, err := connections.NormalizeProfile(p)
+	if err != nil || p.Kind != connections.Pulsar {
+		return nil, connections.ErrInvalid
+	}
+	o := p.PulsarOptions
+	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host, InsecureSkipVerify: p.TLSMode == "require"} // #nosec G402 -- explicit profile setting
+	client := &http.Client{Timeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second, Transport: &http.Transport{TLSClientConfig: tlsCfg}}
+	scheme := "http"
+	if p.TLSMode != "disable" {
+		scheme = "https"
+	}
+	base := fmt.Sprintf("%s://%s:%d", scheme, p.Host, o.AdminPort)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/admin/v2/brokers/version", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, safeError(err)
+	}
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("Pulsar Admin returned HTTP %d", resp.StatusCode)
+	}
+	wsScheme := "ws"
+	if p.TLSMode != "disable" {
+		wsScheme = "wss"
+	}
+	return &Session{id: p.ID, host: wsScheme + "://" + p.Host, adminPort: o.AdminPort, tenant: o.Tenant, namespace: o.Namespace, subscription: o.Subscription, http: client, ws: &websocket.Dialer{TLSClientConfig: tlsCfg, HandshakeTimeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second}, topics: map[string]struct{}{}, consumers: map[string]*websocket.Conn{}}, nil
+}
+func (s *Session) ProfileID() int64   { return s.id }
+func (s *Session) Generation() uint64 { return 0 }
+func (s *Session) Capabilities() contract.Capabilities {
+	return contract.Capabilities{Metadata: true, Objects: true, Documents: true, Export: true}
+}
+func (s *Session) Close() error {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return nil
+	}
+	s.closed = true
+	cs := make([]*websocket.Conn, 0, len(s.consumers))
+	for _, c := range s.consumers {
+		cs = append(cs, c)
+	}
+	s.consumers = nil
+	s.mu.Unlock()
+	var err error
+	for _, c := range cs {
+		err = errors.Join(err, c.Close())
+	}
+	return err
+}
+func (s *Session) adminBase() string {
+	scheme := "http"
+	if strings.HasPrefix(s.host, "wss://") {
+		scheme = "https"
+	}
+	return fmt.Sprintf("%s://%s:%d", scheme, strings.TrimPrefix(strings.TrimPrefix(s.host, "ws://"), "wss://"), s.adminPort)
+}
+func (s *Session) wsBase() string { return s.host + fmt.Sprintf(":%d", s.adminPort) }
+func (s *Session) topicPath(name string) string {
+	return "/admin/v2/persistent/" + url.PathEscape(s.tenant) + "/" + url.PathEscape(s.namespace) + "/" + url.PathEscape(name)
+}
+func (s *Session) Queues(ctx context.Context) ([]Queue, error) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return nil, contract.ErrRevoked
+	}
+	fallback := map[string]struct{}{}
+	for n := range s.topics {
+		fallback[n] = struct{}{}
+	}
+	s.mu.Unlock()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.adminBase()+"/admin/v2/persistent/"+url.PathEscape(s.tenant)+"/"+url.PathEscape(s.namespace), nil)
+	if err == nil {
+		resp, e := s.http.Do(req)
+		if e == nil {
+			defer resp.Body.Close()
+			if resp.StatusCode < 300 {
+				var names []string
+				if json.NewDecoder(resp.Body).Decode(&names) == nil {
+					for _, full := range names {
+						parts := strings.Split(full, "/")
+						if len(parts) > 0 {
+							fallback[parts[len(parts)-1]] = struct{}{}
+						}
+					}
+				}
+			}
+		}
+	}
+	if err != nil {
+		return nil, safeError(err)
+	}
+	out := make([]Queue, 0, len(fallback))
+	for n := range fallback {
+		out = append(out, Queue{Name: n})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+func (s *Session) Exchanges(ctx context.Context) ([]Exchange, error) {
+	q, e := s.Queues(ctx)
+	if e != nil {
+		return nil, e
+	}
+	out := make([]Exchange, len(q))
+	for i := range q {
+		out[i] = Exchange{Name: q[i].Name, Type: "persistent"}
+	}
+	return out, nil
+}
+func (s *Session) DeclareQueue(ctx context.Context, name string) error {
+	if name == "" || strings.ContainsAny(name, "\x00\r\n/") {
+		return errors.New("invalid Pulsar topic")
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return contract.ErrRevoked
+	}
+	s.topics[name] = struct{}{}
+	s.mu.Unlock()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, s.adminBase()+s.topicPath(name), nil)
+	if err != nil {
+		return safeError(err)
+	}
+	resp, err := s.http.Do(req)
+	if err != nil {
+		return safeError(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 && resp.StatusCode != 409 {
+		return fmt.Errorf("Pulsar topic creation returned HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+func (s *Session) Publish(ctx context.Context, exchange, key string, body []byte) error {
+	if key == "" || len(body) > 16<<20 {
+		return errors.New("invalid Pulsar message")
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return contract.ErrRevoked
+	}
+	s.topics[key] = struct{}{}
+	s.mu.Unlock()
+	u := s.wsBase() + "/ws/v2/producer/persistent/" + url.PathEscape(s.tenant) + "/" + url.PathEscape(s.namespace) + "/" + url.PathEscape(key)
+	conn, _, err := s.ws.DialContext(ctx, u, nil)
+	if err != nil {
+		return safeError(err)
+	}
+	defer conn.Close()
+	payload := map[string]string{"payload": base64.StdEncoding.EncodeToString(body)}
+	if err = conn.WriteJSON(payload); err != nil {
+		return safeError(err)
+	}
+	return nil
+}
+func (s *Session) Receive(ctx context.Context, topic string) (Message, error) {
+	if topic == "" {
+		return Message{}, errors.New("topic is required")
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return Message{}, contract.ErrRevoked
+	}
+	conn := s.consumers[topic]
+	if conn == nil {
+		u := s.wsBase() + "/ws/v2/consumer/persistent/" + url.PathEscape(s.tenant) + "/" + url.PathEscape(s.namespace) + "/" + url.PathEscape(topic) + "/" + url.PathEscape(s.subscription)
+		var err error
+		conn, _, err = s.ws.DialContext(ctx, u, nil)
+		if err != nil {
+			s.mu.Unlock()
+			return Message{}, safeError(err)
+		}
+		s.consumers[topic] = conn
+	}
+	s.mu.Unlock()
+	type wire struct {
+		MessageID string `json:"messageId"`
+		Payload   string `json:"payload"`
+	}
+	_, data, err := conn.ReadMessage()
+	if err != nil {
+		return Message{}, safeError(err)
+	}
+	var w wire
+	if err = json.Unmarshal(data, &w); err != nil {
+		return Message{}, safeError(err)
+	}
+	body, err := base64.StdEncoding.DecodeString(w.Payload)
+	if err != nil {
+		return Message{}, safeError(err)
+	}
+	if w.MessageID != "" {
+		_ = conn.WriteJSON(map[string]string{"messageId": w.MessageID})
+	}
+	return Message{Body: body, RoutingKey: topic, Exchange: topic}, nil
+}
+func safeError(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, contract.ErrRevoked) {
+		return err
+	}
+	return fmt.Errorf("Pulsar connection failed")
+}
+
+var _ contract.Session = (*Session)(nil)

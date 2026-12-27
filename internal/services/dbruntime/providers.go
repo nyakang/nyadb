@@ -35,6 +35,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/neo4j"
 	oraclesvc "github.com/nyakang/nyadb/internal/services/oracle"
 	"github.com/nyakang/nyadb/internal/services/prestosql"
+	pulsarsvc "github.com/nyakang/nyadb/internal/services/pulsar"
 	"github.com/nyakang/nyadb/internal/services/qdrant"
 	"github.com/nyakang/nyadb/internal/services/questdb"
 	"github.com/nyakang/nyadb/internal/services/rabbitmq"
@@ -98,6 +99,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.RabbitMQ, ProviderFunc(rabbitmq.OpenSession))
 	m.Register(connections.Kafka, ProviderFunc(kafkasvc.OpenSession))
 	m.Register(connections.RocketMQ, ProviderFunc(rocketmqsvc.OpenSession))
+	m.Register(connections.Pulsar, ProviderFunc(pulsarsvc.OpenSession))
 	m.Register(connections.Nacos, ProviderFunc(nacos.OpenSession))
 	for _, kind := range []connections.Kind{connections.MySQL, connections.MariaDB, connections.TiDB, connections.OceanBase, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt} {
 		m.Register(kind, ProviderFunc(func(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {

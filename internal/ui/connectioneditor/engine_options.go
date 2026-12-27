@@ -333,6 +333,9 @@ func (s *State) initEngineOptionsInputs() {
 	if s.connectionDraft.Kind == connections.RocketMQ {
 		s.initializeRocketMQInputs()
 	}
+	if s.connectionDraft.Kind == connections.Pulsar {
+		s.initializePulsarInputs()
+	}
 	if s.connectionDraft.Kind == connections.ZooKeeper {
 		s.initializeZooKeeperInputs()
 	}
@@ -472,6 +475,9 @@ func (s *State) advanceEngineOptions(p *connections.Profile) error {
 	}
 	if p.Kind == connections.RocketMQ {
 		return s.advanceRocketMQOptions(p)
+	}
+	if p.Kind == connections.Pulsar {
+		return s.advancePulsarOptions(p)
 	}
 	if p.Kind == connections.ZooKeeper {
 		return s.advanceZooKeeperOptions(p)
@@ -724,6 +730,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.kafkaOptions(c, width, tab)
 	case connections.RocketMQ:
 		return s.rocketMQOptions(c, width, tab)
+	case connections.Pulsar:
+		return s.pulsarOptions(c, width, tab)
 	case connections.Dameng:
 		return s.damengOptions(c, formWidth, tab)
 	case connections.Redis:

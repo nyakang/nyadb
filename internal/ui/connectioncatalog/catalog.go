@@ -88,10 +88,11 @@ var databaseCatalog = []catalogEntry{
 	{"RabbitMQ", "RabbitMQ", "", "全部", "database", "#ff6600", connections.RabbitMQ},
 	{"Apache Kafka", "Apache Kafka", "", "全部", "database", "#231f20", connections.Kafka},
 	{"Apache RocketMQ", "Apache RocketMQ", "", "全部", "database", "#d43b32", connections.RocketMQ},
+	{"Apache Pulsar", "Apache Pulsar", "", "全部", "database", "#188fff", connections.Pulsar},
 	{"Nacos", "Nacos", "", "全部", "database", "#d02020", connections.Nacos},
 }
 
-var catalogEngines = []string{"Firebird", "MySQL", "PostgreSQL", "Apache Cloudberry", "OpenTenBase", "SQL Server", "Oracle", "SQLite", "DuckDB", "ClickHouse", "Apache Doris", "SelectDB", "StarRocks", "PrestoSQL", "Trino", "Databend", "MariaDB", "TiDB", "TDSQL", "PolarDB", "GreatSQL", "Dolt", "OceanBase", "CockroachDB", "KWDB", "openGauss", "GaussDB", "KingbaseES", "达梦", "MongoDB", "Redis", "Elasticsearch", "Easysearch", "Apache Solr", "Apache Cassandra", "Apache CouchDB", "Meilisearch", "Qdrant", "ChromaDB", "Milvus", "Weaviate", "InfluxDB", "InfluxDB 3", "VictoriaMetrics", "Neo4j", "etcd", "Consul", "ZooKeeper", "Snowflake", "H2", "RQLite", "Turso", "QuestDB", "TDengine", "Apache IoTDB", "Apache HBase", "Manticore Search", "Amazon DynamoDB", "MQTT", "RabbitMQ", "Apache Kafka", "Apache RocketMQ", "Nacos"}
+var catalogEngines = []string{"Firebird", "MySQL", "PostgreSQL", "Apache Cloudberry", "OpenTenBase", "SQL Server", "Oracle", "SQLite", "DuckDB", "ClickHouse", "Apache Doris", "SelectDB", "StarRocks", "PrestoSQL", "Trino", "Databend", "MariaDB", "TiDB", "TDSQL", "PolarDB", "GreatSQL", "Dolt", "OceanBase", "CockroachDB", "KWDB", "openGauss", "GaussDB", "KingbaseES", "达梦", "MongoDB", "Redis", "Elasticsearch", "Easysearch", "Apache Solr", "Apache Cassandra", "Apache CouchDB", "Meilisearch", "Qdrant", "ChromaDB", "Milvus", "Weaviate", "InfluxDB", "InfluxDB 3", "VictoriaMetrics", "Neo4j", "etcd", "Consul", "ZooKeeper", "Snowflake", "H2", "RQLite", "Turso", "QuestDB", "TDengine", "Apache IoTDB", "Apache HBase", "Manticore Search", "Amazon DynamoDB", "MQTT", "RabbitMQ", "Apache Kafka", "Apache RocketMQ", "Apache Pulsar", "Nacos"}
 var catalogVendors = catalogTreeVendorOrder
 
 func catalogMatch(e catalogEntry, query string, engines, vendors map[string]bool) bool {

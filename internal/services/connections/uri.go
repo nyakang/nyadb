@@ -139,6 +139,8 @@ func ParseURI(raw string) (URIImport, error) {
 		kind = Kafka
 	case "rocketmq", "rocketmqs":
 		kind = RocketMQ
+	case "pulsar", "pulsars":
+		kind = Pulsar
 	case "oracle":
 		kind = Oracle
 	case "duckdb":
@@ -358,6 +360,23 @@ func ParseURI(raw string) (URIImport, error) {
 		p.RocketMQOptions = opts
 		p.Database = ""
 		p.Name = "RocketMQ · " + p.Host
+		p, err = NormalizeProfile(p)
+		if err != nil {
+			return fail(ErrURI)
+		}
+		return URIImport{Profile: p, Password: password}, nil
+	}
+	if kind == Pulsar {
+		if strings.EqualFold(u.Scheme, "pulsars") {
+			p.TLSMode = "require"
+		}
+		opts := DefaultPulsarOptions()
+		if p.Database != "" {
+			opts.Topic = p.Database
+		}
+		p.PulsarOptions = opts
+		p.Database = ""
+		p.Name = "Pulsar · " + p.Host
 		p, err = NormalizeProfile(p)
 		if err != nil {
 			return fail(ErrURI)

@@ -155,6 +155,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "Apache Kafka", "kafka", "server", "", 9092, contract.Capabilities{Metadata: true, Objects: true, Documents: true, Export: true}}, true
 	case RocketMQ:
 		return Descriptor{kind, "Apache RocketMQ", "rocketmq", "server", "", 9876, contract.Capabilities{Metadata: true, Objects: true, Documents: true, Export: true}}, true
+	case Pulsar:
+		return Descriptor{kind, "Apache Pulsar", "pulsar", "server", "", 6650, contract.Capabilities{Metadata: true, Objects: true, Documents: true, Export: true}}, true
 	case Nacos:
 		return Descriptor{kind, "Nacos", "nacos", "server", "", 8848, contract.Capabilities{}}, true
 	}

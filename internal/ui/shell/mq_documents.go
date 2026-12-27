@@ -5,6 +5,7 @@ import (
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/connections"
 	kafkasvc "github.com/nyakang/nyadb/internal/services/kafka"
+	pulsarsvc "github.com/nyakang/nyadb/internal/services/pulsar"
 	"github.com/nyakang/nyadb/internal/services/rabbitmq"
 	rocketmqsvc "github.com/nyakang/nyadb/internal/services/rocketmq"
 	"github.com/nyakang/nyadb/internal/ui/mqworkspace"
@@ -37,6 +38,10 @@ func (s *State) mqWorkspaceDependencies() mqworkspace.Dependencies {
 					if session, ok := raw.(*rocketmqsvc.Session); ok {
 						return rocketWorkspaceProvider{session}, nil
 					}
+				case connections.Pulsar:
+					if session, ok := raw.(*pulsarsvc.Session); ok {
+						return pulsarWorkspaceProvider{session}, nil
+					}
 				}
 			}
 			return nil, contract.ErrRevoked
@@ -50,6 +55,9 @@ func (s *State) mqWorkspaceDependencies() mqworkspace.Dependencies {
 					}
 					if p.Kind == connections.RocketMQ {
 						return "RocketMQ"
+					}
+					if p.Kind == connections.Pulsar {
+						return "Pulsar"
 					}
 					return "RabbitMQ"
 				}
@@ -67,6 +75,9 @@ func (s *State) mqWorkspaceDependencies() mqworkspace.Dependencies {
 					}
 					if p.Kind == connections.RocketMQ && p.RocketMQOptions.Topic != "" {
 						return p.RocketMQOptions.Topic
+					}
+					if p.Kind == connections.Pulsar && p.PulsarOptions.Topic != "" {
+						return p.PulsarOptions.Topic
 					}
 				}
 			}
@@ -107,6 +118,35 @@ func (p rabbitWorkspaceProvider) Receive(ctx context.Context, queue string) (mqw
 type kafkaWorkspaceProvider struct{ session *kafkasvc.Session }
 
 type rocketWorkspaceProvider struct{ session *rocketmqsvc.Session }
+
+type pulsarWorkspaceProvider struct{ session *pulsarsvc.Session }
+
+func (p pulsarWorkspaceProvider) Queues(ctx context.Context) ([]mqworkspace.Queue, error) {
+	in, e := p.session.Queues(ctx)
+	out := make([]mqworkspace.Queue, len(in))
+	for i, q := range in {
+		out[i] = mqworkspace.Queue{Name: q.Name, Messages: q.Messages, Consumers: q.Consumers}
+	}
+	return out, e
+}
+func (p pulsarWorkspaceProvider) Exchanges(ctx context.Context) ([]mqworkspace.Exchange, error) {
+	in, e := p.session.Exchanges(ctx)
+	out := make([]mqworkspace.Exchange, len(in))
+	for i, x := range in {
+		out[i] = mqworkspace.Exchange{Name: x.Name, Type: x.Type}
+	}
+	return out, e
+}
+func (p pulsarWorkspaceProvider) DeclareQueue(ctx context.Context, n string) error {
+	return p.session.DeclareQueue(ctx, n)
+}
+func (p pulsarWorkspaceProvider) Publish(ctx context.Context, e, k string, b []byte) error {
+	return p.session.Publish(ctx, e, k, b)
+}
+func (p pulsarWorkspaceProvider) Receive(ctx context.Context, n string) (mqworkspace.Message, error) {
+	m, e := p.session.Receive(ctx, n)
+	return mqworkspace.Message{Body: m.Body, RoutingKey: m.RoutingKey, Exchange: m.Exchange, DeliveryTag: m.DeliveryTag, Redelivered: m.Redelivered}, e
+}
 
 func (p rocketWorkspaceProvider) Queues(ctx context.Context) ([]mqworkspace.Queue, error) {
 	in, e := p.session.Queues(ctx)
@@ -197,6 +237,28 @@ func (s *State) OpenRocketMQConsole(profileID int64) bool {
 	d, err := s.mqWorkspace.Open(profileID)
 	if err != nil {
 		s.status = "RocketMQ 控制台无法打开：" + err.Error()
+		return false
+	}
+	s.nextTabID++
+	t := &tab{id: s.nextTabID, kind: tabMQ, title: d.Name(), mq: d}
+	s.tabs = append(s.tabs, t)
+	s.selectTab(t.id)
+	return true
+}
+
+func (s *State) OpenPulsarConsole(profileID int64) bool {
+	if s.mqWorkspace == nil || profileID <= 0 {
+		return false
+	}
+	for _, tab := range s.tabs {
+		if tab.kind == tabMQ && tab.profileID() == profileID {
+			s.selectTab(tab.id)
+			return true
+		}
+	}
+	d, err := s.mqWorkspace.Open(profileID)
+	if err != nil {
+		s.status = "Pulsar 控制台无法打开：" + err.Error()
 		return false
 	}
 	s.nextTabID++

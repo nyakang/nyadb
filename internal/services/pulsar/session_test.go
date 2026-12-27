@@ -1,0 +1,45 @@
+package pulsar
+
+import (
+	"context"
+	"github.com/nyakang/nyadb/internal/services/connections"
+	"os"
+	"testing"
+	"time"
+)
+
+func TestPulsarNativeTopicAndRoundTrip(t *testing.T) {
+	if os.Getenv("NYADB_PULSAR_IT") != "1" {
+		t.Skip("requires explicit disposable Pulsar broker")
+	}
+	p, _ := connections.Defaults(connections.Pulsar)
+	p.ID = 1
+	p.Name = "Pulsar integration"
+	p.Host = "127.0.0.1"
+	p.Port = 26650
+	p.PulsarOptions.AdminPort = 28080
+	p.PulsarOptions.Topic = "nyadb-it-topic"
+	p.PulsarOptions.Subscription = "nyadb-it-sub"
+	s, err := OpenSession(context.Background(), p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	rs := s.(*Session)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := rs.DeclareQueue(ctx, p.PulsarOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	body := []byte("pulsar-native-roundtrip")
+	if err := rs.Publish(ctx, "", p.PulsarOptions.Topic, body); err != nil {
+		t.Fatal(err)
+	}
+	m, err := rs.Receive(ctx, p.PulsarOptions.Topic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(m.Body) != string(body) {
+		t.Fatalf("body=%q", m.Body)
+	}
+}
