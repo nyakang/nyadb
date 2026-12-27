@@ -76,6 +76,7 @@ var databaseCatalog = []catalogEntry{
 	{"Firebird", "Firebird", "", "全部", "database", "#e65924", connections.Firebird},
 	{"H2", "H2", "", "全部", "database", "#156aa3", connections.H2},
 	{"Apache Ignite", "Apache Ignite", "", "全部", "database", "#ff6600", connections.Ignite},
+	{"Apache Ignite 3", "Apache Ignite 3", "", "全部", "database", "#a51d1d", connections.Ignite3},
 	{"RQLite", "RQLite", "", "全部", "database", "#007fca", connections.RQLite},
 	{"Turso", "Turso", "", "全部", "database", "#4f46e5", connections.Turso},
 	{"TDengine", "TDengine", "", "全部", "database", "#0089d0", connections.TDengine},
@@ -93,7 +94,7 @@ var databaseCatalog = []catalogEntry{
 	{"Nacos", "Nacos", "", "全部", "database", "#d02020", connections.Nacos},
 }
 
-var catalogEngines = []string{"Firebird", "MySQL", "PostgreSQL", "Apache Cloudberry", "OpenTenBase", "SQL Server", "Oracle", "SQLite", "DuckDB", "ClickHouse", "Apache Doris", "SelectDB", "StarRocks", "PrestoSQL", "Trino", "Databend", "MariaDB", "TiDB", "TDSQL", "PolarDB", "GreatSQL", "Dolt", "OceanBase", "CockroachDB", "KWDB", "openGauss", "GaussDB", "KingbaseES", "达梦", "MongoDB", "Redis", "Elasticsearch", "Easysearch", "Apache Solr", "Apache Cassandra", "Apache CouchDB", "Meilisearch", "Qdrant", "ChromaDB", "Milvus", "Weaviate", "InfluxDB", "InfluxDB 3", "VictoriaMetrics", "Neo4j", "etcd", "Consul", "ZooKeeper", "Snowflake", "H2", "Apache Ignite", "RQLite", "Turso", "QuestDB", "TDengine", "Apache IoTDB", "Apache HBase", "Manticore Search", "Amazon DynamoDB", "MQTT", "RabbitMQ", "Apache Kafka", "Apache RocketMQ", "Apache Pulsar", "Nacos"}
+var catalogEngines = []string{"Firebird", "MySQL", "PostgreSQL", "Apache Cloudberry", "OpenTenBase", "SQL Server", "Oracle", "SQLite", "DuckDB", "ClickHouse", "Apache Doris", "SelectDB", "StarRocks", "PrestoSQL", "Trino", "Databend", "MariaDB", "TiDB", "TDSQL", "PolarDB", "GreatSQL", "Dolt", "OceanBase", "CockroachDB", "KWDB", "openGauss", "GaussDB", "KingbaseES", "达梦", "MongoDB", "Redis", "Elasticsearch", "Easysearch", "Apache Solr", "Apache Cassandra", "Apache CouchDB", "Meilisearch", "Qdrant", "ChromaDB", "Milvus", "Weaviate", "InfluxDB", "InfluxDB 3", "VictoriaMetrics", "Neo4j", "etcd", "Consul", "ZooKeeper", "Snowflake", "H2", "Apache Ignite", "Apache Ignite 3", "RQLite", "Turso", "QuestDB", "TDengine", "Apache IoTDB", "Apache HBase", "Manticore Search", "Amazon DynamoDB", "MQTT", "RabbitMQ", "Apache Kafka", "Apache RocketMQ", "Apache Pulsar", "Nacos"}
 var catalogVendors = catalogTreeVendorOrder
 
 func catalogMatch(e catalogEntry, query string, engines, vendors map[string]bool) bool {

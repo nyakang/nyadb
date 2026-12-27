@@ -24,3 +24,22 @@ func TestIgniteDefaultsDescriptorAndURI(t *testing.T) {
 		t.Fatalf("Ignite URI=%+v err=%v", parsed, err)
 	}
 }
+
+func TestIgnite3DefaultsDescriptorAndURI(t *testing.T) {
+	p, err := connections.Defaults(connections.Ignite3)
+	if err != nil || p.Port != 10800 || p.Database != "PUBLIC" {
+		t.Fatalf("Ignite3 defaults=%+v err=%v", p, err)
+	}
+	p.ID, p.Name = 2, "Ignite 3"
+	if _, err := connections.NormalizeProfile(p); err != nil {
+		t.Fatal(err)
+	}
+	d, ok := connections.Describe(connections.Ignite3)
+	if !ok || d.DefaultPort != 10800 || d.ClientFamily != "ignite3" || !d.Capabilities.Query || !d.Capabilities.Metadata {
+		t.Fatalf("Ignite3 descriptor=%+v registered=%v", d, ok)
+	}
+	parsed, err := connections.ParseURI("ignite3://ignite@127.0.0.1:10800/PUBLIC")
+	if err != nil || parsed.Profile.Kind != connections.Ignite3 || parsed.Profile.Database != "PUBLIC" {
+		t.Fatalf("Ignite3 URI=%+v err=%v", parsed, err)
+	}
+}

@@ -65,6 +65,7 @@ const (
 	DuckDB          Kind = "duckdb"
 	H2              Kind = "h2"
 	Ignite          Kind = "ignite"
+	Ignite3         Kind = "ignite3"
 	Oracle          Kind = "oracle"
 	MongoDB         Kind = "mongodb"
 	Redis           Kind = "redis"
@@ -89,6 +90,10 @@ func (k Kind) IsMySQLFamily() bool {
 
 // IsNativeKV selects the native request document rather than a SQL editor.
 func (k Kind) IsNativeKV() bool { return k == Etcd || k == Consul || k == ZooKeeper }
+
+// IsIgnite identifies either wire-compatible product generation while keeping
+// the profile kind distinct for driver selection and capability reporting.
+func (k Kind) IsIgnite() bool { return k == Ignite || k == Ignite3 }
 
 // IsPostgreSQLFamily identifies products sharing PostgreSQL wire transport and options.
 func (k Kind) IsPostgreSQLFamily() bool {

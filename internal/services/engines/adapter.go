@@ -111,7 +111,7 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 		e = s.cockroachPresentationMetadata(ctx, s.db, out)
 	} else if s.kind.IsGaussFamily() {
 		e = s.openGaussPresentationMetadata(ctx, s.db, out)
-	} else if s.kind != connections.Ignite {
+	} else if s.kind != connections.Ignite && s.kind != connections.Ignite3 {
 		e = s.postgresPresentationMetadata(ctx, s.db, out)
 	}
 	if e != nil {

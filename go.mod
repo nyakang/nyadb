@@ -8,6 +8,7 @@ require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.51.0
 	github.com/HuaweiCloudDeveloper/gaussdb-go v1.0.0-rc1
 	github.com/amsokol/ignite-go-client v0.12.2
+	github.com/yo000/ignite3-go-client v0.0.0-20260119174916-02a0e6fa830e
 	github.com/apache/iotdb-client-go/v2 v2.0.8
 	github.com/apache/rocketmq-client-go/v2 v2.1.2
 	github.com/aws/aws-sdk-go-v2 v1.49.0
