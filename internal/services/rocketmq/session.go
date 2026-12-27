@@ -11,6 +11,7 @@ import (
 	"time"
 
 	rmq "github.com/apache/rocketmq-client-go/v2"
+	"github.com/apache/rocketmq-client-go/v2/admin"
 	"github.com/apache/rocketmq-client-go/v2/consumer"
 	"github.com/apache/rocketmq-client-go/v2/primitive"
 	"github.com/apache/rocketmq-client-go/v2/producer"
@@ -41,6 +42,7 @@ type Session struct {
 	nameserver string
 	group      string
 	producer   rmq.Producer
+	admin      admin.Admin
 	consumers  map[string]rmq.PullConsumer
 	topics     map[string]struct{}
 	closed     bool
@@ -71,7 +73,12 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 	if err = pr.Start(); err != nil {
 		return nil, safeError(err)
 	}
-	s := &Session{id: p.ID, nameserver: addr, group: p.RocketMQOptions.GroupID, producer: pr, consumers: map[string]rmq.PullConsumer{}, topics: map[string]struct{}{}}
+	a, err := admin.NewAdmin(admin.WithResolver(primitive.NewPassthroughResolver([]string{addr})))
+	if err != nil {
+		_ = pr.Shutdown()
+		return nil, safeError(err)
+	}
+	s := &Session{id: p.ID, nameserver: addr, group: p.RocketMQOptions.GroupID, producer: pr, admin: a, consumers: map[string]rmq.PullConsumer{}, topics: map[string]struct{}{}}
 	if p.RocketMQOptions.Topic != "" {
 		s.topics[p.RocketMQOptions.Topic] = struct{}{}
 	}
@@ -90,6 +97,7 @@ func (s *Session) Close() error {
 	}
 	s.closed = true
 	pr := s.producer
+	a := s.admin
 	cs := make([]rmq.PullConsumer, 0, len(s.consumers))
 	for _, c := range s.consumers {
 		cs = append(cs, c)
@@ -103,16 +111,32 @@ func (s *Session) Close() error {
 	if pr != nil {
 		err = errors.Join(err, pr.Shutdown())
 	}
+	if a != nil {
+		err = errors.Join(err, a.Close())
+	}
 	return err
 }
 func (s *Session) Queues(ctx context.Context) ([]Queue, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.closed {
+		s.mu.Unlock()
 		return nil, contract.ErrRevoked
 	}
-	out := make([]Queue, 0, len(s.topics))
+	a := s.admin
+	fallback := make(map[string]struct{}, len(s.topics))
 	for n := range s.topics {
+		fallback[n] = struct{}{}
+	}
+	s.mu.Unlock()
+	if a != nil {
+		if list, err := a.FetchAllTopicList(ctx); err == nil {
+			for _, n := range list.TopicList {
+				fallback[n] = struct{}{}
+			}
+		}
+	}
+	out := make([]Queue, 0, len(fallback))
+	for n := range fallback {
 		out = append(out, Queue{Name: n})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
