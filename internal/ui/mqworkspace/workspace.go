@@ -16,6 +16,7 @@ type Queue struct {
 	Messages, Consumers int
 }
 type Exchange struct{ Name, Type string }
+type Subscription struct{ Name string }
 type Message struct {
 	Body                 []byte
 	RoutingKey, Exchange string
@@ -33,11 +34,19 @@ type Provider interface {
 	Receive(context.Context, string) (Message, error)
 }
 
+// SubscriptionProvider is optional for brokers with durable subscriptions.
+type SubscriptionProvider interface {
+	Subscriptions(context.Context, string) ([]Subscription, error)
+	CreateSubscription(context.Context, string, string) error
+	ResetSubscriptionEarliest(context.Context, string, string) error
+}
+
 type Dependencies struct {
-	ProviderFor  func(int64) (Provider, error)
-	ProfileName  func(int64) string
-	DefaultQueue func(int64) string
-	ProductLabel func(int64) string
+	ProviderFor         func(int64) (Provider, error)
+	ProfileName         func(int64) string
+	DefaultQueue        func(int64) string
+	DefaultSubscription func(int64) string
+	ProductLabel        func(int64) string
 }
 
 type State struct{ deps Dependencies }
@@ -51,11 +60,12 @@ func (s *State) Close(d *Document) {
 }
 
 type result struct {
-	queues    []Queue
-	exchanges []Exchange
-	message   *Message
-	err       error
-	status    string
+	queues        []Queue
+	exchanges     []Exchange
+	subscriptions []Subscription
+	message       *Message
+	err           error
+	status        string
 }
 
 type Document struct {
@@ -66,6 +76,7 @@ type Document struct {
 	queue         string
 	exchange      string
 	routingKey    string
+	subscription  string
 	payload       string
 	status        string
 	busy          bool
@@ -76,6 +87,7 @@ type Document struct {
 	results       chan result
 	queues        []Queue
 	exchanges     []Exchange
+	subscriptions []Subscription
 	messages      []Message
 }
 
@@ -100,7 +112,11 @@ func Open(id int64, deps Dependencies) (*Document, error) {
 		queue = deps.DefaultQueue(id)
 		routingKey = queue
 	}
-	return &Document{profileID: id, provider: p, name: name, queue: queue, routingKey: routingKey, status: "就绪", results: make(chan result, 8)}, nil
+	subscription := "nyadb"
+	if deps.DefaultSubscription != nil && deps.DefaultSubscription(id) != "" {
+		subscription = deps.DefaultSubscription(id)
+	}
+	return &Document{profileID: id, provider: p, name: name, queue: queue, routingKey: routingKey, subscription: subscription, status: "就绪", results: make(chan result, 8)}, nil
 }
 
 func (d *Document) ProfileID() int64 { return d.profileID }
@@ -133,11 +149,52 @@ func (d *Document) refresh() {
 	go func() {
 		queues, err := p.Queues(ctx)
 		var exchanges []Exchange
+		var subscriptions []Subscription
 		if err == nil {
 			exchanges, err = p.Exchanges(ctx)
 		}
+		if err == nil {
+			if sp, ok := p.(SubscriptionProvider); ok && strings.TrimSpace(d.queue) != "" {
+				subscriptions, err = sp.Subscriptions(ctx, d.queue)
+			}
+		}
 		select {
-		case d.results <- result{queues: queues, exchanges: exchanges, err: err, status: "已刷新"}:
+		case d.results <- result{queues: queues, exchanges: exchanges, subscriptions: subscriptions, err: err, status: "已刷新"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
+func (d *Document) subscriptionProvider() (SubscriptionProvider, bool) {
+	p, ok := d.provider.(SubscriptionProvider)
+	return p, ok
+}
+
+func (d *Document) manageSubscription(reset bool) {
+	if d.busy || d.closed || strings.TrimSpace(d.queue) == "" || strings.TrimSpace(d.subscription) == "" {
+		return
+	}
+	p, ok := d.subscriptionProvider()
+	if !ok {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	queue, sub := d.queue, d.subscription
+	go func() {
+		var err error
+		if reset {
+			err = p.ResetSubscriptionEarliest(ctx, queue, sub)
+		} else {
+			err = p.CreateSubscription(ctx, queue, sub)
+		}
+		status := "订阅已创建"
+		if reset {
+			status = "订阅游标已重置"
+		}
+		select {
+		case d.results <- result{err: err, status: status}:
 		case <-ctx.Done():
 		}
 	}()
@@ -239,6 +296,9 @@ func (d *Document) consume() {
 				if r.exchanges != nil {
 					d.exchanges = r.exchanges
 				}
+				if r.subscriptions != nil {
+					d.subscriptions = r.subscriptions
+				}
 				d.status = r.status
 			}
 		default:
@@ -273,6 +333,18 @@ func (d *Document) View(c *ui.Context) {
 				d.publish()
 			}
 		})
+		if _, ok := d.subscriptionProvider(); ok {
+			ui.Row(c).Gap(6).Children(func() {
+				ui.Text(c, "订阅").Width(theme.Font(c, 44))
+				ui.TextInput(c, &d.subscription).Label("订阅名称").Grow(1)
+				if ui.Button(c, "创建订阅").Disabled(d.busy).Clicked() {
+					d.manageSubscription(false)
+				}
+				if ui.Button(c, "重置到最早").Disabled(d.busy).Clicked() {
+					d.manageSubscription(true)
+				}
+			})
+		}
 		ui.Row(c).Gap(6).Children(func() {
 			label := "开始实时接收"
 			if d.receiving {
@@ -283,12 +355,15 @@ func (d *Document) View(c *ui.Context) {
 			}
 			ui.Text(c, d.status).TextColor(p.Muted)
 		})
-		ui.Text(c, fmt.Sprintf("队列 %d · Exchange %d · 消息 %d", len(d.queues), len(d.exchanges), len(d.messages))).TextColor(p.Muted)
+		ui.Text(c, fmt.Sprintf("队列 %d · Exchange %d · 订阅 %d · 消息 %d", len(d.queues), len(d.exchanges), len(d.subscriptions), len(d.messages))).TextColor(p.Muted)
 		for _, q := range d.queues {
 			ui.Text(c, fmt.Sprintf("队列 %s · 消息 %d · 消费者 %d", q.Name, q.Messages, q.Consumers)).SingleLine()
 		}
 		for _, e := range d.exchanges {
 			ui.Text(c, fmt.Sprintf("Exchange %s · %s", e.Name, e.Type)).SingleLine()
+		}
+		for _, sub := range d.subscriptions {
+			ui.Text(c, fmt.Sprintf("订阅 %s", sub.Name)).SingleLine()
 		}
 		for _, m := range d.messages {
 			ui.Text(c, fmt.Sprintf("%s · %s", m.RoutingKey, payload(m.Body))).SingleLine()

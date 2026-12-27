@@ -83,6 +83,14 @@ func (s *State) mqWorkspaceDependencies() mqworkspace.Dependencies {
 			}
 			return ""
 		},
+		DefaultSubscription: func(id int64) string {
+			for _, p := range s.navigation.Profiles() {
+				if p.ID == id && p.Kind == connections.Pulsar {
+					return p.PulsarOptions.Subscription
+				}
+			}
+			return ""
+		},
 	}
 }
 
@@ -146,6 +154,20 @@ func (p pulsarWorkspaceProvider) Publish(ctx context.Context, e, k string, b []b
 func (p pulsarWorkspaceProvider) Receive(ctx context.Context, n string) (mqworkspace.Message, error) {
 	m, e := p.session.Receive(ctx, n)
 	return mqworkspace.Message{Body: m.Body, RoutingKey: m.RoutingKey, Exchange: m.Exchange, DeliveryTag: m.DeliveryTag, Redelivered: m.Redelivered}, e
+}
+func (p pulsarWorkspaceProvider) Subscriptions(ctx context.Context, topic string) ([]mqworkspace.Subscription, error) {
+	in, err := p.session.Subscriptions(ctx, topic)
+	out := make([]mqworkspace.Subscription, len(in))
+	for i, sub := range in {
+		out[i] = mqworkspace.Subscription{Name: sub.Name}
+	}
+	return out, err
+}
+func (p pulsarWorkspaceProvider) CreateSubscription(ctx context.Context, topic, sub string) error {
+	return p.session.CreateSubscription(ctx, topic, sub)
+}
+func (p pulsarWorkspaceProvider) ResetSubscriptionEarliest(ctx context.Context, topic, sub string) error {
+	return p.session.ResetSubscriptionEarliest(ctx, topic, sub)
 }
 
 func (p rocketWorkspaceProvider) Queues(ctx context.Context) ([]mqworkspace.Queue, error) {
