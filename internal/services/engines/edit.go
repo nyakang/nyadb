@@ -252,6 +252,13 @@ func (t *Tx) apply(ctx context.Context, o contract.ObjectRef, edits []contract.E
 			// complete original row and therefore remains authoritative.
 			_ = r
 			affected = 1
+		} else if t.s.kind == connections.Exasol && edit.Kind == "insert" {
+			// Exasol has no RETURNING clause. Explicit-key inserts can still be
+			// verified from the submitted values after commit.
+			if _, err := t.tx.ExecContext(ctx, sqlText, args...); err != nil {
+				return contract.CommitResult{Applied: t.applied}, err
+			}
+			affected = 1
 		} else {
 			sqlText += " RETURNING "
 			for i, f := range meta.Columns {
