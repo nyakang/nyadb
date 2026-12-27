@@ -1,0 +1,58 @@
+package connectioneditor
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/nyakang/nyadb/internal/services/connections"
+	"github.com/nyakang/nyadb/internal/ui/theme"
+	"github.com/nyakang/nyadb/locales"
+)
+
+func (s *State) initializeIoTDBInputs() {
+	o := s.connectionDraft.IoTDBOptions
+	s.engineNumbers = [4]string{strconv.Itoa(o.ConnectTimeoutSeconds), strconv.Itoa(o.QueryTimeoutSeconds), strconv.Itoa(o.MaxConnections), strconv.Itoa(o.SQLMaxConnections)}
+	s.sqlMaxConnections = strconv.Itoa(o.FetchSize)
+}
+
+func (s *State) advanceIoTDBOptions(p *connections.Profile) error {
+	o := &p.IoTDBOptions
+	values := []*int{&o.ConnectTimeoutSeconds, &o.QueryTimeoutSeconds, &o.MaxConnections, &o.SQLMaxConnections}
+	for i, target := range values {
+		n, err := strconv.Atoi(strings.TrimSpace(s.engineNumbers[i]))
+		if err != nil {
+			return fieldError("IoTDB 连接参数", "高级", "请输入有效范围内的整数")
+		}
+		*target = n
+	}
+	fetch, err := strconv.Atoi(strings.TrimSpace(s.sqlMaxConnections))
+	if err != nil {
+		return fieldError("IoTDB 批量行数", "高级", "请输入有效范围内的整数")
+	}
+	o.FetchSize = fetch
+	checked, err := connections.NormalizeIoTDBOptions(*o)
+	*o = checked
+	return err
+}
+
+func (s *State) iotdbOptions(c *ui.Context, width float32, tab string) bool {
+	if tab != "高级" {
+		if tab == "SSL" {
+			theme.Form(c, connectionScaledFormWidth(c, width), func() {
+				ui.Text(c, locales.Text("IoTDB 2.x 原生 Thrift 会话当前使用明文端口 6667。TLS 配置将在服务端启用后开放。"))
+			})
+			return true
+		}
+		return false
+	}
+	formWidth := connectionScaledFormWidth(c, width)
+	theme.Form(c, formWidth, func() {
+		for i, label := range []string{"连接超时（秒）", "查询超时（秒）", "后台连接上限", "SQL 会话上限"} {
+			s.editorInputRow(c, label, label, &s.engineNumbers[i], connectionFormLabelWidth, 120)
+		}
+		s.editorInputRow(c, "批量行数", "IoTDB 批量行数", &s.sqlMaxConnections, connectionFormLabelWidth, 120)
+		connectionFormCheckbox(c, &s.connectionDraft.IoTDBOptions.ReadOnly, "只读模式", false)
+	})
+	return true
+}

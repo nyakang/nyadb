@@ -34,6 +34,11 @@ func (s *State) sqlNamespace(id int64, database string) contract.NamespaceRef {
 				database = p.Database
 			}
 			return contract.NamespaceRef{ProfileID: id, Catalog: database}
+		case connections.IoTDB:
+			if database == "" {
+				database = p.Database
+			}
+			return contract.NamespaceRef{ProfileID: id, Catalog: database}
 		case connections.QuestDB:
 			return contract.NamespaceRef{ProfileID: id, Catalog: "qdb"}
 		case connections.SelectDB:

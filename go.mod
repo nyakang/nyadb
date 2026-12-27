@@ -7,6 +7,7 @@ require (
 	gitea.com/kingbase/gokb v0.0.0-20201021123113-29bd62a876c3
 	github.com/ClickHouse/clickhouse-go/v2 v2.51.0
 	github.com/HuaweiCloudDeveloper/gaussdb-go v1.0.0-rc1
+	github.com/apache/iotdb-client-go/v2 v2.0.8
 	github.com/aws/aws-sdk-go-v2 v1.49.0
 	github.com/ebitengine/purego v0.11.3
 	github.com/egoist/mygo v0.11.1
@@ -38,6 +39,7 @@ require (
 	github.com/ClickHouse/ch-go v0.75.0 // indirect
 	github.com/ProtonMail/go-crypto v1.4.1 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
+	github.com/apache/thrift v0.15.0 // indirect
 	github.com/aws/smithy-go v1.28.11 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/cloudflare/circl v1.6.2 // indirect
@@ -76,8 +78,8 @@ require (
 	golang.org/x/image v0.48.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/xerrors v0.0.0-20240903120638-7835f813f4da // indirect
-	google.golang.org/genproto v0.0.0-20261110000943-09e21b237f2c // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261110000943-09e21b237f2c // indirect
+	google.golang.org/genproto v0.0.0-20261110000943-09e21b237f2c // indirect
 	modernc.org/libc v1.80.2 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect

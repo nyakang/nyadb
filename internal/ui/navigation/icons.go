@@ -12,6 +12,8 @@ func profileBrand(kind connections.Kind, p theme.Palette) (asset, fallback strin
 	switch kind {
 	case connections.TDengine:
 		return "", "database", ui.Hex("#0089d0")
+	case connections.IoTDB:
+		return "", "database", ui.Hex("#4f7cac")
 	case connections.QuestDB:
 		return "", "database", ui.Hex("#e43957")
 	case connections.Cloudberry:

@@ -27,6 +27,9 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	if p.Kind != TDengine && p.TDengineOptions != (TDengineOptions{}) {
 		return p, fmt.Errorf("%w: TDengine options on another engine", ErrInvalid)
 	}
+	if p.Kind != IoTDB && p.IoTDBOptions != (IoTDBOptions{}) {
+		return p, fmt.Errorf("%w: IoTDB options on another engine", ErrInvalid)
+	}
 	if p.Kind != QuestDB && p.QuestDBOptions != (QuestDBOptions{}) {
 		return p, fmt.Errorf("%w: QuestDB options on another engine", ErrInvalid)
 	}
@@ -220,6 +223,8 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		return normalizeZooKeeperProfile(p)
 	case TDengine:
 		return normalizeTDengineProfile(p)
+	case IoTDB:
+		return normalizeIoTDBProfile(p)
 	case QuestDB:
 		return normalizeQuestDBProfile(p)
 	case RQLite:

@@ -63,6 +63,8 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: ZooKeeper, Host: "localhost", Port: 2181, TLSMode: "disable", ZooKeeperOptions: DefaultZooKeeperOptions()}, nil
 	case TDengine:
 		return Profile{Kind: TDengine, Host: "localhost", Port: 6041, Username: "root", TLSMode: "disable", TDengineOptions: DefaultTDengineOptions()}, nil
+	case IoTDB:
+		return Profile{Kind: IoTDB, Host: "localhost", Port: 6667, Database: "root", Username: "root", TLSMode: "disable", IoTDBOptions: DefaultIoTDBOptions()}, nil
 	case QuestDB:
 		return Profile{Kind: QuestDB, Host: "localhost", Port: 8812, Database: "qdb", Username: "questdb", TLSMode: "disable", QuestDBOptions: DefaultQuestDBOptions()}, nil
 	case RQLite:

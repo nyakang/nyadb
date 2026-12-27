@@ -464,6 +464,9 @@ func (s *State) advanceEngineOptions(p *connections.Profile) error {
 	if p.Kind == connections.TDengine {
 		return s.advanceTDengineOptions(p)
 	}
+	if p.Kind == connections.IoTDB {
+		return s.advanceIoTDBOptions(p)
+	}
 	if p.Kind == connections.QuestDB {
 		return s.advanceQuestDBOptions(p)
 	}
@@ -639,6 +642,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.zookeeperOptions(c, width, tab)
 	case connections.TDengine:
 		return s.tdengineOptions(c, width, tab)
+	case connections.IoTDB:
+		return s.iotdbOptions(c, width, tab)
 	case connections.QuestDB:
 		return s.questDBOptions(c, width, tab)
 	case connections.RQLite:

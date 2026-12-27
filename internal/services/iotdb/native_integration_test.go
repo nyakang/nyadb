@@ -1,0 +1,198 @@
+package iotdb
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nyakang/nyadb/internal/db/contract"
+	"github.com/nyakang/nyadb/internal/services/connections"
+)
+
+// TestNativeIoTDBRoundTrip is intentionally opt-in. It exercises the native
+// Thrift client against an owned disposable IoTDB server, rather than a mock.
+func TestNativeIoTDBRoundTrip(t *testing.T) {
+	if os.Getenv("NYADB_IOTDB_IT") != "1" {
+		t.Skip("set NYADB_IOTDB_IT=1 with an owned disposable IoTDB fixture")
+	}
+	host := getenv("NYADB_IOTDB_HOST", "127.0.0.1")
+	port := uint16(atoi(getenv("NYADB_IOTDB_PORT", "6667"), 6667))
+	user := getenv("NYADB_IOTDB_USER", "root")
+	password := getenv("NYADB_IOTDB_PASSWORD", "root")
+	p, err := connections.Defaults(connections.IoTDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.Name, p.Host, p.Port, p.Username = 187001, "IoTDB native integration", host, port, user
+	p.Database = "root"
+	p, err = connections.NormalizeProfile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	session, err := OpenSession(ctx, p, password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	if bad, e := OpenSession(ctx, p, "definitely-wrong-password"); e == nil {
+		bad.Close()
+		t.Fatal("wrong IoTDB password was accepted")
+	} else if strings.Contains(e.Error(), "definitely-wrong-password") {
+		t.Fatalf("wrong password leaked in error: %v", e)
+	}
+	provider := session.(*Session)
+	name := "root.nyadb_it_" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	device := name + ".device"
+	seriesA, seriesB := device+".temperature", device+".ok"
+	lease, err := provider.ReserveQuery(187001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Release()
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := lease.Execute(ctx, name, sql); err != nil {
+			t.Fatalf("IoTDB %s: %v", sql, err)
+		}
+	}
+	exec("CREATE DATABASE " + name)
+	if current, e := provider.Namespaces(ctx); e != nil {
+		t.Fatalf("SHOW DATABASES after CREATE DATABASE: %v", e)
+	} else if !containsNamespace(current, name) {
+		t.Fatalf("CREATE DATABASE was not visible before timeseries creation: %s in %+v", name, current)
+	}
+	defer func() {
+		cleanupSession, e := OpenSession(context.Background(), p, password)
+		if e != nil {
+			return
+		}
+		cleanup, e := cleanupSession.(*Session).ReserveQuery(187002)
+		if e == nil {
+			_, _ = cleanup.Execute(context.Background(), name, "DROP DATABASE "+name)
+			cleanup.Release()
+		}
+		cleanupSession.Close()
+	}()
+	exec("CREATE TIMESERIES " + seriesA + " WITH DATATYPE=INT32,ENCODING=PLAIN")
+	exec("CREATE TIMESERIES " + seriesB + " WITH DATATYPE=BOOLEAN,ENCODING=PLAIN")
+	exec("INSERT INTO " + device + "(timestamp,temperature,ok) VALUES(1700000000000,42,true)")
+
+	namespaces, err := provider.Namespaces(ctx)
+	if err != nil || !containsNamespace(namespaces, name) {
+		t.Fatalf("SHOW DATABASES did not expose %s: %v (%v)", name, err, namespaces)
+	}
+	objects, err := provider.Browse(ctx, provider.Namespace(name))
+	if err != nil || len(objects) != 1 || objects[0].Name != device {
+		t.Fatalf("device browse mismatch: objects=%+v err=%v", objects, err)
+	}
+	obj := objects[0].Ref
+	structure, err := provider.TableMetadata(ctx, obj)
+	if err != nil || len(structure.Columns) != 3 {
+		t.Fatalf("table metadata mismatch: structure=%+v err=%v", structure, err)
+	}
+	if structure.Columns[0].Name != "Time" || structure.Columns[0].ValueKind != contract.DateTime {
+		t.Fatalf("timestamp metadata was not preserved: %+v", structure.Columns[0])
+	}
+
+	result, err := lease.Execute(ctx, name, "SELECT * FROM "+device+" LIMIT 2")
+	if err != nil || len(result.Sets) != 1 || len(result.Sets[0].Rows) != 1 {
+		t.Fatalf("query mismatch: result=%+v err=%v", result, err)
+	}
+	if result.Sets[0].Rows[0][0].Kind != contract.DateTime || result.Sets[0].Rows[0][1].Text != "42" {
+		t.Fatalf("typed query values were not retained: %+v", result.Sets[0].Rows[0])
+	}
+	if _, err := lease.Execute(ctx, name, "SELECT * FROM"); err == nil || errors.Is(err, contract.ErrSQLSessionLost) {
+		t.Fatalf("syntax/query error incorrectly retired the lease: %v", err)
+	}
+	if _, err := lease.Execute(ctx, name, "SELECT * FROM "+device+" LIMIT 1"); err != nil {
+		t.Fatalf("lease was not reusable after a statement error: %v", err)
+	}
+
+	runtime := provider.DataRuntime()
+	page, err := runtime.AdvancedLoader(ctx, p.ID, name, device, contract.DataOptions{Object: obj, Offset: 0, Limit: 10})
+	if err != nil || page == nil || len(page.Rows) != 1 || page.Editable == nil || *page.Editable {
+		t.Fatalf("data page mismatch: page=%+v err=%v", page, err)
+	}
+	var exported bytes.Buffer
+	if err := runtime.Exporter(ctx, p.ID, name, device, contract.DataOptions{Object: obj}, nil, func(values []contract.DataValue) error { return nil }); err != nil {
+		t.Fatalf("row export failed before JSONL: %v object=%+v", err, obj)
+	}
+	if err := runtime.JSONL(ctx, obj, &exported); err != nil || !strings.Contains(exported.String(), "42") {
+		t.Fatalf("JSONL export mismatch: %q err=%v", exported.String(), err)
+	}
+
+	if _, err := lease.Execute(ctx, name, "INSERT INTO "+device+"(timestamp,temperature,ok) VALUES(1700000001000,7,false)"); err != nil {
+		t.Fatalf("write on read-write profile failed: %v", err)
+	}
+	readOnly := p
+	readOnly.ID++
+	readOnly.IoTDBOptions.ReadOnly = true
+	roSession, err := OpenSession(ctx, readOnly, password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roLease, err := roSession.(*Session).ReserveQuery(187003)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := roLease.Execute(ctx, name, "INSERT INTO "+device+"(timestamp,temperature,ok) VALUES(1700000002000,8,true)"); !errors.Is(err, contract.ErrUnsupported) {
+		t.Fatalf("read-only write error = %v, want ErrUnsupported", err)
+	}
+	roLease.Release()
+	roSession.Close()
+
+	if err := provider.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lease.Execute(context.Background(), name, "SHOW DATABASES"); !errors.Is(err, contract.ErrRevoked) {
+		t.Fatalf("released session error = %v, want ErrRevoked", err)
+	}
+	recovered, err := OpenSession(ctx, p, password)
+	if err != nil {
+		t.Fatalf("explicit IoTDB recovery failed: %v", err)
+	}
+	recoveredLease, err := recovered.(*Session).ReserveQuery(187004)
+	if err != nil {
+		recovered.Close()
+		t.Fatal(err)
+	}
+	if _, err := recoveredLease.Execute(ctx, name, "SHOW DATABASES"); err != nil {
+		recoveredLease.Release()
+		recovered.Close()
+		t.Fatalf("recovered IoTDB query failed: %v", err)
+	}
+	recoveredLease.Release()
+	recovered.Close()
+}
+
+func containsNamespace(values []contract.Namespace, name string) bool {
+	for _, value := range values {
+		if value.Ref.Catalog == name || value.Label == name {
+			return true
+		}
+	}
+	return false
+}
+
+func getenv(key, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func atoi(value string, fallback int) int {
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed <= 0 || parsed > 65535 {
+		return fallback
+	}
+	return parsed
+}

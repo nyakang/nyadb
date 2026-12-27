@@ -24,6 +24,7 @@ type engineOptionsEnvelope struct {
 	Databend        *connections.DatabendOptions        `json:"databend,omitempty"`
 	ZooKeeper       *connections.ZooKeeperOptions       `json:"zookeeper,omitempty"`
 	TDengine        *connections.TDengineOptions        `json:"tdengine,omitempty"`
+	IoTDB           *connections.IoTDBOptions           `json:"iotdb,omitempty"`
 	QuestDB         *connections.QuestDBOptions         `json:"questdb,omitempty"`
 	RQLite          *connections.RQLiteOptions          `json:"rqlite,omitempty"`
 	H2              *connections.H2Options              `json:"h2,omitempty"`
@@ -70,6 +71,8 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, ZooKeeper: &p.ZooKeeperOptions}
 	case connections.TDengine:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, TDengine: &p.TDengineOptions}
+	case connections.IoTDB:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, IoTDB: &p.IoTDBOptions}
 	case connections.QuestDB:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, QuestDB: &p.QuestDBOptions}
 	case connections.RQLite:
@@ -196,6 +199,19 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 		*p = checked
 		return err
 	}
+	if p.Kind == connections.IoTDB {
+		var envelope engineOptionsEnvelope
+		var fields map[string]json.RawMessage
+		decoder := json.NewDecoder(strings.NewReader(raw))
+		decoder.DisallowUnknownFields()
+		if raw == "" || !uniqueNativeAuthOptionsJSON(raw) || decoder.Decode(&envelope) != nil || json.Unmarshal([]byte(raw), &fields) != nil || len(fields) != 3 || envelope.Version != 1 || envelope.Kind != p.Kind || envelope.IoTDB == nil || fields["kind"] == nil || fields["version"] == nil || fields["iotdb"] == nil {
+			return connections.ErrInvalid
+		}
+		p.IoTDBOptions = *envelope.IoTDB
+		checked, err := connections.NormalizeProfile(*p)
+		*p = checked
+		return err
+	}
 	if p.Kind == connections.QuestDB {
 		var envelope engineOptionsEnvelope
 		var fields map[string]json.RawMessage
@@ -215,7 +231,7 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 			return connections.ErrInvalid
 		}
 		for key := range fields {
-			if strings.EqualFold(key, "milvus") || strings.EqualFold(key, "influxdb") || strings.EqualFold(key, "victoriametrics") || strings.EqualFold(key, "weaviate") || strings.EqualFold(key, "chromadb") || strings.EqualFold(key, "manticoresearch") || strings.EqualFold(key, "prestosql") || strings.EqualFold(key, "databend") || strings.EqualFold(key, "questdb") || strings.EqualFold(key, "tdengine") || strings.EqualFold(key, "zookeeper") {
+			if strings.EqualFold(key, "milvus") || strings.EqualFold(key, "influxdb") || strings.EqualFold(key, "victoriametrics") || strings.EqualFold(key, "weaviate") || strings.EqualFold(key, "chromadb") || strings.EqualFold(key, "manticoresearch") || strings.EqualFold(key, "prestosql") || strings.EqualFold(key, "databend") || strings.EqualFold(key, "questdb") || strings.EqualFold(key, "tdengine") || strings.EqualFold(key, "iotdb") || strings.EqualFold(key, "zookeeper") {
 				return connections.ErrInvalid
 			}
 		}

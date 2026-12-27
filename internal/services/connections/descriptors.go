@@ -22,6 +22,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "Databend", "databend", "server", "databend", 8000, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Objects: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case TDengine:
 		return Descriptor{kind, "TDengine", "tdengine", "server", "tdengine", 6041, contract.Capabilities{Query: true, Metadata: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
+	case IoTDB:
+		return Descriptor{kind, "Apache IoTDB", "iotdb", "server", "iotdb", 6667, contract.Capabilities{Query: true, Metadata: true, Objects: true, Export: true, JSONL: true}}, true
 	case QuestDB:
 		return Descriptor{kind, "QuestDB", "questdb", "server", "questdb", 8812, contract.Capabilities{Query: true, Metadata: true, Count: true, Export: true, JSONL: true, Explain: true}}, true
 	case RQLite:
@@ -150,6 +152,8 @@ func (d Descriptor) FieldTypes() []string {
 	switch d.Kind {
 	case TDengine:
 		return []string{"TIMESTAMP", "BOOL", "TINYINT", "SMALLINT", "INT", "BIGINT", "TINYINT UNSIGNED", "SMALLINT UNSIGNED", "INT UNSIGNED", "BIGINT UNSIGNED", "FLOAT", "DOUBLE", "VARCHAR(255)", "NCHAR(255)", "VARBINARY(255)", "JSON", "GEOMETRY", "DECIMAL(38,10)"}
+	case IoTDB:
+		return []string{"BOOLEAN", "INT32", "INT64", "FLOAT", "DOUBLE", "TEXT", "TIMESTAMP", "DATE", "BLOB", "STRING"}
 	case QuestDB:
 		return []string{"BYTE", "SHORT", "INT", "LONG", "FLOAT", "DOUBLE", "STRING", "SYMBOL", "CHAR", "BOOLEAN", "DATE", "TIMESTAMP", "BINARY", "UUID", "LONG256", "IPv4", "GEOHASH(8c)"}
 	case Dameng:

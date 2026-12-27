@@ -1,0 +1,137 @@
+package connections
+
+import (
+	"fmt"
+	"net"
+	"net/url"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// IoTDBOptions describe the native Apache IoTDB RPC session and its query leases.
+// The client currently speaks the native Thrift transport and does not expose a
+// TLS configuration. TLSMode is consequently constrained to disable.
+type IoTDBOptions struct {
+	Version               int  `json:"version"`
+	ConnectTimeoutSeconds int  `json:"connect_timeout_seconds"`
+	QueryTimeoutSeconds   int  `json:"query_timeout_seconds"`
+	FetchSize             int  `json:"fetch_size"`
+	MaxConnections        int  `json:"max_connections"`
+	SQLMaxConnections     int  `json:"sql_max_connections"`
+	ReadOnly              bool `json:"read_only,omitempty"`
+}
+
+func DefaultIoTDBOptions() IoTDBOptions {
+	return IoTDBOptions{Version: 1, ConnectTimeoutSeconds: 10, QueryTimeoutSeconds: 60, FetchSize: 1024, MaxConnections: 4, SQLMaxConnections: 4}
+}
+
+func NormalizeIoTDBOptions(o IoTDBOptions) (IoTDBOptions, error) {
+	if o.Version == 0 {
+		d := DefaultIoTDBOptions()
+		if o.ConnectTimeoutSeconds == 0 {
+			o.ConnectTimeoutSeconds = d.ConnectTimeoutSeconds
+		}
+		if o.QueryTimeoutSeconds == 0 {
+			o.QueryTimeoutSeconds = d.QueryTimeoutSeconds
+		}
+		if o.FetchSize == 0 {
+			o.FetchSize = d.FetchSize
+		}
+		if o.MaxConnections == 0 {
+			o.MaxConnections = d.MaxConnections
+		}
+		if o.SQLMaxConnections == 0 {
+			o.SQLMaxConnections = d.SQLMaxConnections
+		}
+		o.Version = 1
+	}
+	if o.Version != 1 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || o.QueryTimeoutSeconds < 1 || o.QueryTimeoutSeconds > 3600 || o.FetchSize < 1 || o.FetchSize > 100000 || o.MaxConnections < 1 || o.MaxConnections > 64 || o.SQLMaxConnections < 1 || o.SQLMaxConnections > 32 {
+		return o, fmt.Errorf("%w: invalid IoTDB options", ErrInvalid)
+	}
+	return o, nil
+}
+
+func normalizeIoTDBProfile(p Profile) (Profile, error) {
+	var err error
+	p.IoTDBOptions, err = NormalizeIoTDBOptions(p.IoTDBOptions)
+	if err != nil {
+		return p, err
+	}
+	p.Database = strings.TrimSpace(p.Database)
+	if p.TLSMode == "" {
+		p.TLSMode = "disable"
+	}
+	if (p.Database != "" && (len(p.Database) > 1024 || !utf8.ValidString(p.Database) || strings.IndexFunc(p.Database, unicode.IsControl) >= 0 || strings.ContainsAny(p.Database, "`/\\"))) || p.Host == "" || len(p.Host) > 253 || p.Port == 0 || strings.ContainsAny(p.Host, "@/?#!\\ \t\r\n") || strings.Contains(p.Host, ":") && net.ParseIP(p.Host) == nil || p.Username == "" || len(p.Username) > 256 || !utf8.ValidString(p.Username) || strings.IndexFunc(p.Username, unicode.IsControl) >= 0 || p.MySQLAdvanced != (MySQLAdvanced{}) || p.TLSMode != "disable" {
+		return p, fmt.Errorf("%w: invalid IoTDB profile", ErrInvalid)
+	}
+	return p, nil
+}
+
+func parseIoTDBURI(u *url.URL) (URIImport, error) {
+	fail := func() (URIImport, error) { return URIImport{}, ErrURIOptions }
+	p, _ := Defaults(IoTDB)
+	p.Host = u.Hostname()
+	if strings.HasSuffix(u.Host, ":") || strings.Count(u.Host, ":") > 1 && !strings.HasPrefix(u.Host, "[") {
+		return fail()
+	}
+	if port := u.Port(); port != "" {
+		n, e := strconv.ParseUint(port, 10, 16)
+		if e != nil || n == 0 {
+			return fail()
+		}
+		p.Port = uint16(n)
+	}
+	password := ""
+	if u.User != nil {
+		p.Username = u.User.Username()
+		password, _ = u.User.Password()
+	}
+	if strings.Count(strings.TrimPrefix(u.Path, "/"), "/") != 0 {
+		return fail()
+	}
+	p.Database = strings.TrimPrefix(u.Path, "/")
+	options, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		return fail()
+	}
+	for key, values := range options {
+		if len(values) != 1 || values[0] == "" {
+			return fail()
+		}
+		v := values[0]
+		switch key {
+		case "read_only":
+			if v != "true" && v != "false" {
+				return fail()
+			}
+			p.IoTDBOptions.ReadOnly = v == "true"
+		case "connect_timeout", "query_timeout", "fetch_size", "max_connections", "sql_max_connections":
+			n, e := strconv.Atoi(v)
+			if e != nil {
+				return fail()
+			}
+			switch key {
+			case "connect_timeout":
+				p.IoTDBOptions.ConnectTimeoutSeconds = n
+			case "query_timeout":
+				p.IoTDBOptions.QueryTimeoutSeconds = n
+			case "fetch_size":
+				p.IoTDBOptions.FetchSize = n
+			case "max_connections":
+				p.IoTDBOptions.MaxConnections = n
+			case "sql_max_connections":
+				p.IoTDBOptions.SQLMaxConnections = n
+			}
+		default:
+			return fail()
+		}
+	}
+	p.Name = "IoTDB · " + p.Host
+	p, err = NormalizeProfile(p)
+	if err != nil {
+		return fail()
+	}
+	return URIImport{Profile: p, Password: password}, nil
+}

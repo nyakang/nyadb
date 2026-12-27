@@ -22,6 +22,7 @@ import (
 	h2svc "github.com/nyakang/nyadb/internal/services/h2"
 	"github.com/nyakang/nyadb/internal/services/influxdb"
 	"github.com/nyakang/nyadb/internal/services/influxdb3"
+	"github.com/nyakang/nyadb/internal/services/iotdb"
 	"github.com/nyakang/nyadb/internal/services/manticore"
 	"github.com/nyakang/nyadb/internal/services/meilisearch"
 	"github.com/nyakang/nyadb/internal/services/milvus"
@@ -52,6 +53,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Firebird, firebird.Provider{})
 	m.Register(connections.ZooKeeper, ProviderFunc(zookeeper.OpenSession))
 	m.Register(connections.TDengine, ProviderFunc(tdengine.OpenSession))
+	m.Register(connections.IoTDB, ProviderFunc(iotdb.OpenSession))
 	m.Register(connections.QuestDB, ProviderFunc(questdb.OpenSession))
 	m.Register(connections.RQLite, ProviderFunc(rqlite.OpenSession))
 	m.Register(connections.H2, ProviderFunc(h2svc.OpenSession))
