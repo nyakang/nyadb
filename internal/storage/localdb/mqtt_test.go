@@ -17,6 +17,7 @@ func TestMQTTSavedOptionsRoundTrip(t *testing.T) {
 	p.MQTTOptions.ClientID = "nyadb-test"
 	p.MQTTOptions.ProtocolVersion = "v4"
 	p.MQTTOptions.TLSSkipVerify = true
+	p.MQTTOptions.SavedTopics = []connections.MQTTTopic{{Topic: "factory/#", Alias: "factory", QoS: 1, NoLocal: true, Enabled: true}}
 	created, err := s.Create(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)

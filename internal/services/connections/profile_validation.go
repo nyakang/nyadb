@@ -133,7 +133,7 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	if p.Kind != DynamoDB && p.DynamoDBOptions != (DynamoDBOptions{}) {
 		return p, fmt.Errorf("%w: DynamoDB options on another engine", ErrInvalid)
 	}
-	if p.Kind != MQTT && p.MQTTOptions != (MQTTOptions{}) {
+	if p.Kind != MQTT && !mqttOptionsEmpty(p.MQTTOptions) {
 		return p, fmt.Errorf("%w: MQTT options on another engine", ErrInvalid)
 	}
 	if p.Kind != Nacos && p.NacosOptions != (NacosOptions{}) {

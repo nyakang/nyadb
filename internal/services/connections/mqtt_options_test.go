@@ -1,6 +1,7 @@
 package connections_test
 
 import (
+	"encoding/json"
 	"github.com/nyakang/nyadb/internal/services/connections"
 	"strings"
 	"testing"
@@ -56,5 +57,15 @@ func TestMQTTWebSocketOptions(t *testing.T) {
 	p.TLSMode = "require"
 	if _, err := connections.NormalizeProfile(p); err != nil {
 		t.Fatal("certificate files rejected with TLS enabled: ", err)
+	}
+}
+
+func TestMQTTSavedTopicLegacyEnabledDefault(t *testing.T) {
+	var options connections.MQTTOptions
+	if err := json.Unmarshal([]byte(`{"version":1,"protocol_version":"v5","transport":"tcp","saved_topics":[{"topic":"legacy/#","qos":0}]}`), &options); err != nil {
+		t.Fatal(err)
+	}
+	if len(options.SavedTopics) != 1 || !options.SavedTopics[0].Enabled {
+		t.Fatalf("legacy saved topic was not enabled: %+v", options.SavedTopics)
 	}
 }

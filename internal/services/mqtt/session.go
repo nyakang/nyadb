@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -53,14 +54,26 @@ type Message struct {
 	Dup     bool
 }
 
+// HistoryEntry retains the original direction and immutable payload for the
+// bounded MQTT console history.
+type HistoryEntry struct {
+	Message
+	Sent       bool
+	ReceivedAt time.Time
+}
+
 type Session struct {
-	mu     sync.Mutex
-	ioMu   sync.Mutex
-	id     int64
-	conn   mqttConn
-	closed bool
-	packet uint16
-	v5     bool
+	mu        sync.Mutex
+	ioMu      sync.Mutex
+	id        int64
+	conn      mqttConn
+	closed    bool
+	packet    uint16
+	v5        bool
+	topicMu   sync.Mutex
+	topics    map[string]connections.MQTTTopic
+	historyMu sync.Mutex
+	history   []HistoryEntry
 }
 
 type mqttConn interface {
@@ -166,7 +179,19 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 		_ = c.Close()
 		return nil, err
 	}
-	return &Session{id: p.ID, conn: c, v5: o.ProtocolVersion == "v5"}, nil
+	s := &Session{id: p.ID, conn: c, v5: o.ProtocolVersion == "v5", topics: make(map[string]connections.MQTTTopic)}
+	for _, topic := range o.SavedTopics {
+		s.topics[topic.Topic] = topic
+	}
+	for _, topic := range o.SavedTopics {
+		if topic.Enabled {
+			if err := s.SubscribeWithOptions(ctx, topic.Topic, SubscribeOptions{QoS: QoS(topic.QoS), NoLocal: topic.NoLocal}); err != nil {
+				_ = s.Close()
+				return nil, safeError(err)
+			}
+		}
+	}
+	return s, nil
 }
 
 func dialWebSocket(ctx context.Context, p connections.Profile, o connections.MQTTOptions, tlsConfig *tls.Config) (mqttConn, error) {
@@ -372,6 +397,7 @@ func (s *Session) PublishQoS(ctx context.Context, topic string, payload []byte, 
 		return safeError(err)
 	}
 	if qos == QoSAtMostOnce {
+		s.recordHistory(Message{Topic: topic, Payload: payload, QoS: qos, Retain: retain}, true)
 		return nil
 	}
 	want := byte(4)
@@ -387,6 +413,7 @@ func (s *Session) PublishQoS(ctx context.Context, topic string, payload []byte, 
 			continue
 		}
 		if qos == QoSAtLeastOnce {
+			s.recordHistory(Message{Topic: topic, Payload: payload, QoS: qos, Retain: retain}, true)
 			return nil
 		}
 		// QoS 2 uses PUBREC, PUBREL and PUBCOMP.
@@ -403,6 +430,7 @@ func (s *Session) PublishQoS(ctx context.Context, topic string, payload []byte, 
 				return safeError(err)
 			}
 			if kind == 7 && len(body) >= 2 && uint16(body[0])<<8|uint16(body[1]) == id {
+				s.recordHistory(Message{Topic: topic, Payload: payload, QoS: qos, Retain: retain}, true)
 				return nil
 			}
 		}
@@ -504,6 +532,95 @@ func (s *Session) Unsubscribe(ctx context.Context, filter string) error {
 	}
 }
 
+// SaveTopic updates one non-secret subscription configuration. Enabled topics
+// are subscribed immediately and become part of the next reconnect snapshot.
+func (s *Session) SaveTopic(ctx context.Context, topic connections.MQTTTopic) error {
+	if !validTopicFilter(topic.Topic) || topic.QoS < 0 || topic.QoS > 2 || len(topic.Alias) > 128 || strings.ContainsAny(topic.Alias, "\x00\r\n") {
+		return ErrInvalid
+	}
+	s.topicMu.Lock()
+	if s.topics == nil {
+		s.topics = make(map[string]connections.MQTTTopic)
+	}
+	old, hadOld := s.topics[topic.Topic]
+	s.topicMu.Unlock()
+	if hadOld && old.Enabled && !topic.Enabled {
+		if err := s.Unsubscribe(ctx, topic.Topic); err != nil {
+			return err
+		}
+	}
+	if topic.Enabled {
+		if err := s.SubscribeWithOptions(ctx, topic.Topic, SubscribeOptions{QoS: QoS(topic.QoS), NoLocal: topic.NoLocal}); err != nil {
+			return err
+		}
+	}
+	s.topicMu.Lock()
+	s.topics[topic.Topic] = topic
+	s.topicMu.Unlock()
+	return nil
+}
+
+// DeleteTopic removes one saved subscription and cancels it at the broker.
+func (s *Session) DeleteTopic(ctx context.Context, filter string) error {
+	if !validTopicFilter(filter) {
+		return ErrInvalid
+	}
+	s.topicMu.Lock()
+	topic, ok := s.topics[filter]
+	s.topicMu.Unlock()
+	if !ok {
+		return contract.ErrRevoked
+	}
+	if topic.Enabled {
+		if err := s.Unsubscribe(ctx, filter); err != nil {
+			return err
+		}
+	}
+	s.topicMu.Lock()
+	delete(s.topics, filter)
+	s.topicMu.Unlock()
+	return nil
+}
+
+// Topics returns a deterministic copy of saved subscription configurations.
+func (s *Session) Topics() []connections.MQTTTopic {
+	s.topicMu.Lock()
+	items := make([]connections.MQTTTopic, 0, len(s.topics))
+	for _, topic := range s.topics {
+		items = append(items, topic)
+	}
+	s.topicMu.Unlock()
+	sort.Slice(items, func(i, j int) bool { return items[i].Topic < items[j].Topic })
+	return items
+}
+
+// Messages returns the newest bounded history entries matching filter. The
+// returned payloads are copies owned by the caller.
+func (s *Session) Messages(filter string, limit int) []HistoryEntry {
+	if filter != "" && !validTopicFilter(filter) {
+		return nil
+	}
+	s.historyMu.Lock()
+	defer s.historyMu.Unlock()
+	items := make([]HistoryEntry, 0, len(s.history))
+	for i := len(s.history) - 1; i >= 0 && (limit <= 0 || len(items) < limit); i-- {
+		entry := s.history[i]
+		if filter != "" && !topicMatchesFilter(entry.Topic, filter) {
+			continue
+		}
+		entry.Payload = append([]byte(nil), entry.Payload...)
+		items = append(items, entry)
+	}
+	return items
+}
+
+// ClearMessages drops only local history. It never sends a broker command.
+func (s *Session) ClearMessages() {
+	s.historyMu.Lock()
+	s.history = nil
+	s.historyMu.Unlock()
+}
+
 // Receive waits for the next QoS 0 PUBLISH packet. It ignores broker control
 // packets while preserving the original connection and cancellation boundary.
 func (s *Session) Receive(ctx context.Context) (string, []byte, error) {
@@ -591,8 +708,34 @@ func (s *Session) ReceiveMessage(ctx context.Context) (Message, error) {
 				break
 			}
 		}
+		s.recordHistory(message, false)
 		return message, nil
 	}
+}
+
+func (s *Session) recordHistory(message Message, sent bool) {
+	s.historyMu.Lock()
+	defer s.historyMu.Unlock()
+	s.history = append(s.history, HistoryEntry{Message: Message{Topic: message.Topic, Payload: append([]byte(nil), message.Payload...), QoS: message.QoS, Retain: message.Retain, Dup: message.Dup}, Sent: sent, ReceivedAt: time.Now().UTC()})
+	if len(s.history) > 200 {
+		s.history = append([]HistoryEntry(nil), s.history[len(s.history)-200:]...)
+	}
+}
+
+func topicMatchesFilter(topic, filter string) bool {
+	topics, filters := strings.Split(topic, "/"), strings.Split(filter, "/")
+	for i, part := range filters {
+		if part == "#" {
+			return i == len(filters)-1
+		}
+		if i >= len(topics) {
+			return false
+		}
+		if part != "+" && part != topics[i] {
+			return false
+		}
+	}
+	return len(topics) == len(filters)
 }
 
 func validQoS(q QoS) bool { return q <= QoSExactlyOnce }
