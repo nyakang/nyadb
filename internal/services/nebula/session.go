@@ -160,6 +160,54 @@ func (q *queryLease) Execute(ctx context.Context, database, source string) (cont
 	}
 	return sqlResult(result), nil
 }
+
+func (q *queryLease) ExecuteGraph(ctx context.Context, request contract.GraphQueryRequest) (contract.GraphResult, error) {
+	if err := q.CheckQueryLease(); err != nil {
+		return contract.GraphResult{}, err
+	}
+	if len(request.Parameters) != 0 {
+		return contract.GraphResult{}, ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return contract.GraphResult{}, err
+	}
+	conn, err := q.s.current()
+	if err != nil {
+		return contract.GraphResult{}, err
+	}
+	q.s.execMu.Lock()
+	defer q.s.execMu.Unlock()
+	database := request.Database
+	if database == "" {
+		database = q.s.profile.Database
+	}
+	if database != "" {
+		if _, err = executeChecked(conn, "USE "+quoteIdentifier(database)); err != nil {
+			return contract.GraphResult{}, err
+		}
+	}
+	result, err := executeChecked(conn, request.Query)
+	if err != nil {
+		return contract.GraphResult{}, err
+	}
+	graph := contract.GraphResult{Columns: result.GetColNames(), Attempted: true, Completed: true, Summary: contract.GraphSummary{Database: database, QueryType: "nGQL"}}
+	for i := range result.GetRows() {
+		record, recordErr := result.GetRowValuesByIndex(i)
+		if recordErr != nil {
+			return contract.GraphResult{}, recordErr
+		}
+		row := make([]contract.GraphValue, len(graph.Columns))
+		for j := range graph.Columns {
+			value, valueErr := record.GetValueByIndex(j)
+			if valueErr != nil {
+				return contract.GraphResult{}, valueErr
+			}
+			row[j] = graphValue(value)
+		}
+		graph.Rows = append(graph.Rows, row)
+	}
+	return graph, nil
+}
 func (q *queryLease) ExecuteStream(ctx context.Context, database, source string, sink func(int, []contract.Column, []contract.Cell) error) (contract.SQLResult, error) {
 	r, err := q.Execute(ctx, database, source)
 	if err != nil {
@@ -237,6 +285,98 @@ func cell(v *nebula.ValueWrapper) contract.Cell {
 	return contract.Cell{Kind: contract.JSON, Text: v.String()}
 }
 
+func graphValue(v *nebula.ValueWrapper) contract.GraphValue {
+	if v == nil || v.IsNull() {
+		return contract.GraphValue{Kind: "null"}
+	}
+	if v.IsVertex() {
+		node, err := v.AsNode()
+		if err != nil {
+			return contract.GraphValue{Kind: "string", Text: v.String()}
+		}
+		return contract.GraphValue{Kind: "node", Node: graphNode(node)}
+	}
+	if v.IsEdge() {
+		edge, err := v.AsRelationship()
+		if err != nil {
+			return contract.GraphValue{Kind: "string", Text: v.String()}
+		}
+		return contract.GraphValue{Kind: "relationship", Relationship: graphRelationship(edge)}
+	}
+	if v.IsPath() {
+		path, err := v.AsPath()
+		if err != nil {
+			return contract.GraphValue{Kind: "string", Text: v.String()}
+		}
+		out := &contract.GraphPath{}
+		for _, node := range path.GetNodes() {
+			out.Nodes = append(out.Nodes, *graphNode(node))
+		}
+		for _, edge := range path.GetRelationships() {
+			out.Relationships = append(out.Relationships, *graphRelationship(edge))
+		}
+		return contract.GraphValue{Kind: "path", Path: out}
+	}
+	if v.IsList() || v.IsSet() {
+		var values []nebula.ValueWrapper
+		var err error
+		if v.IsList() {
+			values, err = v.AsList()
+		} else {
+			values, err = v.AsDedupList()
+		}
+		if err != nil {
+			return contract.GraphValue{Kind: "string", Text: v.String()}
+		}
+		out := contract.GraphValue{Kind: "list"}
+		for i := range values {
+			out.Values = append(out.Values, graphValue(&values[i]))
+		}
+		return out
+	}
+	if v.IsMap() {
+		items, err := v.AsMap()
+		if err != nil {
+			return contract.GraphValue{Kind: "string", Text: v.String()}
+		}
+		out := contract.GraphValue{Kind: "map"}
+		for name, value := range items {
+			out.Properties = append(out.Properties, contract.GraphProperty{Name: name, Value: graphValue(&value)})
+		}
+		return out
+	}
+	return cellToGraph(cell(v))
+}
+
+func cellToGraph(c contract.Cell) contract.GraphValue {
+	return contract.GraphValue{Kind: string(c.Kind), Text: c.Text}
+}
+
+func graphNode(node *nebula.Node) *contract.GraphNode {
+	if node == nil {
+		return nil
+	}
+	id := node.GetID().String()
+	out := &contract.GraphNode{ElementID: id, Labels: node.GetTags()}
+	for _, tag := range out.Labels {
+		properties, err := node.Properties(tag)
+		if err != nil {
+			continue
+		}
+		for name, value := range properties {
+			out.Properties = append(out.Properties, contract.GraphProperty{Name: name, Value: graphValue(value)})
+		}
+	}
+	return out
+}
+
+func graphRelationship(edge *nebula.Relationship) *contract.GraphRelationship {
+	if edge == nil {
+		return nil
+	}
+	return &contract.GraphRelationship{ElementID: edge.GetEdgeName() + ":" + edge.GetSrcVertexID().String() + ":" + edge.GetDstVertexID().String(), StartElementID: edge.GetSrcVertexID().String(), EndElementID: edge.GetDstVertexID().String(), Type: edge.GetEdgeName()}
+}
+
 func (s *Session) Namespaces(ctx context.Context) ([]contract.Namespace, error) {
 	q, err := s.ReserveQuery(uint64(s.profileID))
 	if err != nil {
@@ -305,3 +445,4 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 var _ contract.Session = (*Session)(nil)
 var _ contract.QueryProvider = (*Session)(nil)
 var _ contract.MetadataProvider = (*Session)(nil)
+var _ contract.GraphQueryLease = (*queryLease)(nil)

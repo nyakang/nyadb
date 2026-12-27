@@ -32,6 +32,14 @@ func TestNebulaGraph38RealQueryMetadataAndRecovery(t *testing.T) {
 	if err != nil || len(result.Sets) != 1 || len(result.Sets[0].Rows) != 1 || result.Sets[0].Rows[0][0].Text != "alice" {
 		t.Fatalf("Nebula query result=%+v err=%v", result, err)
 	}
+	graphLease, ok := q.(contract.GraphQueryLease)
+	if !ok {
+		t.Fatal("Nebula query lease does not expose graph results")
+	}
+	graph, err := graphLease.ExecuteGraph(ctx, contract.GraphQueryRequest{Query: `FETCH PROP ON person "p1" YIELD person.name AS name`, Database: p.Database, Mode: "read"})
+	if err != nil || len(graph.Rows) != 1 || len(graph.Rows[0]) != 1 || graph.Rows[0][0].Kind != "text" || graph.Rows[0][0].Text != "alice" {
+		t.Fatalf("Nebula graph result=%+v err=%v", graph, err)
+	}
 	meta := raw.(contract.MetadataProvider)
 	namespaces, err := meta.Namespaces(ctx)
 	if err != nil || len(namespaces) == 0 {
