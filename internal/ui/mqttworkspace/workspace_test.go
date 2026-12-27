@@ -1,7 +1,10 @@
 package mqttworkspace
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"io"
 	"testing"
 	"time"
 
@@ -53,11 +56,44 @@ func TestDocumentRefreshesAndRendersMQTTConsole(t *testing.T) {
 	if d.Name() != "broker · MQTT" || len(d.topics) != 1 {
 		t.Fatalf("document state not refreshed: %s %+v", d.Name(), d.topics)
 	}
-	for _, label := range []string{"主题", "消息内容", "订阅", "取消订阅", "发布", "刷新", "已保存主题 1", "主题 factory/#", "主题树"} {
+	for _, label := range []string{"主题", "消息内容", "订阅", "取消订阅", "发布", "刷新", "导出消息历史", "已保存主题 1", "主题 factory/#", "主题树"} {
 		if !tt.HasText(label) {
 			t.Fatalf("console missing %q", label)
 		}
 	}
 	d.Close()
 	d.Close()
+}
+
+func TestDocumentExportsImmutableMessageHistoryAsJSONL(t *testing.T) {
+	var output bytes.Buffer
+	fake := &fakeProvider{history: []mqttsvc.HistoryEntry{{
+		Message: mqttsvc.Message{Topic: "factory/status", Payload: []byte{0xff, 'o', 'k'}, QoS: mqttsvc.QoSAtLeastOnce, Retain: true, Dup: true}, Sent: false,
+	}}}
+	d, err := Open(18, Dependencies{
+		ProviderFor: func(int64) (Provider, error) { return fake, nil },
+		Files: Files{
+			SavePath:    func(string) (string, error) { return "history.jsonl", nil },
+			WriteStream: func(_ string, write func(io.Writer) error) error { return write(&output) },
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.messages = fake.history
+	d.startExport()
+	for i := 0; i < 20 && d.busy; i++ {
+		time.Sleep(time.Millisecond)
+		d.consumeResults()
+	}
+	if d.busy || d.status != "已导出 1 条消息" {
+		t.Fatalf("export did not settle: busy=%v status=%q", d.busy, d.status)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(output.Bytes()), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["topic"] != "factory/status" || got["payload_base64"] != "/29r" || got["direction"] != "received" || got["qos"].(float64) != 1 || got["retain"] != true || got["dup"] != true {
+		t.Fatalf("unexpected export %s", output.Bytes())
+	}
 }

@@ -2,10 +2,14 @@ package mqttworkspace
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"io"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/nyakang/nyadb/internal/services/connections"
@@ -26,12 +30,23 @@ type Provider interface {
 type Dependencies struct {
 	ProviderFor func(int64) (Provider, error)
 	ProfileName func(int64) string
+	Files       Files
+}
+
+// Files keeps native file selection and atomic writing in the shell. The
+// workspace only supplies an immutable history snapshot to WriteStream.
+type Files struct {
+	SavePath    func(string) (string, error)
+	WriteStream func(string, func(io.Writer) error) error
 }
 
 type State struct{ deps Dependencies }
 
 func New(deps Dependencies) *State                       { return &State{deps: deps} }
 func (s *State) Open(profileID int64) (*Document, error) { return Open(profileID, s.deps) }
+func (s *State) SetFiles(pick func(string) (string, error), write func(string, func(io.Writer) error) error) {
+	s.deps.Files = Files{SavePath: pick, WriteStream: write}
+}
 func (s *State) Close(d *Document) {
 	if d != nil {
 		d.Close()
@@ -44,6 +59,17 @@ type result struct {
 	tree     []TopicNode
 	err      error
 	message  string
+}
+
+type historyExportEntry struct {
+	Topic         string      `json:"topic"`
+	PayloadBase64 string      `json:"payload_base64"`
+	PayloadText   string      `json:"payload_text,omitempty"`
+	QoS           mqttsvc.QoS `json:"qos"`
+	Retain        bool        `json:"retain"`
+	Dup           bool        `json:"dup"`
+	Direction     string      `json:"direction"`
+	Timestamp     time.Time   `json:"timestamp"`
 }
 
 // TopicNode is a read-only presentation tree built from saved filters and
@@ -68,6 +94,7 @@ type Document struct {
 	closed    bool
 	cancel    context.CancelFunc
 	results   chan result
+	files     Files
 	topics    []connections.MQTTTopic
 	messages  []mqttsvc.HistoryEntry
 	tree      []TopicNode
@@ -85,7 +112,7 @@ func Open(id int64, deps Dependencies) (*Document, error) {
 	if deps.ProfileName != nil && deps.ProfileName(id) != "" {
 		name = deps.ProfileName(id) + " · MQTT"
 	}
-	return &Document{profileID: id, provider: provider, name: name, status: "就绪", results: make(chan result, 4)}, nil
+	return &Document{profileID: id, provider: provider, name: name, status: "就绪", files: deps.Files, results: make(chan result, 4)}, nil
 }
 
 func (d *Document) ProfileID() int64 { return d.profileID }
@@ -191,6 +218,46 @@ func (d *Document) startUnsubscribe() {
 	}()
 }
 
+func (d *Document) startExport() {
+	if d.busy || d.closed || len(d.messages) == 0 || d.files.SavePath == nil || d.files.WriteStream == nil {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	files := d.files
+	history := append([]mqttsvc.HistoryEntry(nil), d.messages...)
+	go func() {
+		path, err := files.SavePath("mqtt-history.jsonl")
+		if err == nil && path != "" {
+			err = ctx.Err()
+			if err == nil {
+				err = files.WriteStream(path, func(w io.Writer) error {
+					encoder := json.NewEncoder(w)
+					for _, item := range history {
+						entry := historyExportEntry{
+							Topic: item.Topic, PayloadBase64: base64.StdEncoding.EncodeToString(item.Payload),
+							QoS: item.QoS, Retain: item.Retain, Dup: item.Dup,
+							Direction: map[bool]string{true: "sent", false: "received"}[item.Sent], Timestamp: item.ReceivedAt,
+						}
+						if strings.ToValidUTF8(string(item.Payload), "") != "" {
+							entry.PayloadText = string(item.Payload)
+						}
+						if err := encoder.Encode(entry); err != nil {
+							return err
+						}
+					}
+					return nil
+				})
+			}
+		}
+		select {
+		case d.results <- result{err: err, message: fmt.Sprintf("已导出 %d 条消息", len(history))}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
 func (d *Document) consumeResults() {
 	for {
 		select {
@@ -248,6 +315,11 @@ func (d *Document) View(c *ui.Context) {
 			ui.Text(c, "过滤").Width(theme.Font(c, 44))
 			ui.TextInput(c, &d.filter).Label("主题过滤").Grow(1).Height(theme.RowHeight(c, 25))
 			ui.Text(c, d.status).TextColor(p.Muted)
+		})
+		ui.Row(c).Height(theme.RowHeight(c, 27)).Gap(6).Children(func() {
+			if ui.Button(c, "导出消息历史").Disabled(d.busy || len(d.messages) == 0 || d.files.SavePath == nil || d.files.WriteStream == nil).Clicked() {
+				d.startExport()
+			}
 		})
 		ui.Box(c).Height(1).Background(p.Border)
 		ui.Text(c, fmt.Sprintf("已保存主题 %d · 消息 %d", len(d.topics), len(d.messages))).TextColor(p.Muted)

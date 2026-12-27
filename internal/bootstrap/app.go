@@ -188,6 +188,9 @@ func Run() error {
 		state.SetEngineFiles(func(name string) (string, error) {
 			return mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: window, DefaultPath: name})
 		}, queries.WriteStream)
+		state.SetMQTTFiles(func(name string) (string, error) {
+			return mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: window, Title: "导出 MQTT 消息历史", DefaultPath: name})
+		}, queries.WriteStream)
 		state.SetDictionaryFilePicker(func(name string) (string, error) {
 			return mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: window, Title: locales.Text("导出数据字典"), DefaultPath: name})
 		})

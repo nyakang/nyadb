@@ -1,7 +1,9 @@
 package shell
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"os"
 	"strconv"
 	"testing"
@@ -12,6 +14,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/connections"
 	"github.com/nyakang/nyadb/internal/services/dbruntime"
 	mqttsvc "github.com/nyakang/nyadb/internal/services/mqtt"
+	"github.com/nyakang/nyadb/internal/ui/mqttworkspace"
 )
 
 func TestMQTTPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
@@ -23,6 +26,11 @@ func TestMQTTPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 		t.Fatal("NYADB_MQTT_PORT required")
 	}
 	s, tt, service, _ := profileTestState(t)
+	var exported bytes.Buffer
+	s.SetMQTTFiles(func(string) (string, error) { return "mqtt-history.jsonl", nil }, func(_ string, write func(io.Writer) error) error {
+		exported.Reset()
+		return write(&exported)
+	})
 	s.runtime.Register(connections.MQTT, dbruntime.ProviderFunc(func(ctx context.Context, p connections.Profile, secret string) (contract.Session, error) {
 		return mqttsvc.OpenSession(ctx, p, secret)
 	}))
@@ -48,8 +56,40 @@ func TestMQTTPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	if s.sessions.Current().Kind != connections.MQTT {
 		t.Fatal("UI lost MQTT identity")
 	}
+	provider, err := s.runtime.Underlying(p.ID)
+	if err != nil {
+		t.Fatal("MQTT provider unavailable")
+	}
+	mqttProvider, ok := provider.(mqttworkspace.Provider)
+	if !ok {
+		t.Fatal("MQTT provider does not expose console surface")
+	}
+	if err := mqttProvider.Publish(context.Background(), "nyadb/integration", []byte("hello mqtt"), false); err != nil {
+		t.Fatal(err)
+	}
 	if !s.OpenMQTTConsole(p.ID) || s.currentTab().kind != tabMQTT {
 		t.Fatal("MQTT console tab did not open")
+	}
+	d := s.currentTab().mqtt
+	for i := 0; i < 200; i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+		if tt.HasText("消息 1") {
+			break
+		}
+	}
+	if !tt.HasText("消息 1") {
+		t.Fatal("MQTT console did not load live history")
+	}
+	if err := tt.Click("导出消息历史"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 200 && d.Busy(); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if d.Busy() || !bytes.Contains(exported.Bytes(), []byte("nyadb/integration")) {
+		t.Fatalf("MQTT history export failed: busy=%v bytes=%q", d.Busy(), exported.Bytes())
 	}
 	tt.Frame()
 	for _, label := range []string{"主题", "消息内容", "订阅", "发布"} {

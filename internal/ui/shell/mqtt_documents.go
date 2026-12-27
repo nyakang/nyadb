@@ -3,6 +3,7 @@ package shell
 import (
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/ui/mqttworkspace"
+	"io"
 )
 
 func (s *State) mqttWorkspaceDependencies() mqttworkspace.Dependencies {
@@ -23,6 +24,15 @@ func (s *State) mqttWorkspaceDependencies() mqttworkspace.Dependencies {
 		},
 		ProfileName: s.profileName,
 	}
+}
+
+// SetMQTTFiles injects native save and atomic write operations owned by the
+// shell/bootstrap layer. MQTT workspace code never opens paths directly.
+func (s *State) SetMQTTFiles(pick func(string) (string, error), write func(string, func(io.Writer) error) error) {
+	if s.mqttWorkspace == nil {
+		return
+	}
+	s.mqttWorkspace.SetFiles(pick, write)
 }
 
 func (s *State) OpenMQTTConsole(profileID int64) bool {
