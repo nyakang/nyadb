@@ -9,6 +9,7 @@ type MQTTOptions struct {
 	ClientID              string `json:"client_id,omitempty"`
 	ProtocolVersion       string `json:"protocol_version"`
 	Transport             string `json:"transport"`
+	WebSocketPath         string `json:"websocket_path,omitempty"`
 	TLSSkipVerify         bool   `json:"tls_skip_verify,omitempty"`
 	KeepAliveSeconds      int    `json:"keep_alive_seconds"`
 	ConnectTimeoutSeconds int    `json:"connect_timeout_seconds"`
@@ -16,14 +17,17 @@ type MQTTOptions struct {
 }
 
 func DefaultMQTTOptions() MQTTOptions {
-	return MQTTOptions{Version: 1, ProtocolVersion: "v5", Transport: "tcp", KeepAliveSeconds: 60, ConnectTimeoutSeconds: 30, MaxPacketSizeBytes: 16 << 20}
+	return MQTTOptions{Version: 1, ProtocolVersion: "v5", Transport: "tcp", WebSocketPath: "/mqtt", KeepAliveSeconds: 60, ConnectTimeoutSeconds: 30, MaxPacketSizeBytes: 16 << 20}
 }
 
 func NormalizeMQTTOptions(o MQTTOptions) (MQTTOptions, error) {
 	if o == (MQTTOptions{}) {
 		o = DefaultMQTTOptions()
 	}
-	if o.Version != 1 || o.ProtocolVersion != "v3" && o.ProtocolVersion != "v4" && o.ProtocolVersion != "v5" || o.Transport != "tcp" || o.KeepAliveSeconds < 1 || o.KeepAliveSeconds > 3600 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || o.MaxPacketSizeBytes < 1024 || o.MaxPacketSizeBytes > 268435455 || len(o.ClientID) > 128 || strings.ContainsAny(o.ClientID, "\x00\r\n") {
+	if o.WebSocketPath == "" {
+		o.WebSocketPath = "/mqtt"
+	}
+	if o.Version != 1 || o.ProtocolVersion != "v3" && o.ProtocolVersion != "v4" && o.ProtocolVersion != "v5" || o.Transport != "tcp" && o.Transport != "websocket" || o.WebSocketPath[0] != '/' || len(o.WebSocketPath) > 256 || strings.ContainsAny(o.WebSocketPath, "\x00\r\n?#") || o.KeepAliveSeconds < 1 || o.KeepAliveSeconds > 3600 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || o.MaxPacketSizeBytes < 1024 || o.MaxPacketSizeBytes > 268435455 || len(o.ClientID) > 128 || strings.ContainsAny(o.ClientID, "\x00\r\n") {
 		return o, ErrInvalid
 	}
 	return o, nil

@@ -10,11 +10,13 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
+	"github.com/gorilla/websocket"
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/connections"
 )
@@ -53,10 +55,63 @@ type Session struct {
 	mu     sync.Mutex
 	ioMu   sync.Mutex
 	id     int64
-	conn   net.Conn
+	conn   mqttConn
 	closed bool
 	packet uint16
 	v5     bool
+}
+
+type mqttConn interface {
+	io.ReadWriteCloser
+	SetDeadline(time.Time) error
+}
+
+type websocketConn struct {
+	conn *websocket.Conn
+	mu   sync.Mutex
+	read io.Reader
+}
+
+func (c *websocketConn) Read(p []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for {
+		if c.read == nil {
+			kind, reader, err := c.conn.NextReader()
+			if err != nil {
+				return 0, err
+			}
+			if kind != websocket.BinaryMessage {
+				_, _ = io.Copy(io.Discard, reader)
+				continue
+			}
+			c.read = reader
+		}
+		n, err := c.read.Read(p)
+		if err == io.EOF {
+			c.read = nil
+			if n > 0 {
+				return n, nil
+			}
+			continue
+		}
+		return n, err
+	}
+}
+
+func (c *websocketConn) Write(p []byte) (int, error) {
+	if err := c.conn.WriteMessage(websocket.BinaryMessage, p); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
+
+func (c *websocketConn) Close() error { return c.conn.Close() }
+func (c *websocketConn) SetDeadline(t time.Time) error {
+	if err := c.conn.SetReadDeadline(t); err != nil {
+		return err
+	}
+	return c.conn.SetWriteDeadline(t)
 }
 
 func OpenSession(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {
@@ -72,9 +127,11 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 		return nil, err
 	}
 	addr := net.JoinHostPort(p.Host, fmt.Sprint(p.Port))
-	d := net.Dialer{Timeout: 10 * time.Second}
-	var c net.Conn
-	if p.TLSMode == "require" || p.TLSMode == "verify-full" {
+	d := net.Dialer{Timeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second}
+	var c mqttConn
+	if o.Transport == "websocket" {
+		c, err = dialWebSocket(ctx, p, o)
+	} else if p.TLSMode == "require" || p.TLSMode == "verify-full" {
 		tc := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host, InsecureSkipVerify: p.TLSMode == "require" || o.TLSSkipVerify} // #nosec G402 -- explicit MQTT skip-verify option.
 		c, err = tls.DialWithDialer(&d, "tcp", addr, tc)
 	} else {
@@ -102,6 +159,24 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 		return nil, err
 	}
 	return &Session{id: p.ID, conn: c, v5: o.ProtocolVersion == "v5"}, nil
+}
+
+func dialWebSocket(ctx context.Context, p connections.Profile, o connections.MQTTOptions) (mqttConn, error) {
+	scheme := "ws"
+	if p.TLSMode == "require" || p.TLSMode == "verify-full" {
+		scheme = "wss"
+	}
+	u := url.URL{Scheme: scheme, Host: net.JoinHostPort(p.Host, fmt.Sprint(p.Port)), Path: o.WebSocketPath}
+	d := websocket.Dialer{
+		HandshakeTimeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second,
+		TLSClientConfig:  &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host, InsecureSkipVerify: p.TLSMode == "require" || o.TLSSkipVerify}, // #nosec G402 -- explicit MQTT skip-verify option.
+		Subprotocols:     []string{"mqtt"},
+	}
+	conn, _, err := d.DialContext(ctx, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	return &websocketConn{conn: conn}, nil
 }
 
 func writeConnect(w io.Writer, user, password string, o connections.MQTTOptions) error {
@@ -416,10 +491,8 @@ func (s *Session) ReceiveMessage(ctx context.Context) (Message, error) {
 	if err != nil {
 		return Message{}, err
 	}
-	if deadline, ok := ctx.Deadline(); ok {
-		_ = c.SetReadDeadline(deadline)
-		defer c.SetReadDeadline(time.Time{})
-	}
+	resetDeadline := setContextDeadline(c, ctx)
+	defer resetDeadline()
 	for {
 		header, body, err := readFrame(c)
 		if err != nil {
@@ -516,7 +589,7 @@ func validTopicFilter(filter string) bool {
 	return true
 }
 
-func setContextDeadline(c net.Conn, ctx context.Context) func() {
+func setContextDeadline(c mqttConn, ctx context.Context) func() {
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = c.SetDeadline(deadline)
 		return func() { _ = c.SetDeadline(time.Time{}) }
@@ -539,7 +612,7 @@ func decodeRemaining(buf []byte) (value, used int, ok bool) {
 	return 0, 0, false
 }
 
-func (s *Session) connection(ctx context.Context) (net.Conn, error) {
+func (s *Session) connection(ctx context.Context) (mqttConn, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed || s.conn == nil {

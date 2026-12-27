@@ -28,3 +28,20 @@ func TestMQTTDefaultsURIAndValidation(t *testing.T) {
 		t.Fatal("invalid MQTT host accepted: ", err)
 	}
 }
+
+func TestMQTTWebSocketOptions(t *testing.T) {
+	p, err := connections.Defaults(connections.MQTT)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Name = "MQTT websocket"
+	p.MQTTOptions.Transport = "websocket"
+	p.MQTTOptions.WebSocketPath = "/mqtt"
+	if _, err := connections.NormalizeProfile(p); err != nil {
+		t.Fatal("websocket MQTT profile rejected: ", err)
+	}
+	p.MQTTOptions.WebSocketPath = "mqtt"
+	if _, err := connections.NormalizeProfile(p); err == nil {
+		t.Fatal("websocket path without a leading slash accepted")
+	}
+}

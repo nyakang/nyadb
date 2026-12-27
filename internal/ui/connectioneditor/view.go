@@ -214,6 +214,9 @@ func (s *State) connectionEditorGeneral(c *ui.Context, width float32) {
 		}
 		s.editorInputRow(c, "主机：", "主机", &p.Host, labelWidth, fieldWidth)
 		s.editorInputRow(c, "端口：", "端口", &s.connectionPort, labelWidth, min(fieldWidth, float32(80)))
+		if p.Kind == connections.MQTT {
+			s.editorMQTTFields(c, labelWidth, fieldWidth)
+		}
 		if p.Kind == connections.RQLite {
 			s.editorRQLiteFields(c, labelWidth, fieldWidth)
 			return

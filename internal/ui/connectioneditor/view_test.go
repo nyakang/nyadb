@@ -54,6 +54,24 @@ func TestMySQLGeneralAdvancedAndDatabaseControls(t *testing.T) {
 	}
 }
 
+func TestMQTTGeneralShowsTransportAndWebSocketSettings(t *testing.T) {
+	s := New(Dependencies{})
+	if err := s.OpenNew(connections.MQTT, ""); err != nil {
+		t.Fatal(err)
+	}
+	s.connectionDraft.MQTTOptions.Transport = "websocket"
+	s.connectionDraft.MQTTOptions.WebSocketPath = "/mqtt"
+	tt := ui.NewTester(func(c *ui.Context) {
+		theme.Apply(c)
+		s.View(c, 900, 700)
+	}, 900, 700)
+	for _, label := range []string{"传输协议：", "MQTT 版本：", "WebSocket 路径：", "用户名：", "密码："} {
+		if !tt.HasText(label) {
+			t.Fatalf("MQTT editor missing %q", label)
+		}
+	}
+}
+
 func assertThemePixel(t *testing.T, tt *ui.Tester, x, y int, want ui.Color) {
 	t.Helper()
 	got := tt.Image().RGBAAt(x, y)
