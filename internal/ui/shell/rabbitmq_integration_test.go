@@ -11,7 +11,6 @@ import (
 	"github.com/nyakang/nyadb/internal/services/connections"
 	"github.com/nyakang/nyadb/internal/services/dbruntime"
 	"github.com/nyakang/nyadb/internal/services/rabbitmq"
-	"github.com/nyakang/nyadb/internal/ui/mqworkspace"
 )
 
 func TestRabbitMQPublicConnectionAndConsole(t *testing.T) {
@@ -50,7 +49,7 @@ func TestRabbitMQPublicConnectionAndConsole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider, ok := raw.(mqworkspace.Provider)
+	provider, ok := raw.(*rabbitmq.Session)
 	if !ok {
 		t.Fatal("RabbitMQ workspace provider unavailable")
 	}

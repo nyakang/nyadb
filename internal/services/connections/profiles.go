@@ -70,6 +70,7 @@ const (
 	DynamoDB        Kind = "dynamodb"
 	MQTT            Kind = "mqtt"
 	RabbitMQ        Kind = "rabbitmq"
+	Kafka           Kind = "kafka"
 	Nacos           Kind = "nacos"
 )
 
@@ -163,6 +164,7 @@ type Profile struct {
 	DynamoDBOptions        DynamoDBOptions
 	MQTTOptions            MQTTOptions
 	RabbitMQOptions        RabbitMQOptions
+	KafkaOptions           KafkaOptions
 	NacosOptions           NacosOptions
 	OracleOptions          OracleOptions
 	SQLServerOptions       SQLServerOptions

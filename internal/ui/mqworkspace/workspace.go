@@ -8,24 +8,36 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/nyakang/nyadb/internal/services/rabbitmq"
 	"github.com/nyakang/nyadb/internal/ui/theme"
 )
+
+type Queue struct {
+	Name                string
+	Messages, Consumers int
+}
+type Exchange struct{ Name, Type string }
+type Message struct {
+	Body                 []byte
+	RoutingKey, Exchange string
+	DeliveryTag          uint64
+	Redelivered          bool
+}
 
 // Provider is the neutral RabbitMQ workspace boundary. The workspace does
 // not select a driver or retain the runtime manager.
 type Provider interface {
-	Queues(context.Context) ([]rabbitmq.Queue, error)
-	Exchanges(context.Context) ([]rabbitmq.Exchange, error)
+	Queues(context.Context) ([]Queue, error)
+	Exchanges(context.Context) ([]Exchange, error)
 	DeclareQueue(context.Context, string) error
 	Publish(context.Context, string, string, []byte) error
-	Receive(context.Context, string) (rabbitmq.Message, error)
+	Receive(context.Context, string) (Message, error)
 }
 
 type Dependencies struct {
 	ProviderFor  func(int64) (Provider, error)
 	ProfileName  func(int64) string
 	DefaultQueue func(int64) string
+	ProductLabel func(int64) string
 }
 
 type State struct{ deps Dependencies }
@@ -39,9 +51,9 @@ func (s *State) Close(d *Document) {
 }
 
 type result struct {
-	queues    []rabbitmq.Queue
-	exchanges []rabbitmq.Exchange
-	message   *rabbitmq.Message
+	queues    []Queue
+	exchanges []Exchange
+	message   *Message
 	err       error
 	status    string
 }
@@ -62,9 +74,9 @@ type Document struct {
 	cancel        context.CancelFunc
 	receiveCancel context.CancelFunc
 	results       chan result
-	queues        []rabbitmq.Queue
-	exchanges     []rabbitmq.Exchange
-	messages      []rabbitmq.Message
+	queues        []Queue
+	exchanges     []Exchange
+	messages      []Message
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -75,9 +87,13 @@ func Open(id int64, deps Dependencies) (*Document, error) {
 	if err != nil || p == nil {
 		return nil, err
 	}
-	name := "RabbitMQ 控制台"
+	label := "RabbitMQ"
+	if deps.ProductLabel != nil && deps.ProductLabel(id) != "" {
+		label = deps.ProductLabel(id)
+	}
+	name := label + " 控制台"
 	if deps.ProfileName != nil && deps.ProfileName(id) != "" {
-		name = deps.ProfileName(id) + " · RabbitMQ"
+		name = deps.ProfileName(id) + " · " + label
 	}
 	queue, routingKey := "nyadb", "nyadb"
 	if deps.DefaultQueue != nil && deps.DefaultQueue(id) != "" {
@@ -116,7 +132,7 @@ func (d *Document) refresh() {
 	p := d.provider
 	go func() {
 		queues, err := p.Queues(ctx)
-		var exchanges []rabbitmq.Exchange
+		var exchanges []Exchange
 		if err == nil {
 			exchanges, err = p.Exchanges(ctx)
 		}

@@ -6,26 +6,25 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/nyakang/nyadb/internal/services/rabbitmq"
 	"github.com/nyakang/nyadb/internal/ui/theme"
 )
 
 type fakeProvider struct{ declared, published int }
 
-func (f *fakeProvider) Queues(context.Context) ([]rabbitmq.Queue, error) {
-	return []rabbitmq.Queue{{Name: "nyadb", Messages: 1}}, nil
+func (f *fakeProvider) Queues(context.Context) ([]Queue, error) {
+	return []Queue{{Name: "nyadb", Messages: 1}}, nil
 }
-func (f *fakeProvider) Exchanges(context.Context) ([]rabbitmq.Exchange, error) {
-	return []rabbitmq.Exchange{{Name: "", Type: "direct"}}, nil
+func (f *fakeProvider) Exchanges(context.Context) ([]Exchange, error) {
+	return []Exchange{{Name: "", Type: "direct"}}, nil
 }
 func (f *fakeProvider) DeclareQueue(context.Context, string) error { f.declared++; return nil }
 func (f *fakeProvider) Publish(context.Context, string, string, []byte) error {
 	f.published++
 	return nil
 }
-func (f *fakeProvider) Receive(ctx context.Context, _ string) (rabbitmq.Message, error) {
+func (f *fakeProvider) Receive(ctx context.Context, _ string) (Message, error) {
 	<-ctx.Done()
-	return rabbitmq.Message{}, ctx.Err()
+	return Message{}, ctx.Err()
 }
 
 func TestRabbitMQWorkspaceLoadsManagementAndRendersControls(t *testing.T) {

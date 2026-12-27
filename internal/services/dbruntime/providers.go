@@ -24,6 +24,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/influxdb"
 	"github.com/nyakang/nyadb/internal/services/influxdb3"
 	"github.com/nyakang/nyadb/internal/services/iotdb"
+	kafkasvc "github.com/nyakang/nyadb/internal/services/kafka"
 	"github.com/nyakang/nyadb/internal/services/manticore"
 	"github.com/nyakang/nyadb/internal/services/meilisearch"
 	"github.com/nyakang/nyadb/internal/services/milvus"
@@ -94,6 +95,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.ClickHouse, ProviderFunc(clickhousesvc.OpenSession))
 	m.Register(connections.MQTT, ProviderFunc(mqtt.OpenSession))
 	m.Register(connections.RabbitMQ, ProviderFunc(rabbitmq.OpenSession))
+	m.Register(connections.Kafka, ProviderFunc(kafkasvc.OpenSession))
 	m.Register(connections.Nacos, ProviderFunc(nacos.OpenSession))
 	for _, kind := range []connections.Kind{connections.MySQL, connections.MariaDB, connections.TiDB, connections.OceanBase, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt} {
 		m.Register(kind, ProviderFunc(func(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {

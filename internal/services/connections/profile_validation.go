@@ -142,6 +142,9 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	if p.Kind != RabbitMQ && p.RabbitMQOptions != (RabbitMQOptions{}) {
 		return p, fmt.Errorf("%w: RabbitMQ options on another engine", ErrInvalid)
 	}
+	if p.Kind != Kafka && p.KafkaOptions != (KafkaOptions{}) {
+		return p, fmt.Errorf("%w: Kafka options on another engine", ErrInvalid)
+	}
 	p.GroupName = strings.TrimSpace(p.GroupName)
 	if p.GroupName != "" {
 		if err := ValidateGroupName(p.GroupName); err != nil {
@@ -333,7 +336,7 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		if p.Database == ":memory:" && p.DuckDBOptions.ReadOnly {
 			return p, fmt.Errorf("%w: an in-memory DuckDB database cannot be read-only", ErrInvalid)
 		}
-	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt, PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, ClickHouse, SQLServer, Oracle, MQTT, RabbitMQ, Nacos:
+	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt, PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, ClickHouse, SQLServer, Oracle, MQTT, RabbitMQ, Kafka, Nacos:
 		if p.Kind == Oracle {
 			var err error
 			p.OracleOptions, err = NormalizeOracleOptions(p.OracleOptions)
@@ -486,6 +489,16 @@ func NormalizeProfile(p Profile) (Profile, error) {
 			}
 			if strings.ContainsAny(p.Host, "@/?#\\") || strings.ContainsAny(p.Host, " \t\r\n") || p.Username == "" {
 				return p, fmt.Errorf("%w: RabbitMQ requires a valid hostname and username", ErrInvalid)
+			}
+		}
+		if p.Kind == Kafka {
+			var err error
+			p.KafkaOptions, err = NormalizeKafkaOptions(p.KafkaOptions)
+			if err != nil {
+				return p, err
+			}
+			if strings.ContainsAny(p.Host, "@/?#\\") || strings.ContainsAny(p.Host, " \t\r\n") {
+				return p, fmt.Errorf("%w: Kafka requires a valid hostname", ErrInvalid)
 			}
 		}
 		switch p.TLSMode {

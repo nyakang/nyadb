@@ -130,6 +130,8 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: MQTT, Host: "localhost", Port: 1883, TLSMode: "disable", MQTTOptions: DefaultMQTTOptions()}, nil
 	case RabbitMQ:
 		return Profile{Kind: RabbitMQ, Host: "localhost", Port: 5672, Username: "guest", TLSMode: "disable", RabbitMQOptions: DefaultRabbitMQOptions()}, nil
+	case Kafka:
+		return Profile{Kind: Kafka, Host: "localhost", Port: 9092, TLSMode: "disable", KafkaOptions: DefaultKafkaOptions()}, nil
 	case Nacos:
 		return Profile{Kind: Nacos, Host: "localhost", Port: 8848, TLSMode: "disable", NacosOptions: DefaultNacosOptions()}, nil
 	case DuckDB:

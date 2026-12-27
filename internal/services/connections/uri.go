@@ -135,6 +135,8 @@ func ParseURI(raw string) (URIImport, error) {
 		kind = Nacos
 	case "amqp", "amqps":
 		kind = RabbitMQ
+	case "kafka", "kafkas":
+		kind = Kafka
 	case "oracle":
 		kind = Oracle
 	case "duckdb":
@@ -317,6 +319,23 @@ func ParseURI(raw string) (URIImport, error) {
 		p.RabbitMQOptions = opts
 		p.Database = ""
 		p.Name = "RabbitMQ · " + p.Host
+		p, err = NormalizeProfile(p)
+		if err != nil {
+			return fail(ErrURI)
+		}
+		return URIImport{Profile: p, Password: password}, nil
+	}
+	if kind == Kafka {
+		if strings.EqualFold(u.Scheme, "kafkas") {
+			p.TLSMode = "require"
+		}
+		opts := DefaultKafkaOptions()
+		if p.Database != "" {
+			opts.Topic = p.Database
+		}
+		p.KafkaOptions = opts
+		p.Database = ""
+		p.Name = "Kafka · " + p.Host
 		p, err = NormalizeProfile(p)
 		if err != nil {
 			return fail(ErrURI)
