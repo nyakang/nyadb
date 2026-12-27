@@ -297,6 +297,31 @@ func (s *Session) ResetSubscriptionEarliest(ctx context.Context, topic, sub stri
 	}
 	return reset(s.subscriptionPath(topic, sub) + "/resetcursor")
 }
+func (s *Session) SkipSubscriptionBacklog(ctx context.Context, topic, sub string) error {
+	if topic == "" || sub == "" {
+		return errors.New("topic and subscription are required")
+	}
+	skip := func(path string) error {
+		resp, err := s.adminRequest(ctx, http.MethodPost, path)
+		if err != nil {
+			return safeError(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode >= 300 {
+			return fmt.Errorf("Pulsar backlog skip returned HTTP %d", resp.StatusCode)
+		}
+		return nil
+	}
+	if n := s.partitions(); n > 1 {
+		for i := 0; i < n; i++ {
+			if err := skip(s.subscriptionPath(fmt.Sprintf("%s-partition-%d", topic, i), sub) + "/skip_all"); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return skip(s.subscriptionPath(topic, sub) + "/skip_all")
+}
 func (s *Session) Publish(ctx context.Context, exchange, key string, body []byte) error {
 	if key == "" || len(body) > 16<<20 {
 		return errors.New("invalid Pulsar message")

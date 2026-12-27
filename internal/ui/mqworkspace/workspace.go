@@ -39,6 +39,7 @@ type SubscriptionProvider interface {
 	Subscriptions(context.Context, string) ([]Subscription, error)
 	CreateSubscription(context.Context, string, string) error
 	ResetSubscriptionEarliest(context.Context, string, string) error
+	SkipSubscriptionBacklog(context.Context, string, string) error
 }
 
 type Dependencies struct {
@@ -200,6 +201,27 @@ func (d *Document) manageSubscription(reset bool) {
 	}()
 }
 
+func (d *Document) skipSubscriptionBacklog() {
+	if d.busy || d.closed || strings.TrimSpace(d.queue) == "" || strings.TrimSpace(d.subscription) == "" {
+		return
+	}
+	p, ok := d.subscriptionProvider()
+	if !ok {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	queue, sub := d.queue, d.subscription
+	go func() {
+		err := p.SkipSubscriptionBacklog(ctx, queue, sub)
+		select {
+		case d.results <- result{err: err, status: "订阅积压已跳过"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
 func (d *Document) declareQueue() {
 	if d.busy || d.closed || strings.TrimSpace(d.queue) == "" {
 		return
@@ -342,6 +364,9 @@ func (d *Document) View(c *ui.Context) {
 				}
 				if ui.Button(c, "重置到最早").Disabled(d.busy).Clicked() {
 					d.manageSubscription(true)
+				}
+				if ui.Button(c, "跳过积压").Disabled(d.busy).Clicked() {
+					d.skipSubscriptionBacklog()
 				}
 			})
 		}

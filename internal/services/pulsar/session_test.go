@@ -63,4 +63,7 @@ func TestPulsarNativeTopicAndRoundTrip(t *testing.T) {
 	if err := rs.ResetSubscriptionEarliest(ctx, p.PulsarOptions.Topic, p.PulsarOptions.Subscription); err != nil {
 		t.Fatal(err)
 	}
+	if err := rs.SkipSubscriptionBacklog(ctx, p.PulsarOptions.Topic, p.PulsarOptions.Subscription); err != nil {
+		t.Fatal(err)
+	}
 }
