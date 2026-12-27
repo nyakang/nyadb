@@ -48,6 +48,8 @@ func strategyFor(kind connections.Kind) (dialectStrategy, error) {
 		return hiveDialect{}, nil
 	case connections.Spark:
 		return sparkDialect{}, nil
+	case connections.Exasol:
+		return exasolDialect{}, nil
 	}
 	return nil, contract.ErrUnsupported
 }

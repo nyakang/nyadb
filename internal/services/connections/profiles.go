@@ -69,6 +69,7 @@ const (
 	Hive            Kind = "hive"
 	Spark           Kind = "spark"
 	NebulaGraph     Kind = "nebulagraph"
+	Exasol          Kind = "exasol"
 	Oracle          Kind = "oracle"
 	MongoDB         Kind = "mongodb"
 	Redis           Kind = "redis"

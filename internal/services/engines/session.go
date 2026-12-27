@@ -51,7 +51,7 @@ func validateKWDBServer(ctx context.Context, db *sql.DB) error {
 }
 
 func (m *Manager) Connect(ctx context.Context, p connections.Profile, password string) error {
-	if !p.Kind.IsPostgreSQLFamily() && p.Kind != connections.SQLite && p.Kind != connections.Ignite && p.Kind != connections.Ignite3 && p.Kind != connections.Hive && p.Kind != connections.Spark {
+	if !p.Kind.IsPostgreSQLFamily() && p.Kind != connections.SQLite && p.Kind != connections.Ignite && p.Kind != connections.Ignite3 && p.Kind != connections.Hive && p.Kind != connections.Spark && p.Kind != connections.Exasol {
 		return fmt.Errorf("unsupported engine %s", p.Kind)
 	}
 	if p.ID <= 0 || p.Database == "" {
@@ -90,6 +90,9 @@ func (m *Manager) Connect(ctx context.Context, p connections.Profile, password s
 		maxConnections, sqlLimit = 8, 6
 	}
 	if p.Kind == connections.Hive || p.Kind == connections.Spark {
+		maxConnections, sqlLimit = 4, 3
+	}
+	if p.Kind == connections.Exasol {
 		maxConnections, sqlLimit = 4, 3
 	}
 	if p.Kind.IsPostgreSQLFamily() {

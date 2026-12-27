@@ -342,7 +342,7 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		if p.Database == ":memory:" && p.DuckDBOptions.ReadOnly {
 			return p, fmt.Errorf("%w: an in-memory DuckDB database cannot be read-only", ErrInvalid)
 		}
-	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt, PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, ClickHouse, SQLServer, Oracle, MQTT, RabbitMQ, Kafka, RocketMQ, Pulsar, Nacos, Ignite, Ignite3, Hive, Spark, NebulaGraph:
+	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt, PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, ClickHouse, SQLServer, Oracle, MQTT, RabbitMQ, Kafka, RocketMQ, Pulsar, Nacos, Ignite, Ignite3, Hive, Spark, NebulaGraph, Exasol:
 		if p.Kind == Oracle {
 			var err error
 			p.OracleOptions, err = NormalizeOracleOptions(p.OracleOptions)
@@ -564,6 +564,17 @@ func NormalizeProfile(p Profile) (Profile, error) {
 			}
 			if p.TLSMode != "disable" && p.TLSMode != "require" && p.TLSMode != "verify-full" {
 				return p, fmt.Errorf("%w: NebulaGraph TLS must be disable, require or verify-full", ErrInvalid)
+			}
+		}
+		if p.Kind == Exasol {
+			if strings.ContainsAny(p.Host, "@/?#\\") || strings.ContainsAny(p.Host, " \t\r\n") || p.Database == "" || p.Username == "" || !validEngineText(p.Database, 128) {
+				return p, fmt.Errorf("%w: Exasol requires a valid hostname, database and username", ErrInvalid)
+			}
+			if p.TLSMode == "" {
+				p.TLSMode = "require"
+			}
+			if p.TLSMode != "disable" && p.TLSMode != "require" && p.TLSMode != "verify-full" {
+				return p, fmt.Errorf("%w: Exasol TLS must be disable, require or verify-full", ErrInvalid)
 			}
 		}
 		switch p.TLSMode {

@@ -157,6 +157,8 @@ func ParseURI(raw string) (URIImport, error) {
 		kind = Spark
 	case "nebula", "nebulagraph", "nebulas":
 		kind = NebulaGraph
+	case "exasol", "exa":
+		kind = Exasol
 	case "mysql":
 		kind = MySQL
 	case "mariadb":
