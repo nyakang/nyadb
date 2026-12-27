@@ -53,7 +53,7 @@ func TestDocumentRefreshesAndRendersMQTTConsole(t *testing.T) {
 	if d.Name() != "broker · MQTT" || len(d.topics) != 1 {
 		t.Fatalf("document state not refreshed: %s %+v", d.Name(), d.topics)
 	}
-	for _, label := range []string{"主题", "消息内容", "订阅", "发布", "刷新", "已保存主题 1"} {
+	for _, label := range []string{"主题", "消息内容", "订阅", "取消订阅", "发布", "刷新", "已保存主题 1", "主题 factory/#"} {
 		if !tt.HasText(label) {
 			t.Fatalf("console missing %q", label)
 		}

@@ -119,11 +119,16 @@ func (d *Document) startPublish() {
 	d.busy = true
 	ctx, cancel := context.WithCancel(context.Background())
 	d.cancel = cancel
-	topic, payload, provider := d.topic, d.payload, d.provider
+	topic, payload, filter, provider := d.topic, d.payload, d.filter, d.provider
 	go func() {
 		err := provider.Publish(ctx, topic, []byte(payload), false)
+		var topics []connections.MQTTTopic
+		var messages []mqttsvc.HistoryEntry
+		if err == nil {
+			topics, messages = provider.Topics(), provider.Messages(filter, 200)
+		}
 		select {
-		case d.results <- result{err: err, message: "消息已发布"}:
+		case d.results <- result{err: err, topics: topics, messages: messages, message: "消息已发布"}:
 		case <-ctx.Done():
 		}
 	}()
@@ -139,8 +144,33 @@ func (d *Document) startSubscribe() {
 	topic, provider := d.topic, d.provider
 	go func() {
 		err := provider.SaveTopic(ctx, connections.MQTTTopic{Topic: topic, Enabled: true})
+		var topics []connections.MQTTTopic
+		if err == nil {
+			topics = provider.Topics()
+		}
 		select {
-		case d.results <- result{err: err, message: "主题已订阅"}:
+		case d.results <- result{err: err, topics: topics, message: "主题已订阅"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
+func (d *Document) startUnsubscribe() {
+	if d.busy || d.closed || strings.TrimSpace(d.topic) == "" {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	topic, provider := d.topic, d.provider
+	go func() {
+		err := provider.DeleteTopic(ctx, topic)
+		var topics []connections.MQTTTopic
+		if err == nil {
+			topics = provider.Topics()
+		}
+		select {
+		case d.results <- result{err: err, topics: topics, message: "主题已取消订阅"}:
 		case <-ctx.Done():
 		}
 	}()
@@ -182,6 +212,9 @@ func (d *Document) View(c *ui.Context) {
 			if ui.Button(c, "订阅").Disabled(d.busy).Clicked() {
 				d.startSubscribe()
 			}
+			if ui.Button(c, "取消订阅").Disabled(d.busy).Clicked() {
+				d.startUnsubscribe()
+			}
 			if ui.Button(c, "刷新").Disabled(d.busy).Clicked() {
 				d.startRefresh()
 			}
@@ -200,6 +233,13 @@ func (d *Document) View(c *ui.Context) {
 		})
 		ui.Box(c).Height(1).Background(p.Border)
 		ui.Text(c, fmt.Sprintf("已保存主题 %d · 消息 %d", len(d.topics), len(d.messages))).TextColor(p.Muted)
+		for _, topic := range d.topics {
+			alias := ""
+			if topic.Alias != "" {
+				alias = " · " + topic.Alias
+			}
+			ui.Text(c, fmt.Sprintf("主题 %s%s · QoS %d", topic.Topic, alias, topic.QoS)).SingleLine().TextColor(p.Muted)
+		}
 		for _, item := range d.messages {
 			prefix := "收到"
 			if item.Sent {
