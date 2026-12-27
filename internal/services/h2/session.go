@@ -119,16 +119,16 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 		connector.Host, connector.Port = transport.endpoint()
 		connector.H2Options.Mode, connector.H2Options.TLSCAFile = "tcp", ""
 	}
-	driverProfile := a.DriverProfile
-	if driverProfile == "h2-legacy" {
-		driverProfile = "h2-v2"
-	}
+	driverProfile := nativeDriverProfile(a.DriverProfile)
 	r, err := lease.StartJDBCObserved(openCtx, driverProfile, driverstore.JDBCSettings{MaxConnections: a.MaxConnections, MetadataReserve: a.MetadataReserve, WaitTimeout: time.Duration(a.PoolWaitTimeoutMilliseconds) * time.Millisecond}, agentbridge.Options{CancelWait: 15 * time.Second, MaxInFlight: 32}, p.Started)
 	if err != nil {
 		_ = lease.Close()
 		return nil, safeError(err)
 	}
-	params := map[string]any{"database": profile.Database, "connection_string": connectionURL(connector), "username": profile.Username, "password": password, "driver_profile": a.DriverProfile, "sessionRole": "workload"}
+	// The legacy profile is a compatibility alias for the pinned 2.x driver.
+	// Keep the public profile in the connection options, while passing the
+	// concrete driver profile understood by the native agent.
+	params := map[string]any{"database": profile.Database, "connection_string": connectionURL(connector), "username": profile.Username, "password": password, "driver_profile": driverProfile, "sessionRole": "workload"}
 	if a.DriverProfile == "h2-custom" {
 		params["jdbc_driver_class"], params["jdbc_driver_paths"] = customClass, customPaths
 	}
@@ -213,6 +213,16 @@ func admittedVersion(profile, version string) bool {
 		return strings.HasPrefix(version, "2.0.") || strings.HasPrefix(version, "2.1.")
 	}
 	return strings.HasPrefix(version, "2.2.") || strings.HasPrefix(version, "2.3.") || strings.HasPrefix(version, "2.4.")
+}
+
+// nativeDriverProfile translates compatibility aliases before the request is
+// handed to the captured agent. The public profile remains unchanged so saved
+// configurations and chooser labels retain their historical identity.
+func nativeDriverProfile(profile string) string {
+	if profile == "h2-legacy" {
+		return "h2-v2"
+	}
+	return profile
 }
 
 func fixedH2Profile(version string) string {
