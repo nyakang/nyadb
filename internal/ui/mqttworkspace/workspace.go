@@ -25,6 +25,7 @@ type Provider interface {
 	SaveTopic(context.Context, connections.MQTTTopic) error
 	DeleteTopic(context.Context, string) error
 	Publish(context.Context, string, []byte, bool) error
+	ClearMessages()
 }
 
 type Dependencies struct {
@@ -258,6 +259,16 @@ func (d *Document) startExport() {
 	}()
 }
 
+func (d *Document) clearHistory() {
+	if d.busy || d.closed || len(d.messages) == 0 {
+		return
+	}
+	d.provider.ClearMessages()
+	d.messages = nil
+	d.tree = BuildTopicTree(d.topics, nil)
+	d.status = "消息历史已清除"
+}
+
 func (d *Document) consumeResults() {
 	for {
 		select {
@@ -319,6 +330,9 @@ func (d *Document) View(c *ui.Context) {
 		ui.Row(c).Height(theme.RowHeight(c, 27)).Gap(6).Children(func() {
 			if ui.Button(c, "导出消息历史").Disabled(d.busy || len(d.messages) == 0 || d.files.SavePath == nil || d.files.WriteStream == nil).Clicked() {
 				d.startExport()
+			}
+			if ui.Button(c, "清除消息历史").Disabled(d.busy || len(d.messages) == 0).Clicked() {
+				d.clearHistory()
 			}
 		})
 		ui.Box(c).Height(1).Background(p.Border)
