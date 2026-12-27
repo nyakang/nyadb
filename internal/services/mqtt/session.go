@@ -1,5 +1,5 @@
 // Package mqtt provides the connection-only MQTT surface described by DBX.
-// It performs a real MQTT 3.1.1 CONNECT/CONNACK exchange and exposes no SQL or
+// It performs real MQTT 3.1.1/5 CONNECT and broker exchanges and exposes no SQL or
 // object contracts because MQTT is a broker protocol rather than a database.
 package mqtt
 
@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/connections"
@@ -23,11 +24,39 @@ var (
 	ErrProtocol = errors.New("invalid MQTT broker response")
 )
 
+// QoS is the MQTT delivery guarantee requested for a packet.
+type QoS byte
+
+const (
+	QoSAtMostOnce  QoS = 0
+	QoSAtLeastOnce QoS = 1
+	QoSExactlyOnce QoS = 2
+)
+
+// SubscribeOptions controls the broker subscription granted for one filter.
+// NoLocal is available in MQTT 5 only. Older protocol versions reject it.
+type SubscribeOptions struct {
+	QoS     QoS
+	NoLocal bool
+}
+
+// Message is one received MQTT PUBLISH packet.
+type Message struct {
+	Topic   string
+	Payload []byte
+	QoS     QoS
+	Retain  bool
+	Dup     bool
+}
+
 type Session struct {
 	mu     sync.Mutex
+	ioMu   sync.Mutex
 	id     int64
 	conn   net.Conn
 	closed bool
+	packet uint16
+	v5     bool
 }
 
 func OpenSession(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {
@@ -72,7 +101,7 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 		_ = c.Close()
 		return nil, err
 	}
-	return &Session{id: p.ID, conn: c}, nil
+	return &Session{id: p.ID, conn: c, v5: o.ProtocolVersion == "v5"}, nil
 }
 
 func writeConnect(w io.Writer, user, password string, o connections.MQTTOptions) error {
@@ -186,6 +215,364 @@ func (s *Session) Close() error {
 		return c.Close()
 	}
 	return nil
+}
+
+// Publish sends a QoS 0 MQTT message. The caller owns the original payload
+// bytes and the method never retries an acknowledged or uncertain packet.
+func (s *Session) Publish(ctx context.Context, topic string, payload []byte, retain bool) error {
+	return s.PublishQoS(ctx, topic, payload, QoSAtMostOnce, retain)
+}
+
+// PublishQoS publishes a message and waits for the broker acknowledgement when
+// QoS requires one. It never retries an uncertain packet.
+func (s *Session) PublishQoS(ctx context.Context, topic string, payload []byte, qos QoS, retain bool) error {
+	if !validTopicName(topic) || len(payload) > 268435455 || !validQoS(qos) {
+		return ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.ioMu.Lock()
+	defer s.ioMu.Unlock()
+	c, err := s.connection(ctx)
+	if err != nil {
+		return err
+	}
+	resetDeadline := setContextDeadline(c, ctx)
+	defer resetDeadline()
+	s.mu.Lock()
+	id := uint16(0)
+	if qos != QoSAtMostOnce {
+		s.packet++
+		if s.packet == 0 {
+			s.packet = 1
+		}
+		id = s.packet
+	}
+	s.mu.Unlock()
+	packet := appendUTF8(nil, topic)
+	if qos != QoSAtMostOnce {
+		packet = append(packet, byte(id>>8), byte(id))
+	}
+	if s.v5 {
+		packet = append(packet, 0) // no PUBLISH properties
+	}
+	packet = append(packet, payload...)
+	header := byte(0x30) | byte(qos)<<1
+	if retain {
+		header |= 1
+	}
+	if _, err = c.Write(append([]byte{header}, append(encodeRemaining(len(packet)), packet...)...)); err != nil {
+		return safeError(err)
+	}
+	if qos == QoSAtMostOnce {
+		return nil
+	}
+	want := byte(4)
+	if qos == QoSExactlyOnce {
+		want = 5
+	}
+	for {
+		kind, body, err := readPacket(c)
+		if err != nil {
+			return safeError(err)
+		}
+		if kind != want || len(body) < 2 || uint16(body[0])<<8|uint16(body[1]) != id {
+			continue
+		}
+		if qos == QoSAtLeastOnce {
+			return nil
+		}
+		// QoS 2 uses PUBREC, PUBREL and PUBCOMP.
+		rel := []byte{byte(id >> 8), byte(id)}
+		if s.v5 {
+			rel = append(rel, 0, 0) // success reason and empty properties
+		}
+		if _, err = c.Write(append([]byte{0x62}, append(encodeRemaining(len(rel)), rel...)...)); err != nil {
+			return safeError(err)
+		}
+		for {
+			kind, body, err = readPacket(c)
+			if err != nil {
+				return safeError(err)
+			}
+			if kind == 7 && len(body) >= 2 && uint16(body[0])<<8|uint16(body[1]) == id {
+				return nil
+			}
+		}
+	}
+}
+
+// Subscribe registers a QoS 0 topic filter and waits for the broker's SUBACK.
+func (s *Session) Subscribe(ctx context.Context, filter string) error {
+	return s.SubscribeWithOptions(ctx, filter, SubscribeOptions{})
+}
+
+// SubscribeWithOptions registers a topic filter and waits for its SUBACK.
+func (s *Session) SubscribeWithOptions(ctx context.Context, filter string, o SubscribeOptions) error {
+	if !validTopicFilter(filter) || !validQoS(o.QoS) || o.NoLocal && !s.v5 {
+		return ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.ioMu.Lock()
+	defer s.ioMu.Unlock()
+	c, err := s.connection(ctx)
+	if err != nil {
+		return err
+	}
+	resetDeadline := setContextDeadline(c, ctx)
+	defer resetDeadline()
+	s.mu.Lock()
+	s.packet++
+	if s.packet == 0 {
+		s.packet = 1
+	}
+	id := s.packet
+	s.mu.Unlock()
+	packet := []byte{byte(id >> 8), byte(id)}
+	if s.v5 {
+		packet = append(packet, 0)
+	}
+	packet = append(packet, byte(len(filter)>>8), byte(len(filter)))
+	packet = append(packet, filter...)
+	options := byte(o.QoS)
+	if o.NoLocal {
+		options |= 1 << 2
+	}
+	packet = append(packet, options)
+	if _, err = c.Write(append([]byte{0x82}, append(encodeRemaining(len(packet)), packet...)...)); err != nil {
+		return safeError(err)
+	}
+	kind, body, err := readPacket(c)
+	if err != nil {
+		return safeError(err)
+	}
+	if kind != 9 || len(body) < 3 || uint16(body[0])<<8|uint16(body[1]) != id || body[2] == 0x80 || len(body) >= 4 && body[3] == 0x80 {
+		return fmt.Errorf("MQTT SUBACK mismatch kind=%d bytes=%v id=%d", kind, body, id)
+	}
+	return nil
+}
+
+// Unsubscribe removes one topic filter and waits for its UNSUBACK.
+func (s *Session) Unsubscribe(ctx context.Context, filter string) error {
+	if !validTopicFilter(filter) {
+		return ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.ioMu.Lock()
+	defer s.ioMu.Unlock()
+	c, err := s.connection(ctx)
+	if err != nil {
+		return err
+	}
+	resetDeadline := setContextDeadline(c, ctx)
+	defer resetDeadline()
+	s.mu.Lock()
+	s.packet++
+	if s.packet == 0 {
+		s.packet = 1
+	}
+	id := s.packet
+	s.mu.Unlock()
+	packet := []byte{byte(id >> 8), byte(id)}
+	if s.v5 {
+		packet = append(packet, 0)
+	}
+	packet = append(packet, byte(len(filter)>>8), byte(len(filter)))
+	packet = append(packet, filter...)
+	if _, err = c.Write(append([]byte{0xA2}, append(encodeRemaining(len(packet)), packet...)...)); err != nil {
+		return safeError(err)
+	}
+	for {
+		kind, body, e := readPacket(c)
+		if e != nil {
+			return safeError(e)
+		}
+		if kind == 11 && len(body) >= 2 && uint16(body[0])<<8|uint16(body[1]) == id {
+			return nil
+		}
+	}
+}
+
+// Receive waits for the next QoS 0 PUBLISH packet. It ignores broker control
+// packets while preserving the original connection and cancellation boundary.
+func (s *Session) Receive(ctx context.Context) (string, []byte, error) {
+	m, err := s.ReceiveMessage(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	return m.Topic, m.Payload, nil
+}
+
+// ReceiveMessage waits for a PUBLISH and acknowledges QoS 1/2 deliveries.
+func (s *Session) ReceiveMessage(ctx context.Context) (Message, error) {
+	s.ioMu.Lock()
+	defer s.ioMu.Unlock()
+	c, err := s.connection(ctx)
+	if err != nil {
+		return Message{}, err
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = c.SetReadDeadline(deadline)
+		defer c.SetReadDeadline(time.Time{})
+	}
+	for {
+		header, body, err := readFrame(c)
+		if err != nil {
+			return Message{}, safeError(err)
+		}
+		if header>>4 != 3 {
+			continue
+		}
+		qos := QoS((header >> 1) & 3)
+		if qos == 3 {
+			return Message{}, ErrProtocol
+		}
+		if len(body) < 2 {
+			return Message{}, ErrProtocol
+		}
+		n := int(body[0])<<8 | int(body[1])
+		offset := 2 + n
+		if n == 0 || len(body) < offset || !utf8.Valid(body[2:offset]) {
+			return Message{}, ErrProtocol
+		}
+		id := uint16(0)
+		if qos > 0 {
+			if len(body) < offset+2 {
+				return Message{}, ErrProtocol
+			}
+			id = uint16(body[offset])<<8 | uint16(body[offset+1])
+			offset += 2
+			if id == 0 {
+				return Message{}, ErrProtocol
+			}
+		}
+		if s.v5 {
+			props, used, ok := decodeRemaining(body[offset:])
+			if !ok || props > len(body)-offset-used {
+				return Message{}, ErrProtocol
+			}
+			offset += used + props
+		}
+		if offset > len(body) {
+			return Message{}, ErrProtocol
+		}
+		message := Message{Topic: string(body[2 : 2+n]), Payload: append([]byte(nil), body[offset:]...), QoS: qos, Retain: header&1 != 0, Dup: header&8 != 0}
+		if qos == QoSAtLeastOnce {
+			ack := []byte{byte(id >> 8), byte(id)}
+			if _, err := c.Write(append([]byte{0x40}, append(encodeRemaining(len(ack)), ack...)...)); err != nil {
+				return Message{}, safeError(err)
+			}
+		} else if qos == QoSExactlyOnce {
+			rec := []byte{byte(id >> 8), byte(id)}
+			if _, err := c.Write(append([]byte{0x50}, append(encodeRemaining(len(rec)), rec...)...)); err != nil {
+				return Message{}, safeError(err)
+			}
+			for {
+				next, packet, err := readFrame(c)
+				if err != nil {
+					return Message{}, safeError(err)
+				}
+				if next>>4 != 6 || len(packet) < 2 || uint16(packet[0])<<8|uint16(packet[1]) != id {
+					continue
+				}
+				comp := []byte{byte(id >> 8), byte(id)}
+				if _, err := c.Write(append([]byte{0x70}, append(encodeRemaining(len(comp)), comp...)...)); err != nil {
+					return Message{}, safeError(err)
+				}
+				break
+			}
+		}
+		return message, nil
+	}
+}
+
+func validQoS(q QoS) bool { return q <= QoSExactlyOnce }
+func validTopicName(topic string) bool {
+	return topic != "" && len(topic) <= 65535 && utf8.ValidString(topic) && !strings.ContainsAny(topic, "\x00+#")
+}
+func validTopicFilter(filter string) bool {
+	if filter == "" || len(filter) > 65535 || !utf8.ValidString(filter) || strings.ContainsRune(filter, 0) {
+		return false
+	}
+	parts := strings.Split(filter, "/")
+	for i, part := range parts {
+		if part == "#" {
+			if i != len(parts)-1 {
+				return false
+			}
+			continue
+		}
+		if strings.ContainsAny(part, "#+") {
+			if part != "+" {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func setContextDeadline(c net.Conn, ctx context.Context) func() {
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = c.SetDeadline(deadline)
+		return func() { _ = c.SetDeadline(time.Time{}) }
+	}
+	return func() {}
+}
+
+func decodeRemaining(buf []byte) (value, used int, ok bool) {
+	multiplier := 1
+	for i, b := range buf {
+		if i == 4 {
+			return 0, 0, false
+		}
+		value += int(b&127) * multiplier
+		if b&128 == 0 {
+			return value, i + 1, true
+		}
+		multiplier *= 128
+	}
+	return 0, 0, false
+}
+
+func (s *Session) connection(ctx context.Context) (net.Conn, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.conn == nil {
+		return nil, contract.ErrRevoked
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return s.conn, nil
+}
+
+func readPacket(r io.Reader) (byte, []byte, error) {
+	header, body, err := readFrame(r)
+	if err != nil {
+		return 0, nil, err
+	}
+	return header >> 4, body, nil
+}
+
+func readFrame(r io.Reader) (byte, []byte, error) {
+	var h [1]byte
+	if _, err := io.ReadFull(r, h[:]); err != nil {
+		return 0, nil, err
+	}
+	n, err := readRemaining(r)
+	if err != nil || n > 16<<20 {
+		return 0, nil, ErrProtocol
+	}
+	body := make([]byte, n)
+	if _, err := io.ReadFull(r, body); err != nil {
+		return 0, nil, err
+	}
+	return h[0], body, nil
 }
 func safeError(err error) error {
 	if err == nil {
