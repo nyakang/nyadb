@@ -3,6 +3,7 @@ package mqttworkspace
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 
@@ -40,8 +41,17 @@ func (s *State) Close(d *Document) {
 type result struct {
 	topics   []connections.MQTTTopic
 	messages []mqttsvc.HistoryEntry
+	tree     []TopicNode
 	err      error
 	message  string
+}
+
+// TopicNode is a read-only presentation tree built from saved filters and
+// observed message topics. It carries no broker state or mutable provider data.
+type TopicNode struct {
+	Name     string
+	FullName string
+	Children []TopicNode
 }
 
 type Document struct {
@@ -60,6 +70,7 @@ type Document struct {
 	results   chan result
 	topics    []connections.MQTTTopic
 	messages  []mqttsvc.HistoryEntry
+	tree      []TopicNode
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -105,8 +116,10 @@ func (d *Document) startRefresh() {
 	provider := d.provider
 	filter := d.filter
 	go func() {
+		topics := provider.Topics()
+		messages := provider.Messages(filter, 200)
 		select {
-		case d.results <- result{topics: provider.Topics(), messages: provider.Messages(filter, 200), message: "已刷新"}:
+		case d.results <- result{topics: topics, messages: messages, tree: BuildTopicTree(topics, messages), message: "已刷新"}:
 		case <-ctx.Done():
 		}
 	}()
@@ -124,11 +137,13 @@ func (d *Document) startPublish() {
 		err := provider.Publish(ctx, topic, []byte(payload), false)
 		var topics []connections.MQTTTopic
 		var messages []mqttsvc.HistoryEntry
+		var tree []TopicNode
 		if err == nil {
 			topics, messages = provider.Topics(), provider.Messages(filter, 200)
+			tree = BuildTopicTree(topics, messages)
 		}
 		select {
-		case d.results <- result{err: err, topics: topics, messages: messages, message: "消息已发布"}:
+		case d.results <- result{err: err, topics: topics, messages: messages, tree: tree, message: "消息已发布"}:
 		case <-ctx.Done():
 		}
 	}()
@@ -191,6 +206,9 @@ func (d *Document) consumeResults() {
 				if item.messages != nil {
 					d.messages = item.messages
 				}
+				if item.tree != nil {
+					d.tree = item.tree
+				}
 				d.status = item.message
 			}
 		default:
@@ -240,6 +258,12 @@ func (d *Document) View(c *ui.Context) {
 			}
 			ui.Text(c, fmt.Sprintf("主题 %s%s · QoS %d", topic.Topic, alias, topic.QoS)).SingleLine().TextColor(p.Muted)
 		}
+		if len(d.tree) > 0 {
+			ui.Text(c, "主题树").TextColor(p.Muted)
+			for _, node := range d.tree {
+				renderTopicNode(c, node, 0)
+			}
+		}
 		for _, item := range d.messages {
 			prefix := "收到"
 			if item.Sent {
@@ -248,4 +272,59 @@ func (d *Document) View(c *ui.Context) {
 			ui.Text(c, fmt.Sprintf("[%s] %s  %s", prefix, item.Topic, string(item.Payload))).SingleLine()
 		}
 	})
+}
+
+func renderTopicNode(c *ui.Context, node TopicNode, depth int) {
+	ui.Text(c, strings.Repeat("  ", depth)+"▸ "+node.Name).SingleLine()
+	for _, child := range node.Children {
+		renderTopicNode(c, child, depth+1)
+	}
+}
+
+// BuildTopicTree creates deterministic topic hierarchy without treating + or
+// # as actual observed descendants. Filters remain visible as authored nodes.
+func BuildTopicTree(saved []connections.MQTTTopic, messages []mqttsvc.HistoryEntry) []TopicNode {
+	paths := make(map[string]bool)
+	for _, topic := range saved {
+		paths[topic.Topic] = true
+	}
+	for _, message := range messages {
+		paths[message.Topic] = true
+	}
+	var root []TopicNode
+	for path := range paths {
+		parts := strings.Split(path, "/")
+		insertTopicNode(&root, parts, "")
+	}
+	sortTopicNodes(root)
+	return root
+}
+
+func insertTopicNode(nodes *[]TopicNode, parts []string, prefix string) {
+	if len(parts) == 0 {
+		return
+	}
+	full := parts[0]
+	if prefix != "" {
+		full = prefix + "/" + parts[0]
+	}
+	index := -1
+	for i := range *nodes {
+		if (*nodes)[i].Name == parts[0] {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		*nodes = append(*nodes, TopicNode{Name: parts[0], FullName: full})
+		index = len(*nodes) - 1
+	}
+	insertTopicNode(&(*nodes)[index].Children, parts[1:], full)
+}
+
+func sortTopicNodes(nodes []TopicNode) {
+	sort.Slice(nodes, func(i, j int) bool { return nodes[i].Name < nodes[j].Name })
+	for i := range nodes {
+		sortTopicNodes(nodes[i].Children)
+	}
 }
