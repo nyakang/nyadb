@@ -38,6 +38,7 @@ type Exchange struct {
 	Name string
 	Type string
 }
+type Subscription struct{ Name string }
 
 type Session struct {
 	mu                              sync.Mutex
@@ -227,6 +228,75 @@ func (s *Session) DeclareQueue(ctx context.Context, name string) error {
 	return nil
 }
 func (s *Session) partitions() int { return s.partitionCount }
+func (s *Session) subscriptionPath(topic, sub string) string {
+	return s.topicPath(topic) + "/subscription/" + url.PathEscape(sub)
+}
+func (s *Session) Subscriptions(ctx context.Context, topic string) ([]Subscription, error) {
+	if topic == "" {
+		return nil, errors.New("topic is required")
+	}
+	resp, err := s.adminRequest(ctx, http.MethodGet, s.topicPath(topic)+"/subscriptions")
+	if err != nil {
+		return nil, safeError(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("Pulsar subscription listing returned HTTP %d", resp.StatusCode)
+	}
+	var names []string
+	if err := json.NewDecoder(resp.Body).Decode(&names); err != nil {
+		return nil, safeError(err)
+	}
+	out := make([]Subscription, 0, len(names))
+	for _, name := range names {
+		out = append(out, Subscription{Name: name})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+func (s *Session) CreateSubscription(ctx context.Context, topic, sub string) error {
+	if topic == "" || sub == "" || strings.ContainsAny(sub, "\x00\r\n/") {
+		return errors.New("invalid Pulsar subscription")
+	}
+	resp, err := s.adminRequestJSON(ctx, http.MethodPut, s.subscriptionPath(topic, sub), map[string]any{"messageId": map[string]int64{"ledgerId": -1, "entryId": -1}})
+	if err != nil {
+		return safeError(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 && resp.StatusCode != 409 {
+		return fmt.Errorf("Pulsar subscription creation returned HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+func (s *Session) ResetSubscriptionEarliest(ctx context.Context, topic, sub string) error {
+	if topic == "" || sub == "" {
+		return errors.New("topic and subscription are required")
+	}
+	reset := func(path string) error {
+		resp, err := s.adminRequestJSON(ctx, http.MethodPost, path, map[string]any{"messageId": map[string]int64{"ledgerId": -1, "entryId": -1}})
+		if err != nil {
+			return safeError(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode >= 300 {
+			return fmt.Errorf("Pulsar cursor reset returned HTTP %d", resp.StatusCode)
+		}
+		return nil
+	}
+	// Pulsar rejects reset-cursor on the logical partitioned topic. Its
+	// subscriptions are materialized on each partition, so reset each concrete
+	// topic when this profile is configured for partitioning.
+	if n := s.partitions(); n > 1 {
+		for i := 0; i < n; i++ {
+			partition := fmt.Sprintf("%s-partition-%d", topic, i)
+			if err := reset(s.subscriptionPath(partition, sub) + "/resetcursor"); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return reset(s.subscriptionPath(topic, sub) + "/resetcursor")
+}
 func (s *Session) Publish(ctx context.Context, exchange, key string, body []byte) error {
 	if key == "" || len(body) > 16<<20 {
 		return errors.New("invalid Pulsar message")

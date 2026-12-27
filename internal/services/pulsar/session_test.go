@@ -32,6 +32,23 @@ func TestPulsarNativeTopicAndRoundTrip(t *testing.T) {
 	if err := rs.DeclareQueue(ctx, p.PulsarOptions.Topic); err != nil {
 		t.Fatal(err)
 	}
+	if err := rs.CreateSubscription(ctx, p.PulsarOptions.Topic, p.PulsarOptions.Subscription); err != nil {
+		t.Fatal(err)
+	}
+	subs, err := rs.Subscriptions(ctx, p.PulsarOptions.Topic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundSub := false
+	for _, sub := range subs {
+		if sub.Name == p.PulsarOptions.Subscription {
+			foundSub = true
+			break
+		}
+	}
+	if !foundSub {
+		t.Fatalf("subscription missing: %+v", subs)
+	}
 	body := []byte("pulsar-native-roundtrip")
 	if err := rs.Publish(ctx, "", p.PulsarOptions.Topic, body); err != nil {
 		t.Fatal(err)
@@ -42,5 +59,8 @@ func TestPulsarNativeTopicAndRoundTrip(t *testing.T) {
 	}
 	if string(m.Body) != string(body) {
 		t.Fatalf("body=%q", m.Body)
+	}
+	if err := rs.ResetSubscriptionEarliest(ctx, p.PulsarOptions.Topic, p.PulsarOptions.Subscription); err != nil {
+		t.Fatal(err)
 	}
 }
