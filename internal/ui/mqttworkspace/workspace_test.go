@@ -102,3 +102,12 @@ func TestDocumentExportsImmutableMessageHistoryAsJSONL(t *testing.T) {
 		t.Fatalf("unexpected export %s", output.Bytes())
 	}
 }
+
+func TestPayloadPreviewPreservesBinaryBytesAsBase64(t *testing.T) {
+	if got := payloadPreview([]byte("hello")); got != "hello" {
+		t.Fatalf("text preview = %q", got)
+	}
+	if got := payloadPreview([]byte{0xff, 0x00, 0x01}); got != "base64:/wAB" {
+		t.Fatalf("binary preview = %q", got)
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/nyakang/nyadb/internal/services/connections"
@@ -85,25 +86,26 @@ type TopicNode struct {
 }
 
 type Document struct {
-	mu            sync.Mutex
-	profileID     int64
-	provider      Provider
-	name          string
-	topic         string
-	payload       string
-	filter        string
-	status        string
-	busy          bool
-	started       bool
-	closed        bool
-	cancel        context.CancelFunc
-	receiveCancel context.CancelFunc
-	receiving     bool
-	results       chan result
-	files         Files
-	topics        []connections.MQTTTopic
-	messages      []mqttsvc.HistoryEntry
-	tree          []TopicNode
+	mu              sync.Mutex
+	profileID       int64
+	provider        Provider
+	name            string
+	topic           string
+	payload         string
+	filter          string
+	status          string
+	busy            bool
+	started         bool
+	closed          bool
+	cancel          context.CancelFunc
+	receiveCancel   context.CancelFunc
+	receiving       bool
+	results         chan result
+	files           Files
+	topics          []connections.MQTTTopic
+	messages        []mqttsvc.HistoryEntry
+	tree            []TopicNode
+	selectedMessage int
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -118,7 +120,7 @@ func Open(id int64, deps Dependencies) (*Document, error) {
 	if deps.ProfileName != nil && deps.ProfileName(id) != "" {
 		name = deps.ProfileName(id) + " · MQTT"
 	}
-	return &Document{profileID: id, provider: provider, name: name, status: "就绪", files: deps.Files, results: make(chan result, 4)}, nil
+	return &Document{profileID: id, provider: provider, name: name, status: "就绪", files: deps.Files, selectedMessage: -1, results: make(chan result, 4)}, nil
 }
 
 func (d *Document) ProfileID() int64 { return d.profileID }
@@ -425,14 +427,33 @@ func (d *Document) View(c *ui.Context) {
 				renderTopicNode(c, node, 0)
 			}
 		}
-		for _, item := range d.messages {
+		for i, item := range d.messages {
 			prefix := "收到"
 			if item.Sent {
 				prefix = "发送"
 			}
-			ui.Text(c, fmt.Sprintf("[%s] %s  %s", prefix, item.Topic, string(item.Payload))).SingleLine()
+			label := fmt.Sprintf("[%s] %s  %s", prefix, item.Topic, payloadPreview(item.Payload))
+			if ui.Button(c, label).Clicked() {
+				d.selectedMessage = i
+			}
+		}
+		if d.selectedMessage >= 0 && d.selectedMessage < len(d.messages) {
+			item := d.messages[d.selectedMessage]
+			ui.Text(c, "消息详情").TextColor(p.Muted)
+			ui.Text(c, "主题："+item.Topic).SingleLine()
+			ui.Text(c, "Payload Base64："+base64.StdEncoding.EncodeToString(item.Payload)).SingleLine()
+			if utf8.Valid(item.Payload) {
+				ui.Text(c, "Payload 文本："+string(item.Payload)).SingleLine()
+			}
 		}
 	})
+}
+
+func payloadPreview(payload []byte) string {
+	if utf8.Valid(payload) {
+		return string(payload)
+	}
+	return "base64:" + base64.StdEncoding.EncodeToString(payload)
 }
 
 func renderTopicNode(c *ui.Context, node TopicNode, depth int) {
