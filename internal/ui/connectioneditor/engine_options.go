@@ -698,6 +698,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.easysearchSSL(c, width, tab)
 	case connections.Elasticsearch:
 		return s.elasticsearchSSL(c, width, tab)
+	case connections.MQTT:
+		return s.mqttOptions(c, width, tab)
 	case connections.Dameng:
 		return s.damengOptions(c, formWidth, tab)
 	case connections.Redis:

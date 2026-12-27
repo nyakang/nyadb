@@ -6,11 +6,13 @@ package mqtt
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -129,11 +131,17 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 	addr := net.JoinHostPort(p.Host, fmt.Sprint(p.Port))
 	d := net.Dialer{Timeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second}
 	var c mqttConn
+	var tlsConfig *tls.Config
+	if p.TLSMode == "require" || p.TLSMode == "verify-full" {
+		tlsConfig, err = loadTLSConfig(p, o)
+		if err != nil {
+			return nil, safeError(err)
+		}
+	}
 	if o.Transport == "websocket" {
-		c, err = dialWebSocket(ctx, p, o)
-	} else if p.TLSMode == "require" || p.TLSMode == "verify-full" {
-		tc := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host, InsecureSkipVerify: p.TLSMode == "require" || o.TLSSkipVerify} // #nosec G402 -- explicit MQTT skip-verify option.
-		c, err = tls.DialWithDialer(&d, "tcp", addr, tc)
+		c, err = dialWebSocket(ctx, p, o, tlsConfig)
+	} else if tlsConfig != nil {
+		c, err = tls.DialWithDialer(&d, "tcp", addr, tlsConfig)
 	} else {
 		c, err = d.DialContext(ctx, "tcp", addr)
 	}
@@ -161,7 +169,7 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 	return &Session{id: p.ID, conn: c, v5: o.ProtocolVersion == "v5"}, nil
 }
 
-func dialWebSocket(ctx context.Context, p connections.Profile, o connections.MQTTOptions) (mqttConn, error) {
+func dialWebSocket(ctx context.Context, p connections.Profile, o connections.MQTTOptions, tlsConfig *tls.Config) (mqttConn, error) {
 	scheme := "ws"
 	if p.TLSMode == "require" || p.TLSMode == "verify-full" {
 		scheme = "wss"
@@ -169,7 +177,7 @@ func dialWebSocket(ctx context.Context, p connections.Profile, o connections.MQT
 	u := url.URL{Scheme: scheme, Host: net.JoinHostPort(p.Host, fmt.Sprint(p.Port)), Path: o.WebSocketPath}
 	d := websocket.Dialer{
 		HandshakeTimeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second,
-		TLSClientConfig:  &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host, InsecureSkipVerify: p.TLSMode == "require" || o.TLSSkipVerify}, // #nosec G402 -- explicit MQTT skip-verify option.
+		TLSClientConfig:  tlsConfig,
 		Subprotocols:     []string{"mqtt"},
 	}
 	conn, _, err := d.DialContext(ctx, u.String(), nil)
@@ -177,6 +185,29 @@ func dialWebSocket(ctx context.Context, p connections.Profile, o connections.MQT
 		return nil, err
 	}
 	return &websocketConn{conn: conn}, nil
+}
+
+func loadTLSConfig(p connections.Profile, o connections.MQTTOptions) (*tls.Config, error) {
+	c := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host, InsecureSkipVerify: p.TLSMode == "require" || o.TLSSkipVerify} // #nosec G402 -- explicit user setting.
+	if o.CAFile != "" {
+		pem, err := os.ReadFile(o.CAFile)
+		if err != nil {
+			return nil, err
+		}
+		roots := x509.NewCertPool()
+		if !roots.AppendCertsFromPEM(pem) {
+			return nil, ErrInvalid
+		}
+		c.RootCAs = roots
+	}
+	if o.ClientCertFile != "" {
+		cert, err := tls.LoadX509KeyPair(o.ClientCertFile, o.ClientKeyFile)
+		if err != nil {
+			return nil, err
+		}
+		c.Certificates = []tls.Certificate{cert}
+	}
+	return c, nil
 }
 
 func writeConnect(w io.Writer, user, password string, o connections.MQTTOptions) error {

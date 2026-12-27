@@ -44,4 +44,17 @@ func TestMQTTWebSocketOptions(t *testing.T) {
 	if _, err := connections.NormalizeProfile(p); err == nil {
 		t.Fatal("websocket path without a leading slash accepted")
 	}
+	p.MQTTOptions.WebSocketPath = "/mqtt"
+	p.MQTTOptions.ClientCertFile = "/tmp/client.crt"
+	if _, err := connections.NormalizeProfile(p); err == nil {
+		t.Fatal("certificate without a matching key accepted")
+	}
+	p.MQTTOptions.ClientKeyFile = "/tmp/client.key"
+	if _, err := connections.NormalizeProfile(p); err == nil {
+		t.Fatal("certificate files accepted with TLS disabled")
+	}
+	p.TLSMode = "require"
+	if _, err := connections.NormalizeProfile(p); err != nil {
+		t.Fatal("certificate files rejected with TLS enabled: ", err)
+	}
 }

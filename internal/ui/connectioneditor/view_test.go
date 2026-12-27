@@ -72,6 +72,25 @@ func TestMQTTGeneralShowsTransportAndWebSocketSettings(t *testing.T) {
 	}
 }
 
+func TestMQTTSSLTabShowsCertificateFileSettings(t *testing.T) {
+	s := New(Dependencies{})
+	if err := s.OpenNew(connections.MQTT, ""); err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(func(c *ui.Context) {
+		theme.Apply(c)
+		s.View(c, 900, 700)
+	}, 900, 700)
+	if err := tt.Click("SSL"); err != nil {
+		t.Fatal(err)
+	}
+	for _, label := range []string{"TLS 模式：", "CA 证书文件：", "客户端证书文件：", "客户端密钥文件："} {
+		if !tt.HasText(label) {
+			t.Fatalf("MQTT SSL tab missing %q", label)
+		}
+	}
+}
+
 func assertThemePixel(t *testing.T, tt *ui.Tester, x, y int, want ui.Color) {
 	t.Helper()
 	got := tt.Image().RGBAAt(x, y)

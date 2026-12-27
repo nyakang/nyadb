@@ -461,6 +461,9 @@ func NormalizeProfile(p Profile) (Profile, error) {
 			if p.TLSMode != "disable" && p.TLSMode != "require" && p.TLSMode != "verify-full" {
 				return p, fmt.Errorf("%w: MQTT TLS must be disable, require or verify-full", ErrInvalid)
 			}
+			if p.TLSMode == "disable" && (p.MQTTOptions.CAFile != "" || p.MQTTOptions.ClientCertFile != "" || p.MQTTOptions.ClientKeyFile != "") {
+				return p, fmt.Errorf("%w: MQTT certificate files require TLS", ErrInvalid)
+			}
 		}
 		if p.Kind == Nacos {
 			var err error
