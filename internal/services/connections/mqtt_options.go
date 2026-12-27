@@ -1,0 +1,30 @@
+package connections
+
+import "strings"
+
+// MQTTOptions keeps broker-client settings that are safe to persist. Passwords
+// and certificate contents remain in the credential vault or filesystem.
+type MQTTOptions struct {
+	Version               int    `json:"version"`
+	ClientID              string `json:"client_id,omitempty"`
+	ProtocolVersion       string `json:"protocol_version"`
+	Transport             string `json:"transport"`
+	TLSSkipVerify         bool   `json:"tls_skip_verify,omitempty"`
+	KeepAliveSeconds      int    `json:"keep_alive_seconds"`
+	ConnectTimeoutSeconds int    `json:"connect_timeout_seconds"`
+	MaxPacketSizeBytes    int    `json:"max_packet_size_bytes"`
+}
+
+func DefaultMQTTOptions() MQTTOptions {
+	return MQTTOptions{Version: 1, ProtocolVersion: "v5", Transport: "tcp", KeepAliveSeconds: 60, ConnectTimeoutSeconds: 30, MaxPacketSizeBytes: 16 << 20}
+}
+
+func NormalizeMQTTOptions(o MQTTOptions) (MQTTOptions, error) {
+	if o == (MQTTOptions{}) {
+		o = DefaultMQTTOptions()
+	}
+	if o.Version != 1 || o.ProtocolVersion != "v3" && o.ProtocolVersion != "v4" && o.ProtocolVersion != "v5" || o.Transport != "tcp" || o.KeepAliveSeconds < 1 || o.KeepAliveSeconds > 3600 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || o.MaxPacketSizeBytes < 1024 || o.MaxPacketSizeBytes > 268435455 || len(o.ClientID) > 128 || strings.ContainsAny(o.ClientID, "\x00\r\n") {
+		return o, ErrInvalid
+	}
+	return o, nil
+}

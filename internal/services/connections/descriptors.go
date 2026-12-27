@@ -147,6 +147,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "SQLite", "sqlite", "file", "sqlite", 0, contract.Capabilities{Backup: true, Restore: true, Import: true, Maintenance: true, DesignTables: true, DesignViews: true, Objects: true, Query: true, Metadata: true, Schemas: true, Transactions: true, EditableTables: true, Explain: true, Keyset: true, Count: true, FieldChunks: true, Analysis: true, Export: true, JSONL: true}}, true
 	case ClickHouse:
 		return Descriptor{kind, "ClickHouse", "clickhouse", "server", "clickhouse", 9000, contract.Capabilities{Query: true, Metadata: true, Explain: true, Count: true, Export: true, JSONL: true}}, true
+	case MQTT:
+		return Descriptor{kind, "MQTT", "mqtt", "server", "", 1883, contract.Capabilities{}}, true
 	}
 	return Descriptor{}, false
 }

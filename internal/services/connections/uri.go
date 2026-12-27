@@ -125,6 +125,12 @@ func ParseURI(raw string) (URIImport, error) {
 		return parseMongoDBURI(u)
 	case "dynamodb", "dynamodbs":
 		return ParseDynamoDBURI(raw, Profile{})
+	case "mqtt", "mqtts":
+		kind = MQTT
+		if strings.EqualFold(u.Scheme, "mqtts") {
+			// mqtts is an explicit TLS transport. Query options remain reserved.
+			// The generic URI path below preserves userinfo only in URIImport.Password.
+		}
 	case "oracle":
 		kind = Oracle
 	case "duckdb":
@@ -264,6 +270,21 @@ func ParseURI(raw string) (URIImport, error) {
 	}
 	if kind == Kingbase && (p.Database == "" || u.User == nil || p.Username == "") {
 		return fail(ErrURI)
+	}
+	if kind == MQTT {
+		if u.Path != "" && u.Path != "/" || len(options) != 0 {
+			return fail(ErrURIOptions)
+		}
+		if strings.EqualFold(u.Scheme, "mqtts") {
+			p.TLSMode = "require"
+		}
+		p.Database = ""
+		p.Name = "MQTT · " + p.Host
+		p, err = NormalizeProfile(p)
+		if err != nil {
+			return fail(ErrURI)
+		}
+		return URIImport{Profile: p, Password: password}, nil
 	}
 	if kind == ClickHouse && p.Database == "" {
 		p.Database = "default"

@@ -28,6 +28,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/meilisearch"
 	"github.com/nyakang/nyadb/internal/services/milvus"
 	mongosvc "github.com/nyakang/nyadb/internal/services/mongodb"
+	"github.com/nyakang/nyadb/internal/services/mqtt"
 	mysqlsvc "github.com/nyakang/nyadb/internal/services/mysql"
 	"github.com/nyakang/nyadb/internal/services/neo4j"
 	oraclesvc "github.com/nyakang/nyadb/internal/services/oracle"
@@ -89,6 +90,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.DuckDB, ProviderFunc(duckdb.OpenSession))
 	m.Register(connections.SQLServer, ProviderFunc(sqlserver.OpenSession))
 	m.Register(connections.ClickHouse, ProviderFunc(clickhousesvc.OpenSession))
+	m.Register(connections.MQTT, ProviderFunc(mqtt.OpenSession))
 	for _, kind := range []connections.Kind{connections.MySQL, connections.MariaDB, connections.TiDB, connections.OceanBase, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt} {
 		m.Register(kind, ProviderFunc(func(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {
 			return mysqlsvc.OpenSession(ctx, p, password, mysqlTemplate)

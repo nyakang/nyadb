@@ -52,6 +52,7 @@ type engineOptionsEnvelope struct {
 	DuckDB          *connections.DuckDBOptions          `json:"duckdb,omitempty"`
 	SQLServer       *connections.SQLServerOptions       `json:"sqlserver,omitempty"`
 	DynamoDB        *connections.DynamoDBOptions        `json:"dynamodb,omitempty"`
+	MQTT            *connections.MQTTOptions            `json:"mqtt,omitempty"`
 	Version         int                                 `json:"version"`
 	Kind            connections.Kind                    `json:"kind"`
 	PostgreSQL      *connections.PostgreSQLOptions      `json:"postgresql,omitempty"`
@@ -141,6 +142,8 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, SQLServer: &p.SQLServerOptions}
 	case connections.DynamoDB:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, DynamoDB: &p.DynamoDBOptions}
+	case connections.MQTT:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, MQTT: &p.MQTTOptions}
 	case connections.MySQL, connections.MariaDB, connections.TiDB, connections.OceanBase, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt:
 		value = p.MySQLAdvanced
 	case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.Kingbase:
@@ -250,7 +253,7 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 			return connections.ErrInvalid
 		}
 		for key := range fields {
-			if p.Kind != connections.Turso && (strings.EqualFold(key, "milvus") || strings.EqualFold(key, "influxdb") || strings.EqualFold(key, "victoriametrics") || strings.EqualFold(key, "weaviate") || strings.EqualFold(key, "chromadb") || strings.EqualFold(key, "manticoresearch") || strings.EqualFold(key, "prestosql") || strings.EqualFold(key, "databend") || strings.EqualFold(key, "questdb") || strings.EqualFold(key, "tdengine") || strings.EqualFold(key, "iotdb") || strings.EqualFold(key, "hbase") || strings.EqualFold(key, "turso") || strings.EqualFold(key, "zookeeper")) {
+			if p.Kind != connections.Turso && (strings.EqualFold(key, "milvus") || strings.EqualFold(key, "influxdb") || strings.EqualFold(key, "victoriametrics") || strings.EqualFold(key, "weaviate") || strings.EqualFold(key, "chromadb") || strings.EqualFold(key, "manticoresearch") || strings.EqualFold(key, "prestosql") || strings.EqualFold(key, "databend") || strings.EqualFold(key, "questdb") || strings.EqualFold(key, "tdengine") || strings.EqualFold(key, "iotdb") || strings.EqualFold(key, "hbase") || strings.EqualFold(key, "turso") || strings.EqualFold(key, "zookeeper") || strings.EqualFold(key, "mqtt") && p.Kind != connections.MQTT) {
 				return connections.ErrInvalid
 			}
 		}
@@ -394,6 +397,16 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 		}
 		checked, err := connections.NormalizeH2Options(*envelope.H2)
 		p.H2Options = checked
+		return err
+	}
+	if p.Kind == connections.MQTT {
+		var fields map[string]json.RawMessage
+		if !uniqueNativeAuthOptionsJSON(raw) || envelope.MQTT == nil || json.Unmarshal([]byte(raw), &fields) != nil || len(fields) != 3 || fields["kind"] == nil || fields["version"] == nil || fields["mqtt"] == nil {
+			return connections.ErrInvalid
+		}
+		p.MQTTOptions = *envelope.MQTT
+		checked, err := connections.NormalizeProfile(*p)
+		*p = checked
 		return err
 	}
 	var fields map[string]json.RawMessage
