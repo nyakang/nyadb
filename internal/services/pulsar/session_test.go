@@ -19,6 +19,7 @@ func TestPulsarNativeTopicAndRoundTrip(t *testing.T) {
 	p.Port = 26650
 	p.PulsarOptions.AdminPort = 28080
 	p.PulsarOptions.Topic = "nyadb-it-topic"
+	p.PulsarOptions.Partitions = 3
 	p.PulsarOptions.Subscription = "nyadb-it-sub"
 	s, err := OpenSession(context.Background(), p, "")
 	if err != nil {

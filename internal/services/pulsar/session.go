@@ -2,6 +2,7 @@
 package pulsar
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"encoding/base64"
@@ -45,6 +46,7 @@ type Session struct {
 	adminPort                       uint16
 	tenant, namespace, subscription string
 	token                           string
+	partitionCount                  int
 	http                            *http.Client
 	ws                              *websocket.Dialer
 	topics                          map[string]struct{}
@@ -88,7 +90,7 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 	if p.TLSMode != "disable" {
 		wsScheme = "wss"
 	}
-	return &Session{id: p.ID, host: wsScheme + "://" + p.Host, adminPort: o.AdminPort, tenant: o.Tenant, namespace: o.Namespace, subscription: o.Subscription, token: password, http: client, ws: &websocket.Dialer{TLSClientConfig: tlsCfg, HandshakeTimeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second}, topics: map[string]struct{}{}, consumers: map[string]*websocket.Conn{}}, nil
+	return &Session{id: p.ID, host: wsScheme + "://" + p.Host, adminPort: o.AdminPort, tenant: o.Tenant, namespace: o.Namespace, subscription: o.Subscription, token: password, partitionCount: o.Partitions, http: client, ws: &websocket.Dialer{TLSClientConfig: tlsCfg, HandshakeTimeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second}, topics: map[string]struct{}{}, consumers: map[string]*websocket.Conn{}}, nil
 }
 func (s *Session) ProfileID() int64   { return s.id }
 func (s *Session) Generation() uint64 { return 0 }
@@ -127,6 +129,21 @@ func (s *Session) adminRequest(ctx context.Context, method, path string) (*http.
 	if err != nil {
 		return nil, err
 	}
+	if s.token != "" {
+		req.Header.Set("Authorization", "Bearer "+s.token)
+	}
+	return s.http.Do(req)
+}
+func (s *Session) adminRequestJSON(ctx context.Context, method, path string, value any) (*http.Response, error) {
+	body, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, s.adminBase()+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
 	if s.token != "" {
 		req.Header.Set("Authorization", "Bearer "+s.token)
 	}
@@ -193,7 +210,13 @@ func (s *Session) DeclareQueue(ctx context.Context, name string) error {
 	}
 	s.topics[name] = struct{}{}
 	s.mu.Unlock()
-	resp, err := s.adminRequest(ctx, http.MethodPut, s.topicPath(name))
+	var resp *http.Response
+	var err error
+	if s.partitions() > 1 {
+		resp, err = s.adminRequestJSON(ctx, http.MethodPut, s.topicPath(name)+"/partitions", s.partitions())
+	} else {
+		resp, err = s.adminRequest(ctx, http.MethodPut, s.topicPath(name))
+	}
 	if err != nil {
 		return safeError(err)
 	}
@@ -203,6 +226,7 @@ func (s *Session) DeclareQueue(ctx context.Context, name string) error {
 	}
 	return nil
 }
+func (s *Session) partitions() int { return s.partitionCount }
 func (s *Session) Publish(ctx context.Context, exchange, key string, body []byte) error {
 	if key == "" || len(body) > 16<<20 {
 		return errors.New("invalid Pulsar message")

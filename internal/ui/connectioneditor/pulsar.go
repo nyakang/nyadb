@@ -30,6 +30,7 @@ func (s *State) pulsarOptions(c *ui.Context, width float32, tab string) bool {
 		s.editorInputRow(c, "命名空间：", "Pulsar 命名空间", &o.Namespace, labelWidth, fieldWidth)
 		s.editorInputRow(c, "订阅：", "Pulsar 订阅", &o.Subscription, labelWidth, fieldWidth)
 		s.editorInputRow(c, "默认 Topic：", "Pulsar 默认 Topic", &o.Topic, labelWidth, fieldWidth)
+		s.editorInputRow(c, "分区数：", "Pulsar Topic 分区数", &s.engineNumbers[2], labelWidth, 120)
 		s.editorInputRow(c, "Admin 端口：", "Pulsar Admin 端口", &s.engineNumbers[1], labelWidth, 120)
 		s.editorInputRow(c, "连接超时（秒）：", "Pulsar 连接超时", &s.engineNumbers[0], labelWidth, 120)
 	})
@@ -38,6 +39,7 @@ func (s *State) pulsarOptions(c *ui.Context, width float32, tab string) bool {
 func (s *State) initializePulsarInputs() {
 	s.engineNumbers[0] = strconv.Itoa(s.connectionDraft.PulsarOptions.ConnectTimeoutSeconds)
 	s.engineNumbers[1] = strconv.Itoa(int(s.connectionDraft.PulsarOptions.AdminPort))
+	s.engineNumbers[2] = strconv.Itoa(s.connectionDraft.PulsarOptions.Partitions)
 }
 func (s *State) advancePulsarOptions(p *connections.Profile) error {
 	n, err := strconv.Atoi(strings.TrimSpace(s.engineNumbers[0]))
@@ -48,8 +50,13 @@ func (s *State) advancePulsarOptions(p *connections.Profile) error {
 	if err != nil || ap < 1 || ap > 65535 {
 		return &FieldError{Field: "Admin 端口", Page: "高级", Message: "Admin 端口：请输入 1–65535 之间的整数"}
 	}
+	partitions, err := strconv.Atoi(strings.TrimSpace(s.engineNumbers[2]))
+	if err != nil || partitions < 1 || partitions > 1000 {
+		return &FieldError{Field: "分区数", Page: "高级", Message: "分区数：请输入 1–1000 之间的整数"}
+	}
 	p.PulsarOptions.ConnectTimeoutSeconds = n
 	p.PulsarOptions.AdminPort = uint16(ap)
+	p.PulsarOptions.Partitions = partitions
 	o, e := connections.NormalizePulsarOptions(p.PulsarOptions)
 	p.PulsarOptions = o
 	return e
