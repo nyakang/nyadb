@@ -80,7 +80,7 @@ func connectionEditorTabNames(kind connections.Kind) []string {
 		return []string{"常规", "高级", "SSL", "备注"}
 	case connections.Firebird, connections.ManticoreSearch, connections.DuckDB, connections.H2:
 		return []string{"常规", "高级", "备注"}
-	case connections.Ignite, connections.Ignite3, connections.Hive:
+	case connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark:
 		return []string{"常规", "高级", "SSL", "备注"}
 	case connections.SQLite:
 		return []string{"常规", "高级", "附加的数据库", "HTTP", "备注"}

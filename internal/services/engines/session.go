@@ -51,7 +51,7 @@ func validateKWDBServer(ctx context.Context, db *sql.DB) error {
 }
 
 func (m *Manager) Connect(ctx context.Context, p connections.Profile, password string) error {
-	if !p.Kind.IsPostgreSQLFamily() && p.Kind != connections.SQLite && p.Kind != connections.Ignite && p.Kind != connections.Ignite3 && p.Kind != connections.Hive {
+	if !p.Kind.IsPostgreSQLFamily() && p.Kind != connections.SQLite && p.Kind != connections.Ignite && p.Kind != connections.Ignite3 && p.Kind != connections.Hive && p.Kind != connections.Spark {
 		return fmt.Errorf("unsupported engine %s", p.Kind)
 	}
 	if p.ID <= 0 || p.Database == "" {
@@ -89,7 +89,7 @@ func (m *Manager) Connect(ctx context.Context, p connections.Profile, password s
 	if p.Kind == connections.Ignite || p.Kind == connections.Ignite3 {
 		maxConnections, sqlLimit = 8, 6
 	}
-	if p.Kind == connections.Hive {
+	if p.Kind == connections.Hive || p.Kind == connections.Spark {
 		maxConnections, sqlLimit = 4, 3
 	}
 	if p.Kind.IsPostgreSQLFamily() {
@@ -294,21 +294,21 @@ func (s *Session) check(o contract.ObjectRef) error {
 	}
 	return nil
 }
-func quote(v string) string                 { return `"` + strings.ReplaceAll(v, `"`, `""`) + `"` }
+func quote(v string) string { return `"` + strings.ReplaceAll(v, `"`, `""`) + `"` }
 func quoteFor(kind connections.Kind, v string) string {
-	if kind == connections.Hive {
+	if kind == connections.Hive || kind == connections.Spark {
 		return "`" + strings.ReplaceAll(v, "`", "``") + "`"
 	}
 	return quote(v)
 }
 func qualified(o contract.ObjectRef) string { return quote(o.Schema) + "." + quote(o.Name) }
 func qualifiedFor(kind connections.Kind, o contract.ObjectRef) string {
-	if kind == connections.Hive {
+	if kind == connections.Hive || kind == connections.Spark {
 		return "`" + strings.ReplaceAll(o.Schema, "`", "``") + "`.`" + strings.ReplaceAll(o.Name, "`", "``") + "`"
 	}
 	return qualified(o)
 }
-func (s *Session) arg(i int) string         { return s.strategy.argument(i) }
+func (s *Session) arg(i int) string { return s.strategy.argument(i) }
 func (s *Session) Reserve(ctx context.Context) (contract.SQLLease, error) {
 	ctx, done := s.requestContext(ctx)
 	defer done()

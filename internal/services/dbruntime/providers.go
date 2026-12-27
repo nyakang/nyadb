@@ -114,6 +114,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Ignite, ProviderFunc(engines.OpenSession))
 	m.Register(connections.Ignite3, ProviderFunc(engines.OpenSession))
 	m.Register(connections.Hive, ProviderFunc(engines.OpenSession))
+	m.Register(connections.Spark, ProviderFunc(engines.OpenSession))
 }
 
 // Administration returns an operation-bound optional backend interface.

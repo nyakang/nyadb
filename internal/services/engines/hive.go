@@ -115,3 +115,14 @@ func (hiveDialect) structure(ctx context.Context, _ *Session, q queryer, o contr
 }
 
 var _ dialectStrategy = hiveDialect{}
+
+// sparkDialect speaks Spark SQL's HiveServer2-compatible Thrift endpoint.
+// Spark has the same bounded SQL and DESCRIBE surface as Hive for the shared
+// workbench contract, while retaining a separate profile and descriptor.
+type sparkDialect struct{ hiveDialect }
+
+func (sparkDialect) open(p connections.Profile, password string, dial func(context.Context, string, string) (net.Conn, error)) (*sql.DB, error) {
+	return hiveDialect{}.open(p, password, dial)
+}
+
+var _ dialectStrategy = sparkDialect{}

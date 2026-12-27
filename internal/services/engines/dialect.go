@@ -46,6 +46,8 @@ func strategyFor(kind connections.Kind) (dialectStrategy, error) {
 		return ignite3Dialect{igniteDialect{}}, nil
 	case connections.Hive:
 		return hiveDialect{}, nil
+	case connections.Spark:
+		return sparkDialect{}, nil
 	}
 	return nil, contract.ErrUnsupported
 }

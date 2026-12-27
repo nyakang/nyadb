@@ -18,7 +18,7 @@ func (s *Session) Schemas(ctx context.Context) ([]string, error) {
 	return s.strategy.schemas(ctx, s.db)
 }
 func (s *Session) Objects(ctx context.Context, schema string) ([]contract.Object, error) {
-	if s.kind == connections.Hive {
+	if s.kind == connections.Hive || s.kind == connections.Spark {
 		ctx, done := s.requestContext(ctx)
 		defer done()
 		if s.isClosed() {
@@ -33,10 +33,29 @@ func (s *Session) Objects(ctx context.Context, schema string) ([]contract.Object
 		}
 		defer rows.Close()
 		var out []contract.Object
+		columns, err := rows.Columns()
+		if err != nil {
+			return nil, err
+		}
+		nameIndex := 0
+		for i, column := range columns {
+			if strings.EqualFold(column, "tablename") || strings.EqualFold(column, "table_name") {
+				nameIndex = i
+				break
+			}
+		}
 		for rows.Next() {
-			var name string
-			if err := rows.Scan(&name); err != nil {
+			values := make([]any, len(columns))
+			dest := make([]any, len(columns))
+			for i := range values {
+				dest[i] = &values[i]
+			}
+			if err := rows.Scan(dest...); err != nil {
 				return nil, err
+			}
+			name, ok := values[nameIndex].(string)
+			if !ok || name == "" {
+				continue
 			}
 			out = append(out, contract.Object{Ref: contract.ObjectRef{ProfileID: s.id, Catalog: s.Catalog(), Schema: schema, Kind: "table", Name: name}})
 		}

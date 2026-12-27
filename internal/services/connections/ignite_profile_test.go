@@ -62,3 +62,22 @@ func TestHiveDefaultsDescriptorAndURI(t *testing.T) {
 		t.Fatalf("Hive URI=%+v err=%v", parsed, err)
 	}
 }
+
+func TestSparkDefaultsDescriptorAndURI(t *testing.T) {
+	p, err := connections.Defaults(connections.Spark)
+	if err != nil || p.Port != 10001 || p.Database != "default" {
+		t.Fatalf("Spark defaults=%+v err=%v", p, err)
+	}
+	p.ID, p.Name = 4, "Spark SQL"
+	if _, err := connections.NormalizeProfile(p); err != nil {
+		t.Fatal(err)
+	}
+	d, ok := connections.Describe(connections.Spark)
+	if !ok || d.DefaultPort != 10001 || d.ClientFamily != "spark" || !d.Capabilities.Query || !d.Capabilities.Metadata {
+		t.Fatalf("Spark descriptor=%+v registered=%v", d, ok)
+	}
+	parsed, err := connections.ParseURI("spark://spark@127.0.0.1:10001/default")
+	if err != nil || parsed.Profile.Kind != connections.Spark || parsed.Profile.Database != "default" {
+		t.Fatalf("Spark URI=%+v err=%v", parsed, err)
+	}
+}

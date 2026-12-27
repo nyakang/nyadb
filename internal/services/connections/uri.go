@@ -153,6 +153,8 @@ func ParseURI(raw string) (URIImport, error) {
 		kind = Ignite3
 	case "hive", "hives":
 		kind = Hive
+	case "spark", "sparks":
+		kind = Spark
 	case "mysql":
 		kind = MySQL
 	case "mariadb":
