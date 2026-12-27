@@ -171,7 +171,11 @@ func (s *State) profileConnectionMenu(m *ui.Menu, name string, services ui.Servi
 	}
 	if m.Item(locales.Text(newRequest)).Disabled(!connected).Chosen() {
 		s.selectProfileByName(name)
-		s.openQuery()
+		if profile.Kind == connections.MQTT {
+			s.OpenMQTTConsole(profile.ID)
+		} else {
+			s.openQuery()
+		}
 	}
 	m.Separator()
 	m.Item(locales.Text("命令列界面")).Disabled(true)

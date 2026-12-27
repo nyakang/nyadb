@@ -16,6 +16,7 @@ import (
 	"github.com/nyakang/nyadb/internal/ui/dataworkspace"
 	"github.com/nyakang/nyadb/internal/ui/favoritesworkspace"
 	"github.com/nyakang/nyadb/internal/ui/kvworkspace"
+	"github.com/nyakang/nyadb/internal/ui/mqttworkspace"
 	"github.com/nyakang/nyadb/internal/ui/navigation"
 	"github.com/nyakang/nyadb/internal/ui/objectworkspace"
 	"github.com/nyakang/nyadb/internal/ui/sessionbrowser"
@@ -36,6 +37,7 @@ const (
 	tabProgram
 	tabConnections
 	tabKV
+	tabMQTT
 )
 
 type tab struct {
@@ -46,6 +48,7 @@ type tab struct {
 	kind        tabKind
 	query       *sqlworkspace.Document
 	kv          *kvworkspace.Document
+	mqtt        *mqttworkspace.Document
 
 	object *objectworkspace.Document
 
@@ -105,6 +108,7 @@ type State struct {
 	objectWorkspace *objectworkspace.State
 	sqlWorkspace    *sqlworkspace.State
 	kvWorkspace     *kvworkspace.State
+	mqttWorkspace   *mqttworkspace.State
 	sessions        *sessionbrowser.State
 	navigation      *navigation.State
 
@@ -137,6 +141,7 @@ func newState(preview bool) *State {
 	s.objectWorkspace = objectworkspace.New(s.objectWorkspaceDependencies())
 	s.sqlWorkspace = sqlworkspace.New(s.sqlWorkspaceDependencies())
 	s.kvWorkspace = kvworkspace.New(s.kvWorkspaceDependencies())
+	s.mqttWorkspace = mqttworkspace.New(s.mqttWorkspaceDependencies())
 	s.sessions = sessionbrowser.New(s.sessionBrowserDependencies())
 	s.navigation = navigation.New(s.navigationDependencies())
 	s.initRuntime()
@@ -169,6 +174,10 @@ func (s *State) currentTab() *tab {
 }
 
 func (s *State) openQuery() {
+	if p, ok := s.currentProfile(); s.profileMode && ok && p.Kind == connections.MQTT {
+		s.OpenMQTTConsole(p.ID)
+		return
+	}
 	if p, ok := s.currentProfile(); s.profileMode && ok && p.Kind.IsNativeKV() {
 		if !s.OpenKVRequests(p.ID) {
 			s.status = locales.Text("请先连接原连接")

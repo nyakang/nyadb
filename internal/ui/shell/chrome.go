@@ -591,5 +591,5 @@ func (s *State) statusBar(c *ui.Context) {
 }
 
 func (s *State) inspectorVisible() bool {
-	return s.inspectorOn && s.currentTab().kind != tabSQL && s.currentTab().kind != tabSettings && s.currentTab().kind != tabKV
+	return s.inspectorOn && s.currentTab().kind != tabSQL && s.currentTab().kind != tabSettings && s.currentTab().kind != tabKV && s.currentTab().kind != tabMQTT
 }

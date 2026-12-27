@@ -1,0 +1,211 @@
+package mqttworkspace
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/nyakang/nyadb/internal/services/connections"
+	mqttsvc "github.com/nyakang/nyadb/internal/services/mqtt"
+	"github.com/nyakang/nyadb/internal/ui/theme"
+)
+
+// Provider is the neutral MQTT console boundary. The workspace never selects
+// a broker implementation or retains a runtime manager.
+type Provider interface {
+	Topics() []connections.MQTTTopic
+	Messages(string, int) []mqttsvc.HistoryEntry
+	SaveTopic(context.Context, connections.MQTTTopic) error
+	DeleteTopic(context.Context, string) error
+	Publish(context.Context, string, []byte, bool) error
+}
+
+type Dependencies struct {
+	ProviderFor func(int64) (Provider, error)
+	ProfileName func(int64) string
+}
+
+type State struct{ deps Dependencies }
+
+func New(deps Dependencies) *State                       { return &State{deps: deps} }
+func (s *State) Open(profileID int64) (*Document, error) { return Open(profileID, s.deps) }
+func (s *State) Close(d *Document) {
+	if d != nil {
+		d.Close()
+	}
+}
+
+type result struct {
+	topics   []connections.MQTTTopic
+	messages []mqttsvc.HistoryEntry
+	err      error
+	message  string
+}
+
+type Document struct {
+	mu        sync.Mutex
+	profileID int64
+	provider  Provider
+	name      string
+	topic     string
+	payload   string
+	filter    string
+	status    string
+	busy      bool
+	started   bool
+	closed    bool
+	cancel    context.CancelFunc
+	results   chan result
+	topics    []connections.MQTTTopic
+	messages  []mqttsvc.HistoryEntry
+}
+
+func Open(id int64, deps Dependencies) (*Document, error) {
+	if id <= 0 || deps.ProviderFor == nil {
+		return nil, fmt.Errorf("invalid MQTT workspace profile")
+	}
+	provider, err := deps.ProviderFor(id)
+	if err != nil || provider == nil {
+		return nil, err
+	}
+	name := "MQTT 控制台"
+	if deps.ProfileName != nil && deps.ProfileName(id) != "" {
+		name = deps.ProfileName(id) + " · MQTT"
+	}
+	return &Document{profileID: id, provider: provider, name: name, status: "就绪", results: make(chan result, 4)}, nil
+}
+
+func (d *Document) ProfileID() int64 { return d.profileID }
+func (d *Document) Name() string     { return d.name }
+func (d *Document) Busy() bool       { return d.busy }
+func (d *Document) Status() string   { return d.status }
+
+func (d *Document) Close() {
+	d.mu.Lock()
+	if d.closed {
+		d.mu.Unlock()
+		return
+	}
+	d.closed = true
+	if d.cancel != nil {
+		d.cancel()
+	}
+	d.mu.Unlock()
+}
+
+func (d *Document) startRefresh() {
+	if d.busy || d.closed {
+		return
+	}
+	d.busy, d.started = true, true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	provider := d.provider
+	filter := d.filter
+	go func() {
+		select {
+		case d.results <- result{topics: provider.Topics(), messages: provider.Messages(filter, 200), message: "已刷新"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
+func (d *Document) startPublish() {
+	if d.busy || d.closed || strings.TrimSpace(d.topic) == "" {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	topic, payload, provider := d.topic, d.payload, d.provider
+	go func() {
+		err := provider.Publish(ctx, topic, []byte(payload), false)
+		select {
+		case d.results <- result{err: err, message: "消息已发布"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
+func (d *Document) startSubscribe() {
+	if d.busy || d.closed || strings.TrimSpace(d.topic) == "" {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	topic, provider := d.topic, d.provider
+	go func() {
+		err := provider.SaveTopic(ctx, connections.MQTTTopic{Topic: topic, Enabled: true})
+		select {
+		case d.results <- result{err: err, message: "主题已订阅"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
+func (d *Document) consumeResults() {
+	for {
+		select {
+		case item := <-d.results:
+			d.busy = false
+			d.cancel = nil
+			if item.err != nil {
+				d.status = item.err.Error()
+			} else {
+				if item.topics != nil {
+					d.topics = item.topics
+				}
+				if item.messages != nil {
+					d.messages = item.messages
+				}
+				d.status = item.message
+			}
+		default:
+			return
+		}
+	}
+}
+
+func (d *Document) View(c *ui.Context) {
+	d.consumeResults()
+	if !d.started {
+		d.startRefresh()
+	}
+	p := theme.Colors(c)
+	ui.Column(c).Fill().Padding(12, 14).Gap(8).Background(p.Panel).Children(func() {
+		ui.Row(c).Height(theme.RowHeight(c, 30)).Gap(6).Children(func() {
+			ui.Text(c, "主题").Width(theme.Font(c, 44))
+			ui.TextInput(c, &d.topic).Label("主题").Grow(1).Height(theme.RowHeight(c, 26))
+			if ui.Button(c, "订阅").Disabled(d.busy).Clicked() {
+				d.startSubscribe()
+			}
+			if ui.Button(c, "刷新").Disabled(d.busy).Clicked() {
+				d.startRefresh()
+			}
+		})
+		ui.Row(c).Height(theme.RowHeight(c, 62)).Gap(6).Children(func() {
+			ui.Text(c, "消息").Width(theme.Font(c, 44))
+			ui.TextInput(c, &d.payload).Label("消息内容").Grow(1).Height(theme.RowHeight(c, 52))
+			if ui.Button(c, "发布").Disabled(d.busy).Clicked() {
+				d.startPublish()
+			}
+		})
+		ui.Row(c).Height(theme.RowHeight(c, 27)).Gap(6).Children(func() {
+			ui.Text(c, "过滤").Width(theme.Font(c, 44))
+			ui.TextInput(c, &d.filter).Label("主题过滤").Grow(1).Height(theme.RowHeight(c, 25))
+			ui.Text(c, d.status).TextColor(p.Muted)
+		})
+		ui.Box(c).Height(1).Background(p.Border)
+		ui.Text(c, fmt.Sprintf("已保存主题 %d · 消息 %d", len(d.topics), len(d.messages))).TextColor(p.Muted)
+		for _, item := range d.messages {
+			prefix := "收到"
+			if item.Sent {
+				prefix = "发送"
+			}
+			ui.Text(c, fmt.Sprintf("[%s] %s  %s", prefix, item.Topic, string(item.Payload))).SingleLine()
+		}
+	})
+}

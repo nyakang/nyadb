@@ -48,6 +48,15 @@ func TestMQTTPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	if s.sessions.Current().Kind != connections.MQTT {
 		t.Fatal("UI lost MQTT identity")
 	}
+	if !s.OpenMQTTConsole(p.ID) || s.currentTab().kind != tabMQTT {
+		t.Fatal("MQTT console tab did not open")
+	}
+	tt.Frame()
+	for _, label := range []string{"主题", "消息内容", "订阅", "发布"} {
+		if !tt.HasText(label) {
+			t.Fatalf("MQTT console missing %q", label)
+		}
+	}
 	s.disconnectMySQLProfile(p.ID)
 	if s.sessions.StatusFor(p.ID) == "已连接" {
 		t.Fatal("MQTT disconnect did not settle")

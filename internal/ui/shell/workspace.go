@@ -53,6 +53,8 @@ func (s *State) workspace(c *ui.Context) {
 									icon = "function"
 								} else if current.kind == tabConnections {
 									icon = "connection"
+								} else if current.kind == tabMQTT {
+									icon = "database"
 								}
 								theme.Icon(c, icon, 14, theme.ProfileColor(c, s.profileColor(current.profileID())))
 								ui.Text(c, s.workspaceTabCaption(current)).FontSize(theme.Font(c, theme.FontSize)).SingleLine().MaxWidth(220).Tooltip(s.workspaceTabTooltip(current))
@@ -108,6 +110,8 @@ func (s *State) workspace(c *ui.Context) {
 			s.sqlWorkspace.View(c, tab.query)
 		case tabKV:
 			s.kvWorkspace.View(c, tab.kv)
+		case tabMQTT:
+			tab.mqtt.View(c)
 		case tabSettings:
 			s.settingsWorkspace(c)
 		case tabData:
@@ -381,7 +385,7 @@ func validStructureSelection(database, table string) bool { return database != "
 // intentionally preserved so unrelated workspace documents are not lost.
 func (s *State) clearMySQLTabsFor(profileID int64) {
 	s.removeTabs(func(t *tab) bool {
-		return (t.data != nil || t.object != nil) && !(t.object != nil && t.object.NativeObjectManagementMode()) && (profileID == 0 || t.profileID() == profileID)
+		return (t.data != nil || t.object != nil || t.mqtt != nil) && !(t.object != nil && t.object.NativeObjectManagementMode()) && (profileID == 0 || t.profileID() == profileID)
 	})
 }
 func (s *State) pruneMySQLTabsFor(id int64, known map[string]bool) {
@@ -860,10 +864,14 @@ func (s *State) disposeTab(t *tab) {
 	s.objectWorkspace.Close(t.object)
 	s.sqlWorkspace.Close(t.query)
 	s.kvWorkspace.Close(t.kv)
+	s.mqttWorkspace.Close(t.mqtt)
 }
 func (t *tab) profileID() int64 {
 	if t.kv != nil {
 		return t.kv.ProfileID()
+	}
+	if t.mqtt != nil {
+		return t.mqtt.ProfileID()
 	}
 	if t.placeholder != nil {
 		return t.placeholder.ProfileID

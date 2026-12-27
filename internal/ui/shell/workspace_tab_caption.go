@@ -18,6 +18,9 @@ func (s *State) workspaceTabCaption(t *tab) string {
 		}
 		return name
 	}
+	if t.mqtt != nil {
+		return t.mqtt.Name()
+	}
 	if t.query != nil {
 		name := t.query.Name()
 		if t.query.Dirty() {

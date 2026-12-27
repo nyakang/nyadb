@@ -134,6 +134,20 @@ func (m *Manager) Session(id int64) (contract.Session, error) {
 	}
 	return s, nil
 }
+
+// Underlying exposes the provider-bound feature surface to a workspace that
+// owns a neutral optional contract. It never publishes a concrete manager or
+// changes the session generation.
+func (m *Manager) Underlying(id int64) (contract.Session, error) {
+	s, err := m.Session(id)
+	if err != nil {
+		return nil, err
+	}
+	if wrapped, ok := s.(interface{ Underlying() contract.Session }); ok {
+		return wrapped.Underlying(), nil
+	}
+	return nil, contract.ErrUnsupported
+}
 func (m *Manager) IsConnected(id int64) bool { _, e := m.Session(id); return e == nil }
 func (m *Manager) Generation(id int64) uint64 {
 	s, e := m.Session(id)
