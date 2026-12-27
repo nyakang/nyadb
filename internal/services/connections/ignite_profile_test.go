@@ -1,0 +1,26 @@
+package connections_test
+
+import (
+	"testing"
+
+	"github.com/nyakang/nyadb/internal/services/connections"
+)
+
+func TestIgniteDefaultsDescriptorAndURI(t *testing.T) {
+	p, err := connections.Defaults(connections.Ignite)
+	if err != nil || p.Port != 10800 || p.Database != "PUBLIC" {
+		t.Fatalf("Ignite defaults=%+v err=%v", p, err)
+	}
+	p.ID, p.Name = 1, "Ignite"
+	if _, err := connections.NormalizeProfile(p); err != nil {
+		t.Fatal(err)
+	}
+	d, ok := connections.Describe(connections.Ignite)
+	if !ok || d.DefaultPort != 10800 || !d.Capabilities.Query || !d.Capabilities.Metadata {
+		t.Fatalf("Ignite descriptor=%+v registered=%v", d, ok)
+	}
+	parsed, err := connections.ParseURI("ignite://ignite@127.0.0.1:10800/PUBLIC")
+	if err != nil || parsed.Profile.Kind != connections.Ignite || parsed.Profile.Database != "PUBLIC" {
+		t.Fatalf("Ignite URI=%+v err=%v", parsed, err)
+	}
+}

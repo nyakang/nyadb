@@ -75,6 +75,8 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: Turso, Host: "localhost", Port: 443, TLSMode: "require", TursoOptions: DefaultTursoOptions()}, nil
 	case H2:
 		return Profile{Kind: H2, Username: "sa", H2Options: DefaultH2Options()}, nil
+	case Ignite:
+		return Profile{Kind: Ignite, Host: "localhost", Port: 10800, Database: "PUBLIC", Username: "ignite", TLSMode: "disable"}, nil
 	case Consul:
 		return Profile{Kind: Consul, Host: "localhost", Port: 8500, TLSMode: "disable", ConsulOptions: DefaultConsulOptions()}, nil
 	case Etcd:

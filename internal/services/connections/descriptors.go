@@ -34,6 +34,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "Turso", "turso", "server", "sqlite", 443, contract.Capabilities{Query: true, Metadata: true, Objects: true, EditableTables: true, Count: true, Export: true, JSONL: true, DesignTables: true}}, true
 	case H2:
 		return Descriptor{kind, "H2", "h2", "h2", "h2", 9092, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Transactions: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
+	case Ignite:
+		return Descriptor{kind, "Apache Ignite", "ignite", "server", "ignite", 10800, contract.Capabilities{Query: true, Metadata: true, Schemas: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case Consul:
 		return Descriptor{kind, "Consul", "consul", "server", "", 8500, contract.Capabilities{KeyValues: true, Metadata: true, EditableTables: true, Keyset: true, Count: true, FieldChunks: true, Export: true}}, true
 	case ZooKeeper:

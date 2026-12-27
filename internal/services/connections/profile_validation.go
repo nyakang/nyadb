@@ -342,7 +342,7 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		if p.Database == ":memory:" && p.DuckDBOptions.ReadOnly {
 			return p, fmt.Errorf("%w: an in-memory DuckDB database cannot be read-only", ErrInvalid)
 		}
-	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt, PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, ClickHouse, SQLServer, Oracle, MQTT, RabbitMQ, Kafka, RocketMQ, Pulsar, Nacos:
+	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt, PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, ClickHouse, SQLServer, Oracle, MQTT, RabbitMQ, Kafka, RocketMQ, Pulsar, Nacos, Ignite:
 		if p.Kind == Oracle {
 			var err error
 			p.OracleOptions, err = NormalizeOracleOptions(p.OracleOptions)
@@ -531,6 +531,17 @@ func NormalizeProfile(p Profile) (Profile, error) {
 			}
 			if p.Port == 0 {
 				p.Port = 6650
+			}
+		}
+		if p.Kind == Ignite {
+			if strings.ContainsAny(p.Host, "@/?#\\") || strings.ContainsAny(p.Host, " \t\r\n") || p.Database == "" || !validEngineText(p.Database, 128) {
+				return p, fmt.Errorf("%w: Ignite requires a valid hostname and cache name", ErrInvalid)
+			}
+			if p.TLSMode == "" {
+				p.TLSMode = "disable"
+			}
+			if p.TLSMode != "disable" && p.TLSMode != "require" && p.TLSMode != "verify-full" {
+				return p, fmt.Errorf("%w: Ignite TLS must be disable, require or verify-full", ErrInvalid)
 			}
 		}
 		switch p.TLSMode {

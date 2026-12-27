@@ -111,6 +111,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 			return engines.OpenSession(ctx, p, password)
 		}))
 	}
+	m.Register(connections.Ignite, ProviderFunc(engines.OpenSession))
 }
 
 // Administration returns an operation-bound optional backend interface.

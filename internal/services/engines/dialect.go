@@ -40,6 +40,8 @@ func strategyFor(kind connections.Kind) (dialectStrategy, error) {
 		return openTenBaseDialect{}, nil
 	case connections.SQLite:
 		return sqliteDialect{}, nil
+	case connections.Ignite:
+		return igniteDialect{}, nil
 	}
 	return nil, contract.ErrUnsupported
 }

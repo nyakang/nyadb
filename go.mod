@@ -7,6 +7,7 @@ require (
 	gitea.com/kingbase/gokb v0.0.0-20201021123113-29bd62a876c3
 	github.com/ClickHouse/clickhouse-go/v2 v2.51.0
 	github.com/HuaweiCloudDeveloper/gaussdb-go v1.0.0-rc1
+	github.com/amsokol/ignite-go-client v0.12.2
 	github.com/apache/iotdb-client-go/v2 v2.0.8
 	github.com/apache/rocketmq-client-go/v2 v2.1.2
 	github.com/aws/aws-sdk-go-v2 v1.49.0
@@ -40,6 +41,7 @@ require (
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/ClickHouse/ch-go v0.75.0 // indirect
+	github.com/Masterminds/semver v1.4.2 // indirect
 	github.com/ProtonMail/go-crypto v1.4.1 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/apache/thrift v0.15.0 // indirect

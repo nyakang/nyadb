@@ -64,6 +64,7 @@ const (
 	SQLServer       Kind = "sqlserver"
 	DuckDB          Kind = "duckdb"
 	H2              Kind = "h2"
+	Ignite          Kind = "ignite"
 	Oracle          Kind = "oracle"
 	MongoDB         Kind = "mongodb"
 	Redis           Kind = "redis"

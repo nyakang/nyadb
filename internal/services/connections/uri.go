@@ -147,6 +147,8 @@ func ParseURI(raw string) (URIImport, error) {
 		kind = DuckDB
 	case "sqlserver", "mssql":
 		kind = SQLServer
+	case "ignite", "ignitev2":
+		kind = Ignite
 	case "mysql":
 		kind = MySQL
 	case "mariadb":
