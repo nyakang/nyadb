@@ -148,3 +148,133 @@ func safeError(err error) error {
 }
 
 var _ contract.Session = (*Session)(nil)
+
+// Namespace is the stable Nacos namespace identity returned by the console API.
+type Namespace struct {
+	ID          string `json:"namespace"`
+	Name        string `json:"namespaceShowName"`
+	Description string `json:"namespaceDesc"`
+}
+
+type ConfigItem struct {
+	DataID    string `json:"dataId"`
+	Group     string `json:"group"`
+	Tenant    string `json:"tenant"`
+	Content   string `json:"content,omitempty"`
+	Type      string `json:"type,omitempty"`
+	Md5       string `json:"md5,omitempty"`
+	Encrypted bool   `json:"encrypted,omitempty"`
+}
+
+func (s *Session) endpoint(ctx context.Context, method, path string, form url.Values) ([]byte, error) {
+	var body io.Reader
+	if form != nil {
+		body = strings.NewReader(form.Encode())
+	}
+	req, err := http.NewRequestWithContext(ctx, method, s.base+path, body)
+	if err != nil {
+		return nil, err
+	}
+	if form != nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	s.mu.Lock()
+	token, closed := s.token, s.closed
+	s.mu.Unlock()
+	if closed {
+		return nil, contract.ErrRevoked
+	}
+	if token != "" {
+		q := req.URL.Query()
+		q.Set("accessToken", token)
+		req.URL.RawQuery = q.Encode()
+	}
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("Nacos API HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+	}
+	return raw, nil
+}
+
+func (s *Session) Namespaces(ctx context.Context) ([]Namespace, error) {
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/console/namespaces", nil)
+	if err != nil {
+		return nil, safeError(err)
+	}
+	var out struct {
+		Code int         `json:"code"`
+		Data []Namespace `json:"data"`
+	}
+	if json.Unmarshal(raw, &out) != nil || out.Code != 200 {
+		return nil, ErrProtocol
+	}
+	return out.Data, nil
+}
+func (s *Session) CreateNamespace(ctx context.Context, id, name, description string) error {
+	_, err := s.endpoint(ctx, http.MethodPost, "/v1/console/namespaces", url.Values{"customNamespaceId": {id}, "namespaceName": {name}, "namespaceDesc": {description}})
+	return safeError(err)
+}
+func (s *Session) UpdateNamespace(ctx context.Context, id, name, description string) error {
+	_, err := s.endpoint(ctx, http.MethodPut, "/v1/console/namespaces", url.Values{"namespace": {id}, "namespaceShowName": {name}, "namespaceDesc": {description}})
+	return safeError(err)
+}
+func (s *Session) DeleteNamespace(ctx context.Context, id string) error {
+	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/console/namespaces?namespaceId="+url.QueryEscape(id), nil)
+	return safeError(err)
+}
+func (s *Session) ListConfigs(ctx context.Context, tenant, query string, page, size int) ([]ConfigItem, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 || size > 1000 {
+		size = 100
+	}
+	q := url.Values{"search": {"blur"}, "dataId": {query}, "group": {""}, "tenant": {tenant}, "pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}}
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/cs/configs?"+q.Encode(), nil)
+	if err != nil {
+		return nil, 0, safeError(err)
+	}
+	var out struct {
+		Total int          `json:"totalCount"`
+		Items []ConfigItem `json:"pageItems"`
+	}
+	if json.Unmarshal(raw, &out) != nil {
+		return nil, 0, ErrProtocol
+	}
+	return out.Items, out.Total, nil
+}
+func (s *Session) GetConfig(ctx context.Context, tenant, dataID, group string) (ConfigItem, error) {
+	q := url.Values{"tenant": {tenant}, "dataId": {dataID}, "group": {group}}
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/cs/configs?"+q.Encode(), nil)
+	if err != nil {
+		// Nacos 2.4's console API can return 404 for a tenant-scoped direct
+		// read while the same item is visible through the paged config API.
+		// Use that API as a bounded read fallback instead of reporting a false
+		// absence during the server's namespace index refresh.
+		items, _, listErr := s.ListConfigs(ctx, tenant, dataID, 1, 100)
+		if listErr != nil {
+			return ConfigItem{}, safeError(err)
+		}
+		for _, item := range items {
+			if item.DataID == dataID && (group == "" || item.Group == group) {
+				return item, nil
+			}
+		}
+		return ConfigItem{}, safeError(err)
+	}
+	return ConfigItem{DataID: dataID, Group: group, Tenant: tenant, Content: string(raw)}, nil
+}
+func (s *Session) PublishConfig(ctx context.Context, item ConfigItem) error {
+	_, err := s.endpoint(ctx, http.MethodPost, "/v1/cs/configs", url.Values{"dataId": {item.DataID}, "group": {item.Group}, "tenant": {item.Tenant}, "content": {item.Content}, "type": {item.Type}})
+	return safeError(err)
+}
+func (s *Session) DeleteConfig(ctx context.Context, tenant, dataID, group string) error {
+	q := url.Values{"tenant": {tenant}, "dataId": {dataID}, "group": {group}}
+	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/cs/configs?"+q.Encode(), nil)
+	return safeError(err)
+}

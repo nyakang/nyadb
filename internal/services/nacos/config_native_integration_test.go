@@ -1,0 +1,79 @@
+package nacos
+
+import (
+	"context"
+	"fmt"
+	"github.com/nyakang/nyadb/internal/services/connections"
+	"os"
+	"strconv"
+	"testing"
+	"time"
+)
+
+func TestNativeNacosNamespaceAndConfigCRUDFixture(t *testing.T) {
+	if os.Getenv("NYADB_NACOS_IT") != "1" {
+		t.Skip("requires explicit disposable Nacos server")
+	}
+	port, err := strconv.Atoi(os.Getenv("NYADB_NACOS_PORT"))
+	if err != nil || port < 1 || port > 65535 {
+		t.Fatal("NYADB_NACOS_PORT required")
+	}
+	p, _ := connections.Defaults(connections.Nacos)
+	p.ID = 903
+	p.Name = "Nacos fixture"
+	p.Host = "127.0.0.1"
+	p.Port = uint16(port)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	raw, err := OpenSession(ctx, p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := raw.(*Session)
+	defer s.Close()
+	id := fmt.Sprintf("nyadb_%d", time.Now().UnixNano())
+	if err := s.CreateNamespace(ctx, id, "NyaDB test", "ephemeral"); err != nil {
+		t.Fatal("create namespace: ", err)
+	}
+	defer s.DeleteNamespace(context.Background(), id)
+	found, err := s.Namespaces(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	present := false
+	for _, n := range found {
+		if n.ID == id {
+			present = true
+		}
+	}
+	if !present {
+		t.Fatal("created namespace missing")
+	}
+	item := ConfigItem{DataID: "nyadb-test", Group: "DEFAULT_GROUP", Tenant: id, Content: "hello: world", Type: "yaml"}
+	if err := s.PublishConfig(ctx, item); err != nil {
+		t.Fatal("publish config: ", err)
+	}
+	defer s.DeleteConfig(context.Background(), id, item.DataID, item.Group)
+	if listed, total, listErr := s.ListConfigs(ctx, id, item.DataID, 1, 10); listErr != nil || total < 1 || len(listed) < 1 {
+		t.Fatalf("published config not listed: %d %+v %v", total, listed, listErr)
+	}
+	got, err := s.GetConfig(ctx, id, item.DataID, item.Group)
+	if err != nil || got.Content != item.Content {
+		t.Fatalf("get config: %+v %v", got, err)
+	}
+	list, total, err := s.ListConfigs(ctx, id, item.DataID, 1, 10)
+	if err != nil || total < 1 || len(list) < 1 {
+		t.Fatalf("list configs: %d %+v %v", total, list, err)
+	}
+	if err := s.DeleteConfig(ctx, id, item.DataID, item.Group); err != nil {
+		t.Fatal("delete config: ", err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := s.GetConfig(ctx, id, item.DataID, item.Group); err != nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("deleted config still readable")
+}
