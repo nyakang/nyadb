@@ -33,6 +33,9 @@ func TestPulsarNativeTopicAndRoundTrip(t *testing.T) {
 	if err := rs.DeclareQueue(ctx, p.PulsarOptions.Topic); err != nil {
 		t.Fatal(err)
 	}
+	// Simulate a profile that did not carry the existing topic's partition
+	// count. Reset and skip must discover the real count from Admin REST.
+	rs.partitionCount = 1
 	if err := rs.CreateSubscription(ctx, p.PulsarOptions.Topic, p.PulsarOptions.Subscription); err != nil {
 		t.Fatal(err)
 	}

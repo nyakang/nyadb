@@ -228,6 +228,21 @@ func (s *Session) DeclareQueue(ctx context.Context, name string) error {
 	return nil
 }
 func (s *Session) partitions() int { return s.partitionCount }
+func (s *Session) partitionCountForTopic(ctx context.Context, topic string) int {
+	resp, err := s.adminRequest(ctx, http.MethodGet, s.topicPath(topic)+"/partitions")
+	if err == nil {
+		defer resp.Body.Close()
+		if resp.StatusCode < 300 {
+			var out struct {
+				Partitions int `json:"partitions"`
+			}
+			if json.NewDecoder(resp.Body).Decode(&out) == nil && out.Partitions > 1 {
+				return out.Partitions
+			}
+		}
+	}
+	return s.partitions()
+}
 func (s *Session) subscriptionPath(topic, sub string) string {
 	return s.topicPath(topic) + "/subscription/" + url.PathEscape(sub)
 }
@@ -300,7 +315,7 @@ func (s *Session) ResetSubscriptionEarliest(ctx context.Context, topic, sub stri
 	// Pulsar rejects reset-cursor on the logical partitioned topic. Its
 	// subscriptions are materialized on each partition, so reset each concrete
 	// topic when this profile is configured for partitioning.
-	if n := s.partitions(); n > 1 {
+	if n := s.partitionCountForTopic(ctx, topic); n > 1 {
 		for i := 0; i < n; i++ {
 			partition := fmt.Sprintf("%s-partition-%d", topic, i)
 			if err := reset(s.subscriptionPath(partition, sub) + "/resetcursor"); err != nil {
@@ -326,7 +341,7 @@ func (s *Session) SkipSubscriptionBacklog(ctx context.Context, topic, sub string
 		}
 		return nil
 	}
-	if n := s.partitions(); n > 1 {
+	if n := s.partitionCountForTopic(ctx, topic); n > 1 {
 		for i := 0; i < n; i++ {
 			if err := skip(s.subscriptionPath(fmt.Sprintf("%s-partition-%d", topic, i), sub) + "/skip_all"); err != nil {
 				return err
