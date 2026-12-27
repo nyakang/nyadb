@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/connections"
+	"strings"
 )
 
 func (s *Session) Schemas(ctx context.Context) ([]string, error) {
@@ -17,6 +18,30 @@ func (s *Session) Schemas(ctx context.Context) ([]string, error) {
 	return s.strategy.schemas(ctx, s.db)
 }
 func (s *Session) Objects(ctx context.Context, schema string) ([]contract.Object, error) {
+	if s.kind == connections.Hive {
+		ctx, done := s.requestContext(ctx)
+		defer done()
+		if s.isClosed() {
+			return nil, ErrRevoked
+		}
+		if err := s.strategy.namespace(schema); err != nil {
+			return nil, err
+		}
+		rows, err := s.db.QueryContext(ctx, "SHOW TABLES IN `"+strings.ReplaceAll(schema, "`", "``")+"`")
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var out []contract.Object
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				return nil, err
+			}
+			out = append(out, contract.Object{Ref: contract.ObjectRef{ProfileID: s.id, Catalog: s.Catalog(), Schema: schema, Kind: "table", Name: name}})
+		}
+		return out, rows.Err()
+	}
 	if s.kind.IsGaussFamily() {
 		objects, err := s.openGaussBrowse(ctx, s.Namespace(schema))
 		if err != nil {
@@ -110,7 +135,7 @@ func (s *Session) page(ctx context.Context, q queryer, r contract.PageRequest) (
 	if err != nil {
 		return p, err
 	}
-	sqlText := "SELECT " + s.dataProjection(t, 1<<20) + " FROM " + qualified(r.Object) + " WHERE " + where
+	sqlText := "SELECT " + s.dataProjection(t, 1<<20) + " FROM " + qualifiedFor(s.kind, r.Object) + " WHERE " + where
 	sorts := r.Sorts
 	if len(sorts) == 0 {
 		for _, k := range t.Key {
@@ -126,7 +151,7 @@ func (s *Session) page(ctx context.Context, q queryer, r contract.PageRequest) (
 			if i > 0 {
 				sqlText += ","
 			}
-			sqlText += quote(sort.Column)
+			sqlText += quoteFor(s.kind, sort.Column)
 			if sort.Descending {
 				sqlText += " DESC"
 			}

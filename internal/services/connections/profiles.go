@@ -66,6 +66,7 @@ const (
 	H2              Kind = "h2"
 	Ignite          Kind = "ignite"
 	Ignite3         Kind = "ignite3"
+	Hive            Kind = "hive"
 	Oracle          Kind = "oracle"
 	MongoDB         Kind = "mongodb"
 	Redis           Kind = "redis"

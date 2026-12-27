@@ -43,3 +43,22 @@ func TestIgnite3DefaultsDescriptorAndURI(t *testing.T) {
 		t.Fatalf("Ignite3 URI=%+v err=%v", parsed, err)
 	}
 }
+
+func TestHiveDefaultsDescriptorAndURI(t *testing.T) {
+	p, err := connections.Defaults(connections.Hive)
+	if err != nil || p.Port != 10000 || p.Database != "default" {
+		t.Fatalf("Hive defaults=%+v err=%v", p, err)
+	}
+	p.ID, p.Name = 3, "Hive"
+	if _, err := connections.NormalizeProfile(p); err != nil {
+		t.Fatal(err)
+	}
+	d, ok := connections.Describe(connections.Hive)
+	if !ok || d.DefaultPort != 10000 || d.ClientFamily != "hive" || !d.Capabilities.Query || !d.Capabilities.Metadata {
+		t.Fatalf("Hive descriptor=%+v registered=%v", d, ok)
+	}
+	parsed, err := connections.ParseURI("hive://hive@127.0.0.1:10000/default")
+	if err != nil || parsed.Profile.Kind != connections.Hive || parsed.Profile.Database != "default" {
+		t.Fatalf("Hive URI=%+v err=%v", parsed, err)
+	}
+}

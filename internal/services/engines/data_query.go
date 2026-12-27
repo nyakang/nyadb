@@ -130,10 +130,10 @@ func pgDataNumeric(decl string) bool {
 func (s *Session) dataProjection(t contract.Table, units int) string {
 	cols := make([]string, len(t.Columns))
 	for i, f := range t.Columns {
-		c := quote(f.Name)
+		c := quoteFor(s.kind, f.Name)
 		if s.kind == connections.SQLite {
 			cols[i] = fmt.Sprintf("CASE WHEN typeof(%s)='text' AND instr(%s,char(0))>0 THEN _nyadb_text_slice_v1(%s,1,%d) WHEN typeof(%s) IN ('text','blob') AND length(%s)>0 THEN substr(%s,1,%d) ELSE %s END", c, c, c, units+1, c, c, c, units+1, c)
-		} else if pgDataScalar(f.DatabaseType) {
+		} else if s.kind == connections.Hive || pgDataScalar(f.DatabaseType) {
 			cols[i] = c
 		} else if s.kind == connections.KWDB && (canonicalDataType(f.DatabaseType) == "bytea" || canonicalDataType(f.DatabaseType) == "bytes") {
 			// KWDB supports left(BYTES, n) but only text substring.
@@ -218,9 +218,9 @@ func (s *Session) dataWhere(t contract.Table, r contract.PageRequest) (string, [
 		switch op {
 		case "=", "!=", "<", ">", "<=", ">=", "LIKE":
 			args = append(args, parameter(f.Value))
-			return quote(f.Column) + " " + op + " " + s.arg(len(args)), nil
+			return quoteFor(s.kind, f.Column) + " " + op + " " + s.arg(len(args)), nil
 		case "IS NULL", "IS NOT NULL":
-			return quote(f.Column) + " " + op, nil
+			return quoteFor(s.kind, f.Column) + " " + op, nil
 		default:
 			return "", contract.ErrUnsupported
 		}
