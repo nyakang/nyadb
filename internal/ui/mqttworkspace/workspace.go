@@ -106,6 +106,8 @@ type Document struct {
 	messages        []mqttsvc.HistoryEntry
 	tree            []TopicNode
 	selectedMessage int
+	selectedTopic   string
+	expandedTopics  map[string]bool
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -120,7 +122,7 @@ func Open(id int64, deps Dependencies) (*Document, error) {
 	if deps.ProfileName != nil && deps.ProfileName(id) != "" {
 		name = deps.ProfileName(id) + " · MQTT"
 	}
-	return &Document{profileID: id, provider: provider, name: name, status: "就绪", files: deps.Files, selectedMessage: -1, results: make(chan result, 4)}, nil
+	return &Document{profileID: id, provider: provider, name: name, status: "就绪", files: deps.Files, selectedMessage: -1, expandedTopics: make(map[string]bool), results: make(chan result, 4)}, nil
 }
 
 func (d *Document) ProfileID() int64 { return d.profileID }
@@ -424,7 +426,10 @@ func (d *Document) View(c *ui.Context) {
 		if len(d.tree) > 0 {
 			ui.Text(c, "主题树").TextColor(p.Muted)
 			for _, node := range d.tree {
-				renderTopicNode(c, node, 0)
+				renderTopicNode(c, node, 0, d.expandedTopics, &d.selectedTopic)
+			}
+			if d.selectedTopic != "" {
+				ui.Text(c, "已选择主题："+d.selectedTopic).TextColor(p.Muted)
 			}
 		}
 		for i, item := range d.messages {
@@ -456,10 +461,25 @@ func payloadPreview(payload []byte) string {
 	return "base64:" + base64.StdEncoding.EncodeToString(payload)
 }
 
-func renderTopicNode(c *ui.Context, node TopicNode, depth int) {
-	ui.Text(c, strings.Repeat("  ", depth)+"▸ "+node.Name).SingleLine()
-	for _, child := range node.Children {
-		renderTopicNode(c, child, depth+1)
+func renderTopicNode(c *ui.Context, node TopicNode, depth int, expanded map[string]bool, selected *string) {
+	open, ok := expanded[node.FullName]
+	if !ok {
+		open = true
+	}
+	marker := "▸"
+	if len(node.Children) > 0 && open {
+		marker = "▾"
+	}
+	if ui.Button(c, strings.Repeat("  ", depth)+marker+" "+node.Name).Clicked() {
+		*selected = node.FullName
+		if len(node.Children) > 0 {
+			expanded[node.FullName] = !open
+		}
+	}
+	if open {
+		for _, child := range node.Children {
+			renderTopicNode(c, child, depth+1, expanded, selected)
+		}
 	}
 }
 

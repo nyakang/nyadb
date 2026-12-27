@@ -66,6 +66,12 @@ func TestDocumentRefreshesAndRendersMQTTConsole(t *testing.T) {
 			t.Fatalf("console missing %q", label)
 		}
 	}
+	if err := tt.Click("▾ factory"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("已选择主题：factory") {
+		t.Fatal("topic tree did not select a node")
+	}
 	d.Close()
 	d.Close()
 }
