@@ -166,6 +166,24 @@ type ConfigItem struct {
 	Encrypted bool   `json:"encrypted,omitempty"`
 }
 
+type ServiceInfo struct {
+	Name      string `json:"name"`
+	GroupName string `json:"groupName"`
+	Clusters  string `json:"clusters"`
+	Healthy   bool   `json:"healthy"`
+}
+
+type InstanceInfo struct {
+	IP          string            `json:"ip"`
+	Port        uint64            `json:"port"`
+	Weight      float64           `json:"weight"`
+	Healthy     bool              `json:"healthy"`
+	Enabled     bool              `json:"enabled"`
+	ServiceName string            `json:"serviceName"`
+	ClusterName string            `json:"clusterName"`
+	Metadata    map[string]string `json:"metadata,omitempty"`
+}
+
 func (s *Session) endpoint(ctx context.Context, method, path string, form url.Values) ([]byte, error) {
 	var body io.Reader
 	if form != nil {
@@ -276,5 +294,62 @@ func (s *Session) PublishConfig(ctx context.Context, item ConfigItem) error {
 func (s *Session) DeleteConfig(ctx context.Context, tenant, dataID, group string) error {
 	q := url.Values{"tenant": {tenant}, "dataId": {dataID}, "group": {group}}
 	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/cs/configs?"+q.Encode(), nil)
+	return safeError(err)
+}
+
+func (s *Session) ListServices(ctx context.Context, tenant, group, query string, page, size int) ([]ServiceInfo, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 || size > 1000 {
+		size = 100
+	}
+	q := url.Values{"pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}, "groupName": {group}, "namespaceId": {tenant}, "selector": {""}}
+	if query != "" {
+		q.Set("serviceNameParam", query)
+	}
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/ns/service/list?"+q.Encode(), nil)
+	if err != nil {
+		return nil, 0, safeError(err)
+	}
+	var out struct {
+		Count int      `json:"count"`
+		Doms  []string `json:"doms"`
+	}
+	if json.Unmarshal(raw, &out) != nil {
+		return nil, 0, ErrProtocol
+	}
+	items := make([]ServiceInfo, len(out.Doms))
+	for i, name := range out.Doms {
+		items[i] = ServiceInfo{Name: name, GroupName: group}
+	}
+	return items, out.Count, nil
+}
+func (s *Session) ListInstances(ctx context.Context, tenant, group, service string, healthyOnly bool) ([]InstanceInfo, error) {
+	q := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}, "healthyOnly": {strconv.FormatBool(healthyOnly)}}
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/ns/instance/list?"+q.Encode(), nil)
+	if err != nil {
+		return nil, safeError(err)
+	}
+	var out struct {
+		Hosts []InstanceInfo `json:"hosts"`
+	}
+	if json.Unmarshal(raw, &out) != nil {
+		return nil, ErrProtocol
+	}
+	return out.Hosts, nil
+}
+func (s *Session) RegisterInstance(ctx context.Context, tenant, group, service, ip string, port int, metadata map[string]string) error {
+	form := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}, "ip": {ip}, "port": {strconv.Itoa(port)}}
+	if len(metadata) > 0 {
+		raw, _ := json.Marshal(metadata)
+		form.Set("metadata", string(raw))
+	}
+	_, err := s.endpoint(ctx, http.MethodPost, "/v1/ns/instance", form)
+	return safeError(err)
+}
+func (s *Session) DeregisterInstance(ctx context.Context, tenant, group, service, ip string, port int) error {
+	q := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}, "ip": {ip}, "port": {strconv.Itoa(port)}}
+	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/ns/instance?"+q.Encode(), nil)
 	return safeError(err)
 }
