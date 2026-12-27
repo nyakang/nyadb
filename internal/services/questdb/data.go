@@ -17,7 +17,7 @@ import (
 )
 
 func (s *Session) DataRuntime() contract.DataRuntime {
-	return contract.DataRuntime{PageCancellationAcknowledged: true, Loader: s.load, AdvancedLoader: s.page, TableMetadata: s.tableMetadata, TableInfo: s.tableInfo, Count: s.count, Exporter: s.export, JSONL: s.jsonl, FilterModes: []string{"equal", "not_equal", "less", "greater", "like", "is_null", "is_not_null"}, Capabilities: s.Capabilities(), ReadScopeHint: "QuestDB 分页读取当前可见数据；跨页不提供一致快照。"}
+	return contract.DataRuntime{PageCancellationAcknowledged: true, ReserveDocument: s.ReserveDataDocument, Saver: s.save, Loader: s.load, AdvancedLoader: s.page, TableMetadata: s.tableMetadata, TableInfo: s.tableInfo, Count: s.count, Exporter: s.export, JSONL: s.jsonl, FilterModes: []string{"equal", "not_equal", "less", "greater", "like", "is_null", "is_not_null"}, Capabilities: s.Capabilities(), EditKinds: []string{"insert", "update"}, ReadScopeHint: "QuestDB 分页读取当前可见数据；跨页不提供一致快照。QuestDB pgwire 不提供行级 DELETE。"}
 }
 func (s *Session) tableMetadata(ctx context.Context, id int64, database, table string) (*contract.TableStructure, error) {
 	return s.TableMetadata(ctx, contract.ObjectRef{ProfileID: id, Catalog: database, Kind: "TABLE", Name: table})
@@ -195,7 +195,7 @@ func (s *Session) page(ctx context.Context, id int64, database, table string, op
 			return nil, errors.New("QuestDB page exceeds preview capacity; select a smaller page")
 		}
 	}
-	editable := false
+	editable := strings.EqualFold(t.Kind, "TABLE") && !s.profile.QuestDBOptions.ReadOnly
 	page := &contract.DataPage{Object: t.Object, Editable: &editable, Database: database, Table: table, Offset: options.Offset, Limit: options.Limit, QuerySQL: query, ColumnMetadata: t.Columns, LiveRead: true, CompletedAt: time.Now(), Duration: time.Since(start)}
 	if len(set.Columns) != len(t.Columns) {
 		return nil, contract.ErrUnsupported
@@ -215,6 +215,13 @@ func (s *Session) page(ctx context.Context, id int64, database, table string, op
 			cells[i] = contract.DataCell{Value: &v, Text: v.Display(), Null: v.Kind == contract.Null, Truncated: v.Truncated}
 		}
 		page.Rows = append(page.Rows, cells)
+		original := make([]contract.Cell, len(row))
+		for i := range row {
+			original[i] = row[i].Clone()
+		}
+		ref := contract.RowRef{Object: t.Object, Database: database, Table: table, Columns: append([]string(nil), page.Columns...), TypedValues: original}
+		page.RowRefs = append(page.RowRefs, &ref)
+		page.RowSnapshots = append(page.RowSnapshots, &contract.RowSnapshot{Ref: ref, Mode: "values", Original: original, Columns: append([]string(nil), page.Columns...)})
 	}
 	return page, nil
 }

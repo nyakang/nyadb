@@ -82,7 +82,7 @@ try:
                 continue
             if event.get('Action') == 'pass' and event.get('Test'):
                 passed.add(event['Test'])
-        required = {'TestNativeQuestDBMetadataPagingAndExactTypedValues', 'TestNativeQuestDBOriginalSQLLeasesAndStreaming', 'TestNativeQuestDBPlanAndEmptyResultReceipts', 'TestNativeQuestDBCancellationRetiresOnlyOriginalLease', 'TestNativeQuestDBReadOnlyCredentialAndPoolIsolation', 'TestNativeQuestDBLostOriginalWriteReceiptCannotReplay', 'TestNativeQuestDBQueuedCancellationDoesNotDispatchOrLoseOriginalSession'} if index == 0 else {'TestQuestDBNativePublicChooserVaultSQLGridStructureAndRecovery/native', 'TestQuestDBNativePublicChooserVaultSQLGridStructureAndRecovery/read-only'}
+        required = {'TestNativeQuestDBMetadataPagingAndExactTypedValues', 'TestNativeQuestDBDataWritesAndCAS', 'TestNativeQuestDBDataEditsUseOriginalSnapshots', 'TestNativeQuestDBDataEditsReadOnlyAndRollback', 'TestNativeQuestDBOriginalSQLLeasesAndStreaming', 'TestNativeQuestDBPlanAndEmptyResultReceipts', 'TestNativeQuestDBCancellationRetiresOnlyOriginalLease', 'TestNativeQuestDBReadOnlyCredentialAndPoolIsolation', 'TestNativeQuestDBLostOriginalWriteReceiptCannotReplay', 'TestNativeQuestDBQueuedCancellationDoesNotDispatchOrLoseOriginalSession'} if index == 0 else {'TestQuestDBNativePublicChooserVaultSQLGridStructureAndRecovery/native', 'TestQuestDBNativePublicChooserVaultSQLGridStructureAndRecovery/read-only'}
         missing = sorted(required - passed)
         check.update(status='passed' if code == 0 and (not missing) else 'failed', exit_code=code, seconds=round(time.monotonic() - start, 2), passed_tests=sorted(passed), missing_tests=missing)
         save()

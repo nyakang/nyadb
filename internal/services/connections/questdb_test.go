@@ -18,8 +18,8 @@ func TestQuestDBNativeProfileAndURIIdentity(t *testing.T) {
 		t.Fatal("QuestDB credentials or semantic family exposed")
 	}
 	d, _ := connections.Describe(connections.QuestDB)
-	if d.DefaultPort != 8812 || d.Dialect != "questdb" || !d.Capabilities.Query || !d.Capabilities.Export || d.Capabilities.EditableTables || d.Capabilities.Transactions || d.Capabilities.Keyset || d.Capabilities.DesignTables {
-		t.Fatal("unimplemented native semantics advertised")
+	if d.DefaultPort != 8812 || d.Dialect != "questdb" || !d.Capabilities.Query || !d.Capabilities.Export || !d.Capabilities.Objects || !d.Capabilities.EditableTables || d.Capabilities.Transactions || d.Capabilities.Keyset || d.Capabilities.DesignTables {
+		t.Fatal("QuestDB native semantics changed unexpectedly")
 	}
 	for _, raw := range []string{"questdb://host/other", "questdb://host:0", "questdb://host?password=secret", "questdb://host?schema=public", "questdb://host?query_timeout=0", "questdb://host?query_timeout=1&query_timeout=2", "questdb://host?read_only=1", "questdb://host?sslmode=prefer", "questdb://host?ca_file=/tmp/root", "questdb://host#fragment"} {
 		if _, e := connections.ParseURI(raw); e == nil {

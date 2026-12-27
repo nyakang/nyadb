@@ -194,7 +194,7 @@ func safeError(err error, password string) error {
 	if err == nil {
 		return nil
 	}
-	for _, known := range []error{contract.ErrRevoked, contract.ErrSQLSessionLost, contract.ErrUnsupported, connections.ErrInvalid, context.Canceled, context.DeadlineExceeded} {
+	for _, known := range []error{contract.ErrRevoked, contract.ErrSQLSessionLost, contract.ErrUnsupported, contract.ErrDataConflict, contract.ErrDataCommitUncertain, contract.ErrDataEditLimit, connections.ErrInvalid, context.Canceled, context.DeadlineExceeded} {
 		if errors.Is(err, known) {
 			return known
 		}

@@ -94,6 +94,8 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 	if err := s.checkObject(o); err != nil {
 		return nil, err
 	}
+	// Table data writes are supported through the shared grid. Structure DDL
+	// editing remains disabled until QuestDB-specific ALTER support is added.
 	structure := &contract.TableStructure{Object: o, Database: "qdb", Name: o.Name, Kind: o.Kind, Engine: "QuestDB"}
 	err := s.withConnection(ctx, func(child context.Context, c *pgx.Conn) error {
 		objects, err := execute(child, c, tablesSQL(s.tableMode), nil, 0, nil, nil)

@@ -114,11 +114,11 @@ func TestNativeQuestDBMetadataPagingAndExactTypedValues(t *testing.T) {
 		t.Fatal("actual 8.2.3 metadata generation not detected", s.tableMode)
 	}
 	runtime := s.DataRuntime()
-	if runtime.Saver != nil || runtime.Transactions.Begin != nil || runtime.Capabilities.EditableTables || runtime.Capabilities.Keyset {
-		t.Fatal("nonunique symbol/timestamp granted row mutation")
+	if runtime.Saver == nil || runtime.Transactions.Begin != nil || !runtime.Capabilities.EditableTables || runtime.Capabilities.Keyset {
+		t.Fatal("QuestDB row mutation was not exposed with explicit original-value checks")
 	}
 	first, err := runtime.AdvancedLoader(context.Background(), p.ID, "qdb", table, contract.DataOptions{Object: o, Limit: 1, SortColumn: "seq", SortDescending: true})
-	if err != nil || len(first.Rows) != 1 || !first.HasMore || first.Rows[0][2].Value.Text != "9007199254740993" || first.Rows[0][3].Value.Kind != contract.Text || first.Rows[0][4].Value.Kind != contract.Null || first.StableOrder || !first.LiveRead || first.Editable == nil || *first.Editable {
+	if err != nil || len(first.Rows) != 1 || !first.HasMore || first.Rows[0][2].Value.Text != "9007199254740993" || first.Rows[0][3].Value.Kind != contract.Text || first.Rows[0][4].Value.Kind != contract.Null || first.StableOrder || !first.LiveRead || first.Editable == nil || !*first.Editable {
 		t.Fatal("native page changed typed values", err, first)
 	}
 	second, err := runtime.AdvancedLoader(context.Background(), p.ID, "qdb", table, contract.DataOptions{Object: o, Offset: 1, Limit: 1, SortColumn: "seq", SortDescending: true})
@@ -141,6 +141,88 @@ func TestNativeQuestDBMetadataPagingAndExactTypedValues(t *testing.T) {
 		First, Second, Filtered *contract.DataPage
 		Export                  string
 	}{metadata, first, second, filtered, exported.String()})
+}
+
+func TestNativeQuestDBDataEditsUseOriginalSnapshots(t *testing.T) {
+	p, password := nativeProfile(t)
+	s := nativeSession(t, p, password)
+	l := nativeLease(t, s, 1901)
+	table := nativeTableName()
+	nativeSQL(t, l, "CREATE TABLE "+quote(table)+"(id LONG,note STRING)")
+	runtime := s.DataRuntime()
+	object := s.Namespace("qdb").Object("TABLE", table)
+	inserted, err := runtime.Saver(context.Background(), p.ID, "qdb", table, []contract.DataEdit{{Kind: "insert", Values: map[string]contract.DataValue{"id": {Kind: contract.Integer, Text: "7"}, "note": {Kind: contract.Text, Text: "original"}}}})
+	if err != nil || inserted.Applied != 1 || !inserted.CommitConfirmed {
+		t.Fatalf("QuestDB insert receipt changed: %+v %v", inserted, err)
+	}
+	page, err := runtime.AdvancedLoader(context.Background(), p.ID, "qdb", table, contract.DataOptions{Object: object, Limit: 10})
+	if err != nil || len(page.RowSnapshots) != 1 || len(page.Rows) != 1 {
+		t.Fatalf("QuestDB edit page missing original snapshot: %+v %v", page, err)
+	}
+	updated, err := runtime.Saver(context.Background(), p.ID, "qdb", table, []contract.DataEdit{{Kind: "update", Original: page.RowSnapshots[0], Values: map[string]contract.DataValue{"note": {Kind: contract.Text, Text: "updated"}}}})
+	if err != nil || updated.Applied != 1 {
+		t.Fatalf("QuestDB update failed: %+v %v", updated, err)
+	}
+	if _, err = runtime.Saver(context.Background(), p.ID, "qdb", table, []contract.DataEdit{{Kind: "update", Original: page.RowSnapshots[0], Values: map[string]contract.DataValue{"note": {Kind: contract.Text, Text: "stale"}}}}); !errors.Is(err, contract.ErrDataConflict) {
+		t.Fatalf("stale QuestDB snapshot error=%v, want ErrDataConflict", err)
+	}
+	page, err = runtime.AdvancedLoader(context.Background(), p.ID, "qdb", table, contract.DataOptions{Object: object, Limit: 10})
+	if err != nil || len(page.RowSnapshots) != 1 {
+		t.Fatalf("QuestDB refreshed page missing after update: %+v %v", page, err)
+	}
+	if deleted, e := runtime.Saver(context.Background(), p.ID, "qdb", table, []contract.DataEdit{{Kind: "delete", Original: page.RowSnapshots[0]}}); !errors.Is(e, contract.ErrUnsupported) || deleted == nil || deleted.Applied != 0 {
+		t.Fatalf("QuestDB delete changed unsupported behavior: %+v %v", deleted, e)
+	}
+	lease, err := runtime.ReserveDocument(object)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound := lease.Runtime()
+	if _, e := bound.Saver(context.Background(), p.ID+1, "qdb", table, nil); !errors.Is(e, connections.ErrInvalid) {
+		t.Fatalf("QuestDB bound saver admitted foreign profile: %v", e)
+	}
+	if err = lease.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, e := bound.Saver(context.Background(), p.ID, "qdb", table, nil); !errors.Is(e, contract.ErrRevoked) {
+		t.Fatalf("QuestDB closed data lease error=%v, want ErrRevoked", e)
+	}
+}
+
+func TestNativeQuestDBDataEditsReadOnlyAndRollback(t *testing.T) {
+	p, password := nativeProfile(t)
+	s := nativeSession(t, p, password)
+	l := nativeLease(t, s, 1902)
+	table := nativeTableName()
+	nativeSQL(t, l, "CREATE TABLE "+quote(table)+"(id LONG,note STRING)")
+	runtime := s.DataRuntime()
+	_, err := runtime.Saver(context.Background(), p.ID, "qdb", table, []contract.DataEdit{{Kind: "insert", Values: map[string]contract.DataValue{"id": {Kind: contract.Integer, Text: "8"}, "note": {Kind: contract.Text, Text: "rolled back"}}}, {Kind: "insert", Values: map[string]contract.DataValue{"id": {Kind: contract.Text, Text: "bad"}, "note": {Kind: contract.Text, Text: "never"}}}})
+	if !errors.Is(err, contract.ErrUnsupported) {
+		t.Fatalf("QuestDB multi-edit error=%v, want explicit unsupported", err)
+	}
+	if count, e := s.count(context.Background(), p.ID, "qdb", table); e != nil || count != 0 {
+		t.Fatalf("QuestDB rejected batch changed rows: count=%d err=%v", count, e)
+	}
+	if _, err = runtime.Saver(context.Background(), p.ID, "qdb", table, []contract.DataEdit{{Kind: "insert", Values: map[string]contract.DataValue{"id": {Kind: contract.Integer, Text: "8"}, "note": {Kind: contract.Text, Text: "original"}}}}); err != nil {
+		t.Fatal("QuestDB single insert failed", err)
+	}
+	nativeSQL(t, l, "BEGIN; UPDATE "+quote(table)+" SET note='updated despite rollback' WHERE id=8; ROLLBACK")
+	probe := nativeSQL(t, l, "SELECT note FROM "+quote(table)+" WHERE id=8")
+	if len(probe.Sets) != 1 || len(probe.Sets[0].Rows) != 1 || probe.Sets[0].Rows[0][0].Text != "updated despite rollback" {
+		t.Fatalf("QuestDB UPDATE rollback semantics changed: %+v", probe)
+	}
+	readOnly := p
+	readOnly.ID++
+	readOnly.QuestDBOptions.ReadOnly = true
+	roSession, e := OpenSession(context.Background(), readOnly, password)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer roSession.Close()
+	roRuntime := roSession.(*Session).DataRuntime()
+	if _, e = roRuntime.Saver(context.Background(), readOnly.ID, "qdb", table, []contract.DataEdit{{Kind: "insert", Values: map[string]contract.DataValue{"id": {Kind: contract.Integer, Text: "9"}}}}); !errors.Is(e, contract.ErrUnsupported) {
+		t.Fatalf("QuestDB read-only write error=%v, want ErrUnsupported", e)
+	}
 }
 
 func TestNativeQuestDBOriginalSQLLeasesAndStreaming(t *testing.T) {

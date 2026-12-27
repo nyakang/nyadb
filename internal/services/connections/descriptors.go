@@ -25,7 +25,7 @@ func Describe(kind Kind) (Descriptor, bool) {
 	case IoTDB:
 		return Descriptor{kind, "Apache IoTDB", "iotdb", "server", "iotdb", 6667, contract.Capabilities{Query: true, Metadata: true, Objects: true, Export: true, JSONL: true}}, true
 	case QuestDB:
-		return Descriptor{kind, "QuestDB", "questdb", "server", "questdb", 8812, contract.Capabilities{Query: true, Metadata: true, Count: true, Export: true, JSONL: true, Explain: true}}, true
+		return Descriptor{kind, "QuestDB", "questdb", "server", "questdb", 8812, contract.Capabilities{Query: true, Metadata: true, Objects: true, EditableTables: true, Count: true, Export: true, JSONL: true, Explain: true}}, true
 	case RQLite:
 		return Descriptor{kind, "RQLite", "rqlite", "rqlite", "sqlite", 4001, contract.Capabilities{Query: true, Metadata: true, EditableTables: true, Import: true, Keyset: true, Count: true, FieldChunks: true, Analysis: true, Export: true, JSONL: true, DesignTables: true, Objects: true}}, true
 	case H2:

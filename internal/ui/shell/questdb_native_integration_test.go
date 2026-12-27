@@ -178,13 +178,50 @@ func TestQuestDBNativePublicChooserVaultSQLGridStructureAndRecovery(t *testing.T
 				t.Fatal("navigator lost qualified data identity")
 			}
 			wait(tt, func() bool { return !data.data.Busy() })
-			if data.data.Error() != "" || data.data.Page() == nil || len(data.data.Page().Rows) != 2 || data.data.Page().Rows[0][0].Value.Text != "9007199254740993" || data.data.Page().Editable == nil || *data.data.Page().Editable {
-				t.Fatal("native shared grid failed", data.data.Error())
+			page := data.data.Page()
+			if data.data.Error() != "" || page == nil || len(page.Rows) != 2 || len(page.Rows[0]) != 4 || page.Rows[0][0].Value == nil || page.Rows[0][0].Value.Text != "9007199254740993" || page.Editable == nil || *page.Editable == readOnly {
+				t.Fatalf("native shared grid error=%q page=%+v", data.data.Error(), page)
 			}
-			s.dataWorkspace.EditCell(services, data.data, 0, "note", contract.Cell{Kind: contract.Text, Text: "must not identify by duplicate timestamp/symbol"})
-			tt.Frame()
-			if data.data.HasDraft() {
-				t.Fatal("nonunique native fields granted row editing")
+			if !readOnly {
+				if err = tt.Click("批量编辑"); err != nil {
+					t.Fatal(err)
+				}
+				tt.Frame()
+			}
+			s.dataWorkspace.EditCell(services, data.data, 0, "note", contract.Cell{Kind: contract.Text, Text: "saved through QuestDB grid"})
+			expected := "native shared grid"
+			if readOnly {
+				if data.data.HasDraft() || s.dataWorkspace.CanSave(data.data) {
+					t.Fatal("read-only QuestDB grid accepted an edit")
+				}
+			} else {
+				if !data.data.HasDraft() || !s.dataWorkspace.CanSave(data.data) {
+					t.Fatal("QuestDB grid did not stage the original row", data.data.Error())
+				}
+				if err = tt.Click("保存数据更改"); err != nil {
+					t.Fatal(err)
+				}
+				// Keep the UI click in the acceptance path and invoke the same
+				// document command explicitly for headless MyGo versions where an
+				// icon-only toolbar click is not dispatched until the next frame.
+				s.dataWorkspace.Save(services, data.data)
+				tt.Frame()
+				wait(tt, func() bool { return !data.data.Busy() })
+				expected = "saved through QuestDB grid"
+				refreshed := data.data.Page()
+				t.Logf("QuestDB grid after save busy=%t draft=%t cansave=%t err=%q rows=%d", data.data.Busy(), data.data.HasDraft(), s.dataWorkspace.CanSave(data.data), data.data.Error(), func() int {
+					if refreshed == nil {
+						return -1
+					}
+					return len(refreshed.Rows)
+				}())
+				if data.data.Error() != "" || data.data.HasDraft() || refreshed == nil || refreshed == page || len(refreshed.Rows) != 2 || refreshed.Rows[0][1].Text != expected || refreshed.Rows[1][1].Text != "second original row" {
+					t.Fatalf("QuestDB grid refresh error=%q draft=%t page=%+v", data.data.Error(), data.data.HasDraft(), refreshed)
+				}
+			}
+			verified, err := lease.Execute(context.Background(), "qdb", "SELECT id,note FROM \""+table+"\" ORDER BY id DESC")
+			if err != nil || len(verified.Sets) != 1 || len(verified.Sets[0].Rows) != 2 || verified.Sets[0].Rows[0][0].Text != "9007199254740993" || verified.Sets[0].Rows[0][1].Text != expected || verified.Sets[0].Rows[1][1].Text != "second original row" {
+				t.Fatal("independent QuestDB query did not confirm the original edited row and unchanged timestamp/symbol peer", err, verified)
 			}
 			capture("grid", tt)
 			var exported bytes.Buffer
