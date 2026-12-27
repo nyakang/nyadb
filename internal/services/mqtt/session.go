@@ -828,6 +828,10 @@ func safeError(err error) error {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
+	var timeout net.Error
+	if errors.As(err, &timeout) && timeout.Timeout() {
+		return context.DeadlineExceeded
+	}
 	if strings.Contains(err.Error(), "rejected") {
 		return err
 	}

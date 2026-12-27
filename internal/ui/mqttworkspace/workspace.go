@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"sort"
@@ -26,6 +27,7 @@ type Provider interface {
 	DeleteTopic(context.Context, string) error
 	Publish(context.Context, string, []byte, bool) error
 	ClearMessages()
+	ReceiveMessage(context.Context) (mqttsvc.Message, error)
 }
 
 type Dependencies struct {
@@ -60,6 +62,7 @@ type result struct {
 	tree     []TopicNode
 	err      error
 	message  string
+	received bool
 }
 
 type historyExportEntry struct {
@@ -82,23 +85,25 @@ type TopicNode struct {
 }
 
 type Document struct {
-	mu        sync.Mutex
-	profileID int64
-	provider  Provider
-	name      string
-	topic     string
-	payload   string
-	filter    string
-	status    string
-	busy      bool
-	started   bool
-	closed    bool
-	cancel    context.CancelFunc
-	results   chan result
-	files     Files
-	topics    []connections.MQTTTopic
-	messages  []mqttsvc.HistoryEntry
-	tree      []TopicNode
+	mu            sync.Mutex
+	profileID     int64
+	provider      Provider
+	name          string
+	topic         string
+	payload       string
+	filter        string
+	status        string
+	busy          bool
+	started       bool
+	closed        bool
+	cancel        context.CancelFunc
+	receiveCancel context.CancelFunc
+	receiving     bool
+	results       chan result
+	files         Files
+	topics        []connections.MQTTTopic
+	messages      []mqttsvc.HistoryEntry
+	tree          []TopicNode
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -130,6 +135,9 @@ func (d *Document) Close() {
 	d.closed = true
 	if d.cancel != nil {
 		d.cancel()
+	}
+	if d.receiveCancel != nil {
+		d.receiveCancel()
 	}
 	d.mu.Unlock()
 }
@@ -259,6 +267,56 @@ func (d *Document) startExport() {
 	}()
 }
 
+func (d *Document) toggleReceive() {
+	if d.closed {
+		return
+	}
+	if d.receiving {
+		d.receiving = false
+		if d.receiveCancel != nil {
+			d.receiveCancel()
+			d.receiveCancel = nil
+		}
+		d.status = "实时接收已暂停"
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	d.receiveCancel, d.receiving = cancel, true
+	provider := d.provider
+	go func() {
+		for {
+			readCtx, readCancel := context.WithTimeout(ctx, 750*time.Millisecond)
+			_, err := provider.ReceiveMessage(readCtx)
+			readCancel()
+			if err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				if errors.Is(err, context.DeadlineExceeded) {
+					continue
+				}
+				// A short deadline yields the session lock to publish/subscribe.
+				// Other errors are surfaced while keeping the explicit receive
+				// switch enabled for a possible reconnect.
+				select {
+				case d.results <- result{err: err, message: "实时接收失败", received: true}:
+				case <-ctx.Done():
+					return
+				}
+				if err.Error() == "MQTT connection failed" {
+					return
+				}
+				continue
+			}
+			select {
+			case d.results <- result{received: true, message: "收到消息"}:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+}
+
 func (d *Document) clearHistory() {
 	if d.busy || d.closed || len(d.messages) == 0 {
 		return
@@ -273,11 +331,21 @@ func (d *Document) consumeResults() {
 	for {
 		select {
 		case item := <-d.results:
-			d.busy = false
-			d.cancel = nil
+			if item.received && item.err != nil {
+				d.receiving = false
+				d.receiveCancel = nil
+			}
+			if !item.received {
+				d.busy = false
+				d.cancel = nil
+			}
 			if item.err != nil {
 				d.status = item.err.Error()
 			} else {
+				if item.received {
+					d.messages = d.provider.Messages(d.filter, 200)
+					d.tree = BuildTopicTree(d.topics, d.messages)
+				}
 				if item.topics != nil {
 					d.topics = item.topics
 				}
@@ -333,6 +401,13 @@ func (d *Document) View(c *ui.Context) {
 			}
 			if ui.Button(c, "清除消息历史").Disabled(d.busy || len(d.messages) == 0).Clicked() {
 				d.clearHistory()
+			}
+			label := "开始实时接收"
+			if d.receiving {
+				label = "暂停实时接收"
+			}
+			if ui.Button(c, label).Disabled(d.busy).Clicked() {
+				d.toggleReceive()
 			}
 		})
 		ui.Box(c).Height(1).Background(p.Border)

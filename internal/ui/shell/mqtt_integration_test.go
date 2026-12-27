@@ -91,6 +91,44 @@ func TestMQTTPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	if d.Busy() || !bytes.Contains(exported.Bytes(), []byte("nyadb/integration")) {
 		t.Fatalf("MQTT history export failed: busy=%v bytes=%q", d.Busy(), exported.Bytes())
 	}
+	if err := mqttProvider.SaveTopic(context.Background(), connections.MQTTTopic{Topic: "nyadb/live", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("开始实时接收"); err != nil {
+		t.Fatal(err)
+	}
+	peer := p
+	peer.ID = p.ID + 1000
+	peer.MQTTOptions.ClientID = "nyadb-live-publisher"
+	peerSession, err := mqttsvc.OpenSession(context.Background(), peer, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	peerPublisher, ok := peerSession.(interface {
+		Publish(context.Context, string, []byte, bool) error
+	})
+	if !ok {
+		_ = peerSession.Close()
+		t.Fatal("MQTT peer does not publish")
+	}
+	if err := peerPublisher.Publish(context.Background(), "nyadb/live", []byte("external live"), false); err != nil {
+		_ = peerSession.Close()
+		t.Fatal(err)
+	}
+	_ = peerSession.Close()
+	for i := 0; i < 200; i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+		if tt.HasText("消息 2") {
+			break
+		}
+	}
+	if !tt.HasText("nyadb/live") {
+		t.Fatal("MQTT console did not receive external live message")
+	}
+	if err := tt.Click("暂停实时接收"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
 	for _, label := range []string{"主题", "消息内容", "订阅", "发布"} {
 		if !tt.HasText(label) {

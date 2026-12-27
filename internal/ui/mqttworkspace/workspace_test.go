@@ -37,6 +37,10 @@ func (f *fakeProvider) Publish(_ context.Context, topic string, payload []byte, 
 	return nil
 }
 func (f *fakeProvider) ClearMessages() { f.history = nil }
+func (f *fakeProvider) ReceiveMessage(ctx context.Context) (mqttsvc.Message, error) {
+	<-ctx.Done()
+	return mqttsvc.Message{}, ctx.Err()
+}
 
 func TestDocumentRefreshesAndRendersMQTTConsole(t *testing.T) {
 	fake := &fakeProvider{topics: []connections.MQTTTopic{{Topic: "factory/#", Enabled: true}}}
@@ -57,7 +61,7 @@ func TestDocumentRefreshesAndRendersMQTTConsole(t *testing.T) {
 	if d.Name() != "broker · MQTT" || len(d.topics) != 1 {
 		t.Fatalf("document state not refreshed: %s %+v", d.Name(), d.topics)
 	}
-	for _, label := range []string{"主题", "消息内容", "订阅", "取消订阅", "发布", "刷新", "导出消息历史", "清除消息历史", "已保存主题 1", "主题 factory/#", "主题树"} {
+	for _, label := range []string{"主题", "消息内容", "订阅", "取消订阅", "发布", "刷新", "导出消息历史", "清除消息历史", "开始实时接收", "已保存主题 1", "主题 factory/#", "主题树"} {
 		if !tt.HasText(label) {
 			t.Fatalf("console missing %q", label)
 		}
