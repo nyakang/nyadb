@@ -34,6 +34,20 @@ func TestRocketMQNativeRoundTrip(t *testing.T) {
 	if err := rs.Publish(ctx, "", p.RocketMQOptions.Topic, body); err != nil {
 		t.Fatal(err)
 	}
+	queues, err := rs.Queues(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, q := range queues {
+		if q.Name == p.RocketMQOptions.Topic {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("topic missing from nameserver metadata: %+v", queues)
+	}
 	m, err := rs.Receive(ctx, p.RocketMQOptions.Topic)
 	if err != nil {
 		t.Fatal(err)
