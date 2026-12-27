@@ -266,6 +266,20 @@ func (s *Session) CreateSubscription(ctx context.Context, topic, sub string) err
 	if resp.StatusCode >= 300 && resp.StatusCode != 409 {
 		return fmt.Errorf("Pulsar subscription creation returned HTTP %d", resp.StatusCode)
 	}
+	// The console's selected subscription is also the consumer subscription.
+	// Drop existing WebSocket consumers so the next Receive binds the newly
+	// selected durable subscription instead of silently reading the old one.
+	s.mu.Lock()
+	s.subscription = sub
+	consumers := make([]*websocket.Conn, 0, len(s.consumers))
+	for topic, conn := range s.consumers {
+		consumers = append(consumers, conn)
+		delete(s.consumers, topic)
+	}
+	s.mu.Unlock()
+	for _, conn := range consumers {
+		_ = conn.Close()
+	}
 	return nil
 }
 func (s *Session) ResetSubscriptionEarliest(ctx context.Context, topic, sub string) error {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/nyakang/nyadb/internal/services/connections"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -18,7 +19,7 @@ func TestPulsarNativeTopicAndRoundTrip(t *testing.T) {
 	p.Host = "127.0.0.1"
 	p.Port = 26650
 	p.PulsarOptions.AdminPort = 28080
-	p.PulsarOptions.Topic = "nyadb-it-topic"
+	p.PulsarOptions.Topic = "nyadb-it-topic-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	p.PulsarOptions.Partitions = 3
 	p.PulsarOptions.Subscription = "nyadb-it-sub"
 	s, err := OpenSession(context.Background(), p, "")
@@ -65,5 +66,23 @@ func TestPulsarNativeTopicAndRoundTrip(t *testing.T) {
 	}
 	if err := rs.SkipSubscriptionBacklog(ctx, p.PulsarOptions.Topic, p.PulsarOptions.Subscription); err != nil {
 		t.Fatal(err)
+	}
+	secondSub := "nyadb-it-sub-2"
+	if err := rs.CreateSubscription(ctx, p.PulsarOptions.Topic, secondSub); err != nil {
+		t.Fatal(err)
+	}
+	if err := rs.SkipSubscriptionBacklog(ctx, p.PulsarOptions.Topic, secondSub); err != nil {
+		t.Fatal(err)
+	}
+	secondBody := []byte("pulsar-subscription-switch")
+	if err := rs.Publish(ctx, "", p.PulsarOptions.Topic, secondBody); err != nil {
+		t.Fatal(err)
+	}
+	got, err := rs.Receive(ctx, p.PulsarOptions.Topic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got.Body) != string(secondBody) {
+		t.Fatalf("switched subscription body=%q", got.Body)
 	}
 }
