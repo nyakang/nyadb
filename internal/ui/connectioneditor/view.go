@@ -88,7 +88,7 @@ func connectionEditorTabNames(kind connections.Kind) []string {
 		return []string{"常规", "高级", "SSL", "SSH", "HTTP", "备注"}
 	case connections.Redis, connections.SQLServer, connections.Oracle, connections.MongoDB, connections.Dameng, connections.SelectDB:
 		return []string{"常规", "高级", "SSL", "备注"}
-	case connections.CouchDB, connections.Cassandra, connections.Solr, connections.Easysearch, connections.Elasticsearch, connections.Trino, connections.StarRocks, connections.Doris, connections.ClickHouse, connections.MQTT:
+	case connections.CouchDB, connections.Cassandra, connections.Solr, connections.Easysearch, connections.Elasticsearch, connections.Trino, connections.StarRocks, connections.Doris, connections.ClickHouse, connections.MQTT, connections.Nacos:
 		return []string{"常规", "SSL", "备注"}
 	default:
 		return []string{"常规", "高级", "数据库", "SSL", "SSH", "HTTP", "备注"}

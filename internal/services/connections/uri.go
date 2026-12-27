@@ -131,6 +131,8 @@ func ParseURI(raw string) (URIImport, error) {
 			// mqtts is an explicit TLS transport. Query options remain reserved.
 			// The generic URI path below preserves userinfo only in URIImport.Password.
 		}
+	case "nacos", "nacoss":
+		kind = Nacos
 	case "oracle":
 		kind = Oracle
 	case "duckdb":
@@ -280,6 +282,21 @@ func ParseURI(raw string) (URIImport, error) {
 		}
 		p.Database = ""
 		p.Name = "MQTT · " + p.Host
+		p, err = NormalizeProfile(p)
+		if err != nil {
+			return fail(ErrURI)
+		}
+		return URIImport{Profile: p, Password: password}, nil
+	}
+	if kind == Nacos {
+		if u.Path != "" && u.Path != "/" {
+			p.NacosOptions.ContextPath = strings.TrimSuffix("/"+strings.Trim(path, "/"), "/")
+		}
+		if strings.EqualFold(u.Scheme, "nacoss") {
+			p.TLSMode = "require"
+		}
+		p.Database = ""
+		p.Name = "Nacos · " + p.Host
 		p, err = NormalizeProfile(p)
 		if err != nil {
 			return fail(ErrURI)

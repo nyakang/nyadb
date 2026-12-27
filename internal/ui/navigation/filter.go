@@ -48,7 +48,7 @@ func (s *State) filterMenu(m *ui.Menu) {
 		label string
 		kind  connections.Kind
 	}{
-		{"TDengine", connections.TDengine}, {"MQTT", connections.MQTT},
+		{"TDengine", connections.TDengine}, {"MQTT", connections.MQTT}, {"Nacos", connections.Nacos},
 		{"Apache IoTDB", connections.IoTDB},
 		{"Apache HBase", connections.HBase},
 		{"Turso", connections.Turso},

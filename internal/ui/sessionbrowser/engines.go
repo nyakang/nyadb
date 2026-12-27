@@ -252,6 +252,9 @@ func (s *State) engineLabel(w *Workspace) string {
 	if w.Kind == connections.MQTT {
 		return "MQTT"
 	}
+	if w.Kind == connections.Nacos {
+		return "Nacos"
+	}
 	if w.Kind == connections.H2 {
 		return "H2"
 	}
