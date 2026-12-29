@@ -63,9 +63,9 @@ func (s *State) iotdbOptions(c *ui.Context, width float32, tab string) bool {
 		if tab == "SSL" {
 			theme.Form(c, connectionScaledFormWidth(c, width), func() {
 				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "require", "verify-full"}, "IoTDB TLS 模式", 180, false)
-				s.editorInputRow(c, "CA 证书文件", "IoTDB CA 证书文件", &s.iotdbCAFile, connectionFormLabelWidth, 300)
-				s.editorInputRow(c, "客户端证书文件", "IoTDB 客户端证书文件", &s.iotdbClientCertFile, connectionFormLabelWidth, 300)
-				s.editorInputRow(c, "客户端私钥文件", "IoTDB 客户端私钥文件", &s.iotdbClientKeyFile, connectionFormLabelWidth, 300)
+				s.iotdbTLSFile(c, "CA 证书文件", "IoTDB CA 证书文件", &s.iotdbCAFile, IoTDBCAFile, 300)
+				s.iotdbTLSFile(c, "客户端证书文件", "IoTDB 客户端证书文件", &s.iotdbClientCertFile, IoTDBCertificateFile, 300)
+				s.iotdbTLSFile(c, "客户端私钥文件", "IoTDB 客户端私钥文件", &s.iotdbClientKeyFile, IoTDBKeyFile, 300)
 				s.editorInputRow(c, "服务器名称", "IoTDB TLS 服务器名称", &s.iotdbServerName, connectionFormLabelWidth, 180)
 				connectionFormCheckbox(c, &s.connectionDraft.IoTDBOptions.InsecureSkipVerify, "跳过 TLS 证书校验", s.connectionDraft.TLSMode == "verify-full")
 				ui.Text(c, locales.Text("require 和 verify-full 默认校验证书链。只有勾选跳过校验时才关闭证书验证。"))
@@ -88,4 +88,17 @@ func (s *State) iotdbOptions(c *ui.Context, width float32, tab string) bool {
 		connectionFormCheckbox(c, &s.connectionDraft.IoTDBOptions.ReadOnly, "只读模式", false)
 	})
 	return true
+}
+
+func (s *State) iotdbTLSFile(c *ui.Context, caption, label string, value *string, kind EngineFile, width float32) {
+	theme.Field(c, locales.Text(caption), func() {
+		ui.Row(c).Gap(connectionFormBrowseGap).Grow(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
+			s.formTextInput(c, value, label, width-connectionFormBrowseSize-connectionFormBrowseGap, false, false)
+			connectionFormBrowse(c, "选择 "+label, s.engineFilePicker == nil || s.connectionDraft.TLSMode == "disable", func() {
+				if s.engineFilePicker != nil {
+					s.engineFilePicker(kind, -1, s.engineFileVersion)
+				}
+			})
+		})
+	})
 }

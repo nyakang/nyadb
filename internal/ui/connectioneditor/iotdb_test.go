@@ -29,3 +29,28 @@ func TestIoTDBEditorURIVaultAndAdvancedOptions(t *testing.T) {
 		t.Fatalf("saved IoTDB options changed: %+v", profiles[0])
 	}
 }
+
+func TestIoTDBEditorTLSFilePickerPreservesFreshSelectionAndRejectsStaleOrDisabled(t *testing.T) {
+	s, _, _, _ := profileTestState(t)
+	if err := s.OpenNew(connections.IoTDB, ""); err != nil {
+		t.Fatal(err)
+	}
+	s.connectionDraft.TLSMode = "verify-full"
+	s.SetEngineFilePicker(func(EngineFile, int, uint64) {})
+	s.SelectEngineFile(IoTDBCAFile, -1, s.EngineFileVersion(), "/owned/ca.crt")
+	s.SelectEngineFile(IoTDBCertificateFile, -1, s.EngineFileVersion(), "/owned/client.crt")
+	s.SelectEngineFile(IoTDBKeyFile, -1, s.EngineFileVersion(), "/owned/client.key")
+	if got := s.connectionDraft.IoTDBOptions; got.CAFile != "/owned/ca.crt" || got.ClientCertFile != "/owned/client.crt" || got.ClientKeyFile != "/owned/client.key" {
+		t.Fatalf("IoTDB TLS picker did not update all paths: %+v", got)
+	}
+	oldVersion := s.EngineFileVersion()
+	s.SelectEngineFile(IoTDBCAFile, -1, oldVersion-1, "/late/ca.crt")
+	if s.connectionDraft.IoTDBOptions.CAFile != "/owned/ca.crt" {
+		t.Fatal("stale IoTDB TLS picker completion was accepted")
+	}
+	s.connectionDraft.TLSMode = "disable"
+	s.SelectEngineFile(IoTDBCAFile, -1, s.EngineFileVersion(), "/disabled/ca.crt")
+	if s.connectionDraft.IoTDBOptions.CAFile != "/owned/ca.crt" {
+		t.Fatal("disabled IoTDB TLS picker completion was accepted")
+	}
+}

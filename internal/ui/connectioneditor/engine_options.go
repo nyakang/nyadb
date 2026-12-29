@@ -59,6 +59,9 @@ const (
 	PrestoSQLTrustStoreFile
 	PrestoSQLKeyStoreFile
 	FirebirdDriverPackageFile
+	IoTDBCAFile
+	IoTDBCertificateFile
+	IoTDBKeyFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }
@@ -136,6 +139,22 @@ func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path 
 		case ZooKeeperKeyFile:
 			s.connectionDraft.ZooKeeperOptions.ClientKeyFile = path
 		}
+		return
+	}
+	if kind >= IoTDBCAFile && kind <= IoTDBKeyFile {
+		if s.connectionDraft.Kind != connections.IoTDB || s.connectionDraft.TLSMode == "disable" {
+			return
+		}
+		s.cancelMySQLConnectionTest()
+		switch kind {
+		case IoTDBCAFile:
+			s.connectionDraft.IoTDBOptions.CAFile = path
+		case IoTDBCertificateFile:
+			s.connectionDraft.IoTDBOptions.ClientCertFile = path
+		case IoTDBKeyFile:
+			s.connectionDraft.IoTDBOptions.ClientKeyFile = path
+		}
+		s.connectionError = ""
 		return
 	}
 	if kind == TrinoDriverPackageFile || kind == TrinoCAFile {
