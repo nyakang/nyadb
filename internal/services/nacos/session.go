@@ -394,7 +394,7 @@ func parseNacosPaged(raw []byte) (int, []json.RawMessage, error) {
 }
 
 func (s *Session) Namespaces(ctx context.Context) ([]Namespace, error) {
-	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/console/namespaces", nil)
+	raw, err := s.endpointListV1V3(ctx, "/v1/console/namespaces", "/v3/admin/core/namespace/list", nil)
 	if err != nil {
 		return nil, safeError(err)
 	}
@@ -402,7 +402,7 @@ func (s *Session) Namespaces(ctx context.Context) ([]Namespace, error) {
 		Code int         `json:"code"`
 		Data []Namespace `json:"data"`
 	}
-	if json.Unmarshal(raw, &out) != nil || out.Code != 200 {
+	if json.Unmarshal(raw, &out) != nil || (out.Code != 0 && out.Code != 200) {
 		return nil, ErrProtocol
 	}
 	if s.authenticated() {
@@ -455,16 +455,30 @@ func isNacosAccessDenied(err error) bool {
 }
 func (s *Session) CreateNamespace(ctx context.Context, id, name, description string) error {
 	_, err := s.endpoint(ctx, http.MethodPost, "/v1/console/namespaces", url.Values{"customNamespaceId": {id}, "namespaceName": {name}, "namespaceDesc": {description}})
+	if err != nil && isNacosCompatibilityFailure(err) {
+		_, err = s.endpoint(ctx, http.MethodPost, "/v3/admin/core/namespace", url.Values{"namespaceId": {id}, "namespaceName": {name}, "namespaceDesc": {description}})
+	}
 	return safeError(err)
 }
 func (s *Session) UpdateNamespace(ctx context.Context, id, name, description string) error {
 	_, err := s.endpoint(ctx, http.MethodPut, "/v1/console/namespaces", url.Values{"namespace": {id}, "namespaceShowName": {name}, "namespaceDesc": {description}})
+	if err != nil && isNacosCompatibilityFailure(err) {
+		_, err = s.endpoint(ctx, http.MethodPut, "/v3/admin/core/namespace", url.Values{"namespaceId": {id}, "namespaceName": {name}, "namespaceDesc": {description}})
+	}
 	return safeError(err)
 }
 func (s *Session) DeleteNamespace(ctx context.Context, id string) error {
-	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/console/namespaces?namespaceId="+url.QueryEscape(id), nil)
+	_, err := s.endpointV1V3(ctx, http.MethodDelete, "/v1/console/namespaces?namespaceId="+url.QueryEscape(id), "/v3/admin/core/namespace?namespaceId="+url.QueryEscape(id), nil)
 	return safeError(err)
 }
+
+func nacosV3Namespace(tenant string) string {
+	if tenant == "" {
+		return "public"
+	}
+	return tenant
+}
+
 func (s *Session) ListConfigs(ctx context.Context, tenant, query string, page, size int) ([]ConfigItem, int, error) {
 	if page < 1 {
 		page = 1
@@ -473,18 +487,50 @@ func (s *Session) ListConfigs(ctx context.Context, tenant, query string, page, s
 		size = 100
 	}
 	q := url.Values{"search": {"blur"}, "dataId": {query}, "group": {""}, "tenant": {tenant}, "pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}}
+	v3q := url.Values{"search": {"blur"}, "dataId": {query}, "groupName": {""}, "namespaceId": {nacosV3Namespace(tenant)}, "pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}}
 	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/cs/configs?"+q.Encode(), nil)
 	if err != nil {
-		return nil, 0, safeError(err)
+		if !isNacosCompatibilityFailure(err) {
+			return nil, 0, safeError(err)
+		}
+		raw, err = s.endpoint(ctx, http.MethodGet, "/v3/admin/cs/config/list?"+v3q.Encode(), nil)
+		if err != nil {
+			return nil, 0, safeError(err)
+		}
 	}
-	var out struct {
-		Total int          `json:"totalCount"`
-		Items []ConfigItem `json:"pageItems"`
+	total, rows, err := parseNacosPaged(raw)
+	if err != nil {
+		return nil, 0, err
 	}
-	if json.Unmarshal(raw, &out) != nil {
-		return nil, 0, ErrProtocol
+	items := make([]ConfigItem, 0, len(rows))
+	for _, row := range rows {
+		var item struct {
+			DataID      string `json:"dataId"`
+			Group       string `json:"group"`
+			GroupName   string `json:"groupName"`
+			Tenant      string `json:"tenant"`
+			NamespaceID string `json:"namespaceId"`
+			Type        string `json:"type"`
+			Md5         string `json:"md5"`
+			Content     string `json:"content"`
+		}
+		if err := json.Unmarshal(row, &item); err != nil || item.DataID == "" {
+			return nil, 0, ErrProtocol
+		}
+		group := item.Group
+		if group == "" {
+			group = item.GroupName
+		}
+		tenantID := item.Tenant
+		if tenantID == "" {
+			tenantID = item.NamespaceID
+		}
+		if tenantID == "public" && tenant == "" {
+			tenantID = ""
+		}
+		items = append(items, ConfigItem{DataID: item.DataID, Group: group, Tenant: tenantID, Type: item.Type, Md5: item.Md5, Content: item.Content})
 	}
-	return out.Items, out.Total, nil
+	return items, total, nil
 }
 
 // SearchConfigContent scans the bounded configuration catalog for tenant and
@@ -728,6 +774,28 @@ func (s *Session) GetConfig(ctx context.Context, tenant, dataID, group string) (
 	q := url.Values{"tenant": {tenant}, "dataId": {dataID}, "group": {group}}
 	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/cs/configs?"+q.Encode(), nil)
 	if err != nil {
+		if isNacosCompatibilityFailure(err) {
+			v3q := url.Values{"namespaceId": {nacosV3Namespace(tenant)}, "dataId": {dataID}, "groupName": {group}}
+			v3raw, v3err := s.endpoint(ctx, http.MethodGet, "/v3/admin/cs/config?"+v3q.Encode(), nil)
+			if v3err == nil {
+				var envelope struct {
+					Code int `json:"code"`
+					Data struct {
+						Content string `json:"content"`
+						Value   string `json:"value"`
+						Type    string `json:"type"`
+					} `json:"data"`
+				}
+				if json.Unmarshal(v3raw, &envelope) == nil && (envelope.Code == 0 || envelope.Code == 200) {
+					content := envelope.Data.Content
+					if content == "" {
+						content = envelope.Data.Value
+					}
+					return ConfigItem{DataID: dataID, Group: group, Tenant: tenant, Content: content, Type: envelope.Data.Type}, nil
+				}
+				return ConfigItem{}, ErrProtocol
+			}
+		}
 		// Nacos 2.4's console API can return 404 for a tenant-scoped direct
 		// read while the same item is visible through the paged config API.
 		// Use that API as a bounded read fallback instead of reporting a false
@@ -746,12 +814,21 @@ func (s *Session) GetConfig(ctx context.Context, tenant, dataID, group string) (
 	return ConfigItem{DataID: dataID, Group: group, Tenant: tenant, Content: string(raw)}, nil
 }
 func (s *Session) PublishConfig(ctx context.Context, item ConfigItem) error {
-	_, err := s.endpoint(ctx, http.MethodPost, "/v1/cs/configs", url.Values{"dataId": {item.DataID}, "group": {item.Group}, "tenant": {item.Tenant}, "content": {item.Content}, "type": {item.Type}})
+	form := url.Values{"dataId": {item.DataID}, "group": {item.Group}, "tenant": {item.Tenant}, "content": {item.Content}, "type": {item.Type}}
+	_, err := s.endpoint(ctx, http.MethodPost, "/v1/cs/configs", form)
+	if err != nil && isNacosCompatibilityFailure(err) {
+		v3form := url.Values{"dataId": {item.DataID}, "groupName": {item.Group}, "namespaceId": {nacosV3Namespace(item.Tenant)}, "content": {item.Content}, "type": {item.Type}}
+		_, err = s.endpoint(ctx, http.MethodPost, "/v3/admin/cs/config", v3form)
+	}
 	return safeError(err)
 }
 func (s *Session) DeleteConfig(ctx context.Context, tenant, dataID, group string) error {
 	q := url.Values{"tenant": {tenant}, "dataId": {dataID}, "group": {group}}
 	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/cs/configs?"+q.Encode(), nil)
+	if err != nil && isNacosCompatibilityFailure(err) {
+		v3q := url.Values{"namespaceId": {nacosV3Namespace(tenant)}, "dataId": {dataID}, "groupName": {group}}
+		_, err = s.endpoint(ctx, http.MethodDelete, "/v3/admin/cs/config?"+v3q.Encode(), nil)
+	}
 	return safeError(err)
 }
 
