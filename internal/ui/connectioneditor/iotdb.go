@@ -16,6 +16,7 @@ func (s *State) initializeIoTDBInputs() {
 	s.sqlMaxConnections = strconv.Itoa(o.FetchSize)
 	s.iotdbRetryMax = strconv.Itoa(o.ConnectRetryMax)
 	s.iotdbTimeZone = o.TimeZone
+	s.iotdbNodeURLs = strings.Join(o.NodeURLs, ",")
 }
 
 func (s *State) advanceIoTDBOptions(p *connections.Profile) error {
@@ -39,6 +40,11 @@ func (s *State) advanceIoTDBOptions(p *connections.Profile) error {
 	}
 	o.ConnectRetryMax = retry
 	o.TimeZone = strings.TrimSpace(s.iotdbTimeZone)
+	if strings.TrimSpace(s.iotdbNodeURLs) == "" {
+		o.NodeURLs = nil
+	} else {
+		o.NodeURLs = strings.Split(s.iotdbNodeURLs, ",")
+	}
 	checked, err := connections.NormalizeIoTDBOptions(*o)
 	*o = checked
 	return err
@@ -63,6 +69,8 @@ func (s *State) iotdbOptions(c *ui.Context, width float32, tab string) bool {
 		s.editorInputRow(c, "批量行数", "IoTDB 批量行数", &s.sqlMaxConnections, connectionFormLabelWidth, 120)
 		s.editorInputRow(c, "连接重试次数", "IoTDB 连接重试次数", &s.iotdbRetryMax, connectionFormLabelWidth, 120)
 		s.editorInputRow(c, "时区", "IoTDB 时区", &s.iotdbTimeZone, connectionFormLabelWidth, 180)
+		s.editorInputRow(c, "集群节点（逗号分隔）", "IoTDB 集群节点", &s.iotdbNodeURLs, connectionFormLabelWidth, 260)
+		connectionFormCheckbox(c, &s.connectionDraft.IoTDBOptions.EnableCompression, "启用 RPC 压缩", false)
 		connectionFormCheckbox(c, &s.connectionDraft.IoTDBOptions.ReadOnly, "只读模式", false)
 	})
 	return true

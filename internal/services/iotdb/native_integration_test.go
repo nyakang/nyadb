@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -266,6 +267,62 @@ func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("table export failed: %v", err)
 	}
+}
+
+// TestNativeIoTDBClusterRoundTrip exercises the client cluster constructor
+// against a real endpoint. The fixture may expose one node, which still
+// verifies node_urls selection and the cluster handshake path.
+func TestNativeIoTDBClusterRoundTrip(t *testing.T) {
+	if os.Getenv("NYADB_IOTDB_IT") != "1" {
+		t.Skip("set NYADB_IOTDB_IT=1 with an owned disposable IoTDB fixture")
+	}
+	host := getenv("NYADB_IOTDB_HOST", "127.0.0.1")
+	port := uint16(atoi(getenv("NYADB_IOTDB_PORT", "6667"), 6667))
+	p, err := connections.Defaults(connections.IoTDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.Name, p.Host, p.Port, p.Username = 187201, "IoTDB cluster integration", host, port, getenv("NYADB_IOTDB_USER", "root")
+	p.IoTDBOptions.NodeURLs = []string{net.JoinHostPort(host, strconv.Itoa(int(port)))}
+	p.IoTDBOptions.EnableCompression = os.Getenv("NYADB_IOTDB_COMPRESSION_IT") == "1"
+	p, err = connections.NormalizeProfile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	session, err := OpenSession(ctx, p, getenv("NYADB_IOTDB_PASSWORD", "root"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	lease, err := session.(*Session).ReserveQuery(uint64(p.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Release()
+	if _, err := lease.Execute(ctx, "", "SHOW DATABASES"); err != nil {
+		t.Fatalf("cluster handshake query failed: %v", err)
+	}
+	tableProfile := p
+	tableProfile.ID++
+	tableProfile.IoTDBOptions.Dialect = "table"
+	tableSession, err := OpenSession(ctx, tableProfile, getenv("NYADB_IOTDB_PASSWORD", "root"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tableLease, err := tableSession.(*Session).ReserveQuery(uint64(tableProfile.ID))
+	if err != nil {
+		tableSession.Close()
+		t.Fatal(err)
+	}
+	if _, err := tableLease.Execute(ctx, "", "SHOW DATABASES"); err != nil {
+		tableLease.Release()
+		tableSession.Close()
+		t.Fatalf("cluster table handshake query failed: %v", err)
+	}
+	tableLease.Release()
+	tableSession.Close()
 }
 
 func containsNamespace(values []contract.Namespace, name string) bool {

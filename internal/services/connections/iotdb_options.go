@@ -15,16 +15,18 @@ import (
 // The client currently speaks the native Thrift transport and does not expose a
 // TLS configuration. TLSMode is consequently constrained to disable.
 type IoTDBOptions struct {
-	Version               int    `json:"version"`
-	Dialect               string `json:"dialect,omitempty"`
-	ConnectTimeoutSeconds int    `json:"connect_timeout_seconds"`
-	QueryTimeoutSeconds   int    `json:"query_timeout_seconds"`
-	FetchSize             int    `json:"fetch_size"`
-	MaxConnections        int    `json:"max_connections"`
-	SQLMaxConnections     int    `json:"sql_max_connections"`
-	TimeZone              string `json:"time_zone,omitempty"`
-	ConnectRetryMax       int    `json:"connect_retry_max"`
-	ReadOnly              bool   `json:"read_only,omitempty"`
+	Version               int      `json:"version"`
+	Dialect               string   `json:"dialect,omitempty"`
+	ConnectTimeoutSeconds int      `json:"connect_timeout_seconds"`
+	QueryTimeoutSeconds   int      `json:"query_timeout_seconds"`
+	FetchSize             int      `json:"fetch_size"`
+	MaxConnections        int      `json:"max_connections"`
+	SQLMaxConnections     int      `json:"sql_max_connections"`
+	TimeZone              string   `json:"time_zone,omitempty"`
+	ConnectRetryMax       int      `json:"connect_retry_max"`
+	NodeURLs              []string `json:"node_urls,omitempty"`
+	EnableCompression     bool     `json:"enable_compression,omitempty"`
+	ReadOnly              bool     `json:"read_only,omitempty"`
 }
 
 func DefaultIoTDBOptions() IoTDBOptions {
@@ -69,6 +71,23 @@ func NormalizeIoTDBOptions(o IoTDBOptions) (IoTDBOptions, error) {
 	if o.ConnectRetryMax == 0 {
 		o.ConnectRetryMax = DefaultIoTDBOptions().ConnectRetryMax
 	}
+	var nodes []string
+	for _, raw := range o.NodeURLs {
+		node := strings.TrimSpace(raw)
+		if node == "" {
+			continue
+		}
+		host, port, err := net.SplitHostPort(node)
+		if err != nil || host == "" {
+			return o, fmt.Errorf("%w: invalid IoTDB node URL", ErrInvalid)
+		}
+		portNumber, err := strconv.ParseUint(port, 10, 16)
+		if err != nil || portNumber == 0 || strings.ContainsAny(host, "@/?#!\\ \t\r\n") {
+			return o, fmt.Errorf("%w: invalid IoTDB node URL", ErrInvalid)
+		}
+		nodes = append(nodes, net.JoinHostPort(host, strconv.FormatUint(portNumber, 10)))
+	}
+	o.NodeURLs = nodes
 	if _, err := time.LoadLocation(o.TimeZone); err != nil {
 		return o, fmt.Errorf("%w: invalid IoTDB time zone", ErrInvalid)
 	}
@@ -158,6 +177,20 @@ func parseIoTDBURI(u *url.URL) (URIImport, error) {
 			}
 		case "time_zone", "timezone", "zone_id":
 			p.IoTDBOptions.TimeZone = v
+		case "enable_compression", "rpc_compression", "rpc_compress":
+			if v != "true" && v != "false" {
+				return fail()
+			}
+			// The documented spelling wins over compatibility aliases.
+			if key == "enable_compression" || (key == "rpc_compression" && !hasQueryKey(options, "enable_compression")) || (key == "rpc_compress" && !hasQueryKey(options, "enable_compression") && !hasQueryKey(options, "rpc_compression")) {
+				p.IoTDBOptions.EnableCompression = v == "true"
+			}
+		case "node_urls":
+			parts := strings.Split(v, ",")
+			if len(parts) == 0 {
+				return fail()
+			}
+			p.IoTDBOptions.NodeURLs = parts
 		default:
 			return fail()
 		}
@@ -168,4 +201,9 @@ func parseIoTDBURI(u *url.URL) (URIImport, error) {
 		return fail()
 	}
 	return URIImport{Profile: p, Password: password}, nil
+}
+
+func hasQueryKey(values url.Values, key string) bool {
+	_, ok := values[key]
+	return ok
 }

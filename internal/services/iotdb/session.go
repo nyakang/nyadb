@@ -161,16 +161,35 @@ func (s *Session) connect(ctx context.Context) (nativeConnection, error) {
 	if s.profile.IoTDBOptions.Dialect == "table" {
 		database = s.profile.Database
 	}
+	compression := s.profile.IoTDBOptions.EnableCompression
+	if len(s.profile.IoTDBOptions.NodeURLs) > 0 {
+		cluster := &iotclient.ClusterConfig{NodeUrls: append([]string(nil), s.profile.IoTDBOptions.NodeURLs...), UserName: s.profile.Username, Password: password, FetchSize: int32(s.profile.IoTDBOptions.FetchSize), TimeZone: s.profile.IoTDBOptions.TimeZone, ConnectRetryMax: s.profile.IoTDBOptions.ConnectRetryMax, Database: database}
+		if s.profile.IoTDBOptions.Dialect == "table" {
+			c, err := iotclient.NewClusterTableSession(cluster, compression)
+			if err != nil {
+				return nil, safeError(err, password)
+			}
+			return &tableConnection{session: c}, nil
+		}
+		c, err := iotclient.NewClusterSession(cluster)
+		if err != nil {
+			return nil, safeError(err, password)
+		}
+		if err := c.OpenCluster(compression); err != nil {
+			return nil, safeError(err, password)
+		}
+		return treeConnection{session: &c}, nil
+	}
 	cfg := &iotclient.Config{Host: s.profile.Host, Port: strconv.Itoa(int(s.profile.Port)), UserName: s.profile.Username, Password: password, FetchSize: int32(s.profile.IoTDBOptions.FetchSize), TimeZone: s.profile.IoTDBOptions.TimeZone, ConnectRetryMax: s.profile.IoTDBOptions.ConnectRetryMax, Database: database}
 	if s.profile.IoTDBOptions.Dialect == "table" {
-		c, err := iotclient.NewTableSession(cfg, false, s.profile.IoTDBOptions.ConnectTimeoutSeconds*1000)
+		c, err := iotclient.NewTableSession(cfg, compression, s.profile.IoTDBOptions.ConnectTimeoutSeconds*1000)
 		if err != nil {
 			return nil, safeError(err, password)
 		}
 		return &tableConnection{session: c}, nil
 	}
 	c := iotclient.NewSession(cfg)
-	if err := c.Open(false, s.profile.IoTDBOptions.ConnectTimeoutSeconds*1000); err != nil {
+	if err := c.Open(compression, s.profile.IoTDBOptions.ConnectTimeoutSeconds*1000); err != nil {
 		return nil, safeError(err, password)
 	}
 	return treeConnection{session: &c}, nil

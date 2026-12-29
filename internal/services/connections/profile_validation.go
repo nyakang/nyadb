@@ -30,7 +30,7 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	if p.Kind != HBase && p.HBaseOptions != (HBaseOptions{}) {
 		return p, fmt.Errorf("%w: HBase options on another engine", ErrInvalid)
 	}
-	if p.Kind != IoTDB && p.IoTDBOptions != (IoTDBOptions{}) {
+	if p.Kind != IoTDB && hasIoTDBOptions(p.IoTDBOptions) {
 		return p, fmt.Errorf("%w: IoTDB options on another engine", ErrInvalid)
 	}
 	if p.Kind != QuestDB && p.QuestDBOptions != (QuestDBOptions{}) {
@@ -598,4 +598,8 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		return p, fmt.Errorf("%w: unsupported database kind", ErrInvalid)
 	}
 	return p, nil
+}
+
+func hasIoTDBOptions(o IoTDBOptions) bool {
+	return o.Version != 0 || o.Dialect != "" || o.ConnectTimeoutSeconds != 0 || o.QueryTimeoutSeconds != 0 || o.FetchSize != 0 || o.MaxConnections != 0 || o.SQLMaxConnections != 0 || o.TimeZone != "" || o.ConnectRetryMax != 0 || len(o.NodeURLs) > 0 || o.EnableCompression || o.ReadOnly
 }

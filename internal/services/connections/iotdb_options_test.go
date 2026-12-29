@@ -18,3 +18,17 @@ func TestIoTDBOptionsNormalizeLegacyAndConnectionTuning(t *testing.T) {
 		t.Fatalf("URI tuning was not retained: %+v", parsed.Profile.IoTDBOptions)
 	}
 }
+
+func TestIoTDBOptionsClusterAndCompressionURI(t *testing.T) {
+	parsed, err := ParseURI("iotdb://root@localhost:6667/root?sql_dialect=table&node_urls=127.0.0.1:6667,127.0.0.1:6668&enable_compression=true&rpc_compression=false")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := parsed.Profile.IoTDBOptions
+	if !o.EnableCompression || len(o.NodeURLs) != 2 || o.NodeURLs[0] != "127.0.0.1:6667" || o.NodeURLs[1] != "127.0.0.1:6668" {
+		t.Fatalf("cluster options were not retained: %+v", o)
+	}
+	if _, err := ParseURI("iotdb://root@localhost:6667/root?node_urls=not-an-endpoint"); err == nil {
+		t.Fatal("invalid node URL was accepted")
+	}
+}
