@@ -12,8 +12,6 @@ import (
 )
 
 // IoTDBOptions describe the native Apache IoTDB RPC session and its query leases.
-// The client currently speaks the native Thrift transport and does not expose a
-// TLS configuration. TLSMode is consequently constrained to disable.
 type IoTDBOptions struct {
 	Version               int      `json:"version"`
 	Dialect               string   `json:"dialect,omitempty"`
@@ -27,6 +25,11 @@ type IoTDBOptions struct {
 	NodeURLs              []string `json:"node_urls,omitempty"`
 	EnableCompression     bool     `json:"enable_compression,omitempty"`
 	ReadOnly              bool     `json:"read_only,omitempty"`
+	CAFile                string   `json:"ca_file,omitempty"`
+	ClientCertFile        string   `json:"client_cert_file,omitempty"`
+	ClientKeyFile         string   `json:"client_key_file,omitempty"`
+	ServerName            string   `json:"server_name,omitempty"`
+	InsecureSkipVerify    bool     `json:"insecure_skip_verify,omitempty"`
 }
 
 func DefaultIoTDBOptions() IoTDBOptions {
@@ -91,7 +94,7 @@ func NormalizeIoTDBOptions(o IoTDBOptions) (IoTDBOptions, error) {
 	if _, err := time.LoadLocation(o.TimeZone); err != nil {
 		return o, fmt.Errorf("%w: invalid IoTDB time zone", ErrInvalid)
 	}
-	if (o.Dialect != "tree" && o.Dialect != "table") || o.Version != 1 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || o.QueryTimeoutSeconds < 1 || o.QueryTimeoutSeconds > 3600 || o.FetchSize < 1 || o.FetchSize > 100000 || o.MaxConnections < 1 || o.MaxConnections > 64 || o.SQLMaxConnections < 1 || o.SQLMaxConnections > 32 || o.ConnectRetryMax < 1 || o.ConnectRetryMax > 64 {
+	if (o.Dialect != "tree" && o.Dialect != "table") || o.Version != 1 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || o.QueryTimeoutSeconds < 1 || o.QueryTimeoutSeconds > 3600 || o.FetchSize < 1 || o.FetchSize > 100000 || o.MaxConnections < 1 || o.MaxConnections > 64 || o.SQLMaxConnections < 1 || o.SQLMaxConnections > 32 || o.ConnectRetryMax < 1 || o.ConnectRetryMax > 64 || len(o.CAFile) > 4096 || len(o.ClientCertFile) > 4096 || len(o.ClientKeyFile) > 4096 || len(o.ServerName) > 253 || strings.ContainsAny(o.ServerName, "@/?#!\\ \t\r\n") {
 		return o, fmt.Errorf("%w: invalid IoTDB options", ErrInvalid)
 	}
 	return o, nil
@@ -107,7 +110,7 @@ func normalizeIoTDBProfile(p Profile) (Profile, error) {
 	if p.TLSMode == "" {
 		p.TLSMode = "disable"
 	}
-	if (p.Database != "" && (len(p.Database) > 1024 || !utf8.ValidString(p.Database) || strings.IndexFunc(p.Database, unicode.IsControl) >= 0 || strings.ContainsAny(p.Database, "`/\\"))) || p.Host == "" || len(p.Host) > 253 || p.Port == 0 || strings.ContainsAny(p.Host, "@/?#!\\ \t\r\n") || strings.Contains(p.Host, ":") && net.ParseIP(p.Host) == nil || p.Username == "" || len(p.Username) > 256 || !utf8.ValidString(p.Username) || strings.IndexFunc(p.Username, unicode.IsControl) >= 0 || p.MySQLAdvanced != (MySQLAdvanced{}) || p.TLSMode != "disable" {
+	if (p.Database != "" && (len(p.Database) > 1024 || !utf8.ValidString(p.Database) || strings.IndexFunc(p.Database, unicode.IsControl) >= 0 || strings.ContainsAny(p.Database, "`/\\"))) || p.Host == "" || len(p.Host) > 253 || p.Port == 0 || strings.ContainsAny(p.Host, "@/?#!\\ \t\r\n") || strings.Contains(p.Host, ":") && net.ParseIP(p.Host) == nil || p.Username == "" || len(p.Username) > 256 || !utf8.ValidString(p.Username) || strings.IndexFunc(p.Username, unicode.IsControl) >= 0 || p.MySQLAdvanced != (MySQLAdvanced{}) || (p.TLSMode != "disable" && p.TLSMode != "require" && p.TLSMode != "verify-full") || p.TLSMode == "disable" && (p.IoTDBOptions.CAFile != "" || p.IoTDBOptions.ClientCertFile != "" || p.IoTDBOptions.ClientKeyFile != "" || p.IoTDBOptions.ServerName != "" || p.IoTDBOptions.InsecureSkipVerify) || p.TLSMode == "verify-full" && p.IoTDBOptions.InsecureSkipVerify || (p.IoTDBOptions.ClientCertFile == "") != (p.IoTDBOptions.ClientKeyFile == "") {
 		return p, fmt.Errorf("%w: invalid IoTDB profile", ErrInvalid)
 	}
 	return p, nil
@@ -146,6 +149,11 @@ func parseIoTDBURI(u *url.URL) (URIImport, error) {
 		}
 		v := values[0]
 		switch key {
+		case "database", "db":
+			if len(v) > 1024 || strings.ContainsAny(v, "`/\\") {
+				return fail()
+			}
+			p.Database = v
 		case "read_only":
 			if v != "true" && v != "false" {
 				return fail()
@@ -156,13 +164,19 @@ func parseIoTDBURI(u *url.URL) (URIImport, error) {
 				return fail()
 			}
 			p.IoTDBOptions.Dialect = v
-		case "connect_timeout", "query_timeout", "fetch_size", "max_connections", "sql_max_connections", "connect_retry_max":
+		case "connect_timeout", "connect_timeout_ms", "query_timeout", "fetch_size", "max_connections", "sql_max_connections", "connect_retry_max":
 			n, e := strconv.Atoi(v)
 			if e != nil {
 				return fail()
 			}
 			switch key {
-			case "connect_timeout":
+			case "connect_timeout", "connect_timeout_ms":
+				if key == "connect_timeout_ms" {
+					if n < 1000 || n%1000 != 0 {
+						return fail()
+					}
+					n /= 1000
+				}
 				p.IoTDBOptions.ConnectTimeoutSeconds = n
 			case "query_timeout":
 				p.IoTDBOptions.QueryTimeoutSeconds = n
@@ -185,12 +199,39 @@ func parseIoTDBURI(u *url.URL) (URIImport, error) {
 			if key == "enable_compression" || (key == "rpc_compression" && !hasQueryKey(options, "enable_compression")) || (key == "rpc_compress" && !hasQueryKey(options, "enable_compression") && !hasQueryKey(options, "rpc_compression")) {
 				p.IoTDBOptions.EnableCompression = v == "true"
 			}
-		case "node_urls":
+		case "node_urls", "nodes":
 			parts := strings.Split(v, ",")
 			if len(parts) == 0 {
 				return fail()
 			}
 			p.IoTDBOptions.NodeURLs = parts
+		case "ssl", "useSSL", "use_ssl", "tls":
+			if v != "true" && v != "false" {
+				return fail()
+			}
+			if v == "true" {
+				p.TLSMode = "require"
+			} else {
+				p.TLSMode = "disable"
+			}
+		case "tls_mode", "sslmode":
+			if v != "disable" && v != "require" && v != "verify-full" {
+				return fail()
+			}
+			p.TLSMode = v
+		case "insecure_skip_verify":
+			if v != "true" && v != "false" {
+				return fail()
+			}
+			p.IoTDBOptions.InsecureSkipVerify = v == "true"
+		case "ca_file", "ca_cert_path":
+			p.IoTDBOptions.CAFile = v
+		case "client_cert_file", "client_cert_path", "cert_file":
+			p.IoTDBOptions.ClientCertFile = v
+		case "client_key_file", "client_key_path", "key_file":
+			p.IoTDBOptions.ClientKeyFile = v
+		case "server_name":
+			p.IoTDBOptions.ServerName = v
 		default:
 			return fail()
 		}

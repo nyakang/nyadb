@@ -73,40 +73,41 @@ type State struct {
 	neo4jProtocolChoice                                            string
 	neo4jTLSChoice                                                 string
 
-	victoriaMetricsAuthChoice                                         string
-	influxDB3AuthChoice                                               string
-	influxDBVersionChoice, influxDBLanguageChoice, influxDBAuthChoice string
-	milvusAuthChoice                                                  string
-	weaviateAuthChoice                                                string
-	chromaAuthChoice                                                  string
-	qdrantAuthChoice                                                  string
-	meilisearchAuthChoice                                             string
-	elasticsearchAuthChoice                                           string
-	easysearchAuthChoice                                              string
-	solrAuthChoice                                                    string
-	cassandraAuthChoice                                               string
-	couchdbAuthChoice                                                 string
-	redisSentinelPassword                                             string
-	redisSaveSentinelPassword                                         bool
-	redisHadSentinelPassword                                          bool
-	engineNumbers                                                     [4]string
-	iotdbRetryMax, iotdbTimeZone, iotdbNodeURLs                       string
-	sqliteBusyTimeout                                                 string
-	sqlMaxConnections                                                 string
-	sqliteMaxConnections                                              string
-	sqliteAttachmentList                                              ui.ListState
-	sqliteAttachmentRow                                               int
-	engineFileVersion                                                 uint64
-	engineFilePicker                                                  func(EngineFile, int, uint64)
-	uriOpen                                                           bool
-	uriReturn, uriConfirm                                             bool
-	validationField                                                   string
-	validationErrorField                                              string
-	editFocus                                                         *string
-	editTarget                                                        func(theme.EditTarget)
-	uriGroup, uriText, uriError                                       string
-	initialSQLRequest                                                 uint64
-	initialSQLResults                                                 <-chan initialSQLResult
+	victoriaMetricsAuthChoice                                             string
+	influxDB3AuthChoice                                                   string
+	influxDBVersionChoice, influxDBLanguageChoice, influxDBAuthChoice     string
+	milvusAuthChoice                                                      string
+	weaviateAuthChoice                                                    string
+	chromaAuthChoice                                                      string
+	qdrantAuthChoice                                                      string
+	meilisearchAuthChoice                                                 string
+	elasticsearchAuthChoice                                               string
+	easysearchAuthChoice                                                  string
+	solrAuthChoice                                                        string
+	cassandraAuthChoice                                                   string
+	couchdbAuthChoice                                                     string
+	redisSentinelPassword                                                 string
+	redisSaveSentinelPassword                                             bool
+	redisHadSentinelPassword                                              bool
+	engineNumbers                                                         [4]string
+	iotdbRetryMax, iotdbTimeZone, iotdbNodeURLs                           string
+	iotdbCAFile, iotdbClientCertFile, iotdbClientKeyFile, iotdbServerName string
+	sqliteBusyTimeout                                                     string
+	sqlMaxConnections                                                     string
+	sqliteMaxConnections                                                  string
+	sqliteAttachmentList                                                  ui.ListState
+	sqliteAttachmentRow                                                   int
+	engineFileVersion                                                     uint64
+	engineFilePicker                                                      func(EngineFile, int, uint64)
+	uriOpen                                                               bool
+	uriReturn, uriConfirm                                                 bool
+	validationField                                                       string
+	validationErrorField                                                  string
+	editFocus                                                             *string
+	editTarget                                                            func(theme.EditTarget)
+	uriGroup, uriText, uriError                                           string
+	initialSQLRequest                                                     uint64
+	initialSQLResults                                                     <-chan initialSQLResult
 
 	initialSQLStore      InitialSQLStore
 	cleanupInitialSQL    func([]string) error

@@ -181,6 +181,58 @@ func TestNativeIoTDBRoundTrip(t *testing.T) {
 	recovered.Close()
 }
 
+// TestNativeIoTDBTLSRoundTrip exercises a real IoTDB Thrift SSL listener. The
+// fixture enables client authentication and supplies CA/client PEM paths.
+func TestNativeIoTDBTLSRoundTrip(t *testing.T) {
+	if os.Getenv("NYADB_IOTDB_TLS_IT") != "1" {
+		t.Skip("set NYADB_IOTDB_TLS_IT=1 with an IoTDB TLS fixture")
+	}
+	p, err := connections.Defaults(connections.IoTDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.Name = 187301, "IoTDB TLS integration"
+	p.Host = getenv("NYADB_IOTDB_TLS_HOST", "127.0.0.1")
+	p.Port = uint16(atoi(getenv("NYADB_IOTDB_TLS_PORT", "26667"), 26667))
+	p.Username = getenv("NYADB_IOTDB_TLS_USER", "root")
+	p.TLSMode = getenv("NYADB_IOTDB_TLS_MODE", "verify-full")
+	p.IoTDBOptions.CAFile = os.Getenv("NYADB_IOTDB_TLS_CA")
+	p.IoTDBOptions.ClientCertFile = os.Getenv("NYADB_IOTDB_TLS_CERT")
+	p.IoTDBOptions.ClientKeyFile = os.Getenv("NYADB_IOTDB_TLS_KEY")
+	p.IoTDBOptions.ServerName = getenv("NYADB_IOTDB_TLS_SERVER_NAME", "localhost")
+	p, err = connections.NormalizeProfile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	session, err := OpenSession(ctx, p, getenv("NYADB_IOTDB_TLS_PASSWORD", "root"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	provider := session.(*Session)
+	lease, err := provider.ReserveQuery(187301)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Release()
+	if _, err := lease.Execute(ctx, "root", "SHOW CURRENT_USER"); err != nil {
+		t.Fatalf("TLS SHOW CURRENT_USER: %v", err)
+	}
+	if os.Getenv("NYADB_IOTDB_TLS_REQUIRE_CLIENT_CERT") == "1" {
+		bad := p
+		bad.IoTDBOptions.ClientCertFile = ""
+		bad.IoTDBOptions.ClientKeyFile = ""
+		badCtx, badCancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer badCancel()
+		if rejected, e := OpenSession(badCtx, bad, getenv("NYADB_IOTDB_TLS_PASSWORD", "root")); e == nil {
+			rejected.Close()
+			t.Fatal("IoTDB TLS listener accepted a connection without the required client certificate")
+		}
+	}
+}
+
 func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
 	if os.Getenv("NYADB_IOTDB_IT") != "1" {
 		t.Skip("set NYADB_IOTDB_IT=1 with an owned disposable IoTDB fixture")

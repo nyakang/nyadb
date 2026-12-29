@@ -17,6 +17,10 @@ func (s *State) initializeIoTDBInputs() {
 	s.iotdbRetryMax = strconv.Itoa(o.ConnectRetryMax)
 	s.iotdbTimeZone = o.TimeZone
 	s.iotdbNodeURLs = strings.Join(o.NodeURLs, ",")
+	s.iotdbCAFile = o.CAFile
+	s.iotdbClientCertFile = o.ClientCertFile
+	s.iotdbClientKeyFile = o.ClientKeyFile
+	s.iotdbServerName = o.ServerName
 }
 
 func (s *State) advanceIoTDBOptions(p *connections.Profile) error {
@@ -40,6 +44,10 @@ func (s *State) advanceIoTDBOptions(p *connections.Profile) error {
 	}
 	o.ConnectRetryMax = retry
 	o.TimeZone = strings.TrimSpace(s.iotdbTimeZone)
+	o.CAFile = strings.TrimSpace(s.iotdbCAFile)
+	o.ClientCertFile = strings.TrimSpace(s.iotdbClientCertFile)
+	o.ClientKeyFile = strings.TrimSpace(s.iotdbClientKeyFile)
+	o.ServerName = strings.TrimSpace(s.iotdbServerName)
 	if strings.TrimSpace(s.iotdbNodeURLs) == "" {
 		o.NodeURLs = nil
 	} else {
@@ -54,7 +62,13 @@ func (s *State) iotdbOptions(c *ui.Context, width float32, tab string) bool {
 	if tab != "高级" {
 		if tab == "SSL" {
 			theme.Form(c, connectionScaledFormWidth(c, width), func() {
-				ui.Text(c, locales.Text("IoTDB 2.x 原生 Thrift 会话当前使用明文端口 6667。TLS 配置将在服务端启用后开放。"))
+				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "require", "verify-full"}, "IoTDB TLS 模式", 180, false)
+				s.editorInputRow(c, "CA 证书文件", "IoTDB CA 证书文件", &s.iotdbCAFile, connectionFormLabelWidth, 300)
+				s.editorInputRow(c, "客户端证书文件", "IoTDB 客户端证书文件", &s.iotdbClientCertFile, connectionFormLabelWidth, 300)
+				s.editorInputRow(c, "客户端私钥文件", "IoTDB 客户端私钥文件", &s.iotdbClientKeyFile, connectionFormLabelWidth, 300)
+				s.editorInputRow(c, "服务器名称", "IoTDB TLS 服务器名称", &s.iotdbServerName, connectionFormLabelWidth, 180)
+				connectionFormCheckbox(c, &s.connectionDraft.IoTDBOptions.InsecureSkipVerify, "跳过 TLS 证书校验", s.connectionDraft.TLSMode == "verify-full")
+				ui.Text(c, locales.Text("require 默认只保证加密传输。提供 CA 文件后会校验证书链，verify-full 还会校验服务器名称。"))
 			})
 			return true
 		}

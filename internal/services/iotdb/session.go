@@ -5,6 +5,7 @@ package iotdb
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -162,8 +163,12 @@ func (s *Session) connect(ctx context.Context) (nativeConnection, error) {
 		database = s.profile.Database
 	}
 	compression := s.profile.IoTDBOptions.EnableCompression
+	tlsConfig, err := s.tlsConfig()
+	if err != nil {
+		return nil, safeError(err, password)
+	}
 	if len(s.profile.IoTDBOptions.NodeURLs) > 0 {
-		cluster := &iotclient.ClusterConfig{NodeUrls: append([]string(nil), s.profile.IoTDBOptions.NodeURLs...), UserName: s.profile.Username, Password: password, FetchSize: int32(s.profile.IoTDBOptions.FetchSize), TimeZone: s.profile.IoTDBOptions.TimeZone, ConnectRetryMax: s.profile.IoTDBOptions.ConnectRetryMax, Database: database}
+		cluster := &iotclient.ClusterConfig{NodeUrls: append([]string(nil), s.profile.IoTDBOptions.NodeURLs...), UserName: s.profile.Username, Password: password, FetchSize: int32(s.profile.IoTDBOptions.FetchSize), TimeZone: s.profile.IoTDBOptions.TimeZone, ConnectRetryMax: s.profile.IoTDBOptions.ConnectRetryMax, Database: database, TLSConfig: tlsConfig}
 		if s.profile.IoTDBOptions.Dialect == "table" {
 			c, err := iotclient.NewClusterTableSession(cluster, compression)
 			if err != nil {
@@ -180,7 +185,7 @@ func (s *Session) connect(ctx context.Context) (nativeConnection, error) {
 		}
 		return treeConnection{session: &c}, nil
 	}
-	cfg := &iotclient.Config{Host: s.profile.Host, Port: strconv.Itoa(int(s.profile.Port)), UserName: s.profile.Username, Password: password, FetchSize: int32(s.profile.IoTDBOptions.FetchSize), TimeZone: s.profile.IoTDBOptions.TimeZone, ConnectRetryMax: s.profile.IoTDBOptions.ConnectRetryMax, Database: database}
+	cfg := &iotclient.Config{Host: s.profile.Host, Port: strconv.Itoa(int(s.profile.Port)), UserName: s.profile.Username, Password: password, FetchSize: int32(s.profile.IoTDBOptions.FetchSize), TimeZone: s.profile.IoTDBOptions.TimeZone, ConnectRetryMax: s.profile.IoTDBOptions.ConnectRetryMax, Database: database, TLSConfig: tlsConfig}
 	if s.profile.IoTDBOptions.Dialect == "table" {
 		c, err := iotclient.NewTableSession(cfg, compression, s.profile.IoTDBOptions.ConnectTimeoutSeconds*1000)
 		if err != nil {
@@ -193,6 +198,28 @@ func (s *Session) connect(ctx context.Context) (nativeConnection, error) {
 		return nil, safeError(err, password)
 	}
 	return treeConnection{session: &c}, nil
+}
+
+func (s *Session) tlsConfig() (*iotclient.TLSConfig, error) {
+	o := s.profile.IoTDBOptions
+	if s.profile.TLSMode == "disable" {
+		return nil, nil
+	}
+	serverName := o.ServerName
+	if serverName == "" {
+		serverName = s.profile.Host
+	}
+	base := &tls.Config{ServerName: serverName, MinVersion: tls.VersionTLS12}
+	// "require" follows the DBX meaning of encrypted transport without
+	// mandatory certificate verification when no CA was supplied. Supplying a
+	// CA upgrades it to normal chain verification while retaining the mode.
+	if s.profile.TLSMode == "require" && o.CAFile == "" {
+		base.InsecureSkipVerify = true
+	}
+	if o.InsecureSkipVerify {
+		base.InsecureSkipVerify = true
+	}
+	return &iotclient.TLSConfig{Config: base, CAFile: o.CAFile, CertFile: o.ClientCertFile, KeyFile: o.ClientKeyFile}, nil
 }
 
 func closeConnection(c nativeConnection) {

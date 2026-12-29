@@ -601,5 +601,5 @@ func NormalizeProfile(p Profile) (Profile, error) {
 }
 
 func hasIoTDBOptions(o IoTDBOptions) bool {
-	return o.Version != 0 || o.Dialect != "" || o.ConnectTimeoutSeconds != 0 || o.QueryTimeoutSeconds != 0 || o.FetchSize != 0 || o.MaxConnections != 0 || o.SQLMaxConnections != 0 || o.TimeZone != "" || o.ConnectRetryMax != 0 || len(o.NodeURLs) > 0 || o.EnableCompression || o.ReadOnly
+	return o.Version != 0 || o.Dialect != "" || o.ConnectTimeoutSeconds != 0 || o.QueryTimeoutSeconds != 0 || o.FetchSize != 0 || o.MaxConnections != 0 || o.SQLMaxConnections != 0 || o.TimeZone != "" || o.ConnectRetryMax != 0 || len(o.NodeURLs) > 0 || o.EnableCompression || o.ReadOnly || o.CAFile != "" || o.ClientCertFile != "" || o.ClientKeyFile != "" || o.ServerName != "" || o.InsecureSkipVerify
 }
