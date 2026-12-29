@@ -99,6 +99,14 @@ const (
 	HBaseCertificateFile
 	HBaseKeyFile
 	TDengineCAFile
+	ElasticsearchCAFile
+	EasysearchCAFile
+	SolrCAFile
+	CouchDBCAFile
+	InfluxDBCAFile
+	InfluxDB3CAFile
+	VictoriaMetricsCAFile
+	CassandraCAFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }
@@ -281,6 +289,9 @@ func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path 
 		return
 	}
 	if s.selectHBaseTDengineTLSFile(kind, path) {
+		return
+	}
+	if s.selectCAOnlyTLSFile(kind, path) {
 		return
 	}
 	if kind == TrinoDriverPackageFile || kind == TrinoCAFile {

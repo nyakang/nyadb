@@ -83,7 +83,7 @@ func (s *State) victoriaMetricsOptions(c *ui.Context, width float32, tab string)
 		theme.Field(c, locales.Text("TLS 模式："), func() {
 			connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"verify-full", "require", "disable"}, "VictoriaMetrics TLS 模式", fieldWidth, false)
 		})
-		s.editorInputRow(c, "CA 证书", "VictoriaMetrics CA 证书", &o.CAFile, labelWidth, fieldWidth)
+		s.nativeTLSFile(c, "CA 证书", "VictoriaMetrics CA 证书", &o.CAFile, VictoriaMetricsCAFile, fieldWidth)
 		s.editorInputRow(c, "证书服务器名", "证书服务器名", &o.ServerName, labelWidth, fieldWidth)
 	})
 	return true

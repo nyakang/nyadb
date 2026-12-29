@@ -58,7 +58,7 @@ func (s *State) cassandraSSL(c *ui.Context, width float32, tab string) bool {
 		theme.Field(c, locales.Text("TLS 模式："), func() {
 			connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"verify-full", "disable"}, "Cassandra TLS 模式", fieldWidth, false)
 		})
-		s.editorInputRow(c, "CA 证书", "Cassandra CA 证书", &o.CAFile, labelWidth, fieldWidth)
+		s.nativeTLSFile(c, "CA 证书", "Cassandra CA 证书", &o.CAFile, CassandraCAFile, fieldWidth)
 		s.editorInputRow(c, "证书服务器名", "证书服务器名", &o.ServerName, labelWidth, fieldWidth)
 	})
 	return true

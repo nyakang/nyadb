@@ -131,3 +131,38 @@ func (s *State) selectHBaseTDengineTLSFile(kind EngineFile, path string) bool {
 	}
 	return false
 }
+
+func (s *State) selectCAOnlyTLSFile(kind EngineFile, path string) bool {
+	if path == "" {
+		return false
+	}
+	var expected connections.Kind
+	var slot *string
+	switch kind {
+	case ElasticsearchCAFile:
+		expected, slot = connections.Elasticsearch, &s.connectionDraft.ElasticsearchOptions.CAFile
+	case EasysearchCAFile:
+		expected, slot = connections.Easysearch, &s.connectionDraft.EasysearchOptions.CAFile
+	case SolrCAFile:
+		expected, slot = connections.Solr, &s.connectionDraft.SolrOptions.CAFile
+	case CouchDBCAFile:
+		expected, slot = connections.CouchDB, &s.connectionDraft.CouchDBOptions.CAFile
+	case InfluxDBCAFile:
+		expected, slot = connections.InfluxDB, &s.connectionDraft.InfluxDBOptions.CAFile
+	case InfluxDB3CAFile:
+		expected, slot = connections.InfluxDB3, &s.connectionDraft.InfluxDB3Options.CAFile
+	case VictoriaMetricsCAFile:
+		expected, slot = connections.VictoriaMetrics, &s.connectionDraft.VictoriaMetricsOptions.CAFile
+	case CassandraCAFile:
+		expected, slot = connections.Cassandra, &s.connectionDraft.CassandraOptions.CAFile
+	default:
+		return false
+	}
+	if s.connectionDraft.Kind != expected || s.connectionDraft.TLSMode == "disable" {
+		return true
+	}
+	s.cancelMySQLConnectionTest()
+	*slot = path
+	s.connectionError = ""
+	return true
+}

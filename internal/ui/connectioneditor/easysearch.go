@@ -76,7 +76,7 @@ func (s *State) easysearchSSL(c *ui.Context, width float32, tab string) bool {
 		theme.Field(c, locales.Text("TLS 模式："), func() {
 			connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"verify-full", "disable"}, "Easysearch TLS 模式", fieldWidth, false)
 		})
-		s.editorInputRow(c, "CA 证书", "Easysearch CA 证书", &o.CAFile, labelWidth, fieldWidth)
+		s.nativeTLSFile(c, "CA 证书", "Easysearch CA 证书", &o.CAFile, EasysearchCAFile, fieldWidth)
 		s.editorInputRow(c, "证书服务器名", "证书服务器名", &o.ServerName, labelWidth, fieldWidth)
 		ui.Text(c, locales.Text("密码和访问令牌需要 HTTPS；HTTP 仅用于无认证连接。"))
 	})

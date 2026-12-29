@@ -177,7 +177,7 @@ func (s *State) influxDBOptions(c *ui.Context, width float32, tab string) bool {
 				s.engineFileVersion++
 			}
 		})
-		s.editorInputRow(c, "CA 证书", "InfluxDB CA 证书", &o.CAFile, labelWidth, fieldWidth)
+		s.nativeTLSFile(c, "CA 证书", "InfluxDB CA 证书", &o.CAFile, InfluxDBCAFile, fieldWidth)
 		s.editorInputRow(c, "证书服务器名", "证书服务器名", &o.ServerName, labelWidth, fieldWidth)
 	})
 	return true

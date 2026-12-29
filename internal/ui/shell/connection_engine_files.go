@@ -87,6 +87,14 @@ const (
 	HBaseCertificateFile       = connectioneditor.HBaseCertificateFile
 	HBaseKeyFile               = connectioneditor.HBaseKeyFile
 	TDengineCAFile             = connectioneditor.TDengineCAFile
+	ElasticsearchCAFile        = connectioneditor.ElasticsearchCAFile
+	EasysearchCAFile           = connectioneditor.EasysearchCAFile
+	SolrCAFile                 = connectioneditor.SolrCAFile
+	CouchDBCAFile              = connectioneditor.CouchDBCAFile
+	InfluxDBCAFile             = connectioneditor.InfluxDBCAFile
+	InfluxDB3CAFile            = connectioneditor.InfluxDB3CAFile
+	VictoriaMetricsCAFile      = connectioneditor.VictoriaMetricsCAFile
+	CassandraCAFile            = connectioneditor.CassandraCAFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) {
