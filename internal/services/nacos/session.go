@@ -52,18 +52,20 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 	transport := &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second}).DialContext, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host, InsecureSkipVerify: p.TLSMode == "require" || o.TLSSkipVerify}} // #nosec G402 -- explicit user setting.
 	root := scheme + "://" + net.JoinHostPort(p.Host, strconv.Itoa(int(p.Port))) + o.ContextPath
 	s := &Session{id: p.ID, client: &http.Client{Transport: transport, Timeout: time.Duration(o.RequestTimeoutSeconds) * time.Second}, base: strings.TrimRight(root, "/")}
-	if err := s.health(ctx, ""); err != nil && p.Username != "" {
+	// Nacos keeps the health and several catalog endpoints public even when
+	// authentication is enabled. A successful anonymous health check therefore
+	// does not establish the credentials configured on the profile. Always run
+	// the login handshake for an authenticated profile before accepting the
+	// session, then verify health with the resulting token.
+	if p.Username != "" {
 		token, loginErr := s.login(ctx, p.Username, password)
 		if loginErr != nil {
 			_ = s.Close()
 			return nil, safeError(loginErr)
 		}
 		s.token = token
-		if err = s.health(ctx, token); err != nil {
-			_ = s.Close()
-			return nil, safeError(err)
-		}
-	} else if err != nil {
+	}
+	if err := s.health(ctx, s.token); err != nil {
 		_ = s.Close()
 		return nil, safeError(err)
 	}
