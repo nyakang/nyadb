@@ -2,6 +2,7 @@ package mqworkspace
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -11,6 +12,20 @@ import (
 
 type fakeProvider struct {
 	declared, deleted, purged, declaredExchanges, deletedExchanges, bound, unbound, published int
+}
+
+type emptyProvider struct{ refreshes atomic.Int32 }
+
+func (p *emptyProvider) Queues(context.Context) ([]Queue, error) {
+	p.refreshes.Add(1)
+	return []Queue{}, nil
+}
+func (p *emptyProvider) Exchanges(context.Context) ([]Exchange, error)         { return []Exchange{}, nil }
+func (p *emptyProvider) DeclareQueue(context.Context, string) error            { return nil }
+func (p *emptyProvider) Publish(context.Context, string, string, []byte) error { return nil }
+func (p *emptyProvider) Receive(ctx context.Context, _ string) (Message, error) {
+	<-ctx.Done()
+	return Message{}, ctx.Err()
 }
 
 func (f *fakeProvider) Queues(context.Context) ([]Queue, error) {
@@ -62,6 +77,23 @@ func TestRabbitMQWorkspaceLoadsManagementAndRendersControls(t *testing.T) {
 		if !tt.HasText(label) {
 			t.Fatalf("missing %q", label)
 		}
+	}
+	d.Close()
+}
+
+func TestEmptyWorkspaceDoesNotRefreshEveryFrame(t *testing.T) {
+	provider := &emptyProvider{}
+	d, err := Open(8, Dependencies{ProviderFor: func(int64) (Provider, error) { return provider, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(func(c *ui.Context) { theme.Apply(c); d.View(c) }, 900, 600)
+	for i := 0; i < 30; i++ {
+		tt.Frame()
+		tt.Advance(time.Millisecond)
+	}
+	if got := provider.refreshes.Load(); got > 2 {
+		t.Fatalf("empty workspace refreshed repeatedly: %d", got)
 	}
 	d.Close()
 }

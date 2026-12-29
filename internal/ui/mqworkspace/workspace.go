@@ -119,6 +119,7 @@ type Document struct {
 	exchanges     []Exchange
 	subscriptions []Subscription
 	messages      []Message
+	loaded        bool
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -152,6 +153,7 @@ func Open(id int64, deps Dependencies) (*Document, error) {
 func (d *Document) ProfileID() int64 { return d.profileID }
 func (d *Document) Name() string     { return d.name }
 func (d *Document) Busy() bool       { return d.busy }
+func (d *Document) Status() string   { return d.status }
 func (d *Document) Close() {
 	d.mu.Lock()
 	if d.closed {
@@ -480,6 +482,9 @@ func (d *Document) consume() {
 				if r.exchanges != nil {
 					d.exchanges = r.exchanges
 				}
+				if r.queues != nil || r.exchanges != nil {
+					d.loaded = true
+				}
 				if r.subscriptions != nil {
 					d.subscriptions = r.subscriptions
 				}
@@ -493,7 +498,7 @@ func (d *Document) consume() {
 
 func (d *Document) View(c *ui.Context) {
 	d.consume()
-	if !d.busy && len(d.queues) == 0 && len(d.exchanges) == 0 {
+	if !d.busy && !d.loaded {
 		d.refresh()
 	}
 	p := theme.Colors(c)

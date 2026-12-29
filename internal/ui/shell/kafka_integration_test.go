@@ -54,4 +54,38 @@ func TestKafkaPublicConnectionAndConsole(t *testing.T) {
 			t.Fatalf("Kafka console missing %q", label)
 		}
 	}
+	for i := 0; i < 2000 && s.currentTab().mq != nil && s.currentTab().mq.Busy(); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err := tt.Click("声明队列"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2000; i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+		if tt.HasText("队列已声明") {
+			break
+		}
+	}
+	if !tt.HasText("队列已声明") {
+		status := "<none>"
+		if tab := s.currentTab(); tab != nil && tab.mq != nil {
+			status = tab.mq.Status()
+		}
+		t.Fatalf("Kafka topic declaration did not settle, status=%q", status)
+	}
+	if err := tt.Click("删除队列"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 400; i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+		if tt.HasText("队列已删除") {
+			break
+		}
+	}
+	if !tt.HasText("队列已删除") {
+		t.Fatal("Kafka topic deletion did not settle")
+	}
 }
