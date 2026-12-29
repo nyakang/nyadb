@@ -253,7 +253,7 @@ func (p kafkaWorkspaceProvider) Subscriptions(ctx context.Context, topic string)
 	in, err := p.session.Subscriptions(ctx, topic)
 	out := make([]mqworkspace.Subscription, len(in))
 	for i, sub := range in {
-		out[i] = mqworkspace.Subscription{Name: sub.Name}
+		out[i] = mqworkspace.Subscription{Name: sub.Name, Backlog: sub.Backlog, BacklogAvailable: sub.BacklogAvailable, BacklogSupported: true, Consumers: sub.Consumers, ConsumersAvailable: true}
 	}
 	return out, err
 }

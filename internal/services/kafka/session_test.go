@@ -95,3 +95,81 @@ func TestKafkaNativeTopicAndRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestKafkaSubscriptionBacklogReal(t *testing.T) {
+	if os.Getenv("NYADB_KAFKA_IT") != "1" {
+		t.Skip("requires explicit disposable Kafka broker")
+	}
+	p, err := connections.Defaults(connections.Kafka)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.Name, p.Host, p.Port = 43, "Kafka backlog IT", "127.0.0.1", 9092
+	p.KafkaOptions.Topic, p.KafkaOptions.GroupID = "nyadb-kafka-backlog-it", "nyadb-backlog-unique"
+	raw, err := OpenSession(context.Background(), p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	s := raw.(*Session)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := s.DeclareQueue(ctx, p.KafkaOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	otherTopic := p.KafkaOptions.Topic + "-other"
+	if err := s.DeclareQueue(ctx, otherTopic); err != nil {
+		t.Fatal(err)
+	}
+	defer s.DeleteQueue(context.Background(), p.KafkaOptions.Topic)
+	defer s.DeleteQueue(context.Background(), otherTopic)
+	for i := 0; i < 4; i++ {
+		var publishErr error
+		for attempt := 0; attempt < 20; attempt++ {
+			publishErr = s.Publish(ctx, "", p.KafkaOptions.Topic, []byte("backlog"))
+			if publishErr == nil {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if publishErr != nil {
+			t.Fatal(publishErr)
+		}
+	}
+	if _, err := s.Receive(ctx, p.KafkaOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	var got *Subscription
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		groups, listErr := s.Subscriptions(ctx, p.KafkaOptions.Topic)
+		if listErr != nil {
+			t.Fatal(listErr)
+		}
+		for i := range groups {
+			if groups[i].Name == p.KafkaOptions.GroupID {
+				got = &groups[i]
+				break
+			}
+		}
+		if got != nil {
+			break
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	if got == nil {
+		t.Fatal("consumer group missing from topic subscription snapshot")
+	}
+	if !got.BacklogAvailable || got.Backlog < 1 {
+		t.Fatalf("expected known positive backlog after one of four messages was consumed, got %+v", *got)
+	}
+	otherGroups, err := s.Subscriptions(ctx, otherTopic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, group := range otherGroups {
+		if group.Name == p.KafkaOptions.GroupID {
+			t.Fatalf("group for %s leaked into unrelated topic %s: %+v", p.KafkaOptions.Topic, otherTopic, otherGroups)
+		}
+	}
+}

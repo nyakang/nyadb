@@ -18,7 +18,14 @@ type Queue struct {
 	Partitions          int
 }
 type Exchange struct{ Name, Type string }
-type Subscription struct{ Name string }
+type Subscription struct {
+	Name               string
+	Backlog            int64
+	BacklogAvailable   bool
+	BacklogSupported   bool
+	Consumers          int
+	ConsumersAvailable bool
+}
 type Message struct {
 	Body                 []byte
 	RoutingKey, Exchange string
@@ -641,7 +648,18 @@ func (d *Document) View(c *ui.Context) {
 			ui.Text(c, fmt.Sprintf("Exchange %s · %s", e.Name, e.Type)).SingleLine()
 		}
 		for _, sub := range d.subscriptions {
-			ui.Text(c, fmt.Sprintf("订阅 %s", sub.Name)).SingleLine()
+			parts := []string{"订阅 " + sub.Name}
+			if sub.BacklogSupported {
+				backlog := "积压不可用"
+				if sub.BacklogAvailable {
+					backlog = fmt.Sprintf("积压 %d", sub.Backlog)
+				}
+				parts = append(parts, backlog)
+			}
+			if sub.ConsumersAvailable {
+				parts = append(parts, fmt.Sprintf("消费者 %d", sub.Consumers))
+			}
+			ui.Text(c, strings.Join(parts, " · ")).SingleLine()
 		}
 		for _, m := range d.messages {
 			ui.Text(c, fmt.Sprintf("%s · %s", m.RoutingKey, payload(m.Body))).SingleLine()

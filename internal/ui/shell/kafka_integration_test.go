@@ -2,6 +2,7 @@ package shell
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -23,7 +24,9 @@ func TestKafkaPublicConnectionAndConsole(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.Name, p.Host, p.Port = "Kafka live", "127.0.0.1", 9092
-	p.KafkaOptions.Topic, p.KafkaOptions.GroupID = "nyadb-kafka-shell", "nyadb-shell-unique"
+	topic := fmt.Sprintf("nyadb-kafka-shell-%d", time.Now().UnixNano())
+	groupID := fmt.Sprintf("nyadb-shell-%d", time.Now().UnixNano())
+	p.KafkaOptions.Topic, p.KafkaOptions.GroupID = topic, groupID
 	p, err = service.Create(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)
@@ -102,6 +105,46 @@ func TestKafkaPublicConnectionAndConsole(t *testing.T) {
 	}
 	if !tt.HasText("分区 2") {
 		t.Fatal("Kafka console did not display expanded partition count")
+	}
+	raw, err := s.runtime.Underlying(p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kafkaSession, ok := raw.(*kafkasvc.Session)
+	if !ok {
+		t.Fatalf("unexpected Kafka runtime session %T", raw)
+	}
+	seedCtx, seedCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer seedCancel()
+	for i := 0; i < 4; i++ {
+		var publishErr error
+		for attempt := 0; attempt < 100; attempt++ {
+			publishErr = kafkaSession.Publish(seedCtx, "", topic, []byte("shell backlog"))
+			if publishErr == nil {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if publishErr != nil {
+			t.Fatal(publishErr)
+		}
+	}
+	if _, err := kafkaSession.Receive(seedCtx, topic); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("刷新"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 800 && !tt.HasText("订阅 "+groupID); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("订阅 "+groupID) || !tt.HasText("积压") {
+		status := "<none>"
+		if tab := s.currentTab(); tab != nil && tab.mq != nil {
+			status = tab.mq.Status()
+		}
+		t.Fatalf("Kafka console did not display topic-filtered subscription backlog, status=%q", status)
 	}
 	if err := tt.Click("删除队列"); err != nil {
 		t.Fatal(err)

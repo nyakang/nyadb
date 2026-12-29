@@ -37,7 +37,12 @@ type Exchange struct {
 	Name string `json:"name"`
 	Type string `json:"type"`
 }
-type Subscription struct{ Name string }
+type Subscription struct {
+	Name             string
+	Backlog          int64
+	BacklogAvailable bool
+	Consumers        int
+}
 
 type Session struct {
 	mu           sync.Mutex
@@ -268,6 +273,9 @@ func (s *Session) adminClient() (*kafkago.Client, net.Addr, error) {
 }
 
 func (s *Session) Subscriptions(ctx context.Context, topic string) ([]Subscription, error) {
+	if topic == "" || strings.ContainsAny(topic, "\x00\r\n") {
+		return nil, ErrInvalid
+	}
 	client, address, err := s.adminClient()
 	if err != nil {
 		return nil, err
@@ -279,14 +287,88 @@ func (s *Session) Subscriptions(ctx context.Context, topic string) ([]Subscripti
 	if response.Error != nil {
 		return nil, safeError(response.Error)
 	}
+	partsConn, err := s.conn(ctx)
+	if err != nil {
+		return nil, safeError(err)
+	}
+	parts, err := partsConn.ReadPartitions(topic)
+	_ = partsConn.Close()
+	if err != nil {
+		return nil, safeError(err)
+	}
+	partitionIDs := make([]int, 0, len(parts))
+	for _, part := range parts {
+		partitionIDs = append(partitionIDs, part.ID)
+	}
+	endOffsets, err := client.ListOffsets(ctx, &kafkago.ListOffsetsRequest{Addr: address, Topics: map[string][]kafkago.OffsetRequest{topic: lastOffsetRequests(partitionIDs)}})
+	if err != nil {
+		return nil, safeError(err)
+	}
+	endByPartition := make(map[int]int64, len(partitionIDs))
+	for _, end := range endOffsets.Topics[topic] {
+		if end.Error == nil {
+			endByPartition[end.Partition] = end.LastOffset
+		}
+	}
 	out := make([]Subscription, 0, len(response.Groups))
 	for _, group := range response.Groups {
-		if group.GroupID != "" {
-			out = append(out, Subscription{Name: group.GroupID})
+		if group.GroupID == "" {
+			continue
 		}
+		described, describeErr := client.DescribeGroups(ctx, &kafkago.DescribeGroupsRequest{Addr: address, GroupIDs: []string{group.GroupID}})
+		members := 0
+		assigned := false
+		if describeErr == nil && len(described.Groups) > 0 && described.Groups[0].Error == nil {
+			for _, member := range described.Groups[0].Members {
+				for _, assignedTopic := range member.MemberAssignments.Topics {
+					if assignedTopic.Topic == topic {
+						assigned = true
+						members++
+						break
+					}
+				}
+			}
+		}
+		committed, offsetErr := client.OffsetFetch(ctx, &kafkago.OffsetFetchRequest{Addr: address, GroupID: group.GroupID, Topics: map[string][]int{topic: partitionIDs}})
+		var committedRows []kafkago.OffsetFetchPartition
+		available := false
+		backlog := int64(0)
+		if offsetErr == nil && committed != nil && committed.Error == nil {
+			committedRows = committed.Topics[topic]
+			available = len(committedRows) > 0
+		}
+		for _, row := range committedRows {
+			end, ok := endByPartition[row.Partition]
+			if row.Error != nil || row.CommittedOffset < 0 || !ok {
+				available = false
+				continue
+			}
+			if end > row.CommittedOffset {
+				backlog += end - row.CommittedOffset
+			}
+		}
+		hasCommitted := false
+		for _, row := range committedRows {
+			if row.Error == nil && row.CommittedOffset >= 0 {
+				hasCommitted = true
+				break
+			}
+		}
+		if !assigned && !hasCommitted {
+			continue
+		}
+		out = append(out, Subscription{Name: group.GroupID, Backlog: backlog, BacklogAvailable: available, Consumers: members})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
+}
+
+func lastOffsetRequests(partitions []int) []kafkago.OffsetRequest {
+	out := make([]kafkago.OffsetRequest, 0, len(partitions))
+	for _, partition := range partitions {
+		out = append(out, kafkago.LastOffsetOf(partition))
+	}
+	return out
 }
 
 func (s *Session) DeleteSubscription(ctx context.Context, topic, group string) error {
