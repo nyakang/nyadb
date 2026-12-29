@@ -187,6 +187,13 @@ type ConfigContentMatch struct {
 	Snippet string
 }
 
+type DashboardSnapshot struct {
+	Status         string
+	NamespaceCount int
+	ConfigCount    int
+	ServiceCount   int
+}
+
 type ServiceInfo struct {
 	Name             string            `json:"name"`
 	GroupName        string            `json:"groupName"`
@@ -376,6 +383,35 @@ func (s *Session) SearchConfigContent(ctx context.Context, tenant, query, group 
 		}
 	}
 	return matches, nil
+}
+
+// Dashboard returns the server status and authoritative catalog counts. The
+// counts are fetched from the same live APIs used by the console, so a partial
+// metrics response cannot be mistaken for a healthy zero-valued dashboard.
+func (s *Session) Dashboard(ctx context.Context, tenant string) (DashboardSnapshot, error) {
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/ns/operator/metrics", nil)
+	if err != nil {
+		return DashboardSnapshot{}, safeError(err)
+	}
+	var metrics struct {
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(raw, &metrics); err != nil {
+		return DashboardSnapshot{}, ErrProtocol
+	}
+	namespaces, err := s.Namespaces(ctx)
+	if err != nil {
+		return DashboardSnapshot{}, err
+	}
+	_, configCount, err := s.ListConfigs(ctx, tenant, "", 1, 1)
+	if err != nil {
+		return DashboardSnapshot{}, err
+	}
+	_, serviceCount, err := s.ListServices(ctx, tenant, "", "", 1, 1)
+	if err != nil {
+		return DashboardSnapshot{}, err
+	}
+	return DashboardSnapshot{Status: metrics.Status, NamespaceCount: len(namespaces), ConfigCount: configCount, ServiceCount: serviceCount}, nil
 }
 func (s *Session) GetConfig(ctx context.Context, tenant, dataID, group string) (ConfigItem, error) {
 	q := url.Values{"tenant": {tenant}, "dataId": {dataID}, "group": {group}}

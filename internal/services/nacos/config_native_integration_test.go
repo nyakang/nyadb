@@ -73,6 +73,10 @@ func TestNativeNacosNamespaceAndConfigCRUDFixture(t *testing.T) {
 	if _, err := s.SearchConfigContent(ctx, id, "missing-value", item.Group, 10); err != nil {
 		t.Fatal("content search no-match: ", err)
 	}
+	dashboard, err := s.Dashboard(ctx, id)
+	if err != nil || dashboard.Status != "UP" || dashboard.ConfigCount < 1 || dashboard.NamespaceCount < 1 {
+		t.Fatalf("dashboard: %+v %v", dashboard, err)
+	}
 	if listed, total, listErr := s.ListConfigs(ctx, id, item.DataID, 1, 10); listErr != nil || total < 1 || len(listed) < 1 {
 		t.Fatalf("published config not listed: %d %+v %v", total, listed, listErr)
 	}

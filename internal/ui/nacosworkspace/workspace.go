@@ -21,6 +21,10 @@ type ContentMatch struct {
 	DataID, Group, Tenant, Snippet string
 	Line                           int
 }
+type Dashboard struct {
+	Status                                    string
+	NamespaceCount, ConfigCount, ServiceCount int
+}
 type Service struct{ Name, Group string }
 type Instance struct {
 	IP               string
@@ -36,6 +40,7 @@ type Provider interface {
 	DeleteNamespace(context.Context, string) error
 	ListConfigs(context.Context, string, string, int, int) ([]Config, int, error)
 	SearchConfigContent(context.Context, string, string, string, int) ([]ContentMatch, error)
+	Dashboard(context.Context, string) (Dashboard, error)
 	ListConfigHistory(context.Context, string, string, string, int, int) ([]History, error)
 	PublishConfig(context.Context, Config) error
 	DeleteConfig(context.Context, string, string, string) error
@@ -69,6 +74,7 @@ type result struct {
 	services   []Service
 	instances  []Instance
 	matches    []ContentMatch
+	dashboard  Dashboard
 	err        error
 	status     string
 }
@@ -91,6 +97,7 @@ type Document struct {
 	instances                                                    []Instance
 	matches                                                      []ContentMatch
 	searchQuery                                                  string
+	dashboard                                                    Dashboard
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -232,6 +239,15 @@ func (d *Document) searchContent() {
 		return result{matches: matches, err: err, status: fmt.Sprintf("内容搜索完成，匹配 %d 项", len(matches))}
 	})
 }
+
+func (d *Document) refreshDashboard() {
+	namespace, provider := d.namespace, d.provider
+	d.start(func(ctx context.Context) result {
+		dashboard, err := provider.Dashboard(ctx, namespace)
+		return result{dashboard: dashboard, err: err, status: "仪表盘已刷新"}
+	})
+}
+
 func (d *Document) serviceThreshold() (float64, bool) {
 	value, err := strconv.ParseFloat(strings.TrimSpace(d.protectThreshold), 64)
 	return value, err == nil && value >= 0 && value <= 1
@@ -314,6 +330,9 @@ func (d *Document) consume() {
 			if r.matches != nil {
 				d.matches = r.matches
 			}
+			if r.dashboard.Status != "" {
+				d.dashboard = r.dashboard
+			}
 			if r.err != nil {
 				d.status = r.err.Error()
 			} else {
@@ -360,6 +379,15 @@ func (d *Document) View(c *ui.Context) {
 			}
 			if ui.Button(c, "删除配置").Disabled(d.busy).Clicked() {
 				d.deleteConfig()
+			}
+		})
+		ui.Row(c).Gap(6).Children(func() {
+			ui.Text(c, "仪表盘").Width(theme.Font(c, 70))
+			if ui.Button(c, "刷新仪表盘").Disabled(d.busy).Clicked() {
+				d.refreshDashboard()
+			}
+			if d.dashboard.Status != "" {
+				ui.Text(c, fmt.Sprintf("状态 %s · 命名空间 %d · 配置 %d · 服务 %d", d.dashboard.Status, d.dashboard.NamespaceCount, d.dashboard.ConfigCount, d.dashboard.ServiceCount)).TextColor(p.Muted)
 			}
 		})
 		ui.Row(c).Gap(6).Children(func() {

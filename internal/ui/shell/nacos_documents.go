@@ -68,6 +68,10 @@ func (p nacosWorkspaceProvider) SearchConfigContent(ctx context.Context, tenant,
 	}
 	return out, err
 }
+func (p nacosWorkspaceProvider) Dashboard(ctx context.Context, tenant string) (nacosworkspace.Dashboard, error) {
+	in, err := p.session.Dashboard(ctx, tenant)
+	return nacosworkspace.Dashboard{Status: in.Status, NamespaceCount: in.NamespaceCount, ConfigCount: in.ConfigCount, ServiceCount: in.ServiceCount}, err
+}
 func (p nacosWorkspaceProvider) ListConfigHistory(ctx context.Context, tenant, dataID, group string, page, size int) ([]nacosworkspace.History, error) {
 	in, err := p.session.ListConfigHistory(ctx, tenant, dataID, group, page, size)
 	out := make([]nacosworkspace.History, len(in))
