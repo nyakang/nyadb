@@ -161,7 +161,7 @@ func (s *Session) connect(ctx context.Context) (nativeConnection, error) {
 	if s.profile.IoTDBOptions.Dialect == "table" {
 		database = s.profile.Database
 	}
-	cfg := &iotclient.Config{Host: s.profile.Host, Port: strconv.Itoa(int(s.profile.Port)), UserName: s.profile.Username, Password: password, FetchSize: int32(s.profile.IoTDBOptions.FetchSize), Database: database}
+	cfg := &iotclient.Config{Host: s.profile.Host, Port: strconv.Itoa(int(s.profile.Port)), UserName: s.profile.Username, Password: password, FetchSize: int32(s.profile.IoTDBOptions.FetchSize), TimeZone: s.profile.IoTDBOptions.TimeZone, ConnectRetryMax: s.profile.IoTDBOptions.ConnectRetryMax, Database: database}
 	if s.profile.IoTDBOptions.Dialect == "table" {
 		c, err := iotclient.NewTableSession(cfg, false, s.profile.IoTDBOptions.ConnectTimeoutSeconds*1000)
 		if err != nil {

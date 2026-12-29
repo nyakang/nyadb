@@ -14,6 +14,8 @@ func (s *State) initializeIoTDBInputs() {
 	o := s.connectionDraft.IoTDBOptions
 	s.engineNumbers = [4]string{strconv.Itoa(o.ConnectTimeoutSeconds), strconv.Itoa(o.QueryTimeoutSeconds), strconv.Itoa(o.MaxConnections), strconv.Itoa(o.SQLMaxConnections)}
 	s.sqlMaxConnections = strconv.Itoa(o.FetchSize)
+	s.iotdbRetryMax = strconv.Itoa(o.ConnectRetryMax)
+	s.iotdbTimeZone = o.TimeZone
 }
 
 func (s *State) advanceIoTDBOptions(p *connections.Profile) error {
@@ -31,6 +33,12 @@ func (s *State) advanceIoTDBOptions(p *connections.Profile) error {
 		return fieldError("IoTDB 批量行数", "高级", "请输入有效范围内的整数")
 	}
 	o.FetchSize = fetch
+	retry, err := strconv.Atoi(strings.TrimSpace(s.iotdbRetryMax))
+	if err != nil {
+		return fieldError("IoTDB 连接参数", "高级", "请输入有效范围内的整数")
+	}
+	o.ConnectRetryMax = retry
+	o.TimeZone = strings.TrimSpace(s.iotdbTimeZone)
 	checked, err := connections.NormalizeIoTDBOptions(*o)
 	*o = checked
 	return err
@@ -53,6 +61,8 @@ func (s *State) iotdbOptions(c *ui.Context, width float32, tab string) bool {
 			s.editorInputRow(c, label, label, &s.engineNumbers[i], connectionFormLabelWidth, 120)
 		}
 		s.editorInputRow(c, "批量行数", "IoTDB 批量行数", &s.sqlMaxConnections, connectionFormLabelWidth, 120)
+		s.editorInputRow(c, "连接重试次数", "IoTDB 连接重试次数", &s.iotdbRetryMax, connectionFormLabelWidth, 120)
+		s.editorInputRow(c, "时区", "IoTDB 时区", &s.iotdbTimeZone, connectionFormLabelWidth, 180)
 		connectionFormCheckbox(c, &s.connectionDraft.IoTDBOptions.ReadOnly, "只读模式", false)
 	})
 	return true

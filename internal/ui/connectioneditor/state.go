@@ -90,6 +90,7 @@ type State struct {
 	redisSaveSentinelPassword                                         bool
 	redisHadSentinelPassword                                          bool
 	engineNumbers                                                     [4]string
+	iotdbRetryMax, iotdbTimeZone                                      string
 	sqliteBusyTimeout                                                 string
 	sqlMaxConnections                                                 string
 	sqliteMaxConnections                                              string

@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -21,11 +22,13 @@ type IoTDBOptions struct {
 	FetchSize             int    `json:"fetch_size"`
 	MaxConnections        int    `json:"max_connections"`
 	SQLMaxConnections     int    `json:"sql_max_connections"`
+	TimeZone              string `json:"time_zone,omitempty"`
+	ConnectRetryMax       int    `json:"connect_retry_max"`
 	ReadOnly              bool   `json:"read_only,omitempty"`
 }
 
 func DefaultIoTDBOptions() IoTDBOptions {
-	return IoTDBOptions{Version: 1, Dialect: "tree", ConnectTimeoutSeconds: 10, QueryTimeoutSeconds: 60, FetchSize: 1024, MaxConnections: 4, SQLMaxConnections: 4}
+	return IoTDBOptions{Version: 1, Dialect: "tree", ConnectTimeoutSeconds: 10, QueryTimeoutSeconds: 60, FetchSize: 1024, MaxConnections: 4, SQLMaxConnections: 4, TimeZone: "Asia/Shanghai", ConnectRetryMax: 3}
 }
 
 func NormalizeIoTDBOptions(o IoTDBOptions) (IoTDBOptions, error) {
@@ -49,12 +52,27 @@ func NormalizeIoTDBOptions(o IoTDBOptions) (IoTDBOptions, error) {
 		if o.SQLMaxConnections == 0 {
 			o.SQLMaxConnections = d.SQLMaxConnections
 		}
+		if o.TimeZone == "" {
+			o.TimeZone = d.TimeZone
+		}
+		if o.ConnectRetryMax == 0 {
+			o.ConnectRetryMax = d.ConnectRetryMax
+		}
 		o.Version = 1
 	}
 	if o.Dialect == "" {
 		o.Dialect = "tree"
 	}
-	if (o.Dialect != "tree" && o.Dialect != "table") || o.Version != 1 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || o.QueryTimeoutSeconds < 1 || o.QueryTimeoutSeconds > 3600 || o.FetchSize < 1 || o.FetchSize > 100000 || o.MaxConnections < 1 || o.MaxConnections > 64 || o.SQLMaxConnections < 1 || o.SQLMaxConnections > 32 {
+	if o.TimeZone == "" {
+		o.TimeZone = DefaultIoTDBOptions().TimeZone
+	}
+	if o.ConnectRetryMax == 0 {
+		o.ConnectRetryMax = DefaultIoTDBOptions().ConnectRetryMax
+	}
+	if _, err := time.LoadLocation(o.TimeZone); err != nil {
+		return o, fmt.Errorf("%w: invalid IoTDB time zone", ErrInvalid)
+	}
+	if (o.Dialect != "tree" && o.Dialect != "table") || o.Version != 1 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || o.QueryTimeoutSeconds < 1 || o.QueryTimeoutSeconds > 3600 || o.FetchSize < 1 || o.FetchSize > 100000 || o.MaxConnections < 1 || o.MaxConnections > 64 || o.SQLMaxConnections < 1 || o.SQLMaxConnections > 32 || o.ConnectRetryMax < 1 || o.ConnectRetryMax > 64 {
 		return o, fmt.Errorf("%w: invalid IoTDB options", ErrInvalid)
 	}
 	return o, nil
@@ -119,7 +137,7 @@ func parseIoTDBURI(u *url.URL) (URIImport, error) {
 				return fail()
 			}
 			p.IoTDBOptions.Dialect = v
-		case "connect_timeout", "query_timeout", "fetch_size", "max_connections", "sql_max_connections":
+		case "connect_timeout", "query_timeout", "fetch_size", "max_connections", "sql_max_connections", "connect_retry_max":
 			n, e := strconv.Atoi(v)
 			if e != nil {
 				return fail()
@@ -135,7 +153,11 @@ func parseIoTDBURI(u *url.URL) (URIImport, error) {
 				p.IoTDBOptions.MaxConnections = n
 			case "sql_max_connections":
 				p.IoTDBOptions.SQLMaxConnections = n
+			case "connect_retry_max":
+				p.IoTDBOptions.ConnectRetryMax = n
 			}
+		case "time_zone", "timezone", "zone_id":
+			p.IoTDBOptions.TimeZone = v
 		default:
 			return fail()
 		}

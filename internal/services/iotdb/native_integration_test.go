@@ -185,9 +185,14 @@ func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
 	p.ID, p.Name, p.Host, p.Port, p.Username = 187101, "IoTDB table integration", getenv("NYADB_IOTDB_HOST", "127.0.0.1"), uint16(atoi(getenv("NYADB_IOTDB_PORT", "6667"), 6667)), getenv("NYADB_IOTDB_USER", "root")
 	p.Database = ""
 	p.IoTDBOptions.Dialect = "table"
+	p.IoTDBOptions.TimeZone = "UTC"
+	p.IoTDBOptions.ConnectRetryMax = 5
 	p, err = connections.NormalizeProfile(p)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if p.IoTDBOptions.TimeZone != "UTC" || p.IoTDBOptions.ConnectRetryMax != 5 {
+		t.Fatalf("IoTDB connection options were not normalized: %+v", p.IoTDBOptions)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
