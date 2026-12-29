@@ -538,6 +538,27 @@ func ParseURI(raw string) (URIImport, error) {
 			p.PostgreSQLOptions.DefaultSchema = values[0]
 			continue
 		}
+		if kind == ClickHouse && (key == "ca_file" || key == "ca_cert_path" || key == "client_cert_file" || key == "client_cert_path" || key == "client_key_file" || key == "client_key_path" || key == "server_name" || key == "insecure_skip_verify") {
+			if len(values) != 1 || values[0] == "" {
+				return fail(ErrURIOptions)
+			}
+			switch key {
+			case "ca_file", "ca_cert_path":
+				p.ClickHouseOptions.CAFile = values[0]
+			case "client_cert_file", "client_cert_path":
+				p.ClickHouseOptions.ClientCertFile = values[0]
+			case "client_key_file", "client_key_path":
+				p.ClickHouseOptions.ClientKeyFile = values[0]
+			case "server_name":
+				p.ClickHouseOptions.ServerName = values[0]
+			case "insecure_skip_verify":
+				if values[0] != "true" && values[0] != "false" {
+					return fail(ErrURIOptions)
+				}
+				p.ClickHouseOptions.InsecureSkipVerify = values[0] == "true"
+			}
+			continue
+		}
 		if key != "sslmode" || len(values) != 1 {
 			return fail(ErrURIOptions)
 		}
@@ -548,7 +569,7 @@ func ParseURI(raw string) (URIImport, error) {
 		if kind == SQLServer && mode != "disable" && mode != "require" && mode != "verify-full" {
 			return fail(ErrURIOptions)
 		}
-		if kind == ClickHouse && mode != "disable" && mode != "verify-full" {
+		if kind == ClickHouse && mode != "disable" && mode != "require" && mode != "verify-full" {
 			return fail(ErrURIOptions)
 		}
 		if kind.IsMySQLFamily() && mode != "disable" && mode != "require" && mode != "verify-full" {

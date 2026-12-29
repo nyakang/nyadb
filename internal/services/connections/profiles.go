@@ -145,6 +145,7 @@ type Profile struct {
 	TDengineOptions        TDengineOptions
 	IoTDBOptions           IoTDBOptions
 	HBaseOptions           HBaseOptions
+	ClickHouseOptions      ClickHouseOptions
 	QuestDBOptions         QuestDBOptions
 	RQLiteOptions          RQLiteOptions
 	TursoOptions           TursoOptions

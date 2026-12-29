@@ -26,6 +26,7 @@ type engineOptionsEnvelope struct {
 	TDengine        *connections.TDengineOptions        `json:"tdengine,omitempty"`
 	IoTDB           *connections.IoTDBOptions           `json:"iotdb,omitempty"`
 	HBase           *connections.HBaseOptions           `json:"hbase,omitempty"`
+	ClickHouse      *connections.ClickHouseOptions      `json:"clickhouse,omitempty"`
 	QuestDB         *connections.QuestDBOptions         `json:"questdb,omitempty"`
 	RQLite          *connections.RQLiteOptions          `json:"rqlite,omitempty"`
 	Turso           *connections.TursoOptions           `json:"turso,omitempty"`
@@ -83,6 +84,8 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, IoTDB: &p.IoTDBOptions}
 	case connections.HBase:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, HBase: &p.HBaseOptions}
+	case connections.ClickHouse:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, ClickHouse: &p.ClickHouseOptions}
 	case connections.QuestDB:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, QuestDB: &p.QuestDBOptions}
 	case connections.RQLite:
@@ -165,8 +168,6 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, PostgreSQL: &p.PostgreSQLOptions}
 	case connections.SQLite:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, SQLite: &p.SQLiteOptions}
-	case connections.ClickHouse:
-		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind}
 	default:
 		return "", connections.ErrInvalid
 	}
@@ -245,6 +246,19 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 			return connections.ErrInvalid
 		}
 		p.HBaseOptions = *envelope.HBase
+		checked, err := connections.NormalizeProfile(*p)
+		*p = checked
+		return err
+	}
+	if p.Kind == connections.ClickHouse {
+		var envelope engineOptionsEnvelope
+		var fields map[string]json.RawMessage
+		decoder := json.NewDecoder(strings.NewReader(raw))
+		decoder.DisallowUnknownFields()
+		if raw == "" || !uniqueNativeAuthOptionsJSON(raw) || decoder.Decode(&envelope) != nil || json.Unmarshal([]byte(raw), &fields) != nil || len(fields) != 3 || envelope.Version != 1 || envelope.Kind != p.Kind || envelope.ClickHouse == nil || fields["kind"] == nil || fields["version"] == nil || fields["clickhouse"] == nil {
+			return connections.ErrInvalid
+		}
+		p.ClickHouseOptions = *envelope.ClickHouse
 		checked, err := connections.NormalizeProfile(*p)
 		*p = checked
 		return err

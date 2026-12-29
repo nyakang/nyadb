@@ -27,6 +27,14 @@ func fixtureProfile(t *testing.T) (connections.Profile, string) {
 	}
 	p, _ := connections.Defaults(connections.ClickHouse)
 	p.ID, p.Name, p.Host, p.Port, p.Username = 41, "native fixture", "127.0.0.1", uint16(port), os.Getenv("NYADB_CLICKHOUSE_USER")
+	if mode := os.Getenv("NYADB_CLICKHOUSE_TLS_MODE"); mode != "" {
+		p.TLSMode = mode
+		p.ClickHouseOptions.CAFile = os.Getenv("NYADB_CLICKHOUSE_CA_FILE")
+		p.ClickHouseOptions.ClientCertFile = os.Getenv("NYADB_CLICKHOUSE_CLIENT_CERT_FILE")
+		p.ClickHouseOptions.ClientKeyFile = os.Getenv("NYADB_CLICKHOUSE_CLIENT_KEY_FILE")
+		p.ClickHouseOptions.ServerName = os.Getenv("NYADB_CLICKHOUSE_SERVER_NAME")
+		p.ClickHouseOptions.InsecureSkipVerify = os.Getenv("NYADB_CLICKHOUSE_INSECURE_SKIP_VERIFY") == "1"
+	}
 	return p, os.Getenv("NYADB_CLICKHOUSE_PASSWORD")
 }
 func TestClickHouseNativeFixture(t *testing.T) {
@@ -229,4 +237,21 @@ func TestClickHouseNativeFixture(t *testing.T) {
 			t.Fatal("old data callback reached new session")
 		}
 	})
+}
+
+func TestClickHouseNativeFixtureTLSClientCertificateRequired(t *testing.T) {
+	if os.Getenv("NYADB_CLICKHOUSE_TLS_MODE") == "" {
+		t.Skip("requires TLS ClickHouse fixture")
+	}
+	p, password := fixtureProfile(t)
+	p.ClickHouseOptions.ClientCertFile = ""
+	p.ClickHouseOptions.ClientKeyFile = ""
+	m := dbruntime.New()
+	dbruntime.RegisterBuiltins(m, nil)
+	defer m.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if _, err := m.ConnectSession(ctx, p, password); err == nil {
+		t.Fatal("strict TLS fixture accepted a connection without a client certificate")
+	}
 }

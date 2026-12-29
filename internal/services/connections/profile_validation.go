@@ -30,6 +30,9 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	if p.Kind != HBase && p.HBaseOptions != (HBaseOptions{}) {
 		return p, fmt.Errorf("%w: HBase options on another engine", ErrInvalid)
 	}
+	if p.Kind != ClickHouse && p.ClickHouseOptions != (ClickHouseOptions{}) {
+		return p, fmt.Errorf("%w: ClickHouse options on another engine", ErrInvalid)
+	}
 	if p.Kind != IoTDB && hasIoTDBOptions(p.IoTDBOptions) {
 		return p, fmt.Errorf("%w: IoTDB options on another engine", ErrInvalid)
 	}
@@ -454,8 +457,13 @@ func NormalizeProfile(p Profile) (Profile, error) {
 			if p.TLSMode == "" {
 				p.TLSMode = "disable"
 			}
-			if p.TLSMode != "disable" && p.TLSMode != "verify-full" {
-				return p, fmt.Errorf("%w: ClickHouse TLS must be disable or verify-full", ErrInvalid)
+			if p.TLSMode != "disable" && p.TLSMode != "require" && p.TLSMode != "verify-full" {
+				return p, fmt.Errorf("%w: ClickHouse TLS must be disable, require or verify-full", ErrInvalid)
+			}
+			var clickErr error
+			p.ClickHouseOptions, clickErr = NormalizeClickHouseOptions(p.ClickHouseOptions, p.TLSMode)
+			if clickErr != nil {
+				return p, clickErr
 			}
 		}
 		if p.Kind == MQTT {

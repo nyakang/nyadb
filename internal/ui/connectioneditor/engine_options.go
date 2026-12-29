@@ -778,9 +778,14 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		theme.Form(c, formWidth, func() {
 			ui.Text(c, locales.Text("ClickHouse 使用原生 TCP 协议，默认端口 9000；TLS 服务通常使用 9440。"))
 			theme.Field(c, locales.Text("TLS 模式："), func() {
-
-				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "verify-full"}, "ClickHouse TLS 模式", fieldWidth, false)
+				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "require", "verify-full"}, "ClickHouse TLS 模式", fieldWidth, false)
 			})
+			a := &s.connectionDraft.ClickHouseOptions
+			s.editorInputRow(c, "CA 证书文件", "ClickHouse CA 证书文件", &a.CAFile, labelWidth, fieldWidth)
+			s.editorInputRow(c, "客户端证书文件", "ClickHouse 客户端证书文件", &a.ClientCertFile, labelWidth, fieldWidth)
+			s.editorInputRow(c, "客户端私钥文件", "ClickHouse 客户端私钥文件", &a.ClientKeyFile, labelWidth, fieldWidth)
+			s.editorInputRow(c, "服务器名称", "ClickHouse TLS 服务器名称", &a.ServerName, labelWidth, fieldWidth)
+			connectionFormCheckbox(c, &a.InsecureSkipVerify, "跳过 TLS 证书校验", s.connectionDraft.TLSMode == "verify-full")
 		})
 		return true
 	case connections.Trino:

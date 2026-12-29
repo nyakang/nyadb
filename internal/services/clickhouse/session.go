@@ -5,9 +5,11 @@ package clickhouse
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -59,8 +61,12 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 // Namespace changes are explicit new clients before executing any user SQL.
 func openNative(p connections.Profile, password, database string, dedicated bool) (driver.Conn, error) {
 	options := &ch.Options{Addr: []string{net.JoinHostPort(p.Host, fmt.Sprint(p.Port))}, Auth: ch.Auth{Database: database, Username: p.Username, Password: password}, DialTimeout: 10 * time.Second, ReadTimeout: time.Hour, MaxOpenConns: 8, MaxIdleConns: 2, Settings: ch.Settings{"max_block_size": 512}, ClientInfo: ch.ClientInfo{Products: []struct{ Name, Version string }{{Name: "NyaDB", Version: "1"}}}}
-	if p.TLSMode == "verify-full" {
-		options.TLS = &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host}
+	if p.TLSMode != "disable" {
+		cfg, err := clickHouseTLSConfig(p)
+		if err != nil {
+			return nil, err
+		}
+		options.TLS = cfg
 	}
 	if dedicated {
 		options.MaxOpenConns, options.MaxIdleConns = 1, 1
@@ -78,6 +84,37 @@ func openNative(p connections.Profile, password, database string, dedicated bool
 		}
 	}
 	return ch.Open(options)
+}
+
+func clickHouseTLSConfig(p connections.Profile) (*tls.Config, error) {
+	o := p.ClickHouseOptions
+	serverName := o.ServerName
+	if serverName == "" {
+		serverName = p.Host
+	}
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: serverName, InsecureSkipVerify: o.InsecureSkipVerify}
+	if o.CAFile != "" {
+		pool, err := x509.SystemCertPool()
+		if err != nil || pool == nil {
+			pool = x509.NewCertPool()
+		}
+		pem, err := os.ReadFile(o.CAFile)
+		if err != nil {
+			return nil, fmt.Errorf("read ClickHouse TLS CA file: %w", err)
+		}
+		if !pool.AppendCertsFromPEM(pem) {
+			return nil, errors.New("ClickHouse TLS CA file contains no certificates")
+		}
+		cfg.RootCAs = pool
+	}
+	if o.ClientCertFile != "" {
+		cert, err := tls.LoadX509KeyPair(o.ClientCertFile, o.ClientKeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("load ClickHouse TLS client certificate/key: %w", err)
+		}
+		cfg.Certificates = []tls.Certificate{cert}
+	}
+	return cfg, nil
 }
 
 func (s *Session) ProfileID() int64   { return s.profile.ID }
