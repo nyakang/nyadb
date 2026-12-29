@@ -436,6 +436,52 @@ func TestNativeIoTDBClusterRoundTrip(t *testing.T) {
 	tableSession.Close()
 }
 
+// TestNativeIoTDBCompressionRoundTrip verifies the optional Thrift compression
+// path against a server that explicitly enables dn_rpc_thrift_compression.
+// IoTDB servers with the setting disabled reject the compressed handshake.
+func TestNativeIoTDBCompressionRoundTrip(t *testing.T) {
+	if os.Getenv("NYADB_IOTDB_COMPRESSION_IT") != "1" {
+		t.Skip("set NYADB_IOTDB_COMPRESSION_IT=1 with an IoTDB fixture that enables RPC compression")
+	}
+	host := getenv("NYADB_IOTDB_HOST", "127.0.0.1")
+	port := uint16(atoi(getenv("NYADB_IOTDB_PORT", "6667"), 6667))
+	password := getenv("NYADB_IOTDB_PASSWORD", "root")
+	p, err := connections.Defaults(connections.IoTDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.Name, p.Host, p.Port, p.Username = 187301, "IoTDB compression integration", host, port, getenv("NYADB_IOTDB_USER", "root")
+	p.IoTDBOptions.NodeURLs = []string{net.JoinHostPort(host, strconv.Itoa(int(port)))}
+	p.IoTDBOptions.EnableCompression = true
+	p, err = connections.NormalizeProfile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	openAndQuery := func(profile connections.Profile) {
+		t.Helper()
+		session, openErr := OpenSession(ctx, profile, password)
+		if openErr != nil {
+			t.Fatal(openErr)
+		}
+		defer session.Close()
+		lease, leaseErr := session.(*Session).ReserveQuery(uint64(profile.ID))
+		if leaseErr != nil {
+			t.Fatal(leaseErr)
+		}
+		defer lease.Release()
+		if _, queryErr := lease.Execute(ctx, "", "SHOW DATABASES"); queryErr != nil {
+			t.Fatalf("compressed handshake query failed: %v", queryErr)
+		}
+	}
+	openAndQuery(p)
+	table := p
+	table.ID++
+	table.IoTDBOptions.Dialect = "table"
+	openAndQuery(table)
+}
+
 func containsNamespace(values []contract.Namespace, name string) bool {
 	for _, value := range values {
 		if value.Ref.Catalog == name || value.Label == name {
