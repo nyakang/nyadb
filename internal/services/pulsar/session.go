@@ -322,6 +322,32 @@ func (s *Session) CreateSubscription(ctx context.Context, topic, sub string) err
 	}
 	return nil
 }
+
+// DeleteSubscription removes a durable subscription from a persistent topic.
+func (s *Session) DeleteSubscription(ctx context.Context, topic, sub string) error {
+	if topic == "" || sub == "" || strings.ContainsAny(topic+sub, "\x00\r\n/") {
+		return errors.New("invalid Pulsar subscription")
+	}
+	s.mu.Lock()
+	conn := s.consumers[topic]
+	delete(s.consumers, topic)
+	if s.subscription == sub {
+		s.subscription = ""
+	}
+	s.mu.Unlock()
+	if conn != nil {
+		_ = conn.Close()
+	}
+	resp, err := s.adminRequest(ctx, http.MethodDelete, s.subscriptionPath(topic, sub)+"?force=true")
+	if err != nil {
+		return safeError(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 && resp.StatusCode != http.StatusNotFound {
+		return fmt.Errorf("Pulsar subscription deletion returned HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
 func (s *Session) ResetSubscriptionEarliest(ctx context.Context, topic, sub string) error {
 	if topic == "" || sub == "" {
 		return errors.New("topic and subscription are required")

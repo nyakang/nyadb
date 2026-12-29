@@ -66,6 +66,11 @@ type SubscriptionProvider interface {
 	SkipSubscriptionBacklog(context.Context, string, string) error
 }
 
+// SubscriptionMutationProvider exposes optional durable-subscription removal.
+type SubscriptionMutationProvider interface {
+	DeleteSubscription(context.Context, string, string) error
+}
+
 type Dependencies struct {
 	ProviderFor         func(int64) (Provider, error)
 	ProfileName         func(int64) string
@@ -241,6 +246,27 @@ func (d *Document) skipSubscriptionBacklog() {
 		err := p.SkipSubscriptionBacklog(ctx, queue, sub)
 		select {
 		case d.results <- result{err: err, status: "订阅积压已跳过"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
+func (d *Document) deleteSubscription() {
+	if d.busy || d.closed || strings.TrimSpace(d.queue) == "" || strings.TrimSpace(d.subscription) == "" {
+		return
+	}
+	p, ok := d.provider.(SubscriptionMutationProvider)
+	if !ok {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	queue, sub := d.queue, d.subscription
+	go func() {
+		err := p.DeleteSubscription(ctx, queue, sub)
+		select {
+		case d.results <- result{err: err, status: "订阅已删除"}:
 		case <-ctx.Done():
 		}
 	}()
@@ -529,6 +555,11 @@ func (d *Document) View(c *ui.Context) {
 				}
 				if ui.Button(c, "跳过积压").Disabled(d.busy).Clicked() {
 					d.skipSubscriptionBacklog()
+				}
+				if _, ok := d.provider.(SubscriptionMutationProvider); ok {
+					if ui.Button(c, "删除订阅").Disabled(d.busy).Clicked() {
+						d.deleteSubscription()
+					}
 				}
 			})
 		}

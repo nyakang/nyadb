@@ -193,6 +193,9 @@ func (p pulsarWorkspaceProvider) ResetSubscriptionEarliest(ctx context.Context, 
 func (p pulsarWorkspaceProvider) SkipSubscriptionBacklog(ctx context.Context, topic, sub string) error {
 	return p.session.SkipSubscriptionBacklog(ctx, topic, sub)
 }
+func (p pulsarWorkspaceProvider) DeleteSubscription(ctx context.Context, topic, sub string) error {
+	return p.session.DeleteSubscription(ctx, topic, sub)
+}
 
 func (p rocketWorkspaceProvider) Queues(ctx context.Context) ([]mqworkspace.Queue, error) {
 	in, e := p.session.Queues(ctx)
