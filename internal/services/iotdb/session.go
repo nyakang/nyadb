@@ -210,12 +210,6 @@ func (s *Session) tlsConfig() (*iotclient.TLSConfig, error) {
 		serverName = s.profile.Host
 	}
 	base := &tls.Config{ServerName: serverName, MinVersion: tls.VersionTLS12}
-	// "require" follows the DBX meaning of encrypted transport without
-	// mandatory certificate verification when no CA was supplied. Supplying a
-	// CA upgrades it to normal chain verification while retaining the mode.
-	if s.profile.TLSMode == "require" && o.CAFile == "" {
-		base.InsecureSkipVerify = true
-	}
 	if o.InsecureSkipVerify {
 		base.InsecureSkipVerify = true
 	}

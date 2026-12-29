@@ -68,7 +68,7 @@ func (s *State) iotdbOptions(c *ui.Context, width float32, tab string) bool {
 				s.editorInputRow(c, "客户端私钥文件", "IoTDB 客户端私钥文件", &s.iotdbClientKeyFile, connectionFormLabelWidth, 300)
 				s.editorInputRow(c, "服务器名称", "IoTDB TLS 服务器名称", &s.iotdbServerName, connectionFormLabelWidth, 180)
 				connectionFormCheckbox(c, &s.connectionDraft.IoTDBOptions.InsecureSkipVerify, "跳过 TLS 证书校验", s.connectionDraft.TLSMode == "verify-full")
-				ui.Text(c, locales.Text("require 默认只保证加密传输。提供 CA 文件后会校验证书链，verify-full 还会校验服务器名称。"))
+				ui.Text(c, locales.Text("require 和 verify-full 默认校验证书链。只有勾选跳过校验时才关闭证书验证。"))
 			})
 			return true
 		}

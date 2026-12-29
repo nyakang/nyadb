@@ -113,9 +113,6 @@ func hbaseTLSConfig(p connections.Profile) (*tls.Config, error) {
 		serverName = p.Host
 	}
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: serverName}
-	if p.TLSMode == "require" && o.CAFile == "" {
-		cfg.InsecureSkipVerify = true
-	}
 	if o.InsecureSkipVerify {
 		cfg.InsecureSkipVerify = true
 	}
