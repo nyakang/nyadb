@@ -42,9 +42,9 @@ func (s *State) hbaseOptions(c *ui.Context, width float32, tab string) bool {
 		if tab == "SSL" {
 			theme.Form(c, connectionScaledFormWidth(c, width), func() {
 				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "require", "verify-full"}, "HBase REST TLS 模式", 180, false)
-				s.editorInputRow(c, "CA 证书文件", "HBase CA 证书文件", &s.hbaseCAFile, connectionFormLabelWidth, 300)
-				s.editorInputRow(c, "客户端证书文件", "HBase 客户端证书文件", &s.hbaseClientCertFile, connectionFormLabelWidth, 300)
-				s.editorInputRow(c, "客户端私钥文件", "HBase 客户端私钥文件", &s.hbaseClientKeyFile, connectionFormLabelWidth, 300)
+				s.nativeTLSFile(c, "CA 证书文件", "HBase CA 证书文件", &s.hbaseCAFile, HBaseCAFile, 300)
+				s.nativeTLSFile(c, "客户端证书文件", "HBase 客户端证书文件", &s.hbaseClientCertFile, HBaseCertificateFile, 300)
+				s.nativeTLSFile(c, "客户端私钥文件", "HBase 客户端私钥文件", &s.hbaseClientKeyFile, HBaseKeyFile, 300)
 				s.editorInputRow(c, "服务器名称", "HBase TLS 服务器名称", &s.hbaseServerName, connectionFormLabelWidth, 180)
 				connectionFormCheckbox(c, &s.connectionDraft.HBaseOptions.InsecureSkipVerify, "跳过 TLS 证书校验", s.connectionDraft.TLSMode == "verify-full")
 				ui.Text(c, locales.Text("require 和 verify-full 默认校验证书链。只有勾选跳过校验时才关闭证书验证。"))

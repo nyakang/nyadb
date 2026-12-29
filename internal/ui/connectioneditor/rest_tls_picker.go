@@ -99,3 +99,35 @@ func (s *State) selectAnalyticalCAFile(kind EngineFile, path string) bool {
 	s.connectionError = ""
 	return true
 }
+
+func (s *State) selectHBaseTDengineTLSFile(kind EngineFile, path string) bool {
+	if path == "" {
+		return false
+	}
+	if kind >= HBaseCAFile && kind <= HBaseKeyFile {
+		if s.connectionDraft.Kind != connections.HBase || s.connectionDraft.TLSMode == "disable" {
+			return true
+		}
+		s.cancelMySQLConnectionTest()
+		switch kind {
+		case HBaseCAFile:
+			s.hbaseCAFile = path
+		case HBaseCertificateFile:
+			s.hbaseClientCertFile = path
+		case HBaseKeyFile:
+			s.hbaseClientKeyFile = path
+		}
+		s.connectionError = ""
+		return true
+	}
+	if kind == TDengineCAFile {
+		if s.connectionDraft.Kind != connections.TDengine || s.connectionDraft.TLSMode == "disable" {
+			return true
+		}
+		s.cancelMySQLConnectionTest()
+		s.connectionDraft.TDengineOptions.CAFile = path
+		s.connectionError = ""
+		return true
+	}
+	return false
+}

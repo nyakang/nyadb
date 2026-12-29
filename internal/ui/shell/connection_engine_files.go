@@ -83,6 +83,10 @@ const (
 	StarRocksCAFile            = connectioneditor.StarRocksCAFile
 	DorisCAFile                = connectioneditor.DorisCAFile
 	SelectDBCAFile             = connectioneditor.SelectDBCAFile
+	HBaseCAFile                = connectioneditor.HBaseCAFile
+	HBaseCertificateFile       = connectioneditor.HBaseCertificateFile
+	HBaseKeyFile               = connectioneditor.HBaseKeyFile
+	TDengineCAFile             = connectioneditor.TDengineCAFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) {

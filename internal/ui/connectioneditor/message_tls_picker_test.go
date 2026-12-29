@@ -105,3 +105,50 @@ func TestAnalyticalEditorsCAPickersRejectStaleAndDisabledCompletions(t *testing.
 		})
 	}
 }
+
+func TestHBaseAndTDengineTLSFilePickersRejectStaleAndDisabledCompletions(t *testing.T) {
+	t.Run("HBase", func(t *testing.T) {
+		s, _, _, _ := profileTestState(t)
+		if err := s.OpenNew(connections.HBase, ""); err != nil {
+			t.Fatal(err)
+		}
+		s.connectionDraft.TLSMode = "verify-full"
+		version := s.EngineFileVersion()
+		s.SelectEngineFile(HBaseCAFile, -1, version, "/owned/ca.pem")
+		s.SelectEngineFile(HBaseCertificateFile, -1, version, "/owned/client.crt")
+		s.SelectEngineFile(HBaseKeyFile, -1, version, "/owned/client.key")
+		if s.hbaseCAFile != "/owned/ca.pem" || s.hbaseClientCertFile != "/owned/client.crt" || s.hbaseClientKeyFile != "/owned/client.key" {
+			t.Fatal("fresh HBase TLS picker selection lost")
+		}
+		s.SelectEngineFile(HBaseCAFile, -1, version-1, "/late/ca.pem")
+		if s.hbaseCAFile != "/owned/ca.pem" {
+			t.Fatal("stale HBase TLS picker completion was accepted")
+		}
+		s.connectionDraft.TLSMode = "disable"
+		s.SelectEngineFile(HBaseCAFile, -1, s.EngineFileVersion(), "/disabled/ca.pem")
+		if s.hbaseCAFile != "/owned/ca.pem" {
+			t.Fatal("disabled HBase TLS picker completion was accepted")
+		}
+	})
+	t.Run("TDengine", func(t *testing.T) {
+		s, _, _, _ := profileTestState(t)
+		if err := s.OpenNew(connections.TDengine, ""); err != nil {
+			t.Fatal(err)
+		}
+		s.connectionDraft.TLSMode = "verify-full"
+		version := s.EngineFileVersion()
+		s.SelectEngineFile(TDengineCAFile, -1, version, "/owned/ca.pem")
+		if s.connectionDraft.TDengineOptions.CAFile != "/owned/ca.pem" {
+			t.Fatal("fresh TDengine CA picker selection lost")
+		}
+		s.SelectEngineFile(TDengineCAFile, -1, version-1, "/late/ca.pem")
+		if s.connectionDraft.TDengineOptions.CAFile != "/owned/ca.pem" {
+			t.Fatal("stale TDengine CA picker completion was accepted")
+		}
+		s.connectionDraft.TLSMode = "disable"
+		s.SelectEngineFile(TDengineCAFile, -1, s.EngineFileVersion(), "/disabled/ca.pem")
+		if s.connectionDraft.TDengineOptions.CAFile != "/owned/ca.pem" {
+			t.Fatal("disabled TDengine CA picker completion was accepted")
+		}
+	})
+}

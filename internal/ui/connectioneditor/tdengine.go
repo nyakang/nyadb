@@ -46,7 +46,7 @@ func (s *State) tdengineOptions(c *ui.Context, width float32, tab string) bool {
 				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "require", "verify-full"}, "TDengine TLS 模式", fieldWidth, false)
 			})
 			if s.connectionDraft.TLSMode == "verify-full" {
-				s.editorInputRow(c, "CA 证书", "TDengine CA 证书", &o.CAFile, connectionFormLabelWidth, fieldWidth)
+				s.nativeTLSFile(c, "CA 证书", "TDengine CA 证书", &o.CAFile, TDengineCAFile, fieldWidth)
 			}
 		})
 		return true
