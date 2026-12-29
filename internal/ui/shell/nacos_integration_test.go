@@ -58,7 +58,7 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "服务", "创建服务", "更新服务", "删除服务", "注册实例", "注销实例"} {
+	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "内容搜索", "正文关键词", "搜索配置正文", "服务", "创建服务", "更新服务", "删除服务", "注册实例", "注销实例"} {
 		if !tt.HasText(label) {
 			t.Fatalf("Nacos console missing %q", label)
 		}
@@ -99,6 +99,17 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	}
 	if !tt.HasText("配置已发布") {
 		t.Fatalf("Nacos config publish failed: %s", s.currentTab().nacos.Status())
+	}
+	setTestInput(t, tt, "正文关键词", "verified")
+	if err := tt.Click("搜索配置正文"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("内容搜索完成"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("内容搜索完成") || !tt.HasText("正文匹配 "+dataID) {
+		t.Fatalf("Nacos content search failed: %s", s.currentTab().nacos.Status())
 	}
 	if err := tt.Click("刷新"); err != nil {
 		t.Fatal(err)

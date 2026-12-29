@@ -57,6 +57,14 @@ func (p nacosWorkspaceProvider) ListConfigs(ctx context.Context, tenant, query s
 	}
 	return out, total, err
 }
+func (p nacosWorkspaceProvider) SearchConfigContent(ctx context.Context, tenant, query, group string, maxResults int) ([]nacosworkspace.ContentMatch, error) {
+	in, err := p.session.SearchConfigContent(ctx, tenant, query, group, maxResults)
+	out := make([]nacosworkspace.ContentMatch, len(in))
+	for i, match := range in {
+		out[i] = nacosworkspace.ContentMatch{DataID: match.DataID, Group: match.Group, Tenant: match.Tenant, Line: match.Line, Snippet: match.Snippet}
+	}
+	return out, err
+}
 func (p nacosWorkspaceProvider) ListConfigHistory(ctx context.Context, tenant, dataID, group string, page, size int) ([]nacosworkspace.History, error) {
 	in, err := p.session.ListConfigHistory(ctx, tenant, dataID, group, page, size)
 	out := make([]nacosworkspace.History, len(in))

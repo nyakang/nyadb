@@ -54,6 +54,13 @@ func TestNativeNacosNamespaceAndConfigCRUDFixture(t *testing.T) {
 		t.Fatal("publish config: ", err)
 	}
 	defer s.DeleteConfig(context.Background(), id, item.DataID, item.Group)
+	searchMatches, err := s.SearchConfigContent(ctx, id, "world", item.Group, 10)
+	if err != nil || len(searchMatches) != 1 || searchMatches[0].DataID != item.DataID || searchMatches[0].Line != 1 {
+		t.Fatalf("content search: %+v %v", searchMatches, err)
+	}
+	if _, err := s.SearchConfigContent(ctx, id, "missing-value", item.Group, 10); err != nil {
+		t.Fatal("content search no-match: ", err)
+	}
 	if listed, total, listErr := s.ListConfigs(ctx, id, item.DataID, 1, 10); listErr != nil || total < 1 || len(listed) < 1 {
 		t.Fatalf("published config not listed: %d %+v %v", total, listed, listErr)
 	}

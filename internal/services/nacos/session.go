@@ -176,6 +176,17 @@ type ConfigHistory struct {
 	EncryptedDataKey string `json:"encryptedDataKey,omitempty"`
 }
 
+// ConfigContentMatch identifies a real configuration whose stored content
+// contains the requested literal. Line and snippet are calculated from the
+// server response, so callers never search stale UI text.
+type ConfigContentMatch struct {
+	DataID  string
+	Group   string
+	Tenant  string
+	Line    int
+	Snippet string
+}
+
 type ServiceInfo struct {
 	Name             string            `json:"name"`
 	GroupName        string            `json:"groupName"`
@@ -293,6 +304,78 @@ func (s *Session) ListConfigs(ctx context.Context, tenant, query string, page, s
 		return nil, 0, ErrProtocol
 	}
 	return out.Items, out.Total, nil
+}
+
+// SearchConfigContent scans the bounded configuration catalog for tenant and
+// verifies each candidate against its current server content. Nacos 2.x does
+// not expose DBX's content-search endpoint, so this is the compatible fallback
+// used for that server family. It deliberately caps both page size and result
+// count and honors cancellation between every network request.
+func (s *Session) SearchConfigContent(ctx context.Context, tenant, query, group string, maxResults int) ([]ConfigContentMatch, error) {
+	if ctx == nil || strings.TrimSpace(query) == "" || len([]rune(query)) > 1024 {
+		return nil, ErrInvalid
+	}
+	if maxResults < 1 || maxResults > 10000 {
+		maxResults = 10000
+	}
+	const pageSize = 500
+	matches := make([]ConfigContentMatch, 0)
+	seen := make(map[string]struct{})
+	for page := 1; ; page++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		items, total, err := s.ListConfigs(ctx, tenant, "", page, pageSize)
+		if err != nil {
+			return nil, err
+		}
+		if len(items) == 0 {
+			break
+		}
+		for _, item := range items {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if group != "" && item.Group != group {
+				continue
+			}
+			key := item.Tenant + "\x00" + item.Group + "\x00" + item.DataID
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+			current, err := s.GetConfig(ctx, tenant, item.DataID, item.Group)
+			if err != nil {
+				return nil, err
+			}
+			offset := strings.Index(current.Content, query)
+			if offset < 0 {
+				continue
+			}
+			line := 1 + strings.Count(current.Content[:offset], "\n")
+			start := strings.LastIndex(current.Content[:offset], "\n") + 1
+			end := strings.Index(current.Content[offset:], "\n")
+			if end < 0 {
+				end = len(current.Content)
+			} else {
+				end += offset
+			}
+			matches = append(matches, ConfigContentMatch{
+				DataID:  item.DataID,
+				Group:   item.Group,
+				Tenant:  tenant,
+				Line:    line,
+				Snippet: current.Content[start:end],
+			})
+			if len(matches) >= maxResults {
+				return matches, nil
+			}
+		}
+		if total <= 0 || page*pageSize >= total || len(items) < pageSize {
+			break
+		}
+	}
+	return matches, nil
 }
 func (s *Session) GetConfig(ctx context.Context, tenant, dataID, group string) (ConfigItem, error) {
 	q := url.Values{"tenant": {tenant}, "dataId": {dataID}, "group": {group}}

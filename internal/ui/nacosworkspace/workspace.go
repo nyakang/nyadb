@@ -17,6 +17,10 @@ type History struct {
 	ID, DataID, Group, Type string
 	LastModified            int64
 }
+type ContentMatch struct {
+	DataID, Group, Tenant, Snippet string
+	Line                           int
+}
 type Service struct{ Name, Group string }
 type Instance struct {
 	IP               string
@@ -30,6 +34,7 @@ type Provider interface {
 	CreateNamespace(context.Context, string, string, string) error
 	DeleteNamespace(context.Context, string) error
 	ListConfigs(context.Context, string, string, int, int) ([]Config, int, error)
+	SearchConfigContent(context.Context, string, string, string, int) ([]ContentMatch, error)
 	ListConfigHistory(context.Context, string, string, string, int, int) ([]History, error)
 	PublishConfig(context.Context, Config) error
 	DeleteConfig(context.Context, string, string, string) error
@@ -62,6 +67,7 @@ type result struct {
 	histories  []History
 	services   []Service
 	instances  []Instance
+	matches    []ContentMatch
 	err        error
 	status     string
 }
@@ -82,6 +88,8 @@ type Document struct {
 	histories                                                    []History
 	services                                                     []Service
 	instances                                                    []Instance
+	matches                                                      []ContentMatch
+	searchQuery                                                  string
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -199,6 +207,19 @@ func (d *Document) deleteConfig() {
 		return result{err: provider.DeleteConfig(ctx, tenant, dataID, group), status: "配置已删除"}
 	})
 }
+
+func (d *Document) searchContent() {
+	query, namespace, group, provider := strings.TrimSpace(d.searchQuery), d.namespace, d.group, d.provider
+	if query == "" {
+		d.status = "内容搜索词不能为空"
+		d.matches = nil
+		return
+	}
+	d.start(func(ctx context.Context) result {
+		matches, err := provider.SearchConfigContent(ctx, namespace, query, group, 1000)
+		return result{matches: matches, err: err, status: fmt.Sprintf("内容搜索完成，匹配 %d 项", len(matches))}
+	})
+}
 func (d *Document) serviceThreshold() (float64, bool) {
 	value, err := strconv.ParseFloat(strings.TrimSpace(d.protectThreshold), 64)
 	return value, err == nil && value >= 0 && value <= 1
@@ -278,6 +299,9 @@ func (d *Document) consume() {
 			if r.instances != nil {
 				d.instances = r.instances
 			}
+			if r.matches != nil {
+				d.matches = r.matches
+			}
 			if r.err != nil {
 				d.status = r.err.Error()
 			} else {
@@ -324,6 +348,13 @@ func (d *Document) View(c *ui.Context) {
 			}
 		})
 		ui.Row(c).Gap(6).Children(func() {
+			ui.Text(c, "内容搜索").Width(theme.Font(c, 70))
+			ui.TextInput(c, &d.searchQuery).Label("正文关键词").Grow(1)
+			if ui.Button(c, "搜索配置正文").Disabled(d.busy).Clicked() {
+				d.searchContent()
+			}
+		})
+		ui.Row(c).Gap(6).Children(func() {
 			ui.Text(c, "服务").Width(theme.Font(c, 70))
 			ui.TextInput(c, &d.service).Label("Service name").Grow(1)
 			ui.TextInput(c, &d.instanceIP).Label("IP").Width(theme.Font(c, 130))
@@ -355,6 +386,9 @@ func (d *Document) View(c *ui.Context) {
 		}
 		for _, history := range d.histories {
 			ui.Text(c, fmt.Sprintf("历史 %s · %s", history.ID, history.Type)).SingleLine()
+		}
+		for _, match := range d.matches {
+			ui.Text(c, fmt.Sprintf("正文匹配 %s · %s · 第 %d 行 · %s", match.DataID, match.Group, match.Line, match.Snippet)).SingleLine()
 		}
 		for _, svc := range d.services {
 			ui.Text(c, fmt.Sprintf("服务 %s · %s", svc.Name, svc.Group)).SingleLine()
