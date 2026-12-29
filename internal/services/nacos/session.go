@@ -81,6 +81,10 @@ func (s *Session) health(ctx context.Context, token string) error {
 		q := req.URL.Query()
 		q.Set("accessToken", token)
 		req.URL.RawQuery = q.Encode()
+		// Nacos 3 Admin APIs read the token from a header, while Nacos 2
+		// console APIs accept the query parameter. Sending both keeps the
+		// provider compatible across the two API generations.
+		req.Header.Set("accessToken", token)
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
@@ -138,8 +142,17 @@ func (s *Session) loginV3(ctx context.Context, user, password string) (string, e
 func parseLoginToken(raw []byte) (string, error) {
 	var out struct {
 		AccessToken string `json:"accessToken"`
+		Data        *struct {
+			AccessToken string `json:"accessToken"`
+		} `json:"data"`
 	}
-	if json.Unmarshal(raw, &out) != nil || out.AccessToken == "" {
+	if json.Unmarshal(raw, &out) != nil {
+		return "", ErrProtocol
+	}
+	if out.AccessToken == "" && out.Data != nil {
+		out.AccessToken = out.Data.AccessToken
+	}
+	if out.AccessToken == "" {
 		return "", ErrProtocol
 	}
 	return out.AccessToken, nil
@@ -292,8 +305,12 @@ func (s *Session) endpoint(ctx context.Context, method, path string, form url.Va
 	}
 	if token != "" {
 		q := req.URL.Query()
-		q.Set("accessToken", token)
-		req.URL.RawQuery = q.Encode()
+		if strings.HasPrefix(path, "/v3/") {
+			req.Header.Set("accessToken", token)
+		} else {
+			q.Set("accessToken", token)
+			req.URL.RawQuery = q.Encode()
+		}
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
@@ -305,6 +322,75 @@ func (s *Session) endpoint(ctx context.Context, method, path string, form url.Va
 		return nil, fmt.Errorf("Nacos API HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
 	}
 	return raw, nil
+}
+
+func (s *Session) endpointV1V3(ctx context.Context, method, v1Path, v3Path string, form url.Values) ([]byte, error) {
+	raw, err := s.endpoint(ctx, method, v1Path, form)
+	if err != nil && isNacosCompatibilityFailure(err) {
+		return s.endpoint(ctx, method, v3Path, form)
+	}
+	return raw, err
+}
+
+func isNacosCompatibilityFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	return strings.Contains(err.Error(), "HTTP 404") || strings.Contains(err.Error(), "HTTP 405") || strings.Contains(err.Error(), "HTTP 410")
+}
+
+func (s *Session) endpointListV1V3(ctx context.Context, v1Path, v3Path string, query url.Values) ([]byte, error) {
+	path := v1Path
+	if query != nil {
+		path += "?" + query.Encode()
+	}
+	raw, err := s.endpoint(ctx, http.MethodGet, path, nil)
+	if err == nil || !isNacosCompatibilityFailure(err) {
+		return raw, err
+	}
+	path = v3Path
+	if query != nil {
+		path += "?" + query.Encode()
+	}
+	return s.endpoint(ctx, http.MethodGet, path, nil)
+}
+
+type nacosPagedResponse struct {
+	Code int `json:"code"`
+	Data *struct {
+		Total int               `json:"totalCount"`
+		Items []json.RawMessage `json:"pageItems"`
+		List  []json.RawMessage `json:"list"`
+	} `json:"data"`
+	Total int               `json:"totalCount"`
+	Items []json.RawMessage `json:"pageItems"`
+}
+
+func parseNacosPaged(raw []byte) (int, []json.RawMessage, error) {
+	var envelope nacosPagedResponse
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		return 0, nil, ErrProtocol
+	}
+	if envelope.Data != nil {
+		items := envelope.Data.Items
+		if len(items) == 0 {
+			items = envelope.Data.List
+		}
+		total := envelope.Data.Total
+		if total == 0 {
+			total = envelope.Total
+		}
+		if total == 0 {
+			total = len(items)
+		}
+		return total, items, nil
+	}
+	items := envelope.Items
+	total := envelope.Total
+	if total == 0 {
+		total = len(items)
+	}
+	return total, items, nil
 }
 
 func (s *Session) Namespaces(ctx context.Context) ([]Namespace, error) {
@@ -510,25 +596,30 @@ func (s *Session) ListUsers(ctx context.Context, query string, page, size int) (
 		size = 100
 	}
 	q := url.Values{"search": {"blur"}, "username": {query}, "pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}}
-	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/auth/users?"+q.Encode(), nil)
+	raw, err := s.endpointListV1V3(ctx, "/v1/auth/users", "/v3/auth/user/list", q)
 	if err != nil {
 		return nil, 0, safeError(err)
 	}
-	var out struct {
-		Total int        `json:"totalCount"`
-		Items []UserInfo `json:"pageItems"`
+	total, rows, err := parseNacosPaged(raw)
+	if err != nil {
+		return nil, 0, err
 	}
-	if json.Unmarshal(raw, &out) != nil {
-		return nil, 0, ErrProtocol
+	items := make([]UserInfo, 0, len(rows))
+	for _, row := range rows {
+		var item UserInfo
+		if err := json.Unmarshal(row, &item); err != nil || item.Username == "" {
+			return nil, 0, ErrProtocol
+		}
+		items = append(items, item)
 	}
-	return out.Items, out.Total, nil
+	return items, total, nil
 }
 
 func (s *Session) CreateUser(ctx context.Context, username, password string) error {
 	if strings.TrimSpace(username) == "" || len([]rune(password)) < 6 || strings.ContainsAny(username, "\x00\r\n") {
 		return ErrInvalid
 	}
-	_, err := s.endpoint(ctx, http.MethodPost, "/v1/auth/users", url.Values{"username": {username}, "password": {password}})
+	_, err := s.endpointV1V3(ctx, http.MethodPost, "/v1/auth/users", "/v3/auth/user", url.Values{"username": {username}, "password": {password}})
 	return safeError(err)
 }
 
@@ -536,7 +627,7 @@ func (s *Session) UpdateUserPassword(ctx context.Context, username, password str
 	if strings.TrimSpace(username) == "" || len([]rune(password)) < 6 || strings.ContainsAny(username, "\x00\r\n") {
 		return ErrInvalid
 	}
-	_, err := s.endpoint(ctx, http.MethodPut, "/v1/auth/users", url.Values{"username": {username}, "newPassword": {password}})
+	_, err := s.endpointV1V3(ctx, http.MethodPut, "/v1/auth/users", "/v3/auth/user", url.Values{"username": {username}, "newPassword": {password}})
 	return safeError(err)
 }
 
@@ -544,7 +635,7 @@ func (s *Session) DeleteUser(ctx context.Context, username string) error {
 	if strings.TrimSpace(username) == "" || strings.ContainsAny(username, "\x00\r\n") {
 		return ErrInvalid
 	}
-	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/auth/users?username="+url.QueryEscape(username), nil)
+	_, err := s.endpointV1V3(ctx, http.MethodDelete, "/v1/auth/users?username="+url.QueryEscape(username), "/v3/auth/user?username="+url.QueryEscape(username), nil)
 	return safeError(err)
 }
 
@@ -556,25 +647,30 @@ func (s *Session) ListRoles(ctx context.Context, username, role string, page, si
 		size = 100
 	}
 	q := url.Values{"search": {"blur"}, "username": {username}, "role": {role}, "pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}}
-	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/auth/roles?"+q.Encode(), nil)
+	raw, err := s.endpointListV1V3(ctx, "/v1/auth/roles", "/v3/auth/role/list", q)
 	if err != nil {
 		return nil, 0, safeError(err)
 	}
-	var out struct {
-		Total int           `json:"totalCount"`
-		Items []RoleBinding `json:"pageItems"`
+	total, rows, err := parseNacosPaged(raw)
+	if err != nil {
+		return nil, 0, err
 	}
-	if json.Unmarshal(raw, &out) != nil {
-		return nil, 0, ErrProtocol
+	items := make([]RoleBinding, 0, len(rows))
+	for _, row := range rows {
+		var item RoleBinding
+		if err := json.Unmarshal(row, &item); err != nil || item.Username == "" || item.Role == "" {
+			return nil, 0, ErrProtocol
+		}
+		items = append(items, item)
 	}
-	return out.Items, out.Total, nil
+	return items, total, nil
 }
 
 func (s *Session) AssignRole(ctx context.Context, username, role string) error {
 	if strings.TrimSpace(username) == "" || strings.TrimSpace(role) == "" || strings.ContainsAny(username+role, "\x00\r\n") {
 		return ErrInvalid
 	}
-	_, err := s.endpoint(ctx, http.MethodPost, "/v1/auth/roles", url.Values{"username": {username}, "role": {role}})
+	_, err := s.endpointV1V3(ctx, http.MethodPost, "/v1/auth/roles", "/v3/auth/role", url.Values{"username": {username}, "role": {role}})
 	return safeError(err)
 }
 func (s *Session) RemoveRole(ctx context.Context, username, role string) error {
@@ -582,7 +678,7 @@ func (s *Session) RemoveRole(ctx context.Context, username, role string) error {
 		return ErrInvalid
 	}
 	q := url.Values{"username": {username}, "role": {role}}
-	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/auth/roles?"+q.Encode(), nil)
+	_, err := s.endpointV1V3(ctx, http.MethodDelete, "/v1/auth/roles?"+q.Encode(), "/v3/auth/role?"+q.Encode(), nil)
 	return safeError(err)
 }
 
@@ -594,25 +690,30 @@ func (s *Session) ListPermissions(ctx context.Context, role, resource string, pa
 		size = 100
 	}
 	q := url.Values{"search": {"blur"}, "role": {role}, "resource": {resource}, "pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}}
-	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/auth/permissions?"+q.Encode(), nil)
+	raw, err := s.endpointListV1V3(ctx, "/v1/auth/permissions", "/v3/auth/permission/list", q)
 	if err != nil {
 		return nil, 0, safeError(err)
 	}
-	var out struct {
-		Total int          `json:"totalCount"`
-		Items []Permission `json:"pageItems"`
+	total, rows, err := parseNacosPaged(raw)
+	if err != nil {
+		return nil, 0, err
 	}
-	if json.Unmarshal(raw, &out) != nil {
-		return nil, 0, ErrProtocol
+	items := make([]Permission, 0, len(rows))
+	for _, row := range rows {
+		var item Permission
+		if err := json.Unmarshal(row, &item); err != nil || item.Role == "" || item.Resource == "" || item.Action == "" {
+			return nil, 0, ErrProtocol
+		}
+		items = append(items, item)
 	}
-	return out.Items, out.Total, nil
+	return items, total, nil
 }
 
 func (s *Session) GrantPermission(ctx context.Context, role, resource, action string) error {
 	if strings.TrimSpace(role) == "" || strings.TrimSpace(resource) == "" || (action != "r" && action != "w" && action != "rw") || strings.ContainsAny(role+resource, "\x00\r\n") {
 		return ErrInvalid
 	}
-	_, err := s.endpoint(ctx, http.MethodPost, "/v1/auth/permissions", url.Values{"role": {role}, "resource": {resource}, "action": {action}})
+	_, err := s.endpointV1V3(ctx, http.MethodPost, "/v1/auth/permissions", "/v3/auth/permission", url.Values{"role": {role}, "resource": {resource}, "action": {action}})
 	return safeError(err)
 }
 func (s *Session) RevokePermission(ctx context.Context, role, resource, action string) error {
@@ -620,7 +721,7 @@ func (s *Session) RevokePermission(ctx context.Context, role, resource, action s
 		return ErrInvalid
 	}
 	q := url.Values{"role": {role}, "resource": {resource}, "action": {action}}
-	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/auth/permissions?"+q.Encode(), nil)
+	_, err := s.endpointV1V3(ctx, http.MethodDelete, "/v1/auth/permissions?"+q.Encode(), "/v3/auth/permission?"+q.Encode(), nil)
 	return safeError(err)
 }
 func (s *Session) GetConfig(ctx context.Context, tenant, dataID, group string) (ConfigItem, error) {
