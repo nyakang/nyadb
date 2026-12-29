@@ -58,7 +58,7 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "更新命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "内容搜索", "正文关键词", "搜索配置正文", "刷新仪表盘", "仪表盘", "用户", "用户名", "密码", "刷新用户", "创建用户", "更新用户密码", "删除用户", "服务", "Metadata JSON", "Instance Metadata", "权重", "Enabled", "Healthy", "Cluster", "创建服务", "更新服务", "删除服务", "注册实例", "更新实例", "注销实例"} {
+	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "更新命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "内容搜索", "正文关键词", "搜索配置正文", "刷新仪表盘", "仪表盘", "用户", "用户名", "密码", "刷新用户", "创建用户", "更新用户密码", "删除用户", "角色", "Role name", "刷新角色", "绑定角色", "删除角色绑定", "权限", "资源", "动作 r/w/rw", "刷新权限", "授予权限", "撤销权限", "服务", "Metadata JSON", "Instance Metadata", "权重", "Enabled", "Healthy", "Cluster", "创建服务", "更新服务", "删除服务", "注册实例", "更新实例", "注销实例"} {
 		if !tt.HasText(label) {
 			t.Fatalf("Nacos console missing %q", label)
 		}
@@ -147,6 +147,69 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	}
 	if !tt.HasText("用户密码已更新") {
 		t.Fatalf("Nacos user password update failed: %s", s.currentTab().nacos.Status())
+	}
+	setTestInput(t, tt, "Role name", "nyadb-ui-role")
+	if err := tt.Click("绑定角色"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("角色已绑定"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("角色已绑定") {
+		t.Fatalf("Nacos role assignment failed: %s", s.currentTab().nacos.Status())
+	}
+	setTestInput(t, tt, "资源", "nyadb-ui:*:*")
+	setTestInput(t, tt, "动作 r/w/rw", "rw")
+	if err := tt.Click("授予权限"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("权限已授予"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("权限已授予") {
+		t.Fatalf("Nacos permission grant failed: %s", s.currentTab().nacos.Status())
+	}
+	if err := tt.Click("刷新角色"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("角色 nyadb-ui-role"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("角色 nyadb-ui-role") {
+		t.Fatal("Nacos console did not show role binding")
+	}
+	if err := tt.Click("刷新权限"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("权限 nyadb-ui-role"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("权限 nyadb-ui-role") {
+		t.Fatal("Nacos console did not show permission")
+	}
+	if err := tt.Click("撤销权限"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("权限已撤销"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("权限已撤销") {
+		t.Fatalf("Nacos permission revoke failed: %s", s.currentTab().nacos.Status())
+	}
+	if err := tt.Click("删除角色绑定"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("角色绑定已删除"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("角色绑定已删除") {
+		t.Fatalf("Nacos role removal failed: %s", s.currentTab().nacos.Status())
 	}
 	if err := tt.Click("刷新用户"); err != nil {
 		t.Fatal(err)

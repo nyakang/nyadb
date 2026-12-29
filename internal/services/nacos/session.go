@@ -197,6 +197,15 @@ type DashboardSnapshot struct {
 type UserInfo struct {
 	Username string `json:"username"`
 }
+type RoleBinding struct {
+	Role     string `json:"role"`
+	Username string `json:"username"`
+}
+type Permission struct {
+	Role     string `json:"role"`
+	Resource string `json:"resource"`
+	Action   string `json:"action"`
+}
 
 type ServiceInfo struct {
 	Name             string            `json:"name"`
@@ -461,6 +470,82 @@ func (s *Session) DeleteUser(ctx context.Context, username string) error {
 		return ErrInvalid
 	}
 	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/auth/users?username="+url.QueryEscape(username), nil)
+	return safeError(err)
+}
+
+func (s *Session) ListRoles(ctx context.Context, username, role string, page, size int) ([]RoleBinding, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 || size > 500 {
+		size = 100
+	}
+	q := url.Values{"search": {"blur"}, "username": {username}, "role": {role}, "pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}}
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/auth/roles?"+q.Encode(), nil)
+	if err != nil {
+		return nil, 0, safeError(err)
+	}
+	var out struct {
+		Total int           `json:"totalCount"`
+		Items []RoleBinding `json:"pageItems"`
+	}
+	if json.Unmarshal(raw, &out) != nil {
+		return nil, 0, ErrProtocol
+	}
+	return out.Items, out.Total, nil
+}
+
+func (s *Session) AssignRole(ctx context.Context, username, role string) error {
+	if strings.TrimSpace(username) == "" || strings.TrimSpace(role) == "" || strings.ContainsAny(username+role, "\x00\r\n") {
+		return ErrInvalid
+	}
+	_, err := s.endpoint(ctx, http.MethodPost, "/v1/auth/roles", url.Values{"username": {username}, "role": {role}})
+	return safeError(err)
+}
+func (s *Session) RemoveRole(ctx context.Context, username, role string) error {
+	if strings.TrimSpace(username) == "" || strings.TrimSpace(role) == "" || strings.ContainsAny(username+role, "\x00\r\n") {
+		return ErrInvalid
+	}
+	q := url.Values{"username": {username}, "role": {role}}
+	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/auth/roles?"+q.Encode(), nil)
+	return safeError(err)
+}
+
+func (s *Session) ListPermissions(ctx context.Context, role, resource string, page, size int) ([]Permission, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 || size > 500 {
+		size = 100
+	}
+	q := url.Values{"search": {"blur"}, "role": {role}, "resource": {resource}, "pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}}
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/auth/permissions?"+q.Encode(), nil)
+	if err != nil {
+		return nil, 0, safeError(err)
+	}
+	var out struct {
+		Total int          `json:"totalCount"`
+		Items []Permission `json:"pageItems"`
+	}
+	if json.Unmarshal(raw, &out) != nil {
+		return nil, 0, ErrProtocol
+	}
+	return out.Items, out.Total, nil
+}
+
+func (s *Session) GrantPermission(ctx context.Context, role, resource, action string) error {
+	if strings.TrimSpace(role) == "" || strings.TrimSpace(resource) == "" || (action != "r" && action != "w" && action != "rw") || strings.ContainsAny(role+resource, "\x00\r\n") {
+		return ErrInvalid
+	}
+	_, err := s.endpoint(ctx, http.MethodPost, "/v1/auth/permissions", url.Values{"role": {role}, "resource": {resource}, "action": {action}})
+	return safeError(err)
+}
+func (s *Session) RevokePermission(ctx context.Context, role, resource, action string) error {
+	if strings.TrimSpace(role) == "" || strings.TrimSpace(resource) == "" || (action != "r" && action != "w" && action != "rw") || strings.ContainsAny(role+resource, "\x00\r\n") {
+		return ErrInvalid
+	}
+	q := url.Values{"role": {role}, "resource": {resource}, "action": {action}}
+	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/auth/permissions?"+q.Encode(), nil)
 	return safeError(err)
 }
 func (s *Session) GetConfig(ctx context.Context, tenant, dataID, group string) (ConfigItem, error) {

@@ -89,6 +89,28 @@ func TestNativeNacosNamespaceAndConfigCRUDFixture(t *testing.T) {
 	if err := s.UpdateUserPassword(ctx, username, "Secret456!"); err != nil {
 		t.Fatal("update user password: ", err)
 	}
+	role := fmt.Sprintf("nyadb-role-%d", time.Now().UnixNano())
+	if err := s.AssignRole(ctx, username, role); err != nil {
+		t.Fatal("assign role: ", err)
+	}
+	roles, total, err := s.ListRoles(ctx, username, role, 1, 10)
+	if err != nil || total < 1 || len(roles) != 1 || roles[0].Role != role {
+		t.Fatalf("list roles: total=%d roles=%+v err=%v", total, roles, err)
+	}
+	resource := "nyadb:*:*"
+	if err := s.GrantPermission(ctx, role, resource, "rw"); err != nil {
+		t.Fatal("grant permission: ", err)
+	}
+	permissions, total, err := s.ListPermissions(ctx, role, resource, 1, 10)
+	if err != nil || total < 1 || len(permissions) != 1 || permissions[0].Action != "rw" {
+		t.Fatalf("list permissions: total=%d permissions=%+v err=%v", total, permissions, err)
+	}
+	if err := s.RevokePermission(ctx, role, resource, "rw"); err != nil {
+		t.Fatal("revoke permission: ", err)
+	}
+	if err := s.RemoveRole(ctx, username, role); err != nil {
+		t.Fatal("remove role: ", err)
+	}
 	if err := s.DeleteUser(ctx, username); err != nil {
 		t.Fatal("delete user: ", err)
 	}

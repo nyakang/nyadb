@@ -27,6 +27,8 @@ type Dashboard struct {
 	NamespaceCount, ConfigCount, ServiceCount int
 }
 type User struct{ Username string }
+type RoleBinding struct{ Role, Username string }
+type Permission struct{ Role, Resource, Action string }
 type Service struct{ Name, Group string }
 type Instance struct {
 	IP               string
@@ -47,6 +49,12 @@ type Provider interface {
 	CreateUser(context.Context, string, string) error
 	UpdateUserPassword(context.Context, string, string) error
 	DeleteUser(context.Context, string) error
+	ListRoles(context.Context, string, string, int, int) ([]RoleBinding, int, error)
+	AssignRole(context.Context, string, string) error
+	RemoveRole(context.Context, string, string) error
+	ListPermissions(context.Context, string, string, int, int) ([]Permission, int, error)
+	GrantPermission(context.Context, string, string, string) error
+	RevokePermission(context.Context, string, string, string) error
 	ListConfigHistory(context.Context, string, string, string, int, int) ([]History, error)
 	PublishConfig(context.Context, Config) error
 	DeleteConfig(context.Context, string, string, string) error
@@ -75,16 +83,18 @@ func (s *State) Close(d *Document) {
 }
 
 type result struct {
-	namespaces []Namespace
-	configs    []Config
-	histories  []History
-	services   []Service
-	instances  []Instance
-	matches    []ContentMatch
-	dashboard  Dashboard
-	users      []User
-	err        error
-	status     string
+	namespaces  []Namespace
+	configs     []Config
+	histories   []History
+	services    []Service
+	instances   []Instance
+	matches     []ContentMatch
+	dashboard   Dashboard
+	users       []User
+	roles       []RoleBinding
+	permissions []Permission
+	err         error
+	status      string
 }
 
 type Document struct {
@@ -105,9 +115,12 @@ type Document struct {
 	instances                                                                                                                                                 []Instance
 	matches                                                                                                                                                   []ContentMatch
 	users                                                                                                                                                     []User
+	roles                                                                                                                                                     []RoleBinding
+	permissions                                                                                                                                               []Permission
 	searchQuery                                                                                                                                               string
 	dashboard                                                                                                                                                 Dashboard
 	userName, userPassword                                                                                                                                    string
+	roleName, permissionResource, permissionAction                                                                                                            string
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -295,6 +308,56 @@ func (d *Document) deleteUser() {
 		return result{err: provider.DeleteUser(ctx, username), status: "用户已删除"}
 	})
 }
+func (d *Document) refreshRoles() {
+	provider := d.provider
+	d.start(func(ctx context.Context) result {
+		roles, _, err := provider.ListRoles(ctx, d.userName, d.roleName, 1, 500)
+		return result{roles: roles, err: err, status: "角色已刷新"}
+	})
+}
+func (d *Document) assignRole(remove bool) {
+	username, role, provider := strings.TrimSpace(d.userName), strings.TrimSpace(d.roleName), d.provider
+	if username == "" || role == "" {
+		d.status = "角色参数无效"
+		return
+	}
+	d.start(func(ctx context.Context) result {
+		var err error
+		status := "角色已绑定"
+		if remove {
+			err = provider.RemoveRole(ctx, username, role)
+			status = "角色绑定已删除"
+		} else {
+			err = provider.AssignRole(ctx, username, role)
+		}
+		return result{err: err, status: status}
+	})
+}
+func (d *Document) refreshPermissions() {
+	provider := d.provider
+	d.start(func(ctx context.Context) result {
+		permissions, _, err := provider.ListPermissions(ctx, d.roleName, d.permissionResource, 1, 500)
+		return result{permissions: permissions, err: err, status: "权限已刷新"}
+	})
+}
+func (d *Document) grantPermission(revoke bool) {
+	role, resource, action, provider := strings.TrimSpace(d.roleName), strings.TrimSpace(d.permissionResource), strings.TrimSpace(d.permissionAction), d.provider
+	if role == "" || resource == "" || (action != "r" && action != "w" && action != "rw") {
+		d.status = "权限参数无效"
+		return
+	}
+	d.start(func(ctx context.Context) result {
+		var err error
+		status := "权限已授予"
+		if revoke {
+			err = provider.RevokePermission(ctx, role, resource, action)
+			status = "权限已撤销"
+		} else {
+			err = provider.GrantPermission(ctx, role, resource, action)
+		}
+		return result{err: err, status: status}
+	})
+}
 
 func (d *Document) serviceThreshold() (float64, bool) {
 	value, err := strconv.ParseFloat(strings.TrimSpace(d.protectThreshold), 64)
@@ -416,6 +479,12 @@ func (d *Document) consume() {
 			if r.users != nil {
 				d.users = r.users
 			}
+			if r.roles != nil {
+				d.roles = r.roles
+			}
+			if r.permissions != nil {
+				d.permissions = r.permissions
+			}
 			if r.err != nil {
 				d.status = r.err.Error()
 			} else {
@@ -491,6 +560,33 @@ func (d *Document) View(c *ui.Context) {
 			}
 		})
 		ui.Row(c).Gap(6).Children(func() {
+			ui.Text(c, "角色").Width(theme.Font(c, 70))
+			ui.TextInput(c, &d.roleName).Label("Role name").Width(theme.Font(c, 160))
+			if ui.Button(c, "刷新角色").Disabled(d.busy).Clicked() {
+				d.refreshRoles()
+			}
+			if ui.Button(c, "绑定角色").Disabled(d.busy).Clicked() {
+				d.assignRole(false)
+			}
+			if ui.Button(c, "删除角色绑定").Disabled(d.busy).Clicked() {
+				d.assignRole(true)
+			}
+		})
+		ui.Row(c).Gap(6).Children(func() {
+			ui.Text(c, "权限").Width(theme.Font(c, 70))
+			ui.TextInput(c, &d.permissionResource).Label("资源").Width(theme.Font(c, 180))
+			ui.TextInput(c, &d.permissionAction).Label("动作 r/w/rw").Width(theme.Font(c, 120))
+			if ui.Button(c, "刷新权限").Disabled(d.busy).Clicked() {
+				d.refreshPermissions()
+			}
+			if ui.Button(c, "授予权限").Disabled(d.busy).Clicked() {
+				d.grantPermission(false)
+			}
+			if ui.Button(c, "撤销权限").Disabled(d.busy).Clicked() {
+				d.grantPermission(true)
+			}
+		})
+		ui.Row(c).Gap(6).Children(func() {
 			ui.Text(c, "内容搜索").Width(theme.Font(c, 70))
 			ui.TextInput(c, &d.searchQuery).Label("正文关键词").Grow(1)
 			if ui.Button(c, "搜索配置正文").Disabled(d.busy).Clicked() {
@@ -550,6 +646,12 @@ func (d *Document) View(c *ui.Context) {
 		}
 		for _, user := range d.users {
 			ui.Text(c, fmt.Sprintf("用户 %s", user.Username)).SingleLine()
+		}
+		for _, role := range d.roles {
+			ui.Text(c, fmt.Sprintf("角色 %s · %s", role.Role, role.Username)).SingleLine()
+		}
+		for _, permission := range d.permissions {
+			ui.Text(c, fmt.Sprintf("权限 %s · %s · %s", permission.Role, permission.Resource, permission.Action)).SingleLine()
 		}
 		for _, svc := range d.services {
 			ui.Text(c, fmt.Sprintf("服务 %s · %s", svc.Name, svc.Group)).SingleLine()

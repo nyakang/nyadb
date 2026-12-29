@@ -89,6 +89,34 @@ func (p nacosWorkspaceProvider) UpdateUserPassword(ctx context.Context, username
 func (p nacosWorkspaceProvider) DeleteUser(ctx context.Context, username string) error {
 	return p.session.DeleteUser(ctx, username)
 }
+func (p nacosWorkspaceProvider) ListRoles(ctx context.Context, username, role string, page, size int) ([]nacosworkspace.RoleBinding, int, error) {
+	in, total, err := p.session.ListRoles(ctx, username, role, page, size)
+	out := make([]nacosworkspace.RoleBinding, len(in))
+	for i, binding := range in {
+		out[i] = nacosworkspace.RoleBinding{Role: binding.Role, Username: binding.Username}
+	}
+	return out, total, err
+}
+func (p nacosWorkspaceProvider) AssignRole(ctx context.Context, username, role string) error {
+	return p.session.AssignRole(ctx, username, role)
+}
+func (p nacosWorkspaceProvider) RemoveRole(ctx context.Context, username, role string) error {
+	return p.session.RemoveRole(ctx, username, role)
+}
+func (p nacosWorkspaceProvider) ListPermissions(ctx context.Context, role, resource string, page, size int) ([]nacosworkspace.Permission, int, error) {
+	in, total, err := p.session.ListPermissions(ctx, role, resource, page, size)
+	out := make([]nacosworkspace.Permission, len(in))
+	for i, permission := range in {
+		out[i] = nacosworkspace.Permission{Role: permission.Role, Resource: permission.Resource, Action: permission.Action}
+	}
+	return out, total, err
+}
+func (p nacosWorkspaceProvider) GrantPermission(ctx context.Context, role, resource, action string) error {
+	return p.session.GrantPermission(ctx, role, resource, action)
+}
+func (p nacosWorkspaceProvider) RevokePermission(ctx context.Context, role, resource, action string) error {
+	return p.session.RevokePermission(ctx, role, resource, action)
+}
 func (p nacosWorkspaceProvider) ListConfigHistory(ctx context.Context, tenant, dataID, group string, page, size int) ([]nacosworkspace.History, error) {
 	in, err := p.session.ListConfigHistory(ctx, tenant, dataID, group, page, size)
 	out := make([]nacosworkspace.History, len(in))
