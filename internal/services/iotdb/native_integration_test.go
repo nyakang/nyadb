@@ -224,6 +224,8 @@ func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
 	exec("INSERT INTO \"" + database + "\".\"events\"(time,device,value) VALUES(1,'a',42),(2,'a',43)")
 	if explain, err := lease.Execute(ctx, database, "EXPLAIN SELECT * FROM \""+database+"\".\"events\""); err != nil {
 		t.Logf("IoTDB table EXPLAIN unsupported: %v", err)
+	} else if len(explain.Sets) == 0 || len(explain.Sets[0].Rows) == 0 {
+		t.Fatalf("IoTDB table EXPLAIN returned no plan: %+v", explain)
 	} else {
 		t.Logf("IoTDB table EXPLAIN result: sets=%d rows=%d", len(explain.Sets), func() int {
 			if len(explain.Sets) == 0 {
