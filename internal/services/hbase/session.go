@@ -5,6 +5,7 @@ package hbase
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -74,12 +76,17 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 		return nil, connections.ErrInvalid
 	}
 	scheme := "http"
-	if p.TLSMode == "require" {
+	if p.TLSMode != "disable" {
 		scheme = "https"
 	}
 	root, cancel := context.WithCancel(context.Background())
 	dialer := &net.Dialer{Timeout: time.Duration(p.HBaseOptions.ConnectTimeoutSeconds) * time.Second}
-	transport := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: p.TLSMode == "require"}, DialContext: dialer.DialContext}
+	tlsConfig, err := hbaseTLSConfig(p)
+	if err != nil {
+		cancel()
+		return nil, safeError(err)
+	}
+	transport := &http.Transport{TLSClientConfig: tlsConfig, DialContext: dialer.DialContext}
 	s := &Session{profile: p, secret: password, base: scheme + "://" + net.JoinHostPort(p.Host, fmt.Sprint(p.Port)), client: &http.Client{Transport: transport}, ctx: root, cancel: cancel}
 	var version string
 	err = s.withRequest(ctx, http.MethodGet, "/version", nil, "text/plain", func(body []byte, _ http.Header) error { version = string(body); return nil })
@@ -94,6 +101,46 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 		return nil, safeError(err)
 	}
 	return s, nil
+}
+
+func hbaseTLSConfig(p connections.Profile) (*tls.Config, error) {
+	if p.TLSMode == "disable" {
+		return nil, nil
+	}
+	o := p.HBaseOptions
+	serverName := o.ServerName
+	if serverName == "" {
+		serverName = p.Host
+	}
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: serverName}
+	if p.TLSMode == "require" && o.CAFile == "" {
+		cfg.InsecureSkipVerify = true
+	}
+	if o.InsecureSkipVerify {
+		cfg.InsecureSkipVerify = true
+	}
+	if o.CAFile != "" {
+		pool, err := x509.SystemCertPool()
+		if err != nil || pool == nil {
+			pool = x509.NewCertPool()
+		}
+		pem, err := os.ReadFile(o.CAFile)
+		if err != nil {
+			return nil, fmt.Errorf("read HBase TLS CA file: %w", err)
+		}
+		if !pool.AppendCertsFromPEM(pem) {
+			return nil, errors.New("HBase TLS CA file contains no certificates")
+		}
+		cfg.RootCAs = pool
+	}
+	if o.ClientCertFile != "" {
+		cert, err := tls.LoadX509KeyPair(o.ClientCertFile, o.ClientKeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("load HBase TLS client certificate/key: %w", err)
+		}
+		cfg.Certificates = []tls.Certificate{cert}
+	}
+	return cfg, nil
 }
 
 func (s *Session) ProfileID() int64   { return s.profile.ID }

@@ -76,6 +76,13 @@ func hbaseHTTP(t *testing.T, p connections.Profile, method, path string, body an
 
 func nativeHBaseTable() string { return "nyadb_it_" + strconv.FormatInt(time.Now().UnixNano(), 36) }
 
+func hbaseGetenv(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+
 func TestNativeHBaseRESTMetadataEditsAndLeaseRecovery(t *testing.T) {
 	p := nativeHBaseProfile(t)
 	table := nativeHBaseTable()
@@ -158,4 +165,36 @@ func TestNativeHBaseRESTMetadataEditsAndLeaseRecovery(t *testing.T) {
 		t.Fatalf("read-only write err=%v", err)
 	}
 	_ = roSession.Close()
+}
+
+func TestNativeHBaseRESTTLSRoundTrip(t *testing.T) {
+	if os.Getenv("NYADB_HBASE_TLS_IT") != "1" {
+		t.Skip("set NYADB_HBASE_TLS_IT=1 with an owned HTTPS HBase REST endpoint")
+	}
+	p := nativeHBaseProfile(t)
+	p.TLSMode = hbaseGetenv("NYADB_HBASE_TLS_MODE", "verify-full")
+	p.HBaseOptions.CAFile = os.Getenv("NYADB_HBASE_TLS_CA")
+	p.HBaseOptions.ClientCertFile = os.Getenv("NYADB_HBASE_TLS_CERT")
+	p.HBaseOptions.ClientKeyFile = os.Getenv("NYADB_HBASE_TLS_KEY")
+	p.HBaseOptions.ServerName = hbaseGetenv("NYADB_HBASE_TLS_SERVER_NAME", "localhost")
+	p, err := connections.NormalizeProfile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := OpenSession(context.Background(), p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	namespaces, err := session.(*Session).Namespaces(context.Background())
+	if err != nil || len(namespaces) == 0 {
+		t.Fatalf("TLS HBase namespaces=%+v err=%v", namespaces, err)
+	}
+	bad := p
+	bad.HBaseOptions.ClientCertFile = ""
+	bad.HBaseOptions.ClientKeyFile = ""
+	if rejected, e := OpenSession(context.Background(), bad, ""); e == nil {
+		rejected.Close()
+		t.Fatal("HBase TLS proxy accepted a connection without the required client certificate")
+	}
 }

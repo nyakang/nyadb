@@ -28,3 +28,18 @@ func TestHBaseNativeProfileAndURIIdentity(t *testing.T) {
 		t.Fatal("foreign HBase options admitted", err)
 	}
 }
+
+func TestHBaseTLSURIAndValidation(t *testing.T) {
+	u, err := connections.ParseURI("hbase://user@hbase.example:8080?tls_mode=verify-full&ca_cert_path=%2Ftmp%2Fca.pem&client_cert_path=%2Ftmp%2Fclient.pem&client_key_path=%2Ftmp%2Fclient.key&server_name=hbase.example")
+	if err != nil || u.Profile.TLSMode != "verify-full" || u.Profile.HBaseOptions.CAFile != "/tmp/ca.pem" || u.Profile.HBaseOptions.ServerName != "hbase.example" {
+		t.Fatalf("HBase TLS URI options were not retained: %v %+v", err, u.Profile)
+	}
+	p := u.Profile
+	p.HBaseOptions.InsecureSkipVerify = true
+	if _, err := connections.NormalizeProfile(p); err == nil {
+		t.Fatal("verify-full must reject insecure certificate bypass")
+	}
+	if _, err := connections.ParseURI("hbase://user@hbase.example:8080?ssl=false&ca_file=%2Ftmp%2Fca.pem"); err == nil {
+		t.Fatal("disabled HBase TLS must reject certificate files")
+	}
+}

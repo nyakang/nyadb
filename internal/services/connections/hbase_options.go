@@ -13,10 +13,15 @@ import (
 // HBaseOptions controls the native HBase REST bridge. Credentials are supplied
 // by the vault and are never persisted in this option value.
 type HBaseOptions struct {
-	Version               int  `json:"version"`
-	ConnectTimeoutSeconds int  `json:"connect_timeout_seconds"`
-	QueryTimeoutSeconds   int  `json:"query_timeout_seconds"`
-	ReadOnly              bool `json:"read_only,omitempty"`
+	Version               int    `json:"version"`
+	ConnectTimeoutSeconds int    `json:"connect_timeout_seconds"`
+	QueryTimeoutSeconds   int    `json:"query_timeout_seconds"`
+	ReadOnly              bool   `json:"read_only,omitempty"`
+	CAFile                string `json:"ca_file,omitempty"`
+	ClientCertFile        string `json:"client_cert_file,omitempty"`
+	ClientKeyFile         string `json:"client_key_file,omitempty"`
+	ServerName            string `json:"server_name,omitempty"`
+	InsecureSkipVerify    bool   `json:"insecure_skip_verify,omitempty"`
 }
 
 func DefaultHBaseOptions() HBaseOptions {
@@ -48,7 +53,7 @@ func normalizeHBaseProfile(p Profile) (Profile, error) {
 	if p.TLSMode == "" {
 		p.TLSMode = "disable"
 	}
-	if p.Host == "" || len(p.Host) > 253 || strings.ContainsAny(p.Host, "@/?#!\\ \t\r\n") || strings.Contains(p.Host, ":") && net.ParseIP(p.Host) == nil || p.Port == 0 || p.TLSMode != "disable" && p.TLSMode != "require" || !utf8.ValidString(p.Username) || strings.IndexFunc(p.Username, unicode.IsControl) >= 0 || len(p.Username) > 256 {
+	if len(p.HBaseOptions.CAFile) > 4096 || len(p.HBaseOptions.ClientCertFile) > 4096 || len(p.HBaseOptions.ClientKeyFile) > 4096 || len(p.HBaseOptions.ServerName) > 253 || strings.ContainsAny(p.HBaseOptions.ServerName, "@/?#!\\ \t\r\n") || p.Host == "" || len(p.Host) > 253 || strings.ContainsAny(p.Host, "@/?#!\\ \t\r\n") || strings.Contains(p.Host, ":") && net.ParseIP(p.Host) == nil || p.Port == 0 || p.TLSMode != "disable" && p.TLSMode != "require" && p.TLSMode != "verify-full" || p.TLSMode == "disable" && (p.HBaseOptions.CAFile != "" || p.HBaseOptions.ClientCertFile != "" || p.HBaseOptions.ClientKeyFile != "" || p.HBaseOptions.ServerName != "" || p.HBaseOptions.InsecureSkipVerify) || p.TLSMode == "verify-full" && p.HBaseOptions.InsecureSkipVerify || (p.HBaseOptions.ClientCertFile == "") != (p.HBaseOptions.ClientKeyFile == "") || !utf8.ValidString(p.Username) || strings.IndexFunc(p.Username, unicode.IsControl) >= 0 || len(p.Username) > 256 {
 		return p, fmt.Errorf("%w: invalid HBase profile", ErrInvalid)
 	}
 	return p, nil
@@ -88,6 +93,33 @@ func parseHBaseURI(u *url.URL) (URIImport, error) {
 				return URIImport{}, ErrURIOptions
 			}
 			p.HBaseOptions.ReadOnly = v[0] == "true"
+		case "ssl", "tls", "useSSL", "use_ssl":
+			if v[0] != "true" && v[0] != "false" {
+				return URIImport{}, ErrURIOptions
+			}
+			if v[0] == "true" {
+				p.TLSMode = "require"
+			} else {
+				p.TLSMode = "disable"
+			}
+		case "tls_mode", "sslmode":
+			if v[0] != "disable" && v[0] != "require" && v[0] != "verify-full" {
+				return URIImport{}, ErrURIOptions
+			}
+			p.TLSMode = v[0]
+		case "insecure_skip_verify":
+			if v[0] != "true" && v[0] != "false" {
+				return URIImport{}, ErrURIOptions
+			}
+			p.HBaseOptions.InsecureSkipVerify = v[0] == "true"
+		case "ca_file", "ca_cert_path":
+			p.HBaseOptions.CAFile = v[0]
+		case "client_cert_file", "client_cert_path":
+			p.HBaseOptions.ClientCertFile = v[0]
+		case "client_key_file", "client_key_path":
+			p.HBaseOptions.ClientKeyFile = v[0]
+		case "server_name":
+			p.HBaseOptions.ServerName = v[0]
 		case "connect_timeout", "query_timeout":
 			n, e := strconv.Atoi(v[0])
 			if e != nil {

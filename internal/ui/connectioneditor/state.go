@@ -92,6 +92,7 @@ type State struct {
 	engineNumbers                                                         [4]string
 	iotdbRetryMax, iotdbTimeZone, iotdbNodeURLs                           string
 	iotdbCAFile, iotdbClientCertFile, iotdbClientKeyFile, iotdbServerName string
+	hbaseCAFile, hbaseClientCertFile, hbaseClientKeyFile, hbaseServerName string
 	sqliteBusyTimeout                                                     string
 	sqlMaxConnections                                                     string
 	sqliteMaxConnections                                                  string
