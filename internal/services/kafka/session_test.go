@@ -186,3 +186,44 @@ func TestKafkaSubscriptionBacklogReal(t *testing.T) {
 		}
 	}
 }
+
+func TestKafkaNativeTLSCertificateFixture(t *testing.T) {
+	if os.Getenv("NYADB_KAFKA_TLS_IT") != "1" {
+		t.Skip("requires explicit Kafka TLS proxy fixture")
+	}
+	p, err := connections.Defaults(connections.Kafka)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.Name, p.Host, p.Port = 43, "Kafka TLS IT", "127.0.0.1", 19092
+	p.TLSMode = "verify-full"
+	p.KafkaOptions.CAFile = os.Getenv("NYADB_KAFKA_CA_FILE")
+	p.KafkaOptions.ClientCertFile = os.Getenv("NYADB_KAFKA_CLIENT_CERT_FILE")
+	p.KafkaOptions.ClientKeyFile = os.Getenv("NYADB_KAFKA_CLIENT_KEY_FILE")
+	p.KafkaOptions.ServerName = "localhost"
+	p.KafkaOptions.Topic, p.KafkaOptions.GroupID = "nyadb-kafka-tls-it", "nyadb-kafka-tls-group"
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	raw, err := OpenSession(ctx, p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := raw.(*Session)
+	defer s.Close()
+	if err := s.DeclareQueue(ctx, p.KafkaOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteQueue(ctx, p.KafkaOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	p.KafkaOptions.ClientCertFile = ""
+	p.KafkaOptions.ClientKeyFile = ""
+	bad, err := OpenSession(ctx, p, "")
+	if err == nil {
+		badSession := bad.(*Session)
+		defer badSession.Close()
+		if _, callErr := badSession.Queues(ctx); callErr == nil {
+			t.Fatal("Kafka TLS proxy accepted a connection without a client certificate")
+		}
+	}
+}

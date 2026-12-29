@@ -511,6 +511,18 @@ func NormalizeProfile(p Profile) (Profile, error) {
 			if err != nil {
 				return p, err
 			}
+			if p.TLSMode == "" {
+				p.TLSMode = "disable"
+			}
+			if p.TLSMode != "disable" && p.TLSMode != "require" && p.TLSMode != "verify-full" {
+				return p, fmt.Errorf("%w: Kafka TLS must be disable, require or verify-full", ErrInvalid)
+			}
+			if p.TLSMode == "disable" && (p.KafkaOptions.CAFile != "" || p.KafkaOptions.ClientCertFile != "" || p.KafkaOptions.ClientKeyFile != "" || p.KafkaOptions.ServerName != "" || p.KafkaOptions.InsecureSkipVerify) {
+				return p, fmt.Errorf("%w: Kafka TLS options require TLS", ErrInvalid)
+			}
+			if p.TLSMode == "verify-full" && p.KafkaOptions.InsecureSkipVerify {
+				return p, fmt.Errorf("%w: Kafka verify-full cannot skip certificate verification", ErrInvalid)
+			}
 			if strings.ContainsAny(p.Host, "@/?#\\") || strings.ContainsAny(p.Host, " \t\r\n") {
 				return p, fmt.Errorf("%w: Kafka requires a valid hostname", ErrInvalid)
 			}

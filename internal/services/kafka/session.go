@@ -4,9 +4,11 @@ package kafka
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -71,7 +73,33 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 	o := p.KafkaOptions
 	var tlsConfig *tls.Config
 	if p.TLSMode != "disable" {
-		tlsConfig = &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host, InsecureSkipVerify: p.TLSMode == "require"} // #nosec G402 -- explicit profile setting.
+		o := p.KafkaOptions
+		serverName := o.ServerName
+		if serverName == "" {
+			serverName = p.Host
+		}
+		tlsConfig = &tls.Config{MinVersion: tls.VersionTLS12, ServerName: serverName, InsecureSkipVerify: o.InsecureSkipVerify} // #nosec G402 -- explicit profile setting.
+		if o.CAFile != "" {
+			pool, poolErr := x509.SystemCertPool()
+			if poolErr != nil || pool == nil {
+				pool = x509.NewCertPool()
+			}
+			pem, readErr := os.ReadFile(o.CAFile)
+			if readErr != nil {
+				return nil, safeError(readErr)
+			}
+			if !pool.AppendCertsFromPEM(pem) {
+				return nil, connections.ErrInvalid
+			}
+			tlsConfig.RootCAs = pool
+		}
+		if o.ClientCertFile != "" {
+			cert, certErr := tls.LoadX509KeyPair(o.ClientCertFile, o.ClientKeyFile)
+			if certErr != nil {
+				return nil, safeError(certErr)
+			}
+			tlsConfig.Certificates = []tls.Certificate{cert}
+		}
 	}
 	dialer := &kafkago.Dialer{Timeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second, DualStack: true, TLS: tlsConfig}
 	address := net.JoinHostPort(p.Host, strconv.Itoa(int(p.Port)))

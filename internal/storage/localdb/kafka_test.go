@@ -19,6 +19,11 @@ func TestKafkaProfileOptionsRoundTrip(t *testing.T) {
 	}
 	p.Name = "Kafka profile"
 	p.KafkaOptions.Topic, p.KafkaOptions.GroupID = "events", "reader"
+	p.TLSMode = "require"
+	p.KafkaOptions.CAFile = "/tmp/kafka-ca.pem"
+	p.KafkaOptions.ClientCertFile = "/tmp/kafka-client.crt"
+	p.KafkaOptions.ClientKeyFile = "/tmp/kafka-client.key"
+	p.KafkaOptions.ServerName = "broker.example"
 	created, err := NewProfileStore(db).Create(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)
