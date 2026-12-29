@@ -2,6 +2,7 @@ package nacosworkspace
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -45,8 +46,8 @@ type Provider interface {
 	PublishConfig(context.Context, Config) error
 	DeleteConfig(context.Context, string, string, string) error
 	ListServices(context.Context, string, string, string, int, int) ([]Service, int, error)
-	CreateService(context.Context, string, string, string, float64) error
-	UpdateService(context.Context, string, string, string, float64) error
+	CreateService(context.Context, string, string, string, float64, map[string]string) error
+	UpdateService(context.Context, string, string, string, float64, map[string]string) error
 	DeleteService(context.Context, string, string, string) error
 	ListInstances(context.Context, string, string, string, bool) ([]Instance, error)
 	RegisterInstance(context.Context, string, string, string, string, int, map[string]string) error
@@ -80,24 +81,24 @@ type result struct {
 }
 
 type Document struct {
-	mu                                                           sync.Mutex
-	profileID                                                    int64
-	provider                                                     Provider
-	name                                                         string
-	namespace, namespaceName, dataID, group, content, configType string
-	service, instanceIP, instancePort, protectThreshold          string
-	status                                                       string
-	busy, closed, loaded                                         bool
-	cancel                                                       context.CancelFunc
-	results                                                      chan result
-	namespaces                                                   []Namespace
-	configs                                                      []Config
-	histories                                                    []History
-	services                                                     []Service
-	instances                                                    []Instance
-	matches                                                      []ContentMatch
-	searchQuery                                                  string
-	dashboard                                                    Dashboard
+	mu                                                                   sync.Mutex
+	profileID                                                            int64
+	provider                                                             Provider
+	name                                                                 string
+	namespace, namespaceName, dataID, group, content, configType         string
+	service, instanceIP, instancePort, protectThreshold, serviceMetadata string
+	status                                                               string
+	busy, closed, loaded                                                 bool
+	cancel                                                               context.CancelFunc
+	results                                                              chan result
+	namespaces                                                           []Namespace
+	configs                                                              []Config
+	histories                                                            []History
+	services                                                             []Service
+	instances                                                            []Instance
+	matches                                                              []ContentMatch
+	searchQuery                                                          string
+	dashboard                                                            Dashboard
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -252,26 +253,39 @@ func (d *Document) serviceThreshold() (float64, bool) {
 	value, err := strconv.ParseFloat(strings.TrimSpace(d.protectThreshold), 64)
 	return value, err == nil && value >= 0 && value <= 1
 }
+func (d *Document) serviceMetadataValue() (map[string]string, bool) {
+	raw := strings.TrimSpace(d.serviceMetadata)
+	if raw == "" {
+		return nil, true
+	}
+	var metadata map[string]string
+	if json.Unmarshal([]byte(raw), &metadata) != nil {
+		return nil, false
+	}
+	return metadata, true
+}
 func (d *Document) createService() {
 	threshold, ok := d.serviceThreshold()
-	if strings.TrimSpace(d.service) == "" || !ok {
+	metadata, metadataOK := d.serviceMetadataValue()
+	if strings.TrimSpace(d.service) == "" || !ok || !metadataOK {
 		d.status = "Service 参数无效"
 		return
 	}
 	service, group, tenant, provider := d.service, d.group, d.namespace, d.provider
 	d.start(func(ctx context.Context) result {
-		return result{err: provider.CreateService(ctx, tenant, group, service, threshold), status: "服务已创建"}
+		return result{err: provider.CreateService(ctx, tenant, group, service, threshold, metadata), status: "服务已创建"}
 	})
 }
 func (d *Document) updateService() {
 	threshold, ok := d.serviceThreshold()
-	if strings.TrimSpace(d.service) == "" || !ok {
+	metadata, metadataOK := d.serviceMetadataValue()
+	if strings.TrimSpace(d.service) == "" || !ok || !metadataOK {
 		d.status = "Service 参数无效"
 		return
 	}
 	service, group, tenant, provider := d.service, d.group, d.namespace, d.provider
 	d.start(func(ctx context.Context) result {
-		return result{err: provider.UpdateService(ctx, tenant, group, service, threshold), status: "服务已更新"}
+		return result{err: provider.UpdateService(ctx, tenant, group, service, threshold, metadata), status: "服务已更新"}
 	})
 }
 func (d *Document) deleteService() {
@@ -403,6 +417,7 @@ func (d *Document) View(c *ui.Context) {
 			ui.TextInput(c, &d.instanceIP).Label("IP").Width(theme.Font(c, 130))
 			ui.TextInput(c, &d.instancePort).Label("Port").Width(theme.Font(c, 90))
 			ui.TextInput(c, &d.protectThreshold).Label("保护阈值").Width(theme.Font(c, 100))
+			ui.TextInput(c, &d.serviceMetadata).Label("Metadata JSON").Width(theme.Font(c, 180))
 			if ui.Button(c, "创建服务").Disabled(d.busy).Clicked() {
 				d.createService()
 			}

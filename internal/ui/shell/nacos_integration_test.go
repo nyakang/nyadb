@@ -58,7 +58,7 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "更新命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "内容搜索", "正文关键词", "搜索配置正文", "刷新仪表盘", "仪表盘", "服务", "创建服务", "更新服务", "删除服务", "注册实例", "注销实例"} {
+	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "更新命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "内容搜索", "正文关键词", "搜索配置正文", "刷新仪表盘", "仪表盘", "服务", "Metadata JSON", "创建服务", "更新服务", "删除服务", "注册实例", "注销实例"} {
 		if !tt.HasText(label) {
 			t.Fatalf("Nacos console missing %q", label)
 		}
@@ -148,6 +148,7 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	setTestInput(t, tt, "Service name", serviceName)
 	setTestInput(t, tt, "IP", "127.0.0.1")
 	setTestInput(t, tt, "Port", "19997")
+	setTestInput(t, tt, "Metadata JSON", `{"owner":"nyadb-ui"}`)
 	if err := tt.Click("创建服务"); err != nil {
 		t.Fatal(err)
 	}
@@ -159,6 +160,7 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 		t.Fatalf("Nacos service creation failed: %s", s.currentTab().nacos.Status())
 	}
 	setTestInput(t, tt, "保护阈值", "0.3")
+	setTestInput(t, tt, "Metadata JSON", `{"owner":"nyadb-ui-updated"}`)
 	if err := tt.Click("更新服务"); err != nil {
 		t.Fatal(err)
 	}
