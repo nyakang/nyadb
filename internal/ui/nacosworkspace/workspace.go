@@ -27,11 +27,14 @@ type Instance struct {
 
 type Provider interface {
 	Namespaces(context.Context) ([]Namespace, error)
+	CreateNamespace(context.Context, string, string, string) error
+	DeleteNamespace(context.Context, string) error
 	ListConfigs(context.Context, string, string, int, int) ([]Config, int, error)
 	ListConfigHistory(context.Context, string, string, string, int, int) ([]History, error)
 	PublishConfig(context.Context, Config) error
 	DeleteConfig(context.Context, string, string, string) error
 	ListServices(context.Context, string, string, string, int, int) ([]Service, int, error)
+	CreateService(context.Context, string, string, string) error
 	ListInstances(context.Context, string, string, string, bool) ([]Instance, error)
 	RegisterInstance(context.Context, string, string, string, string, int, map[string]string) error
 	DeregisterInstance(context.Context, string, string, string, string, int) error
@@ -62,21 +65,21 @@ type result struct {
 }
 
 type Document struct {
-	mu                                            sync.Mutex
-	profileID                                     int64
-	provider                                      Provider
-	name                                          string
-	namespace, dataID, group, content, configType string
-	service, instanceIP, instancePort             string
-	status                                        string
-	busy, closed, loaded                          bool
-	cancel                                        context.CancelFunc
-	results                                       chan result
-	namespaces                                    []Namespace
-	configs                                       []Config
-	histories                                     []History
-	services                                      []Service
-	instances                                     []Instance
+	mu                                                           sync.Mutex
+	profileID                                                    int64
+	provider                                                     Provider
+	name                                                         string
+	namespace, namespaceName, dataID, group, content, configType string
+	service, instanceIP, instancePort                            string
+	status                                                       string
+	busy, closed, loaded                                         bool
+	cancel                                                       context.CancelFunc
+	results                                                      chan result
+	namespaces                                                   []Namespace
+	configs                                                      []Config
+	histories                                                    []History
+	services                                                     []Service
+	instances                                                    []Instance
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -123,6 +126,27 @@ func (d *Document) start(work func(context.Context) result) {
 		}
 	}()
 }
+func (d *Document) createNamespace() {
+	if strings.TrimSpace(d.namespace) == "" {
+		d.status = "Namespace ID 不能为空"
+		return
+	}
+	id, name, provider := d.namespace, d.namespaceName, d.provider
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.CreateNamespace(ctx, id, name, "NyaDB workspace"), status: "命名空间已创建"}
+	})
+}
+func (d *Document) deleteNamespace() {
+	if strings.TrimSpace(d.namespace) == "" {
+		d.status = "Namespace ID 不能为空"
+		return
+	}
+	id, provider := d.namespace, d.provider
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.DeleteNamespace(ctx, id), status: "命名空间已删除"}
+	})
+}
+
 func (d *Document) refresh() {
 	namespace, dataID, group, service, provider := d.namespace, d.dataID, d.group, d.service, d.provider
 	d.start(func(ctx context.Context) result {
@@ -173,6 +197,16 @@ func (d *Document) deleteConfig() {
 		return result{err: provider.DeleteConfig(ctx, tenant, dataID, group), status: "配置已删除"}
 	})
 }
+func (d *Document) createService() {
+	if strings.TrimSpace(d.service) == "" {
+		d.status = "Service name 不能为空"
+		return
+	}
+	service, group, tenant, provider := d.service, d.group, d.namespace, d.provider
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.CreateService(ctx, tenant, group, service), status: "服务已创建"}
+	})
+}
 func (d *Document) register() {
 	port, err := strconv.Atoi(strings.TrimSpace(d.instancePort))
 	if err != nil || port < 1 || port > 65535 || strings.TrimSpace(d.service) == "" || strings.TrimSpace(d.instanceIP) == "" {
@@ -220,7 +254,7 @@ func (d *Document) consume() {
 				d.status = r.err.Error()
 			} else {
 				d.status = r.status
-				d.loaded = r.namespaces != nil
+				d.loaded = true
 			}
 		default:
 			return
@@ -236,7 +270,14 @@ func (d *Document) View(c *ui.Context) {
 	ui.Column(c).Fill().Padding(12, 14).Gap(8).Background(p.Panel).Children(func() {
 		ui.Row(c).Gap(6).Children(func() {
 			ui.Text(c, "命名空间").Width(theme.Font(c, 70))
-			ui.TextInput(c, &d.namespace).Label("Namespace ID").Grow(1)
+			ui.TextInput(c, &d.namespace).Label("Namespace ID").Width(theme.Font(c, 180))
+			ui.TextInput(c, &d.namespaceName).Label("名称").Grow(1)
+			if ui.Button(c, "创建命名空间").Disabled(d.busy).Clicked() {
+				d.createNamespace()
+			}
+			if ui.Button(c, "删除命名空间").Disabled(d.busy).Clicked() {
+				d.deleteNamespace()
+			}
 			if ui.Button(c, "刷新").Disabled(d.busy).Clicked() {
 				d.refresh()
 			}
@@ -259,6 +300,9 @@ func (d *Document) View(c *ui.Context) {
 			ui.TextInput(c, &d.service).Label("Service name").Grow(1)
 			ui.TextInput(c, &d.instanceIP).Label("IP").Width(theme.Font(c, 130))
 			ui.TextInput(c, &d.instancePort).Label("Port").Width(theme.Font(c, 90))
+			if ui.Button(c, "创建服务").Disabled(d.busy).Clicked() {
+				d.createService()
+			}
 			if ui.Button(c, "注册实例").Disabled(d.busy).Clicked() {
 				d.register()
 			}

@@ -58,10 +58,33 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"命名空间", "Data ID", "发布配置", "删除配置", "服务", "注册实例", "注销实例"} {
+	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "服务", "创建服务", "注册实例", "注销实例"} {
 		if !tt.HasText(label) {
 			t.Fatalf("Nacos console missing %q", label)
 		}
+	}
+	namespaceID := fmt.Sprintf("nyadb-ui-ns-%d", time.Now().UnixNano())
+	setTestInput(t, tt, "Namespace ID", namespaceID)
+	setTestInput(t, tt, "名称", "NyaDB UI namespace")
+	if err := tt.Click("创建命名空间"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("命名空间已创建"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("命名空间已创建") {
+		t.Fatalf("Nacos namespace creation failed: %s", s.currentTab().nacos.Status())
+	}
+	if err := tt.Click("刷新"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("Namespace "+namespaceID); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("Namespace " + namespaceID) {
+		t.Fatal("Nacos console did not show created namespace")
 	}
 	dataID := fmt.Sprintf("nyadb-ui-%d", time.Now().UnixNano())
 	serviceName := fmt.Sprintf("nyadb-ui-service-%d", time.Now().UnixNano())
@@ -90,6 +113,16 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	setTestInput(t, tt, "Service name", serviceName)
 	setTestInput(t, tt, "IP", "127.0.0.1")
 	setTestInput(t, tt, "Port", "19997")
+	if err := tt.Click("创建服务"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("服务已创建"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("服务已创建") {
+		t.Fatalf("Nacos service creation failed: %s", s.currentTab().nacos.Status())
+	}
 	if err := tt.Click("注册实例"); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +155,7 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	}
 	if raw, err := s.runtime.Underlying(p.ID); err == nil {
 		if session, ok := raw.(*nacossvc.Session); ok {
-			if err := session.DeleteService(context.Background(), "", "DEFAULT_GROUP", serviceName); err != nil {
+			if err := session.DeleteService(context.Background(), namespaceID, "DEFAULT_GROUP", serviceName); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -143,6 +176,23 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	}
 	if !tt.HasText("配置已删除") {
 		t.Fatalf("Nacos config deletion failed: %s", s.currentTab().nacos.Status())
+	}
+	for i := 0; i < 100; i++ {
+		tt.Frame()
+		if !s.currentTab().nacos.Busy() {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err := tt.Click("删除命名空间"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("命名空间已删除"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("命名空间已删除") {
+		t.Fatalf("Nacos namespace deletion failed: %s", s.currentTab().nacos.Status())
 	}
 	s.disconnectMySQLProfile(p.ID)
 	if s.sessions.StatusFor(p.ID) == "已连接" {

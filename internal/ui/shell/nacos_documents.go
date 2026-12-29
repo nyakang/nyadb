@@ -42,6 +42,13 @@ func (p nacosWorkspaceProvider) Namespaces(ctx context.Context) ([]nacosworkspac
 	}
 	return out, err
 }
+func (p nacosWorkspaceProvider) CreateNamespace(ctx context.Context, id, name, description string) error {
+	return p.session.CreateNamespace(ctx, id, name, description)
+}
+func (p nacosWorkspaceProvider) DeleteNamespace(ctx context.Context, id string) error {
+	return p.session.DeleteNamespace(ctx, id)
+}
+
 func (p nacosWorkspaceProvider) ListConfigs(ctx context.Context, tenant, query string, page, size int) ([]nacosworkspace.Config, int, error) {
 	in, total, err := p.session.ListConfigs(ctx, tenant, query, page, size)
 	out := make([]nacosworkspace.Config, len(in))
@@ -71,6 +78,9 @@ func (p nacosWorkspaceProvider) ListServices(ctx context.Context, tenant, group,
 		out[i] = nacosworkspace.Service{Name: svc.Name, Group: svc.GroupName}
 	}
 	return out, total, err
+}
+func (p nacosWorkspaceProvider) CreateService(ctx context.Context, tenant, group, service string) error {
+	return p.session.CreateService(ctx, tenant, group, service, 0, nil)
 }
 func (p nacosWorkspaceProvider) ListInstances(ctx context.Context, tenant, group, service string, healthyOnly bool) ([]nacosworkspace.Instance, error) {
 	in, err := p.session.ListInstances(ctx, tenant, group, service, healthyOnly)
