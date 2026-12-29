@@ -236,6 +236,13 @@ func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
 		t.Fatalf("table data page mismatch: page=%+v err=%v", page, err)
 	}
 	runtime := provider.DataRuntime()
+	if !runtime.Capabilities.Count || runtime.CountObservation == nil {
+		t.Fatal("table count capability was not published")
+	}
+	count, err := runtime.CountObservation(ctx, p.ID, database, "events")
+	if err != nil || count == nil || count.Value != 2 {
+		t.Fatalf("table count mismatch: count=%+v err=%v", count, err)
+	}
 	if !runtime.Capabilities.EditableTables || runtime.Saver == nil || page.Editable == nil || !*page.Editable || len(page.RowSnapshots) != 2 {
 		t.Fatalf("table editing capability mismatch: caps=%+v editable=%v snapshots=%d", runtime.Capabilities, page.Editable, len(page.RowSnapshots))
 	}

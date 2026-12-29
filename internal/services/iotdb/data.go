@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strconv"
 	"strings"
@@ -18,8 +19,37 @@ func (s *Session) DataRuntime() contract.DataRuntime {
 	caps := s.Capabilities()
 	if s.tableDialect() {
 		caps.EditableTables = true
+		caps.Count = true
 	}
-	return contract.DataRuntime{PageCancellationAcknowledged: true, ReserveDocument: s.ReserveDataDocument, Loader: s.load, AdvancedLoader: s.page, Saver: s.save, TableMetadata: s.tableMetadata, TableInfo: s.tableInfo, Exporter: s.export, JSONL: s.jsonl, Capabilities: caps, EditKinds: []string{"insert", "update", "delete"}, ReadScopeHint: "IoTDB 分页读取当前路径数据；跨页不提供一致快照。"}
+	return contract.DataRuntime{PageCancellationAcknowledged: true, ReserveDocument: s.ReserveDataDocument, Loader: s.load, AdvancedLoader: s.page, CountObservation: s.count, Saver: s.save, TableMetadata: s.tableMetadata, TableInfo: s.tableInfo, Exporter: s.export, JSONL: s.jsonl, Capabilities: caps, EditKinds: []string{"insert", "update", "delete"}, ReadScopeHint: "IoTDB 分页读取当前路径数据；跨页不提供一致快照。"}
+}
+
+func (s *Session) count(ctx context.Context, id int64, db, table string) (*contract.DataCount, error) {
+	if id != s.ProfileID() || !s.tableDialect() {
+		return nil, contract.ErrUnsupported
+	}
+	o := contract.ObjectRef{ProfileID: id, Catalog: db, Kind: "table", Name: table}
+	meta, err := s.resolve(ctx, id, db, table, o)
+	if err != nil {
+		return nil, err
+	}
+	q := "SELECT COUNT(*) FROM " + quoteTableIdentifier(meta.Object.Catalog) + "." + quoteTableIdentifier(meta.Object.Name)
+	var set contract.ResultSet
+	if err := s.withConnection(ctx, func(child context.Context, c nativeConnection) error {
+		var e error
+		set, e = readSet(child, c, q, nil, 0)
+		return e
+	}); err != nil {
+		return nil, err
+	}
+	if len(set.Rows) != 1 || len(set.Rows[0]) != 1 {
+		return nil, fmt.Errorf("IoTDB count returned an unexpected shape")
+	}
+	value, err := strconv.ParseInt(strings.TrimSpace(set.Rows[0][0].Text), 10, 64)
+	if err != nil || value < 0 {
+		return nil, fmt.Errorf("IoTDB count returned an invalid value")
+	}
+	return &contract.DataCount{Value: value, Label: "rows", ScopeHint: "IoTDB table count at observation time", NativeJSON: q}, nil
 }
 func (s *Session) tableMetadata(ctx context.Context, id int64, db, table string) (*contract.TableStructure, error) {
 	return s.TableMetadata(ctx, contract.ObjectRef{ProfileID: id, Catalog: db, Kind: "timeseries", Name: table})
