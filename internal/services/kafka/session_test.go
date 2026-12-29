@@ -3,6 +3,7 @@ package kafka
 import (
 	"context"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -267,6 +268,13 @@ func TestKafkaNativeSASLOverTLSFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.ID, p.Name, p.Host, p.Port, p.Username = 45, "Kafka SASL TLS IT", "127.0.0.1", 19193, "admin"
+	if port := os.Getenv("NYADB_KAFKA_SASL_TLS_PORT"); port != "" {
+		parsedPort, parseErr := strconv.Atoi(port)
+		if parseErr != nil || parsedPort < 1 || parsedPort > 65535 {
+			t.Fatalf("invalid Kafka SASL TLS port %q", port)
+		}
+		p.Port = uint16(parsedPort)
+	}
 	p.TLSMode = "verify-full"
 	p.KafkaOptions.CAFile = os.Getenv("NYADB_KAFKA_CA_FILE")
 	p.KafkaOptions.ClientCertFile = os.Getenv("NYADB_KAFKA_CLIENT_CERT_FILE")
