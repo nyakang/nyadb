@@ -58,7 +58,7 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "服务", "创建服务", "注册实例", "注销实例"} {
+	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "服务", "创建服务", "更新服务", "删除服务", "注册实例", "注销实例"} {
 		if !tt.HasText(label) {
 			t.Fatalf("Nacos console missing %q", label)
 		}
@@ -123,6 +123,17 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	if !tt.HasText("服务已创建") {
 		t.Fatalf("Nacos service creation failed: %s", s.currentTab().nacos.Status())
 	}
+	setTestInput(t, tt, "保护阈值", "0.3")
+	if err := tt.Click("更新服务"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("服务已更新"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("服务已更新") {
+		t.Fatalf("Nacos service update failed: %s", s.currentTab().nacos.Status())
+	}
 	if err := tt.Click("注册实例"); err != nil {
 		t.Fatal(err)
 	}
@@ -153,19 +164,22 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	if !tt.HasText("实例已注销") {
 		t.Fatalf("Nacos instance deregistration failed: %s", s.currentTab().nacos.Status())
 	}
-	if raw, err := s.runtime.Underlying(p.ID); err == nil {
-		if session, ok := raw.(*nacossvc.Session); ok {
-			if err := session.DeleteService(context.Background(), namespaceID, "DEFAULT_GROUP", serviceName); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
 	for i := 0; i < 100; i++ {
 		tt.Frame()
 		if !s.currentTab().nacos.Busy() {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+	if err := tt.Click("删除服务"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("服务已删除"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("服务已删除") {
+		t.Fatalf("Nacos service deletion failed: %s", s.currentTab().nacos.Status())
 	}
 	if err := tt.Click("删除配置"); err != nil {
 		t.Fatal(err)

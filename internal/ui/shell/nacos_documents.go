@@ -79,8 +79,14 @@ func (p nacosWorkspaceProvider) ListServices(ctx context.Context, tenant, group,
 	}
 	return out, total, err
 }
-func (p nacosWorkspaceProvider) CreateService(ctx context.Context, tenant, group, service string) error {
-	return p.session.CreateService(ctx, tenant, group, service, 0, nil)
+func (p nacosWorkspaceProvider) CreateService(ctx context.Context, tenant, group, service string, threshold float64) error {
+	return p.session.CreateService(ctx, tenant, group, service, threshold, nil)
+}
+func (p nacosWorkspaceProvider) UpdateService(ctx context.Context, tenant, group, service string, threshold float64) error {
+	return p.session.UpdateService(ctx, tenant, group, service, threshold, nil)
+}
+func (p nacosWorkspaceProvider) DeleteService(ctx context.Context, tenant, group, service string) error {
+	return p.session.DeleteService(ctx, tenant, group, service)
 }
 func (p nacosWorkspaceProvider) ListInstances(ctx context.Context, tenant, group, service string, healthyOnly bool) ([]nacosworkspace.Instance, error) {
 	in, err := p.session.ListInstances(ctx, tenant, group, service, healthyOnly)

@@ -34,7 +34,9 @@ type Provider interface {
 	PublishConfig(context.Context, Config) error
 	DeleteConfig(context.Context, string, string, string) error
 	ListServices(context.Context, string, string, string, int, int) ([]Service, int, error)
-	CreateService(context.Context, string, string, string) error
+	CreateService(context.Context, string, string, string, float64) error
+	UpdateService(context.Context, string, string, string, float64) error
+	DeleteService(context.Context, string, string, string) error
 	ListInstances(context.Context, string, string, string, bool) ([]Instance, error)
 	RegisterInstance(context.Context, string, string, string, string, int, map[string]string) error
 	DeregisterInstance(context.Context, string, string, string, string, int) error
@@ -70,7 +72,7 @@ type Document struct {
 	provider                                                     Provider
 	name                                                         string
 	namespace, namespaceName, dataID, group, content, configType string
-	service, instanceIP, instancePort                            string
+	service, instanceIP, instancePort, protectThreshold          string
 	status                                                       string
 	busy, closed, loaded                                         bool
 	cancel                                                       context.CancelFunc
@@ -94,7 +96,7 @@ func Open(id int64, deps Dependencies) (*Document, error) {
 	if deps.ProfileName != nil && deps.ProfileName(id) != "" {
 		name = deps.ProfileName(id) + " · Nacos"
 	}
-	return &Document{profileID: id, provider: p, name: name, group: "DEFAULT_GROUP", configType: "text", instanceIP: "127.0.0.1", instancePort: "19999", status: "就绪", results: make(chan result, 4)}, nil
+	return &Document{profileID: id, provider: p, name: name, group: "DEFAULT_GROUP", configType: "text", instanceIP: "127.0.0.1", instancePort: "19999", status: "就绪", protectThreshold: "0", results: make(chan result, 4)}, nil
 }
 func (d *Document) ProfileID() int64 { return d.profileID }
 func (d *Document) Name() string     { return d.name }
@@ -197,14 +199,40 @@ func (d *Document) deleteConfig() {
 		return result{err: provider.DeleteConfig(ctx, tenant, dataID, group), status: "配置已删除"}
 	})
 }
+func (d *Document) serviceThreshold() (float64, bool) {
+	value, err := strconv.ParseFloat(strings.TrimSpace(d.protectThreshold), 64)
+	return value, err == nil && value >= 0 && value <= 1
+}
 func (d *Document) createService() {
+	threshold, ok := d.serviceThreshold()
+	if strings.TrimSpace(d.service) == "" || !ok {
+		d.status = "Service 参数无效"
+		return
+	}
+	service, group, tenant, provider := d.service, d.group, d.namespace, d.provider
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.CreateService(ctx, tenant, group, service, threshold), status: "服务已创建"}
+	})
+}
+func (d *Document) updateService() {
+	threshold, ok := d.serviceThreshold()
+	if strings.TrimSpace(d.service) == "" || !ok {
+		d.status = "Service 参数无效"
+		return
+	}
+	service, group, tenant, provider := d.service, d.group, d.namespace, d.provider
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.UpdateService(ctx, tenant, group, service, threshold), status: "服务已更新"}
+	})
+}
+func (d *Document) deleteService() {
 	if strings.TrimSpace(d.service) == "" {
 		d.status = "Service name 不能为空"
 		return
 	}
 	service, group, tenant, provider := d.service, d.group, d.namespace, d.provider
 	d.start(func(ctx context.Context) result {
-		return result{err: provider.CreateService(ctx, tenant, group, service), status: "服务已创建"}
+		return result{err: provider.DeleteService(ctx, tenant, group, service), status: "服务已删除"}
 	})
 }
 func (d *Document) register() {
@@ -300,8 +328,15 @@ func (d *Document) View(c *ui.Context) {
 			ui.TextInput(c, &d.service).Label("Service name").Grow(1)
 			ui.TextInput(c, &d.instanceIP).Label("IP").Width(theme.Font(c, 130))
 			ui.TextInput(c, &d.instancePort).Label("Port").Width(theme.Font(c, 90))
+			ui.TextInput(c, &d.protectThreshold).Label("保护阈值").Width(theme.Font(c, 100))
 			if ui.Button(c, "创建服务").Disabled(d.busy).Clicked() {
 				d.createService()
+			}
+			if ui.Button(c, "更新服务").Disabled(d.busy).Clicked() {
+				d.updateService()
+			}
+			if ui.Button(c, "删除服务").Disabled(d.busy).Clicked() {
+				d.deleteService()
 			}
 			if ui.Button(c, "注册实例").Disabled(d.busy).Clicked() {
 				d.register()
