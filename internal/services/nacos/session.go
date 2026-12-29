@@ -811,6 +811,26 @@ func (s *Session) GetConfig(ctx context.Context, tenant, dataID, group string) (
 		}
 		return ConfigItem{}, safeError(err)
 	}
+	if strings.TrimSpace(string(raw)) == "" {
+		v3q := url.Values{"namespaceId": {nacosV3Namespace(tenant)}, "dataId": {dataID}, "groupName": {group}}
+		if v3raw, v3err := s.endpoint(ctx, http.MethodGet, "/v3/admin/cs/config?"+v3q.Encode(), nil); v3err == nil {
+			var envelope struct {
+				Code int `json:"code"`
+				Data struct {
+					Content string `json:"content"`
+					Value   string `json:"value"`
+					Type    string `json:"type"`
+				} `json:"data"`
+			}
+			if json.Unmarshal(v3raw, &envelope) == nil && (envelope.Code == 0 || envelope.Code == 200) {
+				content := envelope.Data.Content
+				if content == "" {
+					content = envelope.Data.Value
+				}
+				return ConfigItem{DataID: dataID, Group: group, Tenant: tenant, Content: content, Type: envelope.Data.Type}, nil
+			}
+		}
+	}
 	return ConfigItem{DataID: dataID, Group: group, Tenant: tenant, Content: string(raw)}, nil
 }
 func (s *Session) PublishConfig(ctx context.Context, item ConfigItem) error {
