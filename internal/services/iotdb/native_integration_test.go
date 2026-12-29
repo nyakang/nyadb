@@ -254,7 +254,7 @@ func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
 	if !runtime.Capabilities.Explain {
 		t.Fatal("IoTDB EXPLAIN capability was not published")
 	}
-	if !runtime.Capabilities.Count || runtime.CountObservation == nil {
+	if !runtime.Capabilities.Count || runtime.CountObservation == nil || !runtime.NativeFieldMetadata {
 		t.Fatal("table count capability was not published")
 	}
 	count, err := runtime.CountObservation(ctx, p.ID, database, "events")

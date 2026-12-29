@@ -22,7 +22,7 @@ func (s *Session) DataRuntime() contract.DataRuntime {
 		caps.Count = true
 		caps.FieldChunks = true
 	}
-	return contract.DataRuntime{PageCancellationAcknowledged: true, ReserveDocument: s.ReserveDataDocument, Loader: s.load, AdvancedLoader: s.page, CountObservation: s.count, Chunk: s.chunk, Saver: s.save, TableMetadata: s.tableMetadata, TableInfo: s.tableInfo, Exporter: s.export, JSONL: s.jsonl, Capabilities: caps, EditKinds: []string{"insert", "update", "delete"}, FieldReadScopeHint: "IoTDB 字段读取原始行并检查主键；每次最多读取 1024 个字符或字节。", ReadScopeHint: "IoTDB 分页读取当前路径数据；跨页不提供一致快照。"}
+	return contract.DataRuntime{PageCancellationAcknowledged: true, ReserveDocument: s.ReserveDataDocument, Loader: s.load, AdvancedLoader: s.page, CountObservation: s.count, Chunk: s.chunk, Saver: s.save, TableMetadata: s.tableMetadata, TableInfo: s.tableInfo, Exporter: s.export, JSONL: s.jsonl, Capabilities: caps, NativeFieldMetadata: s.tableDialect(), EditKinds: []string{"insert", "update", "delete"}, FieldReadScopeHint: "IoTDB 字段读取原始行并检查主键；每次最多读取 1024 个字符或字节。", ReadScopeHint: "IoTDB 分页读取当前路径数据；跨页不提供一致快照。"}
 }
 
 func (s *Session) chunk(ctx context.Context, id int64, db, table, field string, ref contract.RowRef, offset int64, units int) (*contract.FieldChunk, error) {
