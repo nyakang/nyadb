@@ -228,7 +228,7 @@ func (p kafkaWorkspaceProvider) Queues(ctx context.Context) ([]mqworkspace.Queue
 	in, err := p.session.Queues(ctx)
 	out := make([]mqworkspace.Queue, len(in))
 	for i, q := range in {
-		out[i] = mqworkspace.Queue{Name: q.Name, Messages: q.Messages, Consumers: q.Consumers}
+		out[i] = mqworkspace.Queue{Name: q.Name, Messages: q.Messages, Consumers: q.Consumers, Partitions: q.Partitions}
 	}
 	return out, err
 }

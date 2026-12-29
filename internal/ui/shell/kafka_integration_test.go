@@ -87,7 +87,21 @@ func TestKafkaPublicConnectionAndConsole(t *testing.T) {
 		}
 	}
 	if !tt.HasText("分区已扩容") {
-		t.Fatal("Kafka partition expansion did not settle")
+		status := "<none>"
+		if tab := s.currentTab(); tab != nil && tab.mq != nil {
+			status = tab.mq.Status()
+		}
+		t.Fatalf("Kafka partition expansion did not settle, status=%q", status)
+	}
+	for i := 0; i < 400; i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+		if tt.HasText("分区 2") {
+			break
+		}
+	}
+	if !tt.HasText("分区 2") {
+		t.Fatal("Kafka console did not display expanded partition count")
 	}
 	if err := tt.Click("删除队列"); err != nil {
 		t.Fatal(err)

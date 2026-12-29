@@ -15,6 +15,7 @@ import (
 type Queue struct {
 	Name                string
 	Messages, Consumers int
+	Partitions          int
 }
 type Exchange struct{ Name, Type string }
 type Subscription struct{ Name string }
@@ -521,6 +522,11 @@ func (d *Document) consume() {
 				if r.subscriptions != nil {
 					d.subscriptions = r.subscriptions
 				}
+				if r.status == "分区已扩容" {
+					d.loaded = false
+					d.queues = nil
+					d.exchanges = nil
+				}
 				d.status = r.status
 			}
 		default:
@@ -619,7 +625,11 @@ func (d *Document) View(c *ui.Context) {
 		})
 		ui.Text(c, fmt.Sprintf("队列 %d · Exchange %d · 订阅 %d · 消息 %d", len(d.queues), len(d.exchanges), len(d.subscriptions), len(d.messages))).TextColor(p.Muted)
 		for _, q := range d.queues {
-			ui.Text(c, fmt.Sprintf("队列 %s · 消息 %d · 消费者 %d", q.Name, q.Messages, q.Consumers)).SingleLine()
+			if q.Partitions > 0 {
+				ui.Text(c, fmt.Sprintf("队列 %s · 分区 %d · 消息 %d · 消费者 %d", q.Name, q.Partitions, q.Messages, q.Consumers)).SingleLine()
+			} else {
+				ui.Text(c, fmt.Sprintf("队列 %s · 消息 %d · 消费者 %d", q.Name, q.Messages, q.Consumers)).SingleLine()
+			}
 		}
 		for _, e := range d.exchanges {
 			ui.Text(c, fmt.Sprintf("Exchange %s · %s", e.Name, e.Type)).SingleLine()
