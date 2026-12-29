@@ -60,13 +60,13 @@ func (s *State) redisOptions(c *ui.Context, width float32, tab string) bool {
 			theme.Field(c, locales.Text("TLS 模式："), func() {
 				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "verify-full"}, "Redis TLS 模式", fieldWidth, false)
 			})
-			s.editorInputRow(c, "CA 证书", "Redis CA 证书", &a.CAFile, labelWidth, fieldWidth)
+			s.nativeTLSFile(c, "CA 证书", "Redis CA 证书", &a.CAFile, RedisCAFile, fieldWidth)
 			s.editorInputRow(c, "证书服务器名", "证书服务器名", &a.ServerName, labelWidth, fieldWidth)
 			if a.Topology == "sentinel" {
 				theme.Field(c, locales.Text("Sentinel TLS 模式："), func() {
 					connectionFormSelect(c, &a.SentinelTLSMode, []string{"disable", "verify-full"}, "Sentinel TLS 模式", fieldWidth, false)
 				})
-				s.editorInputRow(c, "Sentinel CA 证书", "Sentinel CA 证书", &a.SentinelCAFile, labelWidth, fieldWidth)
+				s.nativeTLSFile(c, "Sentinel CA 证书", "Sentinel CA 证书", &a.SentinelCAFile, RedisSentinelCAFile, fieldWidth)
 				s.editorInputRow(c, "Sentinel 证书服务器名", "Sentinel 证书服务器名", &a.SentinelServerName, labelWidth, fieldWidth)
 			}
 		})

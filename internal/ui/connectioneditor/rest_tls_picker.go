@@ -155,6 +155,20 @@ func (s *State) selectCAOnlyTLSFile(kind EngineFile, path string) bool {
 		expected, slot = connections.VictoriaMetrics, &s.connectionDraft.VictoriaMetricsOptions.CAFile
 	case CassandraCAFile:
 		expected, slot = connections.Cassandra, &s.connectionDraft.CassandraOptions.CAFile
+	case SQLServerCAFile:
+		expected, slot = connections.SQLServer, &s.connectionDraft.SQLServerOptions.CAFile
+	case MongoDBCAFile:
+		expected, slot = connections.MongoDB, &s.connectionDraft.MongoDBOptions.CAFile
+	case RedisCAFile:
+		expected, slot = connections.Redis, &s.connectionDraft.RedisOptions.CAFile
+	case RedisSentinelCAFile:
+		expected, slot = connections.Redis, &s.connectionDraft.RedisOptions.SentinelCAFile
+	case QuestDBCAFile:
+		expected, slot = connections.QuestDB, &s.connectionDraft.QuestDBOptions.CAFile
+	case OracleCAFile:
+		expected, slot = connections.Oracle, &s.connectionDraft.OracleOptions.CAFile
+	case DynamoDBCAFile:
+		expected, slot = connections.DynamoDB, &s.connectionDraft.DynamoDBOptions.CAFile
 	default:
 		return false
 	}

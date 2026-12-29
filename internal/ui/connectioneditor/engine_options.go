@@ -107,6 +107,13 @@ const (
 	InfluxDB3CAFile
 	VictoriaMetricsCAFile
 	CassandraCAFile
+	SQLServerCAFile
+	MongoDBCAFile
+	RedisCAFile
+	RedisSentinelCAFile
+	QuestDBCAFile
+	OracleCAFile
+	DynamoDBCAFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }
@@ -920,7 +927,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 				theme.Field(c, locales.Text("TLS 模式："), func() {
 					connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"verify-full", "require", "disable"}, "SQL Server TLS 模式", fieldWidth, false)
 				})
-				s.editorInputRow(c, "CA 证书", "SQL Server CA 证书", &a.CAFile, labelWidth, fieldWidth)
+				s.nativeTLSFile(c, "CA 证书", "SQL Server CA 证书", &a.CAFile, SQLServerCAFile, fieldWidth)
 				s.editorInputRow(c, "证书服务器名", "证书服务器名", &a.ServerName, labelWidth, fieldWidth)
 				ui.Text(c, locales.Text("verify-full 校验服务器证书；require 仅加密，disable 关闭 TLS。"))
 			})

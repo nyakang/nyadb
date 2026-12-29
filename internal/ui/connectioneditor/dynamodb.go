@@ -62,7 +62,7 @@ func (s *State) dynamodbOptions(c *ui.Context, width float32, tab string) bool {
 			return
 		}
 		ui.Text(c, locales.Text("DynamoDB TLS 使用 HTTPS 端点并校验证书；HTTP 仅适用于本地兼容服务。"))
-		s.editorInputRow(c, "CA 证书", "DynamoDB CA 证书", &s.connectionDraft.DynamoDBOptions.CAFile, labelWidth, fieldWidth)
+		s.nativeTLSFile(c, "CA 证书", "DynamoDB CA 证书", &s.connectionDraft.DynamoDBOptions.CAFile, DynamoDBCAFile, fieldWidth)
 		s.editorInputRow(c, "证书服务器名", "DynamoDB 证书服务器名", &s.connectionDraft.DynamoDBOptions.ServerName, labelWidth, fieldWidth)
 	})
 	return true

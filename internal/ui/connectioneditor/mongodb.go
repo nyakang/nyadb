@@ -34,7 +34,7 @@ func (s *State) mongoDBOptions(c *ui.Context, width float32, tab string) bool {
 			theme.Field(c, locales.Text("TLS 模式："), func() {
 				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "verify-full"}, "MongoDB TLS 模式", fieldWidth, false)
 			})
-			s.editorInputRow(c, "CA 证书", "MongoDB CA 证书", &a.CAFile, labelWidth, fieldWidth)
+			s.nativeTLSFile(c, "CA 证书", "MongoDB CA 证书", &a.CAFile, MongoDBCAFile, fieldWidth)
 		})
 		return true
 	}

@@ -46,7 +46,7 @@ func (s *State) questDBOptions(c *ui.Context, width float32, tab string) bool {
 				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "require", "verify-full"}, "QuestDB TLS 模式", fieldWidth, false)
 			})
 			if s.connectionDraft.TLSMode == "verify-full" {
-				s.editorInputRow(c, "CA 证书", "QuestDB CA 证书", &o.CAFile, connectionFormLabelWidth, fieldWidth)
+				s.nativeTLSFile(c, "CA 证书", "QuestDB CA 证书", &o.CAFile, QuestDBCAFile, fieldWidth)
 			}
 		})
 		return true

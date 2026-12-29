@@ -168,6 +168,13 @@ func TestCAOnlyEditorsPickersRejectStaleAndDisabledCompletions(t *testing.T) {
 		{"InfluxDB3", connections.InfluxDB3, InfluxDB3CAFile, func(p *connections.Profile) string { return p.InfluxDB3Options.CAFile }},
 		{"VictoriaMetrics", connections.VictoriaMetrics, VictoriaMetricsCAFile, func(p *connections.Profile) string { return p.VictoriaMetricsOptions.CAFile }},
 		{"Cassandra", connections.Cassandra, CassandraCAFile, func(p *connections.Profile) string { return p.CassandraOptions.CAFile }},
+		{"SQLServer", connections.SQLServer, SQLServerCAFile, func(p *connections.Profile) string { return p.SQLServerOptions.CAFile }},
+		{"MongoDB", connections.MongoDB, MongoDBCAFile, func(p *connections.Profile) string { return p.MongoDBOptions.CAFile }},
+		{"Redis", connections.Redis, RedisCAFile, func(p *connections.Profile) string { return p.RedisOptions.CAFile }},
+		{"RedisSentinel", connections.Redis, RedisSentinelCAFile, func(p *connections.Profile) string { return p.RedisOptions.SentinelCAFile }},
+		{"QuestDB", connections.QuestDB, QuestDBCAFile, func(p *connections.Profile) string { return p.QuestDBOptions.CAFile }},
+		{"Oracle", connections.Oracle, OracleCAFile, func(p *connections.Profile) string { return p.OracleOptions.CAFile }},
+		{"DynamoDB", connections.DynamoDB, DynamoDBCAFile, func(p *connections.Profile) string { return p.DynamoDBOptions.CAFile }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

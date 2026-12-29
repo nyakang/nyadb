@@ -95,6 +95,13 @@ const (
 	InfluxDB3CAFile            = connectioneditor.InfluxDB3CAFile
 	VictoriaMetricsCAFile      = connectioneditor.VictoriaMetricsCAFile
 	CassandraCAFile            = connectioneditor.CassandraCAFile
+	SQLServerCAFile            = connectioneditor.SQLServerCAFile
+	MongoDBCAFile              = connectioneditor.MongoDBCAFile
+	RedisCAFile                = connectioneditor.RedisCAFile
+	RedisSentinelCAFile        = connectioneditor.RedisSentinelCAFile
+	QuestDBCAFile              = connectioneditor.QuestDBCAFile
+	OracleCAFile               = connectioneditor.OracleCAFile
+	DynamoDBCAFile             = connectioneditor.DynamoDBCAFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) {
