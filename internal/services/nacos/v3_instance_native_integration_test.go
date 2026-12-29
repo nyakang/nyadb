@@ -48,15 +48,29 @@ func TestNativeNacosV3AuthenticatedInstanceLifecycleFixture(t *testing.T) {
 	if err := s.UpdateInstance(ctx, "", "DEFAULT_GROUP", service, "127.0.0.1", 20001, 0.5, true, true, "DEFAULT", map[string]string{"source": "updated"}); err != nil {
 		t.Fatal("update instance: ", err)
 	}
-	instances, err = s.ListInstances(ctx, "", "DEFAULT_GROUP", service, false)
-	if err != nil || len(instances) != 1 || instances[0].Weight != 0.5 || instances[0].Metadata["source"] != "updated" {
+	// Nacos persists the instance metadata asynchronously. Poll the real
+	// catalog instead of asserting against its short-lived pre-update cache.
+	var updated bool
+	for attempt := 0; attempt < 50; attempt++ {
+		instances, err = s.ListInstances(ctx, "", "DEFAULT_GROUP", service, false)
+		if err == nil && len(instances) == 1 && instances[0].Weight == 0.5 && instances[0].Metadata["source"] == "updated" {
+			updated = true
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if !updated {
 		t.Fatalf("updated instance: %+v %v", instances, err)
 	}
 	if err := s.DeregisterInstance(ctx, "", "DEFAULT_GROUP", service, "127.0.0.1", 20001); err != nil {
 		t.Fatal("deregister instance: ", err)
 	}
-	instances, err = s.ListInstances(ctx, "", "DEFAULT_GROUP", service, false)
-	if err != nil || len(instances) != 0 {
-		t.Fatalf("deregistered instance remained: %+v %v", instances, err)
+	for attempt := 0; attempt < 50; attempt++ {
+		instances, err = s.ListInstances(ctx, "", "DEFAULT_GROUP", service, false)
+		if err == nil && len(instances) == 0 {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
+	t.Fatalf("deregistered instance remained: %+v %v", instances, err)
 }

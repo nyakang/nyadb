@@ -28,12 +28,14 @@ var (
 )
 
 type Session struct {
-	mu     sync.Mutex
-	id     int64
-	client *http.Client
-	base   string
-	token  string
-	closed bool
+	mu       sync.Mutex
+	id       int64
+	client   *http.Client
+	base     string
+	username string
+	password string
+	token    string
+	closed   bool
 }
 
 func OpenSession(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {
@@ -51,7 +53,7 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 	}
 	transport := &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second}).DialContext, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host, InsecureSkipVerify: p.TLSMode == "require" || o.TLSSkipVerify}} // #nosec G402 -- explicit user setting.
 	root := scheme + "://" + net.JoinHostPort(p.Host, strconv.Itoa(int(p.Port))) + o.ContextPath
-	s := &Session{id: p.ID, client: &http.Client{Transport: transport, Timeout: time.Duration(o.RequestTimeoutSeconds) * time.Second}, base: strings.TrimRight(root, "/")}
+	s := &Session{id: p.ID, client: &http.Client{Transport: transport, Timeout: time.Duration(o.RequestTimeoutSeconds) * time.Second}, base: strings.TrimRight(root, "/"), username: p.Username, password: password}
 	// Nacos keeps the health and several catalog endpoints public even when
 	// authentication is enabled. A successful anonymous health check therefore
 	// does not establish the credentials configured on the profile. Always run
@@ -169,6 +171,7 @@ func (s *Session) Close() error {
 	}
 	s.closed = true
 	s.token = ""
+	s.password = ""
 	s.mu.Unlock()
 	if t, ok := s.client.Transport.(*http.Transport); ok {
 		t.CloseIdleConnections()
@@ -305,12 +308,47 @@ func (s *Session) endpoint(ctx context.Context, method, path string, form url.Va
 	}
 	if token != "" {
 		q := req.URL.Query()
-		if strings.HasPrefix(path, "/v3/") {
-			req.Header.Set("accessToken", token)
-		} else {
-			q.Set("accessToken", token)
-			req.URL.RawQuery = q.Encode()
-		}
+		// Nacos 3 accepts the token in the standard Authorization header. Keep
+		// the query form as well because several console APIs still resolve
+		// accessToken from request parameters, including password updates.
+		q.Set("accessToken", token)
+		req.URL.RawQuery = q.Encode()
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("accessToken", token)
+	}
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("Nacos API HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+	}
+	return raw, nil
+}
+
+// endpointWithoutAuth is used only for Nacos operations that explicitly
+// authenticate from username/password form fields. Nacos 3's password update
+// endpoint rejects a bearer-authenticated request for another user before it
+// evaluates those fields.
+func (s *Session) endpointWithoutAuth(ctx context.Context, method, path string, form url.Values) ([]byte, error) {
+	var body io.Reader
+	if form != nil {
+		body = strings.NewReader(form.Encode())
+	}
+	req, err := http.NewRequestWithContext(ctx, method, s.base+path, body)
+	if err != nil {
+		return nil, err
+	}
+	if form != nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	s.mu.Lock()
+	closed := s.closed
+	s.mu.Unlock()
+	if closed {
+		return nil, contract.ErrRevoked
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
@@ -673,7 +711,36 @@ func (s *Session) UpdateUserPassword(ctx context.Context, username, password str
 	if strings.TrimSpace(username) == "" || len([]rune(password)) < 6 || strings.ContainsAny(username, "\x00\r\n") {
 		return ErrInvalid
 	}
-	_, err := s.endpointV1V3(ctx, http.MethodPut, "/v1/auth/users", "/v3/auth/user", url.Values{"username": {username}, "newPassword": {password}})
+	form := url.Values{"username": {username}, "newPassword": {password}}
+	// Nacos 3.0's console password endpoint is marked identity-only and can
+	// re-authenticate same-user changes from request credentials. Keep the
+	// opening password in memory for that compatibility fallback. Nacos 2
+	// ignores the extra field.
+	s.mu.Lock()
+	currentPassword, currentUsername := s.password, s.username
+	s.mu.Unlock()
+	if currentPassword != "" {
+		form.Set("password", currentPassword)
+	}
+	var err error
+	// Newer Nacos 3 releases correctly refresh the admin role from the bearer
+	// token. Try that path first. Older 3.0 releases have an upstream bug in
+	// this identity-only endpoint, so a same-user password update can still
+	// fall back to the credential form.
+	_, err = s.endpointV1V3(ctx, http.MethodPut, "/v1/auth/users", "/v3/auth/user", form)
+	if err != nil && currentPassword != "" && currentUsername == username && isNacosCompatibilityFailure(err) {
+		_, err = s.endpointWithoutAuth(ctx, http.MethodPut, "/v1/auth/users", form)
+		if err != nil && isNacosCompatibilityFailure(err) {
+			_, err = s.endpointWithoutAuth(ctx, http.MethodPut, "/v3/auth/user", form)
+		}
+	}
+	if err == nil && currentUsername == username {
+		s.mu.Lock()
+		if !s.closed {
+			s.password = password
+		}
+		s.mu.Unlock()
+	}
 	return safeError(err)
 }
 
@@ -1231,7 +1298,11 @@ func (s *Session) UpdateInstance(ctx context.Context, tenant, group, service, ip
 	_, err := s.endpoint(ctx, http.MethodPut, "/v1/ns/instance", form)
 	if err != nil && isNacosCompatibilityFailure(err) {
 		form.Set("namespaceId", nacosV3Namespace(tenant))
-		_, err = s.endpoint(ctx, http.MethodPut, "/v3/admin/ns/instance/partial", form)
+		// The partial endpoint is limited to ephemeral instances. The public
+		// API accepts persistent instances too, so use the full v3 update here
+		// to preserve the registration mode and make weight/metadata changes
+		// observable for both kinds of instance.
+		_, err = s.endpoint(ctx, http.MethodPut, "/v3/admin/ns/instance", form)
 	}
 	return safeError(err)
 }
