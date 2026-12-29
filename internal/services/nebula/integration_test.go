@@ -8,6 +8,7 @@ import (
 
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/connections"
+	nebula "github.com/vesoft-inc/nebula-go/v3"
 )
 
 func TestNebulaGraph38RealQueryMetadataAndRecovery(t *testing.T) {
@@ -28,6 +29,61 @@ func TestNebulaGraph38RealQueryMetadataAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer q.Release()
+	// Keep the disposable fixture self-contained. Space creation must happen
+	// outside the selected-space session because graphd rejects USE before the
+	// space exists. The product session below performs all query and metadata
+	// assertions against the freshly created space.
+	bootstrapConf := nebula.GetDefaultConf()
+	bootstrapConf.MaxConnPoolSize, bootstrapConf.MinConnPoolSize = 1, 1
+	bootstrapPool, err := nebula.NewConnectionPool([]nebula.HostAddress{{Host: "127.0.0.1", Port: 9669}}, bootstrapConf, nil)
+	if err != nil {
+		t.Fatal("create Nebula bootstrap pool: ", err)
+	}
+	bootstrapSession, err := bootstrapPool.GetSession("root", "nebula")
+	if err != nil {
+		bootstrapPool.Close()
+		t.Fatal("open Nebula bootstrap session: ", err)
+	}
+	var createResult *nebula.ResultSet
+	var createErr error
+	for attempt := 0; attempt < 30; attempt++ {
+		createResult, createErr = bootstrapSession.Execute(`CREATE SPACE IF NOT EXISTS nyadb_nebula_it(partition_num=1, replica_factor=1, vid_type=FIXED_STRING(20))`)
+		if createErr == nil && createResult != nil && createResult.IsSucceed() {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	if createErr != nil || createResult == nil || !createResult.IsSucceed() {
+		bootstrapSession.Release()
+		bootstrapPool.Close()
+		message := ""
+		if createResult != nil {
+			message = createResult.GetErrorMsg()
+		}
+		t.Fatalf("create Nebula space: result=%v message=%s err=%v", createResult, message, createErr)
+	}
+	bootstrapSession.Release()
+	bootstrapPool.Close()
+	var tagErr error
+	for attempt := 0; attempt < 30; attempt++ {
+		if _, tagErr = q.Execute(ctx, p.Database, `CREATE TAG IF NOT EXISTS person(name string, age int)`); tagErr == nil {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	if tagErr != nil {
+		t.Fatal("create Nebula tag: ", tagErr)
+	}
+	var insertErr error
+	for attempt := 0; attempt < 30; attempt++ {
+		if _, insertErr = q.Execute(ctx, p.Database, `INSERT VERTEX person(name, age) VALUES "p1":("alice", 42)`); insertErr == nil {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	if insertErr != nil {
+		t.Fatal("insert Nebula vertex: ", insertErr)
+	}
 	result, err := q.Execute(ctx, p.Database, `FETCH PROP ON person "p1" YIELD person.name AS name, person.age AS age`)
 	if err != nil || len(result.Sets) != 1 || len(result.Sets[0].Rows) != 1 || result.Sets[0].Rows[0][0].Text != "alice" {
 		t.Fatalf("Nebula query result=%+v err=%v", result, err)
