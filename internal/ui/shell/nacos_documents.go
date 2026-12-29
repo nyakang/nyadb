@@ -45,6 +45,9 @@ func (p nacosWorkspaceProvider) Namespaces(ctx context.Context) ([]nacosworkspac
 func (p nacosWorkspaceProvider) CreateNamespace(ctx context.Context, id, name, description string) error {
 	return p.session.CreateNamespace(ctx, id, name, description)
 }
+func (p nacosWorkspaceProvider) UpdateNamespace(ctx context.Context, id, name, description string) error {
+	return p.session.UpdateNamespace(ctx, id, name, description)
+}
 func (p nacosWorkspaceProvider) DeleteNamespace(ctx context.Context, id string) error {
 	return p.session.DeleteNamespace(ctx, id)
 }

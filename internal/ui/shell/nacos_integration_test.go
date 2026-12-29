@@ -58,7 +58,7 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "内容搜索", "正文关键词", "搜索配置正文", "服务", "创建服务", "更新服务", "删除服务", "注册实例", "注销实例"} {
+	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "更新命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "内容搜索", "正文关键词", "搜索配置正文", "服务", "创建服务", "更新服务", "删除服务", "注册实例", "注销实例"} {
 		if !tt.HasText(label) {
 			t.Fatalf("Nacos console missing %q", label)
 		}
@@ -76,6 +76,17 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	if !tt.HasText("命名空间已创建") {
 		t.Fatalf("Nacos namespace creation failed: %s", s.currentTab().nacos.Status())
 	}
+	setTestInput(t, tt, "名称", "NyaDB UI namespace renamed")
+	if err := tt.Click("更新命名空间"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("命名空间已更新"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("命名空间已更新") {
+		t.Fatalf("Nacos namespace update failed: %s", s.currentTab().nacos.Status())
+	}
 	if err := tt.Click("刷新"); err != nil {
 		t.Fatal(err)
 	}
@@ -85,6 +96,9 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	}
 	if !tt.HasText("Namespace " + namespaceID) {
 		t.Fatal("Nacos console did not show created namespace")
+	}
+	if !tt.HasText("NyaDB UI namespace renamed") {
+		t.Fatal("Nacos console did not show updated namespace")
 	}
 	dataID := fmt.Sprintf("nyadb-ui-%d", time.Now().UnixNano())
 	serviceName := fmt.Sprintf("nyadb-ui-service-%d", time.Now().UnixNano())

@@ -32,6 +32,7 @@ type Instance struct {
 type Provider interface {
 	Namespaces(context.Context) ([]Namespace, error)
 	CreateNamespace(context.Context, string, string, string) error
+	UpdateNamespace(context.Context, string, string, string) error
 	DeleteNamespace(context.Context, string) error
 	ListConfigs(context.Context, string, string, int, int) ([]Config, int, error)
 	SearchConfigContent(context.Context, string, string, string, int) ([]ContentMatch, error)
@@ -154,6 +155,17 @@ func (d *Document) deleteNamespace() {
 	id, provider := d.namespace, d.provider
 	d.start(func(ctx context.Context) result {
 		return result{err: provider.DeleteNamespace(ctx, id), status: "命名空间已删除"}
+	})
+}
+
+func (d *Document) updateNamespace() {
+	if strings.TrimSpace(d.namespace) == "" || strings.TrimSpace(d.namespaceName) == "" {
+		d.status = "Namespace 参数不能为空"
+		return
+	}
+	id, name, provider := d.namespace, d.namespaceName, d.provider
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.UpdateNamespace(ctx, id, name, "NyaDB workspace"), status: "命名空间已更新"}
 	})
 }
 
@@ -326,6 +338,9 @@ func (d *Document) View(c *ui.Context) {
 			ui.TextInput(c, &d.namespaceName).Label("名称").Grow(1)
 			if ui.Button(c, "创建命名空间").Disabled(d.busy).Clicked() {
 				d.createNamespace()
+			}
+			if ui.Button(c, "更新命名空间").Disabled(d.busy).Clicked() {
+				d.updateNamespace()
 			}
 			if ui.Button(c, "删除命名空间").Disabled(d.busy).Clicked() {
 				d.deleteNamespace()

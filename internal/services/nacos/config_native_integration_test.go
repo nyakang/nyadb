@@ -49,6 +49,18 @@ func TestNativeNacosNamespaceAndConfigCRUDFixture(t *testing.T) {
 	if !present {
 		t.Fatal("created namespace missing")
 	}
+	if err := s.UpdateNamespace(ctx, id, "NyaDB test renamed", "updated"); err != nil {
+		t.Fatal("update namespace: ", err)
+	}
+	updated := false
+	for _, n := range mustNamespaces(t, s, ctx) {
+		if n.ID == id && n.Name == "NyaDB test renamed" {
+			updated = true
+		}
+	}
+	if !updated {
+		t.Fatal("updated namespace missing")
+	}
 	item := ConfigItem{DataID: "nyadb-test", Group: "DEFAULT_GROUP", Tenant: id, Content: "hello: world", Type: "yaml"}
 	if err := s.PublishConfig(ctx, item); err != nil {
 		t.Fatal("publish config: ", err)
@@ -90,4 +102,13 @@ func TestNativeNacosNamespaceAndConfigCRUDFixture(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Fatal("deleted config still readable")
+}
+
+func mustNamespaces(t *testing.T, s *Session, ctx context.Context) []Namespace {
+	t.Helper()
+	items, err := s.Namespaces(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return items
 }
