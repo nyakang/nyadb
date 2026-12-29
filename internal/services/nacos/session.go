@@ -336,7 +336,7 @@ func isNacosCompatibilityFailure(err error) bool {
 	if err == nil {
 		return false
 	}
-	return strings.Contains(err.Error(), "HTTP 404") || strings.Contains(err.Error(), "HTTP 405") || strings.Contains(err.Error(), "HTTP 410") || strings.Contains(err.Error(), "HTTP 500")
+	return strings.Contains(err.Error(), "HTTP 404") || strings.Contains(err.Error(), "HTTP 405") || strings.Contains(err.Error(), "HTTP 410") || strings.Contains(err.Error(), "HTTP 500") || strings.Contains(err.Error(), "HTTP 501")
 }
 
 func (s *Session) endpointListV1V3(ctx context.Context, v1Path, v3Path string, query url.Values) ([]byte, error) {
