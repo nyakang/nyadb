@@ -34,6 +34,13 @@ type Provider interface {
 	Receive(context.Context, string) (Message, error)
 }
 
+// QueueMutationProvider is implemented by brokers that expose an explicit
+// queue deletion operation. It remains optional so products with different
+// object models can keep the shared workspace boundary unchanged.
+type QueueMutationProvider interface {
+	DeleteQueue(context.Context, string) error
+}
+
 // SubscriptionProvider is optional for brokers with durable subscriptions.
 type SubscriptionProvider interface {
 	Subscriptions(context.Context, string) ([]Subscription, error)
@@ -239,6 +246,27 @@ func (d *Document) declareQueue() {
 	}()
 }
 
+func (d *Document) deleteQueue() {
+	if d.busy || d.closed || strings.TrimSpace(d.queue) == "" {
+		return
+	}
+	p, ok := d.provider.(QueueMutationProvider)
+	if !ok {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	queue := d.queue
+	go func() {
+		err := p.DeleteQueue(ctx, queue)
+		select {
+		case d.results <- result{err: err, status: "队列已删除"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
 func (d *Document) publish() {
 	if d.busy || d.closed || strings.TrimSpace(d.routingKey) == "" {
 		return
@@ -341,6 +369,11 @@ func (d *Document) View(c *ui.Context) {
 			ui.TextInput(c, &d.queue).Label("队列名称").Grow(1)
 			if ui.Button(c, "声明队列").Disabled(d.busy).Clicked() {
 				d.declareQueue()
+			}
+			if _, ok := d.provider.(QueueMutationProvider); ok {
+				if ui.Button(c, "删除队列").Disabled(d.busy).Clicked() {
+					d.deleteQueue()
+				}
 			}
 			if ui.Button(c, "刷新").Disabled(d.busy).Clicked() {
 				d.refresh()

@@ -56,4 +56,16 @@ func TestRabbitMQNativeRoundTripAndManagement(t *testing.T) {
 	if _, err := x.Exchanges(ctx); err != nil {
 		t.Fatal(err)
 	}
+	if err := x.DeleteQueue(ctx, "nyadb-it"); err != nil {
+		t.Fatal(err)
+	}
+	queues, err = x.Queues(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range queues {
+		if q.Name == "nyadb-it" {
+			t.Fatalf("deleted queue still present: %+v", queues)
+		}
+	}
 }

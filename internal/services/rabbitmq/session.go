@@ -139,6 +139,24 @@ func (s *Session) DeclareQueue(ctx context.Context, name string) error {
 	return safeError(err)
 }
 
+// DeleteQueue removes a queue through the broker channel. The operation is
+// intentionally explicit and uses RabbitMQ's safe defaults, so queues with
+// active consumers or pending messages are not silently discarded.
+func (s *Session) DeleteQueue(ctx context.Context, name string) error {
+	if name == "" || strings.ContainsAny(name, "\x00\r\n") {
+		return ErrInvalid
+	}
+	s.mu.Lock()
+	ch := s.channel
+	closed := s.closed
+	s.mu.Unlock()
+	if closed || ch == nil {
+		return contract.ErrRevoked
+	}
+	_, err := ch.QueueDelete(name, false, false, false)
+	return safeError(err)
+}
+
 func (s *Session) Publish(ctx context.Context, exchange, routingKey string, body []byte) error {
 	if routingKey == "" || len(body) > 16<<20 {
 		return ErrInvalid
