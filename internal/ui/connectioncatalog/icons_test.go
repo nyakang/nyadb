@@ -76,7 +76,7 @@ func TestResearchCatalogIconsRejectInvalidFilesIndividually(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded, err := s.LoadLocalResearchIcons(dir)
-	if loaded != 1 || err == nil || s.researchIcons["PostgreSQL"] == nil {
+	if loaded != 2 || err == nil || s.researchIcons["PostgreSQL"] == nil {
 		t.Fatalf("bad assets must not block good assets: count=%d err=%v", loaded, err)
 	}
 	testResearchPNG(t, dir, researchIconResources["MySQL"], 64, 64)
@@ -84,13 +84,13 @@ func TestResearchCatalogIconsRejectInvalidFilesIndividually(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded, err = s.LoadLocalResearchIcons(dir)
-	if loaded != 2 || err == nil {
+	if loaded != 3 || err == nil {
 		t.Fatalf("oversized image must be rejected, other PNGs preserved: count=%d err=%v", loaded, err)
 	}
 }
 
 func TestResearchIconResourceMapCoverage(t *testing.T) {
-	if len(researchIconResources) != 20 {
+	if len(researchIconResources) != 21 {
 		t.Fatalf("unexpected research engine mapping count: %d", len(researchIconResources))
 	}
 	for _, entry := range databaseCatalog[:27] {
@@ -108,8 +108,8 @@ func TestBundledIconCacheForFullCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(loaded) != 26 {
-		t.Fatalf("expected 26 bundled icons, got %d", len(loaded))
+	if len(loaded) != 27 {
+		t.Fatalf("expected 27 bundled icons, got %d", len(loaded))
 	}
 	for _, item := range databaseCatalog[:28] {
 		if item.name == "Apache Cloudberry" || item.name == "OpenTenBase" || item.name == "TDSQL" || item.name == "PolarDB" || item.name == "GreatSQL" || item.name == "Dolt" || item.name == "Meilisearch" || item.name == "Apache CouchDB" || item.name == "Apache Cassandra" || item.name == "Apache Solr" || item.name == "Elasticsearch" || item.name == "Easysearch" || item.name == "KWDB" || item.name == "Amazon DynamoDB" {
@@ -125,7 +125,7 @@ func TestBundledIconCacheForFullCatalog(t *testing.T) {
 		}
 	}
 	s := New()
-	if len(s.bundledIcons) != 26 {
+	if len(s.bundledIcons) != 27 {
 		t.Fatal("default app state must load bundled catalog images")
 	}
 }

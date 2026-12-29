@@ -40,6 +40,11 @@ func BundledConnectionIcons() (map[string]*ui.Bitmap, error) {
 			}
 			icons[entry.Name] = icon
 		}
+		// DBX exposes both PostgreSQL and Postgres as product identities. They
+		// intentionally share the upstream PostgreSQL brand bitmap.
+		if icon := icons["PostgreSQL"]; icon != nil {
+			icons["Postgres"] = icon
+		}
 		bundledIconCache.icons = icons
 	})
 	return bundledIconCache.icons, bundledIconCache.err

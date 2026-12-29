@@ -786,7 +786,7 @@ func (s *State) advanceEngineOptions(p *connections.Profile) error {
 		}
 	}
 	switch p.Kind {
-	case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
+	case connections.PostgreSQL, connections.Postgres, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
 		values := [4]int{}
 		labels := []string{"连接超时（秒）", "最大连接数", "语句超时（毫秒）", "锁等待超时（毫秒）"}
 		for i, raw := range s.engineNumbers {
@@ -1029,7 +1029,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 			ui.Text(c, locales.Text("verify-full 校验证书链和主机名；disable 关闭 TLS。"))
 		})
 		return true
-	case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
+	case connections.PostgreSQL, connections.Postgres, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
 		a := &s.connectionDraft.PostgreSQLOptions
 		descriptor, _ := connections.Describe(s.connectionDraft.Kind)
 		product := descriptor.Label
@@ -1065,7 +1065,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 				}
 				s.editorInputRow(c, "SQL 会话上限", "SQL 会话上限", &s.sqlMaxConnections, labelWidth, 120)
 				s.editorInputRow(c, "应用名称：", "应用名称", &a.ApplicationName, labelWidth, fieldWidth)
-				if s.connectionDraft.Kind == connections.PostgreSQL {
+				if s.connectionDraft.Kind.IsPostgreSQL() {
 					s.editorInputRow(c, "备份工具目录：", "PostgreSQL 工具目录", &a.ToolsDirectory, labelWidth, fieldWidth)
 				}
 				s.editorInputRow(c, "默认模式：", "默认模式", &a.DefaultSchema, labelWidth, fieldWidth)

@@ -48,7 +48,7 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 	if s.kind == connections.CockroachDB {
 		return s.cockroachBrowse(ctx, n)
 	}
-	if s.kind == connections.PostgreSQL || s.kind == connections.Cloudberry || s.kind == connections.OpenTenBase || s.kind == connections.KWDB || s.kind == connections.Kingbase {
+	if s.kind.IsPostgreSQL() || s.kind == connections.Cloudberry || s.kind == connections.OpenTenBase || s.kind == connections.KWDB || s.kind == connections.Kingbase {
 		return s.postgresBrowse(ctx, n)
 	}
 	if s.kind == connections.SQLite {

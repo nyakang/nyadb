@@ -64,7 +64,7 @@ func (s *Session) dataQuery(ctx context.Context, o contract.ObjectRef, owner con
 		if err != nil {
 			return err
 		}
-	} else if s.kind == connections.PostgreSQL {
+	} else if s.kind.IsPostgreSQL() {
 		if _, err = tx.ExecContext(ctx, "LOCK TABLE "+qualified(o)+" IN ACCESS SHARE MODE"); err != nil {
 			return err
 		}

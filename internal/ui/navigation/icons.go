@@ -92,7 +92,7 @@ func profileBrand(kind connections.Kind, p theme.Palette) (asset, fallback strin
 		return "GaussDB", "database", p.Blue
 	case connections.Kingbase:
 		return "KingbaseES", "database", p.Error
-	case connections.PostgreSQL:
+	case connections.PostgreSQL, connections.Postgres:
 		return "PostgreSQL", "postgres-type", p.Blue
 	case connections.SQLite:
 		return "SQLite", "sqlite-type", p.Gold

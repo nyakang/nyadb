@@ -33,6 +33,11 @@ const (
 	Dolt            Kind = "dolt"
 	OceanBase       Kind = "oceanbase"
 	PostgreSQL      Kind = "postgresql"
+	// Postgres is the DBX product identity for the upstream PostgreSQL
+	// distribution. It intentionally shares the PostgreSQL wire and feature
+	// implementation while remaining distinct in saved profiles and chooser
+	// telemetry.
+	Postgres        Kind = "postgres"
 	Cloudberry      Kind = "cloudberry"
 	OpenTenBase     Kind = "opentenbase"
 	CockroachDB     Kind = "cockroachdb"
@@ -101,8 +106,12 @@ func (k Kind) IsIgnite() bool { return k == Ignite || k == Ignite3 }
 
 // IsPostgreSQLFamily identifies products sharing PostgreSQL wire transport and options.
 func (k Kind) IsPostgreSQLFamily() bool {
-	return k == PostgreSQL || k == Cloudberry || k == OpenTenBase || k == CockroachDB || k == KWDB || k == OpenGauss || k == GaussDB || k == Kingbase
+	return k == PostgreSQL || k == Postgres || k == Cloudberry || k == OpenTenBase || k == CockroachDB || k == KWDB || k == OpenGauss || k == GaussDB || k == Kingbase
 }
+
+// IsPostgreSQL identifies the two upstream PostgreSQL product labels. They
+// share the native PostgreSQL executor while retaining distinct profile kinds.
+func (k Kind) IsPostgreSQL() bool { return k == PostgreSQL || k == Postgres }
 
 // IsGaussFamily identifies native Gauss syntax and catalog rules. Each product
 // retains its own connector, server identity, configuration and capabilities.

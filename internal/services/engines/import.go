@@ -165,7 +165,7 @@ func (s *Session) importStream(ctx context.Context, id int64, db, table string, 
 		if _, err = c.ExecContext(ctx, ddl); err != nil {
 			return
 		}
-	} else if s.kind == connections.PostgreSQL || s.kind.IsGaussFamily() || s.kind == connections.Kingbase {
+	} else if s.kind.IsPostgreSQL() || s.kind.IsGaussFamily() || s.kind == connections.Kingbase {
 		if _, err = c.ExecContext(ctx, "LOCK TABLE "+qualified(o)+" IN SHARE ROW EXCLUSIVE MODE"); err != nil {
 			return
 		}
@@ -179,7 +179,7 @@ func (s *Session) importStream(ctx context.Context, id int64, db, table string, 
 	}
 	columns := structureModel(meta).Columns
 	// Identity defaults are server-managed; no OVERRIDING clause is injected.
-	if s.kind == connections.PostgreSQL || s.kind == connections.Kingbase {
+	if s.kind.IsPostgreSQL() || s.kind == connections.Kingbase {
 		var kind string
 		if err = c.QueryRowContext(ctx, `SELECT relkind FROM pg_class WHERE oid=to_regclass($1)`, qualified(o)).Scan(&kind); err != nil {
 			return
@@ -495,7 +495,7 @@ func (s *Session) importKeys(ctx context.Context, c *sql.Conn, t contract.Table)
 		}
 		return keys, nil
 	}
-	if s.kind == connections.PostgreSQL {
+	if s.kind.IsPostgreSQL() {
 		rows, e := c.QueryContext(ctx, `SELECT i.indexrelid,a.attname FROM pg_index i CROSS JOIN LATERAL unnest(i.indkey) WITH ORDINALITY k(num,ord) JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=k.num WHERE i.indrelid=to_regclass($1) AND i.indisunique AND i.indisvalid AND i.indimmediate AND i.indpred IS NULL AND i.indexprs IS NULL AND k.ord<=i.indnkeyatts AND NOT EXISTS (SELECT 1 FROM unnest(i.indkey) WITH ORDINALITY kk(num,ord) JOIN pg_attribute aa ON aa.attrelid=i.indrelid AND aa.attnum=kk.num WHERE kk.ord<=i.indnkeyatts AND NOT aa.attnotnull) ORDER BY i.indexrelid,k.ord`, qualified(t.Object))
 		if e != nil {
 			return nil, e

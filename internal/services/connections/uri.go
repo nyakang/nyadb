@@ -183,8 +183,10 @@ func ParseURI(raw string) (URIImport, error) {
 		kind = OpenGauss
 	case "kingbase":
 		kind = Kingbase
-	case "postgres", "postgresql":
+	case "postgresql":
 		kind = PostgreSQL
+	case "postgres":
+		kind = Postgres
 	case "cloudberry":
 		kind = Cloudberry
 	case "opentenbase":
@@ -507,7 +509,7 @@ func ParseURI(raw string) (URIImport, error) {
 	if kind == OpenGauss && p.Database == "" {
 		p.Database = "postgres"
 	}
-	if kind == PostgreSQL && p.Database == "" {
+	if kind.IsPostgreSQL() && p.Database == "" {
 		p.Database = p.Username
 		if p.Database == "" {
 			p.Database = "postgres"

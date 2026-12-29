@@ -47,7 +47,7 @@ func (s *Session) maintenanceActions(t contract.SchemaDesignTarget) []contract.M
 		return nil
 	}
 	var actions []contract.MaintenanceAction
-	if s.kind == connections.PostgreSQL {
+	if s.kind.IsPostgreSQL() {
 		if t.Object.Kind != "table" || t.Object.Name == "" {
 			return nil
 		}
@@ -97,7 +97,7 @@ func (s *Session) maintenancePlan(ctx context.Context, r contract.MaintenanceReq
 		}
 	}
 	q := ""
-	if s.kind == connections.PostgreSQL {
+	if s.kind.IsPostgreSQL() {
 		if o.Name == "" {
 			return contract.MaintenancePlan{}, contract.ErrUnsupported
 		} // PG schema has no native VACUUM target.

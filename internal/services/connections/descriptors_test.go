@@ -7,7 +7,7 @@ import (
 )
 
 func TestDescriptorsAreIndependentImmutableValues(t *testing.T) {
-	for _, kind := range []connections.Kind{connections.MySQL, connections.PostgreSQL, connections.SQLite} {
+	for _, kind := range []connections.Kind{connections.MySQL, connections.PostgreSQL, connections.Postgres, connections.SQLite} {
 		d, ok := connections.Describe(kind)
 		if !ok || d.Kind != kind || d.ClientFamily == "" || d.Dialect == "" {
 			t.Fatal("missing engine identity")
