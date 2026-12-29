@@ -35,9 +35,9 @@ func (s *State) mqttOptions(c *ui.Context, width float32, tab string) bool {
 		theme.Field(c, locales.Text("TLS 模式："), func() {
 			connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "require", "verify-full"}, "MQTT TLS 模式", fieldWidth, false)
 		})
-		s.editorInputRow(c, "CA 证书文件：", "MQTT CA 证书文件", &o.CAFile, labelWidth, fieldWidth)
-		s.editorInputRow(c, "客户端证书文件：", "MQTT 客户端证书文件", &o.ClientCertFile, labelWidth, fieldWidth)
-		s.editorInputRow(c, "客户端密钥文件：", "MQTT 客户端密钥文件", &o.ClientKeyFile, labelWidth, fieldWidth)
+		s.nativeTLSFile(c, "CA 证书文件：", "MQTT CA 证书文件", &o.CAFile, MQTTCAFile, fieldWidth)
+		s.nativeTLSFile(c, "客户端证书文件：", "MQTT 客户端证书文件", &o.ClientCertFile, MQTTCertificateFile, fieldWidth)
+		s.nativeTLSFile(c, "客户端密钥文件：", "MQTT 客户端密钥文件", &o.ClientKeyFile, MQTTKeyFile, fieldWidth)
 		ui.Text(c, locales.Text("verify-full 使用 CA 文件校验证书；require 仅加密并跳过服务器证书校验。"))
 	})
 	return true

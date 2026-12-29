@@ -62,6 +62,9 @@ const (
 	PulsarCAFile               = connectioneditor.PulsarCAFile
 	PulsarCertificateFile      = connectioneditor.PulsarCertificateFile
 	PulsarKeyFile              = connectioneditor.PulsarKeyFile
+	MQTTCAFile                 = connectioneditor.MQTTCAFile
+	MQTTCertificateFile        = connectioneditor.MQTTCertificateFile
+	MQTTKeyFile                = connectioneditor.MQTTKeyFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) {

@@ -74,6 +74,9 @@ const (
 	PulsarCAFile
 	PulsarCertificateFile
 	PulsarKeyFile
+	MQTTCAFile
+	MQTTCertificateFile
+	MQTTKeyFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }
@@ -229,6 +232,22 @@ func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path 
 			s.connectionDraft.PulsarOptions.ClientCertFile = path
 		case PulsarKeyFile:
 			s.connectionDraft.PulsarOptions.ClientKeyFile = path
+		}
+		s.connectionError = ""
+		return
+	}
+	if kind >= MQTTCAFile && kind <= MQTTKeyFile {
+		if s.connectionDraft.Kind != connections.MQTT || s.connectionDraft.TLSMode == "disable" {
+			return
+		}
+		s.cancelMySQLConnectionTest()
+		switch kind {
+		case MQTTCAFile:
+			s.connectionDraft.MQTTOptions.CAFile = path
+		case MQTTCertificateFile:
+			s.connectionDraft.MQTTOptions.ClientCertFile = path
+		case MQTTKeyFile:
+			s.connectionDraft.MQTTOptions.ClientKeyFile = path
 		}
 		s.connectionError = ""
 		return

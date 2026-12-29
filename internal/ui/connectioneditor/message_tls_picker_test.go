@@ -22,6 +22,9 @@ func TestMessageEditorsTLSFilePickersRejectStaleAndDisabledCompletions(t *testin
 		{"Pulsar", connections.Pulsar, PulsarCAFile, PulsarCertificateFile, PulsarKeyFile, func(p *connections.Profile) (string, string, string) {
 			return p.PulsarOptions.CAFile, p.PulsarOptions.ClientCertFile, p.PulsarOptions.ClientKeyFile
 		}},
+		{"MQTT", connections.MQTT, MQTTCAFile, MQTTCertificateFile, MQTTKeyFile, func(p *connections.Profile) (string, string, string) {
+			return p.MQTTOptions.CAFile, p.MQTTOptions.ClientCertFile, p.MQTTOptions.ClientKeyFile
+		}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
