@@ -110,6 +110,7 @@ type Document struct {
 	service, instanceIP, instancePort, instanceWeight, instanceEnabled, instanceHealthy, instanceCluster, instanceMetadata, protectThreshold, serviceMetadata string
 	status                                                                                                                                                    string
 	busy, closed, loaded                                                                                                                                      bool
+	batchDeleteConfirm                                                                                                                                        bool
 	cancel                                                                                                                                                    context.CancelFunc
 	results                                                                                                                                                   chan result
 	namespaces                                                                                                                                                []Namespace
@@ -251,6 +252,41 @@ func (d *Document) deleteConfig() {
 	tenant, dataID, group, provider := d.namespace, d.dataID, d.group, d.provider
 	d.start(func(ctx context.Context) result {
 		return result{err: provider.DeleteConfig(ctx, tenant, dataID, group), status: "配置已删除"}
+	})
+}
+
+func (d *Document) requestBatchDelete() {
+	if len(d.configs) == 0 {
+		d.status = "当前配置列表为空"
+		return
+	}
+	d.batchDeleteConfirm = true
+	d.status = fmt.Sprintf("将删除当前列表 %d 项配置，请再次确认", len(d.configs))
+}
+
+func (d *Document) confirmBatchDelete() {
+	if !d.batchDeleteConfirm || d.busy {
+		return
+	}
+	d.batchDeleteConfirm = false
+	items, provider := append([]Config(nil), d.configs...), d.provider
+	tenant := d.namespace
+	d.start(func(ctx context.Context) result {
+		deleted, failed := 0, 0
+		remaining := make([]Config, 0, len(items))
+		for i, item := range items {
+			if err := ctx.Err(); err != nil {
+				remaining = append(remaining, items[i:]...)
+				return result{configs: remaining, err: err}
+			}
+			if err := provider.DeleteConfig(ctx, tenant, item.DataID, item.Group); err != nil {
+				failed++
+				remaining = append(remaining, item)
+				continue
+			}
+			deleted++
+		}
+		return result{configs: remaining, status: fmt.Sprintf("批量删除完成，成功 %d 项，失败 %d 项", deleted, failed)}
 	})
 }
 
@@ -535,6 +571,13 @@ func (d *Document) View(c *ui.Context) {
 			}
 			if ui.Button(c, "删除配置").Disabled(d.busy).Clicked() {
 				d.deleteConfig()
+			}
+			if d.batchDeleteConfirm {
+				if ui.Button(c, "确认批量删除").Disabled(d.busy).Clicked() {
+					d.confirmBatchDelete()
+				}
+			} else if ui.Button(c, "批量删除当前列表").Disabled(d.busy).Clicked() {
+				d.requestBatchDelete()
 			}
 		})
 		ui.Row(c).Gap(6).Children(func() {

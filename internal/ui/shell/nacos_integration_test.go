@@ -125,6 +125,19 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	if !tt.HasText("状态 UP") || !tt.HasText("配置 1") {
 		t.Fatalf("Nacos dashboard failed: %s", s.currentTab().nacos.Status())
 	}
+	batchDataID := fmt.Sprintf("nyadb-ui-batch-%d", time.Now().UnixNano())
+	setTestInput(t, tt, "Data ID", batchDataID)
+	setTestInput(t, tt, "Content", "batch: verified")
+	if err := tt.Click("发布配置"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("配置已发布"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("配置已发布") {
+		t.Fatalf("Nacos batch fixture config publish failed: %s", s.currentTab().nacos.Status())
+	}
 	setTestInput(t, tt, "用户名", userName)
 	setTestInput(t, tt, "密码", "Secret123!")
 	if err := tt.Click("创建用户"); err != nil {
@@ -342,15 +355,31 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	if !tt.HasText("服务已删除") {
 		t.Fatalf("Nacos service deletion failed: %s", s.currentTab().nacos.Status())
 	}
-	if err := tt.Click("删除配置"); err != nil {
+	if err := tt.Click("刷新"); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 600 && !tt.HasText("配置已删除"); i++ {
+	for i := 0; i < 600 && !tt.HasText("配置 2"); i++ {
 		tt.Frame()
 		time.Sleep(5 * time.Millisecond)
 	}
-	if !tt.HasText("配置已删除") {
-		t.Fatalf("Nacos config deletion failed: %s", s.currentTab().nacos.Status())
+	if !tt.HasText("配置 2") {
+		t.Fatalf("Nacos batch fixture configs did not refresh: %s", s.currentTab().nacos.Status())
+	}
+	if err := tt.Click("批量删除当前列表"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("请再次确认") {
+		t.Fatal("Nacos batch delete did not require confirmation")
+	}
+	if err := tt.Click("确认批量删除"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("批量删除完成，成功 2 项"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("批量删除完成，成功 2 项") {
+		t.Fatalf("Nacos batch config deletion failed: %s", s.currentTab().nacos.Status())
 	}
 	for i := 0; i < 100; i++ {
 		tt.Frame()
