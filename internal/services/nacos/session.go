@@ -336,7 +336,7 @@ func isNacosCompatibilityFailure(err error) bool {
 	if err == nil {
 		return false
 	}
-	return strings.Contains(err.Error(), "HTTP 404") || strings.Contains(err.Error(), "HTTP 405") || strings.Contains(err.Error(), "HTTP 410")
+	return strings.Contains(err.Error(), "HTTP 404") || strings.Contains(err.Error(), "HTTP 405") || strings.Contains(err.Error(), "HTTP 410") || strings.Contains(err.Error(), "HTTP 500")
 }
 
 func (s *Session) endpointListV1V3(ctx context.Context, v1Path, v3Path string, query url.Values) ([]byte, error) {
@@ -955,17 +955,68 @@ func (s *Session) ListServices(ctx context.Context, tenant, group, query string,
 	}
 	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/ns/service/list?"+q.Encode(), nil)
 	if err != nil {
-		return nil, 0, safeError(err)
+		if !isNacosCompatibilityFailure(err) {
+			return nil, 0, safeError(err)
+		}
+		v3q := url.Values{"pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}, "groupName": {group}, "namespaceId": {nacosV3Namespace(tenant)}}
+		if query != "" {
+			v3q.Set("serviceNameParam", query)
+		}
+		raw, err = s.endpoint(ctx, http.MethodGet, "/v3/admin/ns/service/list?"+v3q.Encode(), nil)
+		if err != nil {
+			return nil, 0, safeError(err)
+		}
 	}
 	var out struct {
 		Count int      `json:"count"`
 		Doms  []string `json:"doms"`
+		Data  *struct {
+			Count     int      `json:"count"`
+			Doms      []string `json:"doms"`
+			PageItems []struct {
+				Name      string `json:"name"`
+				GroupName string `json:"groupName"`
+			} `json:"pageItems"`
+			Services []struct {
+				Name        string `json:"name"`
+				ServiceName string `json:"serviceName"`
+				GroupName   string `json:"groupName"`
+			} `json:"serviceList"`
+		} `json:"data"`
 	}
 	if json.Unmarshal(raw, &out) != nil {
 		return nil, 0, ErrProtocol
 	}
+	if out.Data != nil {
+		out.Count, out.Doms = out.Data.Count, out.Data.Doms
+		if len(out.Doms) == 0 {
+			for _, item := range out.Data.PageItems {
+				if item.Name != "" {
+					out.Doms = append(out.Doms, item.Name)
+				}
+			}
+		}
+		if len(out.Doms) == 0 {
+			for _, item := range out.Data.Services {
+				name := item.Name
+				if name == "" {
+					name = item.ServiceName
+				}
+				if name != "" {
+					out.Doms = append(out.Doms, name)
+				}
+			}
+		}
+		if out.Count == 0 {
+			out.Count = len(out.Doms)
+		}
+	}
 	items := make([]ServiceInfo, len(out.Doms))
 	for i, name := range out.Doms {
+		if group == "" {
+			items[i] = ServiceInfo{Name: name}
+			continue
+		}
 		details, err := s.GetService(ctx, tenant, group, name)
 		if err != nil {
 			return nil, 0, err
@@ -987,13 +1038,31 @@ func (s *Session) ListInstances(ctx context.Context, tenant, group, service stri
 	q := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}, "healthyOnly": {strconv.FormatBool(healthyOnly)}}
 	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/ns/instance/list?"+q.Encode(), nil)
 	if err != nil {
-		return nil, safeError(err)
+		if !isNacosCompatibilityFailure(err) {
+			return nil, safeError(err)
+		}
+		v3q := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {nacosV3Namespace(tenant)}, "healthyOnly": {strconv.FormatBool(healthyOnly)}}
+		raw, err = s.endpoint(ctx, http.MethodGet, "/v3/admin/ns/instance/list?"+v3q.Encode(), nil)
+		if err != nil {
+			return nil, safeError(err)
+		}
 	}
 	var out struct {
-		Hosts []InstanceInfo `json:"hosts"`
+		Hosts []InstanceInfo  `json:"hosts"`
+		Data  json.RawMessage `json:"data"`
 	}
 	if json.Unmarshal(raw, &out) != nil {
 		return nil, ErrProtocol
+	}
+	if len(out.Hosts) == 0 && len(out.Data) > 0 {
+		var wrapped struct {
+			Hosts []InstanceInfo `json:"hosts"`
+		}
+		if json.Unmarshal(out.Data, &wrapped) == nil && len(wrapped.Hosts) > 0 {
+			out.Hosts = wrapped.Hosts
+		} else {
+			_ = json.Unmarshal(out.Data, &out.Hosts)
+		}
 	}
 	return out.Hosts, nil
 }
@@ -1013,7 +1082,12 @@ func (s *Session) CreateService(ctx context.Context, tenant, group, service stri
 	if strings.TrimSpace(service) == "" || protectThreshold < 0 || protectThreshold > 1 {
 		return ErrInvalid
 	}
-	_, err := s.endpoint(ctx, http.MethodPost, "/v1/ns/service", serviceForm(tenant, group, service, protectThreshold, metadata))
+	form := serviceForm(tenant, group, service, protectThreshold, metadata)
+	_, err := s.endpoint(ctx, http.MethodPost, "/v1/ns/service", form)
+	if err != nil && isNacosCompatibilityFailure(err) {
+		form.Set("namespaceId", nacosV3Namespace(tenant))
+		_, err = s.endpoint(ctx, http.MethodPost, "/v3/admin/ns/service", form)
+	}
 	return safeError(err)
 }
 
@@ -1021,7 +1095,12 @@ func (s *Session) UpdateService(ctx context.Context, tenant, group, service stri
 	if strings.TrimSpace(service) == "" || protectThreshold < 0 || protectThreshold > 1 {
 		return ErrInvalid
 	}
-	_, err := s.endpoint(ctx, http.MethodPut, "/v1/ns/service", serviceForm(tenant, group, service, protectThreshold, metadata))
+	form := serviceForm(tenant, group, service, protectThreshold, metadata)
+	_, err := s.endpoint(ctx, http.MethodPut, "/v1/ns/service", form)
+	if err != nil && isNacosCompatibilityFailure(err) {
+		form.Set("namespaceId", nacosV3Namespace(tenant))
+		_, err = s.endpoint(ctx, http.MethodPut, "/v3/admin/ns/service", form)
+	}
 	return safeError(err)
 }
 
@@ -1032,11 +1111,56 @@ func (s *Session) GetService(ctx context.Context, tenant, group, service string)
 	q := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}}
 	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/ns/service?"+q.Encode(), nil)
 	if err != nil {
-		return ServiceDetails{}, safeError(err)
+		if !isNacosCompatibilityFailure(err) {
+			return ServiceDetails{}, safeError(err)
+		}
+		q.Set("namespaceId", nacosV3Namespace(tenant))
+		raw, err = s.endpoint(ctx, http.MethodGet, "/v3/admin/ns/service?"+q.Encode(), nil)
+		if err != nil {
+			return ServiceDetails{}, safeError(err)
+		}
+	}
+	var envelope struct {
+		Data json.RawMessage `json:"data"`
 	}
 	var out ServiceDetails
-	if json.Unmarshal(raw, &out) != nil || out.Name == "" {
+	if json.Unmarshal(raw, &out) != nil {
 		return ServiceDetails{}, ErrProtocol
+	}
+	_ = json.Unmarshal(raw, &envelope)
+	if out.Name == "" && len(envelope.Data) > 0 {
+		_ = json.Unmarshal(envelope.Data, &out)
+	}
+	if out.Name == "" {
+		q.Set("namespaceId", nacosV3Namespace(tenant))
+		v3raw, v3err := s.endpoint(ctx, http.MethodGet, "/v3/admin/ns/service?"+q.Encode(), nil)
+		if v3err != nil {
+			return ServiceDetails{}, safeError(v3err)
+		}
+		var v3envelope struct {
+			Data struct {
+				Name             string            `json:"name"`
+				ServiceName      string            `json:"serviceName"`
+				GroupName        string            `json:"groupName"`
+				NamespaceID      string            `json:"namespaceId"`
+				ProtectThreshold float64           `json:"protectThreshold"`
+				Metadata         map[string]string `json:"metadata"`
+			} `json:"data"`
+		}
+		if json.Unmarshal(v3raw, &v3envelope) != nil {
+			return ServiceDetails{}, ErrProtocol
+		}
+		out.Name = v3envelope.Data.Name
+		if out.Name == "" {
+			out.Name = v3envelope.Data.ServiceName
+		}
+		out.GroupName = v3envelope.Data.GroupName
+		out.NamespaceID = v3envelope.Data.NamespaceID
+		out.ProtectThreshold = v3envelope.Data.ProtectThreshold
+		out.Metadata = v3envelope.Data.Metadata
+		if out.Name == "" {
+			return ServiceDetails{}, ErrProtocol
+		}
 	}
 	return out, nil
 }
@@ -1047,6 +1171,10 @@ func (s *Session) DeleteService(ctx context.Context, tenant, group, service stri
 	}
 	q := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}}
 	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/ns/service?"+q.Encode(), nil)
+	if err != nil && isNacosCompatibilityFailure(err) {
+		q.Set("namespaceId", nacosV3Namespace(tenant))
+		_, err = s.endpoint(ctx, http.MethodDelete, "/v3/admin/ns/service?"+q.Encode(), nil)
+	}
 	return safeError(err)
 }
 
@@ -1068,6 +1196,10 @@ func (s *Session) RegisterInstance(ctx context.Context, tenant, group, service, 
 	}
 	form := instanceForm(tenant, group, service, ip, port, 1, true, true, "", metadata)
 	_, err := s.endpoint(ctx, http.MethodPost, "/v1/ns/instance", form)
+	if err != nil && isNacosCompatibilityFailure(err) {
+		form.Set("namespaceId", nacosV3Namespace(tenant))
+		_, err = s.endpoint(ctx, http.MethodPost, "/v3/admin/ns/instance", form)
+	}
 	return safeError(err)
 }
 
@@ -1075,7 +1207,12 @@ func (s *Session) UpdateInstance(ctx context.Context, tenant, group, service, ip
 	if strings.TrimSpace(service) == "" || strings.TrimSpace(ip) == "" || port < 1 || port > 65535 || weight < 0 {
 		return ErrInvalid
 	}
-	_, err := s.endpoint(ctx, http.MethodPut, "/v1/ns/instance", instanceForm(tenant, group, service, ip, port, weight, enabled, healthy, cluster, metadata))
+	form := instanceForm(tenant, group, service, ip, port, weight, enabled, healthy, cluster, metadata)
+	_, err := s.endpoint(ctx, http.MethodPut, "/v1/ns/instance", form)
+	if err != nil && isNacosCompatibilityFailure(err) {
+		form.Set("namespaceId", nacosV3Namespace(tenant))
+		_, err = s.endpoint(ctx, http.MethodPut, "/v3/admin/ns/instance/partial", form)
+	}
 	return safeError(err)
 }
 
@@ -1085,5 +1222,9 @@ func (s *Session) DeregisterInstance(ctx context.Context, tenant, group, service
 	}
 	q := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}, "ip": {ip}, "port": {strconv.Itoa(port)}, "ephemeral": {"false"}}
 	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/ns/instance?"+q.Encode(), nil)
+	if err != nil && isNacosCompatibilityFailure(err) {
+		q.Set("namespaceId", nacosV3Namespace(tenant))
+		_, err = s.endpoint(ctx, http.MethodDelete, "/v3/admin/ns/instance?"+q.Encode(), nil)
+	}
 	return safeError(err)
 }

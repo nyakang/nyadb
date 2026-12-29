@@ -70,6 +70,22 @@ func TestNativeNacosV3NamespaceAndConfigLifecycleFixture(t *testing.T) {
 	if err := s.DeleteConfig(ctx, namespace, item.DataID, item.Group); err != nil {
 		t.Fatal("delete config: ", err)
 	}
+	service := fmt.Sprintf("nyadb-v3-service-%d", time.Now().UnixNano())
+	if err := s.CreateService(ctx, namespace, "DEFAULT_GROUP", service, 0.3, map[string]string{"fixture": "v3"}); err != nil {
+		t.Fatal("create service: ", err)
+	}
+	defer s.DeleteService(context.Background(), namespace, "DEFAULT_GROUP", service)
+	details, err := s.GetService(ctx, namespace, "DEFAULT_GROUP", service)
+	if err != nil || details.Name != service || details.Metadata["fixture"] != "v3" {
+		t.Fatalf("get service: %+v err=%v", details, err)
+	}
+	services, total, err := s.ListServices(ctx, namespace, "DEFAULT_GROUP", service, 1, 20)
+	if err != nil || total < 1 || len(services) != 1 || services[0].Name != service {
+		t.Fatalf("list services: total=%d items=%+v err=%v", total, services, err)
+	}
+	if err := s.DeleteService(ctx, namespace, "DEFAULT_GROUP", service); err != nil {
+		t.Fatal("delete service: ", err)
+	}
 	if err := s.DeleteNamespace(ctx, namespace); err != nil {
 		t.Fatal("delete namespace: ", err)
 	}
