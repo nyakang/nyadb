@@ -46,6 +46,12 @@ type QueueMaintenanceProvider interface {
 	PurgeQueue(context.Context, string) error
 }
 
+// ExchangeMutationProvider exposes optional exchange object management.
+type ExchangeMutationProvider interface {
+	DeclareExchange(context.Context, string, string) error
+	DeleteExchange(context.Context, string) error
+}
+
 // SubscriptionProvider is optional for brokers with durable subscriptions.
 type SubscriptionProvider interface {
 	Subscriptions(context.Context, string) ([]Subscription, error)
@@ -293,6 +299,48 @@ func (d *Document) purgeQueue() {
 	}()
 }
 
+func (d *Document) declareExchange() {
+	if d.busy || d.closed || strings.TrimSpace(d.exchange) == "" {
+		return
+	}
+	p, ok := d.provider.(ExchangeMutationProvider)
+	if !ok {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	exchange := d.exchange
+	go func() {
+		err := p.DeclareExchange(ctx, exchange, "direct")
+		select {
+		case d.results <- result{err: err, status: "Exchange 已声明"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
+func (d *Document) deleteExchange() {
+	if d.busy || d.closed || strings.TrimSpace(d.exchange) == "" {
+		return
+	}
+	p, ok := d.provider.(ExchangeMutationProvider)
+	if !ok {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	exchange := d.exchange
+	go func() {
+		err := p.DeleteExchange(ctx, exchange)
+		select {
+		case d.results <- result{err: err, status: "Exchange 已删除"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
 func (d *Document) publish() {
 	if d.busy || d.closed || strings.TrimSpace(d.routingKey) == "" {
 		return
@@ -415,6 +463,14 @@ func (d *Document) View(c *ui.Context) {
 			ui.TextInput(c, &d.exchange).Label("Exchange").Width(theme.Font(c, 120))
 			ui.TextInput(c, &d.routingKey).Label("Routing key").Width(theme.Font(c, 150))
 			ui.TextInput(c, &d.payload).Label("Payload").Grow(1)
+			if _, ok := d.provider.(ExchangeMutationProvider); ok {
+				if ui.Button(c, "声明 Exchange").Disabled(d.busy).Clicked() {
+					d.declareExchange()
+				}
+				if ui.Button(c, "删除 Exchange").Disabled(d.busy).Clicked() {
+					d.deleteExchange()
+				}
+			}
 			if ui.Button(c, "发布消息").Disabled(d.busy).Clicked() {
 				d.publish()
 			}

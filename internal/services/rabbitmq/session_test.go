@@ -78,6 +78,36 @@ func TestRabbitMQNativeRoundTripAndManagement(t *testing.T) {
 	if err := x.DeleteQueue(ctx, purgeQueue); err != nil {
 		t.Fatal(err)
 	}
+	exchange := "nyadb-it-exchange"
+	if err := x.DeclareExchange(ctx, exchange, "direct"); err != nil {
+		t.Fatal(err)
+	}
+	exchanges, err := x.Exchanges(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundExchange := false
+	for _, e := range exchanges {
+		if e.Name == exchange {
+			foundExchange = true
+			break
+		}
+	}
+	if !foundExchange {
+		t.Fatalf("declared exchange missing from management API: %+v", exchanges)
+	}
+	if err := x.DeleteExchange(ctx, exchange); err != nil {
+		t.Fatal(err)
+	}
+	exchanges, err = x.Exchanges(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range exchanges {
+		if e.Name == exchange {
+			t.Fatalf("deleted exchange still present: %+v", exchanges)
+		}
+	}
 	if err := x.DeleteQueue(ctx, "nyadb-it"); err != nil {
 		t.Fatal(err)
 	}

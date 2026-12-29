@@ -121,6 +121,12 @@ func (p rabbitWorkspaceProvider) DeleteQueue(ctx context.Context, name string) e
 func (p rabbitWorkspaceProvider) PurgeQueue(ctx context.Context, name string) error {
 	return p.session.PurgeQueue(ctx, name)
 }
+func (p rabbitWorkspaceProvider) DeclareExchange(ctx context.Context, name, kind string) error {
+	return p.session.DeclareExchange(ctx, name, kind)
+}
+func (p rabbitWorkspaceProvider) DeleteExchange(ctx context.Context, name string) error {
+	return p.session.DeleteExchange(ctx, name)
+}
 func (p rabbitWorkspaceProvider) Publish(ctx context.Context, exchange, key string, body []byte) error {
 	return p.session.Publish(ctx, exchange, key, body)
 }

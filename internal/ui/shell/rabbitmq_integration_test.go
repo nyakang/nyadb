@@ -69,7 +69,7 @@ func TestRabbitMQPublicConnectionAndConsole(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"队列", "声明队列", "删除队列", "清除积压", "发布消息", "开始实时接收", "RabbitMQ"} {
+	for _, label := range []string{"队列", "声明队列", "删除队列", "清除积压", "声明 Exchange", "删除 Exchange", "发布消息", "开始实时接收", "RabbitMQ"} {
 		if !tt.HasText(label) {
 			t.Fatalf("console missing %q", label)
 		}
@@ -105,6 +105,33 @@ func TestRabbitMQPublicConnectionAndConsole(t *testing.T) {
 	}
 	if !tt.HasText("队列积压已清除") {
 		t.Fatal("RabbitMQ console did not purge queue")
+	}
+	setTestInput(t, tt, "Exchange", "nyadb-shell-exchange")
+	if err := tt.Click("声明 Exchange"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 200; i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+		if tt.HasText("Exchange 已声明") {
+			break
+		}
+	}
+	if !tt.HasText("Exchange 已声明") {
+		t.Fatal("RabbitMQ console did not declare exchange")
+	}
+	if err := tt.Click("删除 Exchange"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 200; i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+		if tt.HasText("Exchange 已删除") {
+			break
+		}
+	}
+	if !tt.HasText("Exchange 已删除") {
+		t.Fatal("RabbitMQ console did not delete exchange")
 	}
 	if err := tt.Click("删除队列"); err != nil {
 		t.Fatal(err)

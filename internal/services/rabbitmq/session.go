@@ -173,6 +173,38 @@ func (s *Session) PurgeQueue(ctx context.Context, name string) error {
 	return safeError(err)
 }
 
+// DeclareExchange creates a durable exchange for message routing.
+func (s *Session) DeclareExchange(ctx context.Context, name, kind string) error {
+	if name == "" || strings.ContainsAny(name, "\x00\r\n") || kind == "" || strings.ContainsAny(kind, "\x00\r\n") {
+		return ErrInvalid
+	}
+	s.mu.Lock()
+	ch := s.channel
+	closed := s.closed
+	s.mu.Unlock()
+	if closed || ch == nil {
+		return contract.ErrRevoked
+	}
+	err := ch.ExchangeDeclare(name, kind, true, false, false, false, nil)
+	return safeError(err)
+}
+
+// DeleteExchange removes an exchange while retaining queues and consumers.
+func (s *Session) DeleteExchange(ctx context.Context, name string) error {
+	if name == "" || strings.ContainsAny(name, "\x00\r\n") {
+		return ErrInvalid
+	}
+	s.mu.Lock()
+	ch := s.channel
+	closed := s.closed
+	s.mu.Unlock()
+	if closed || ch == nil {
+		return contract.ErrRevoked
+	}
+	err := ch.ExchangeDelete(name, false, false)
+	return safeError(err)
+}
+
 func (s *Session) Publish(ctx context.Context, exchange, routingKey string, body []byte) error {
 	if routingKey == "" || len(body) > 16<<20 {
 		return ErrInvalid

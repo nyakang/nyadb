@@ -9,7 +9,9 @@ import (
 	"github.com/nyakang/nyadb/internal/ui/theme"
 )
 
-type fakeProvider struct{ declared, deleted, purged, published int }
+type fakeProvider struct {
+	declared, deleted, purged, declaredExchanges, deletedExchanges, published int
+}
 
 func (f *fakeProvider) Queues(context.Context) ([]Queue, error) {
 	return []Queue{{Name: "nyadb", Messages: 1}}, nil
@@ -20,6 +22,14 @@ func (f *fakeProvider) Exchanges(context.Context) ([]Exchange, error) {
 func (f *fakeProvider) DeclareQueue(context.Context, string) error { f.declared++; return nil }
 func (f *fakeProvider) DeleteQueue(context.Context, string) error  { f.deleted++; return nil }
 func (f *fakeProvider) PurgeQueue(context.Context, string) error   { f.purged++; return nil }
+func (f *fakeProvider) DeclareExchange(context.Context, string, string) error {
+	f.declaredExchanges++
+	return nil
+}
+func (f *fakeProvider) DeleteExchange(context.Context, string) error {
+	f.deletedExchanges++
+	return nil
+}
 func (f *fakeProvider) Publish(context.Context, string, string, []byte) error {
 	f.published++
 	return nil
@@ -40,7 +50,7 @@ func TestRabbitMQWorkspaceLoadsManagementAndRendersControls(t *testing.T) {
 		tt.Frame()
 		tt.Advance(time.Millisecond)
 	}
-	for _, label := range []string{"队列", "声明队列", "删除队列", "清除积压", "发布消息", "刷新", "开始实时接收", "队列 nyadb", "Exchange"} {
+	for _, label := range []string{"队列", "声明队列", "删除队列", "清除积压", "声明 Exchange", "删除 Exchange", "发布消息", "刷新", "开始实时接收", "队列 nyadb", "Exchange"} {
 		if !tt.HasText(label) {
 			t.Fatalf("missing %q", label)
 		}
