@@ -47,6 +47,12 @@ const (
 	Neo4jCAFile                = connectioneditor.Neo4jCAFile
 	Neo4jCertificateFile       = connectioneditor.Neo4jCertificateFile
 	Neo4jKeyFile               = connectioneditor.Neo4jKeyFile
+	IoTDBCAFile                = connectioneditor.IoTDBCAFile
+	IoTDBCertificateFile       = connectioneditor.IoTDBCertificateFile
+	IoTDBKeyFile               = connectioneditor.IoTDBKeyFile
+	ClickHouseCAFile           = connectioneditor.ClickHouseCAFile
+	ClickHouseCertificateFile  = connectioneditor.ClickHouseCertificateFile
+	ClickHouseKeyFile          = connectioneditor.ClickHouseKeyFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) {

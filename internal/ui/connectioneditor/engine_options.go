@@ -62,6 +62,9 @@ const (
 	IoTDBCAFile
 	IoTDBCertificateFile
 	IoTDBKeyFile
+	ClickHouseCAFile
+	ClickHouseCertificateFile
+	ClickHouseKeyFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }
@@ -153,6 +156,22 @@ func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path 
 			s.connectionDraft.IoTDBOptions.ClientCertFile = path
 		case IoTDBKeyFile:
 			s.connectionDraft.IoTDBOptions.ClientKeyFile = path
+		}
+		s.connectionError = ""
+		return
+	}
+	if kind >= ClickHouseCAFile && kind <= ClickHouseKeyFile {
+		if s.connectionDraft.Kind != connections.ClickHouse || s.connectionDraft.TLSMode == "disable" {
+			return
+		}
+		s.cancelMySQLConnectionTest()
+		switch kind {
+		case ClickHouseCAFile:
+			s.connectionDraft.ClickHouseOptions.CAFile = path
+		case ClickHouseCertificateFile:
+			s.connectionDraft.ClickHouseOptions.ClientCertFile = path
+		case ClickHouseKeyFile:
+			s.connectionDraft.ClickHouseOptions.ClientKeyFile = path
 		}
 		s.connectionError = ""
 		return
@@ -799,12 +818,11 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 			theme.Field(c, locales.Text("TLS 模式："), func() {
 				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "require", "verify-full"}, "ClickHouse TLS 模式", fieldWidth, false)
 			})
-			a := &s.connectionDraft.ClickHouseOptions
-			s.editorInputRow(c, "CA 证书文件", "ClickHouse CA 证书文件", &a.CAFile, labelWidth, fieldWidth)
-			s.editorInputRow(c, "客户端证书文件", "ClickHouse 客户端证书文件", &a.ClientCertFile, labelWidth, fieldWidth)
-			s.editorInputRow(c, "客户端私钥文件", "ClickHouse 客户端私钥文件", &a.ClientKeyFile, labelWidth, fieldWidth)
-			s.editorInputRow(c, "服务器名称", "ClickHouse TLS 服务器名称", &a.ServerName, labelWidth, fieldWidth)
-			connectionFormCheckbox(c, &a.InsecureSkipVerify, "跳过 TLS 证书校验", s.connectionDraft.TLSMode == "verify-full")
+			s.clickHouseTLSFile(c, "CA 证书文件", "ClickHouse CA 证书文件", &s.connectionDraft.ClickHouseOptions.CAFile, ClickHouseCAFile, fieldWidth)
+			s.clickHouseTLSFile(c, "客户端证书文件", "ClickHouse 客户端证书文件", &s.connectionDraft.ClickHouseOptions.ClientCertFile, ClickHouseCertificateFile, fieldWidth)
+			s.clickHouseTLSFile(c, "客户端私钥文件", "ClickHouse 客户端私钥文件", &s.connectionDraft.ClickHouseOptions.ClientKeyFile, ClickHouseKeyFile, fieldWidth)
+			s.editorInputRow(c, "服务器名称", "ClickHouse TLS 服务器名称", &s.connectionDraft.ClickHouseOptions.ServerName, labelWidth, fieldWidth)
+			connectionFormCheckbox(c, &s.connectionDraft.ClickHouseOptions.InsecureSkipVerify, "跳过 TLS 证书校验", s.connectionDraft.TLSMode == "verify-full")
 		})
 		return true
 	case connections.Trino:
