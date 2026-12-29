@@ -113,3 +113,45 @@ func TestPulsarNativeTopicAndRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestPulsarNativeTLSCertificateFixture(t *testing.T) {
+	if os.Getenv("NYADB_PULSAR_TLS_IT") != "1" {
+		t.Skip("requires explicit Pulsar mTLS proxy fixture")
+	}
+	p, _ := connections.Defaults(connections.Pulsar)
+	p.ID, p.Name, p.Host, p.Port = 2, "Pulsar TLS integration", "127.0.0.1", 26651
+	p.TLSMode = "verify-full"
+	p.PulsarOptions.AdminPort = 28081
+	p.PulsarOptions.CAFile = os.Getenv("NYADB_PULSAR_CA_FILE")
+	p.PulsarOptions.ClientCertFile = os.Getenv("NYADB_PULSAR_CLIENT_CERT_FILE")
+	p.PulsarOptions.ClientKeyFile = os.Getenv("NYADB_PULSAR_CLIENT_KEY_FILE")
+	p.PulsarOptions.ServerName = "localhost"
+	p.PulsarOptions.Topic = "nyadb-tls-topic-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	raw, err := OpenSession(ctx, p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := raw.(*Session)
+	defer s.Close()
+	if err := s.DeclareQueue(ctx, p.PulsarOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Queues(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteQueue(ctx, p.PulsarOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	p.PulsarOptions.ClientCertFile = ""
+	p.PulsarOptions.ClientKeyFile = ""
+	bad, err := OpenSession(ctx, p, "")
+	if err == nil {
+		badSession := bad.(*Session)
+		defer badSession.Close()
+		if _, callErr := badSession.Queues(ctx); callErr == nil {
+			t.Fatal("Pulsar TLS proxy accepted a connection without a client certificate")
+		}
+	}
+}

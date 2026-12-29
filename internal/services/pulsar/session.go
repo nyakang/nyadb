@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -64,7 +66,31 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 		return nil, connections.ErrInvalid
 	}
 	o := p.PulsarOptions
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host, InsecureSkipVerify: p.TLSMode == "require"} // #nosec G402 -- explicit profile setting
+	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host, InsecureSkipVerify: p.PulsarOptions.InsecureSkipVerify} // #nosec G402 -- explicit profile setting
+	if p.PulsarOptions.ServerName != "" {
+		tlsCfg.ServerName = p.PulsarOptions.ServerName
+	}
+	if p.PulsarOptions.CAFile != "" {
+		pool, poolErr := x509.SystemCertPool()
+		if poolErr != nil || pool == nil {
+			pool = x509.NewCertPool()
+		}
+		pem, readErr := os.ReadFile(p.PulsarOptions.CAFile)
+		if readErr != nil {
+			return nil, safeError(readErr)
+		}
+		if !pool.AppendCertsFromPEM(pem) {
+			return nil, connections.ErrInvalid
+		}
+		tlsCfg.RootCAs = pool
+	}
+	if p.PulsarOptions.ClientCertFile != "" {
+		cert, certErr := tls.LoadX509KeyPair(p.PulsarOptions.ClientCertFile, p.PulsarOptions.ClientKeyFile)
+		if certErr != nil {
+			return nil, safeError(certErr)
+		}
+		tlsCfg.Certificates = []tls.Certificate{cert}
+	}
 	client := &http.Client{Timeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second, Transport: &http.Transport{TLSClientConfig: tlsCfg}}
 	scheme := "http"
 	if p.TLSMode != "disable" {

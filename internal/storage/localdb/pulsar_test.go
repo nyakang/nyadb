@@ -20,6 +20,11 @@ func TestPulsarProfileOptionsRoundTrip(t *testing.T) {
 	p.Name = "Pulsar profile"
 	p.PulsarOptions.Topic = "events"
 	p.PulsarOptions.Subscription = "console"
+	p.TLSMode = "require"
+	p.PulsarOptions.CAFile = "/tmp/pulsar-ca.pem"
+	p.PulsarOptions.ClientCertFile = "/tmp/pulsar-client.crt"
+	p.PulsarOptions.ClientKeyFile = "/tmp/pulsar-client.key"
+	p.PulsarOptions.ServerName = "broker.example"
 	created, err := store.Create(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)

@@ -443,6 +443,36 @@ func ParseURI(raw string) (URIImport, error) {
 			p.TLSMode = "require"
 		}
 		opts := DefaultPulsarOptions()
+		for key, values := range options {
+			if key == "sslmode" {
+				if len(values) != 1 || values[0] != "disable" && values[0] != "require" && values[0] != "verify-full" {
+					return fail(ErrURIOptions)
+				}
+				p.TLSMode = values[0]
+				continue
+			}
+			if key != "ca_file" && key != "ca_cert_path" && key != "client_cert_file" && key != "client_cert_path" && key != "client_key_file" && key != "client_key_path" && key != "server_name" && key != "insecure_skip_verify" {
+				continue
+			}
+			if len(values) != 1 || values[0] == "" {
+				return fail(ErrURIOptions)
+			}
+			switch key {
+			case "ca_file", "ca_cert_path":
+				opts.CAFile = values[0]
+			case "client_cert_file", "client_cert_path":
+				opts.ClientCertFile = values[0]
+			case "client_key_file", "client_key_path":
+				opts.ClientKeyFile = values[0]
+			case "server_name":
+				opts.ServerName = values[0]
+			case "insecure_skip_verify":
+				if values[0] != "true" && values[0] != "false" {
+					return fail(ErrURIOptions)
+				}
+				opts.InsecureSkipVerify = values[0] == "true"
+			}
+		}
 		if p.Database != "" {
 			opts.Topic = p.Database
 		}

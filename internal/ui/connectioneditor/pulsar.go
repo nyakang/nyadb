@@ -21,6 +21,13 @@ func (s *State) pulsarOptions(c *ui.Context, width float32, tab string) bool {
 			theme.Field(c, "TLS 模式：", func() {
 				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "require", "verify-full"}, "Pulsar TLS 模式", fieldWidth, false)
 			})
+			o := &s.connectionDraft.PulsarOptions
+			s.editorInputRow(c, "CA 证书文件", "Pulsar CA 证书文件", &o.CAFile, labelWidth, fieldWidth)
+			s.editorInputRow(c, "客户端证书文件", "Pulsar 客户端证书文件", &o.ClientCertFile, labelWidth, fieldWidth)
+			s.editorInputRow(c, "客户端私钥文件", "Pulsar 客户端私钥文件", &o.ClientKeyFile, labelWidth, fieldWidth)
+			s.editorInputRow(c, "服务器名称", "Pulsar TLS 服务器名称", &o.ServerName, labelWidth, fieldWidth)
+			connectionFormCheckbox(c, &o.InsecureSkipVerify, "跳过 TLS 证书校验", s.connectionDraft.TLSMode == "require")
+			ui.Text(c, "verify-full 会校验证书链和服务器名称，客户端证书与私钥必须成对设置。")
 		})
 		return true
 	}

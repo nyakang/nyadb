@@ -11,6 +11,11 @@ type PulsarOptions struct {
 	Topic                 string `json:"topic,omitempty"`
 	Partitions            int    `json:"partitions"`
 	ConnectTimeoutSeconds int    `json:"connect_timeout_seconds"`
+	CAFile                string `json:"ca_file,omitempty"`
+	ClientCertFile        string `json:"client_cert_file,omitempty"`
+	ClientKeyFile         string `json:"client_key_file,omitempty"`
+	ServerName            string `json:"server_name,omitempty"`
+	InsecureSkipVerify    bool   `json:"insecure_skip_verify,omitempty"`
 }
 
 func DefaultPulsarOptions() PulsarOptions {
@@ -31,7 +36,7 @@ func NormalizePulsarOptions(o PulsarOptions) (PulsarOptions, error) {
 		o.Partitions = 1
 	}
 	valid := func(s string) bool { return len(s) > 0 && len(s) <= 255 && !strings.ContainsAny(s, "\x00\r\n/ ") }
-	if o.Version != 1 || o.AdminPort == 0 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || o.Partitions < 1 || o.Partitions > 1000 || !valid(o.Tenant) || !valid(o.Namespace) || !valid(o.Subscription) || o.Topic != "" && !valid(o.Topic) {
+	if o.Version != 1 || o.AdminPort == 0 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || o.Partitions < 1 || o.Partitions > 1000 || !valid(o.Tenant) || !valid(o.Namespace) || !valid(o.Subscription) || o.Topic != "" && !valid(o.Topic) || len(o.CAFile) > 4096 || len(o.ClientCertFile) > 4096 || len(o.ClientKeyFile) > 4096 || len(o.ServerName) > 253 || strings.ContainsAny(o.ServerName, "@/?#!\\ \t\r\n") || (o.ClientCertFile == "") != (o.ClientKeyFile == "") {
 		return o, ErrInvalid
 	}
 	return o, nil

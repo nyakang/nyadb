@@ -564,6 +564,18 @@ func NormalizeProfile(p Profile) (Profile, error) {
 			if p.Port == 0 {
 				p.Port = 6650
 			}
+			if p.TLSMode == "" {
+				p.TLSMode = "disable"
+			}
+			if p.TLSMode != "disable" && p.TLSMode != "require" && p.TLSMode != "verify-full" {
+				return p, fmt.Errorf("%w: Pulsar TLS must be disable, require or verify-full", ErrInvalid)
+			}
+			if p.TLSMode == "disable" && (p.PulsarOptions.CAFile != "" || p.PulsarOptions.ClientCertFile != "" || p.PulsarOptions.ClientKeyFile != "" || p.PulsarOptions.ServerName != "" || p.PulsarOptions.InsecureSkipVerify) {
+				return p, fmt.Errorf("%w: Pulsar TLS options require TLS", ErrInvalid)
+			}
+			if p.TLSMode == "verify-full" && p.PulsarOptions.InsecureSkipVerify {
+				return p, fmt.Errorf("%w: Pulsar verify-full cannot skip certificate verification", ErrInvalid)
+			}
 		}
 		if p.Kind.IsIgnite() {
 			if strings.ContainsAny(p.Host, "@/?#\\") || strings.ContainsAny(p.Host, " \t\r\n") || p.Database == "" || !validEngineText(p.Database, 128) {
