@@ -58,7 +58,7 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "更新命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "内容搜索", "正文关键词", "搜索配置正文", "刷新仪表盘", "仪表盘", "服务", "Metadata JSON", "Instance Metadata", "权重", "Enabled", "Healthy", "Cluster", "创建服务", "更新服务", "删除服务", "注册实例", "更新实例", "注销实例"} {
+	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "更新命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "内容搜索", "正文关键词", "搜索配置正文", "刷新仪表盘", "仪表盘", "用户", "用户名", "密码", "刷新用户", "创建用户", "更新用户密码", "删除用户", "服务", "Metadata JSON", "Instance Metadata", "权重", "Enabled", "Healthy", "Cluster", "创建服务", "更新服务", "删除服务", "注册实例", "更新实例", "注销实例"} {
 		if !tt.HasText(label) {
 			t.Fatalf("Nacos console missing %q", label)
 		}
@@ -102,6 +102,7 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	}
 	dataID := fmt.Sprintf("nyadb-ui-%d", time.Now().UnixNano())
 	serviceName := fmt.Sprintf("nyadb-ui-service-%d", time.Now().UnixNano())
+	userName := fmt.Sprintf("nyadb-ui-user-%d", time.Now().UnixNano())
 	setTestInput(t, tt, "Data ID", dataID)
 	setTestInput(t, tt, "Content", "ui: verified")
 	if err := tt.Click("发布配置"); err != nil {
@@ -123,6 +124,49 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	}
 	if !tt.HasText("状态 UP") || !tt.HasText("配置 1") {
 		t.Fatalf("Nacos dashboard failed: %s", s.currentTab().nacos.Status())
+	}
+	setTestInput(t, tt, "用户名", userName)
+	setTestInput(t, tt, "密码", "Secret123!")
+	if err := tt.Click("创建用户"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("用户已创建"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("用户已创建") {
+		t.Fatalf("Nacos user creation failed: %s", s.currentTab().nacos.Status())
+	}
+	setTestInput(t, tt, "密码", "Secret456!")
+	if err := tt.Click("更新用户密码"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("用户密码已更新"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("用户密码已更新") {
+		t.Fatalf("Nacos user password update failed: %s", s.currentTab().nacos.Status())
+	}
+	if err := tt.Click("刷新用户"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("用户 "+userName); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("用户 " + userName) {
+		t.Fatal("Nacos console did not show created user")
+	}
+	if err := tt.Click("删除用户"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("用户已删除"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("用户已删除") {
+		t.Fatalf("Nacos user deletion failed: %s", s.currentTab().nacos.Status())
 	}
 	setTestInput(t, tt, "正文关键词", "verified")
 	if err := tt.Click("搜索配置正文"); err != nil {

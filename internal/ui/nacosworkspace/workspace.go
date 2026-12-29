@@ -26,6 +26,7 @@ type Dashboard struct {
 	Status                                    string
 	NamespaceCount, ConfigCount, ServiceCount int
 }
+type User struct{ Username string }
 type Service struct{ Name, Group string }
 type Instance struct {
 	IP               string
@@ -42,6 +43,10 @@ type Provider interface {
 	ListConfigs(context.Context, string, string, int, int) ([]Config, int, error)
 	SearchConfigContent(context.Context, string, string, string, int) ([]ContentMatch, error)
 	Dashboard(context.Context, string) (Dashboard, error)
+	ListUsers(context.Context, string, int, int) ([]User, int, error)
+	CreateUser(context.Context, string, string) error
+	UpdateUserPassword(context.Context, string, string) error
+	DeleteUser(context.Context, string) error
 	ListConfigHistory(context.Context, string, string, string, int, int) ([]History, error)
 	PublishConfig(context.Context, Config) error
 	DeleteConfig(context.Context, string, string, string) error
@@ -77,6 +82,7 @@ type result struct {
 	instances  []Instance
 	matches    []ContentMatch
 	dashboard  Dashboard
+	users      []User
 	err        error
 	status     string
 }
@@ -98,8 +104,10 @@ type Document struct {
 	services                                                                                                                                                  []Service
 	instances                                                                                                                                                 []Instance
 	matches                                                                                                                                                   []ContentMatch
+	users                                                                                                                                                     []User
 	searchQuery                                                                                                                                               string
 	dashboard                                                                                                                                                 Dashboard
+	userName, userPassword                                                                                                                                    string
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -250,6 +258,44 @@ func (d *Document) refreshDashboard() {
 	})
 }
 
+func (d *Document) refreshUsers() {
+	provider := d.provider
+	d.start(func(ctx context.Context) result {
+		users, _, err := provider.ListUsers(ctx, "", 1, 500)
+		return result{users: users, err: err, status: "用户已刷新"}
+	})
+}
+func (d *Document) createUser() {
+	username, password, provider := strings.TrimSpace(d.userName), d.userPassword, d.provider
+	if username == "" || len([]rune(password)) < 6 {
+		d.status = "用户参数无效"
+		return
+	}
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.CreateUser(ctx, username, password), status: "用户已创建"}
+	})
+}
+func (d *Document) updateUserPassword() {
+	username, password, provider := strings.TrimSpace(d.userName), d.userPassword, d.provider
+	if username == "" || len([]rune(password)) < 6 {
+		d.status = "用户参数无效"
+		return
+	}
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.UpdateUserPassword(ctx, username, password), status: "用户密码已更新"}
+	})
+}
+func (d *Document) deleteUser() {
+	username, provider := strings.TrimSpace(d.userName), d.provider
+	if username == "" {
+		d.status = "用户名不能为空"
+		return
+	}
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.DeleteUser(ctx, username), status: "用户已删除"}
+	})
+}
+
 func (d *Document) serviceThreshold() (float64, bool) {
 	value, err := strconv.ParseFloat(strings.TrimSpace(d.protectThreshold), 64)
 	return value, err == nil && value >= 0 && value <= 1
@@ -367,6 +413,9 @@ func (d *Document) consume() {
 			if r.dashboard.Status != "" {
 				d.dashboard = r.dashboard
 			}
+			if r.users != nil {
+				d.users = r.users
+			}
 			if r.err != nil {
 				d.status = r.err.Error()
 			} else {
@@ -422,6 +471,23 @@ func (d *Document) View(c *ui.Context) {
 			}
 			if d.dashboard.Status != "" {
 				ui.Text(c, fmt.Sprintf("状态 %s · 命名空间 %d · 配置 %d · 服务 %d", d.dashboard.Status, d.dashboard.NamespaceCount, d.dashboard.ConfigCount, d.dashboard.ServiceCount)).TextColor(p.Muted)
+			}
+		})
+		ui.Row(c).Gap(6).Children(func() {
+			ui.Text(c, "用户").Width(theme.Font(c, 70))
+			ui.TextInput(c, &d.userName).Label("用户名").Width(theme.Font(c, 160))
+			ui.TextInput(c, &d.userPassword).Label("密码").Width(theme.Font(c, 160))
+			if ui.Button(c, "刷新用户").Disabled(d.busy).Clicked() {
+				d.refreshUsers()
+			}
+			if ui.Button(c, "创建用户").Disabled(d.busy).Clicked() {
+				d.createUser()
+			}
+			if ui.Button(c, "更新用户密码").Disabled(d.busy).Clicked() {
+				d.updateUserPassword()
+			}
+			if ui.Button(c, "删除用户").Disabled(d.busy).Clicked() {
+				d.deleteUser()
 			}
 		})
 		ui.Row(c).Gap(6).Children(func() {
@@ -481,6 +547,9 @@ func (d *Document) View(c *ui.Context) {
 		}
 		for _, match := range d.matches {
 			ui.Text(c, fmt.Sprintf("正文匹配 %s · %s · 第 %d 行 · %s", match.DataID, match.Group, match.Line, match.Snippet)).SingleLine()
+		}
+		for _, user := range d.users {
+			ui.Text(c, fmt.Sprintf("用户 %s", user.Username)).SingleLine()
 		}
 		for _, svc := range d.services {
 			ui.Text(c, fmt.Sprintf("服务 %s · %s", svc.Name, svc.Group)).SingleLine()

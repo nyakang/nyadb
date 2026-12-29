@@ -77,6 +77,21 @@ func TestNativeNacosNamespaceAndConfigCRUDFixture(t *testing.T) {
 	if err != nil || dashboard.Status != "UP" || dashboard.ConfigCount < 1 || dashboard.NamespaceCount < 1 {
 		t.Fatalf("dashboard: %+v %v", dashboard, err)
 	}
+	username := fmt.Sprintf("nyadb-user-%d", time.Now().UnixNano())
+	if err := s.CreateUser(ctx, username, "Secret123!"); err != nil {
+		t.Fatal("create user: ", err)
+	}
+	defer s.DeleteUser(context.Background(), username)
+	users, total, err := s.ListUsers(ctx, username, 1, 10)
+	if err != nil || total < 1 || len(users) != 1 || users[0].Username != username {
+		t.Fatalf("list users: total=%d users=%+v err=%v", total, users, err)
+	}
+	if err := s.UpdateUserPassword(ctx, username, "Secret456!"); err != nil {
+		t.Fatal("update user password: ", err)
+	}
+	if err := s.DeleteUser(ctx, username); err != nil {
+		t.Fatal("delete user: ", err)
+	}
 	if listed, total, listErr := s.ListConfigs(ctx, id, item.DataID, 1, 10); listErr != nil || total < 1 || len(listed) < 1 {
 		t.Fatalf("published config not listed: %d %+v %v", total, listed, listErr)
 	}

@@ -72,6 +72,23 @@ func (p nacosWorkspaceProvider) Dashboard(ctx context.Context, tenant string) (n
 	in, err := p.session.Dashboard(ctx, tenant)
 	return nacosworkspace.Dashboard{Status: in.Status, NamespaceCount: in.NamespaceCount, ConfigCount: in.ConfigCount, ServiceCount: in.ServiceCount}, err
 }
+func (p nacosWorkspaceProvider) ListUsers(ctx context.Context, query string, page, size int) ([]nacosworkspace.User, int, error) {
+	in, total, err := p.session.ListUsers(ctx, query, page, size)
+	out := make([]nacosworkspace.User, len(in))
+	for i, user := range in {
+		out[i] = nacosworkspace.User{Username: user.Username}
+	}
+	return out, total, err
+}
+func (p nacosWorkspaceProvider) CreateUser(ctx context.Context, username, password string) error {
+	return p.session.CreateUser(ctx, username, password)
+}
+func (p nacosWorkspaceProvider) UpdateUserPassword(ctx context.Context, username, password string) error {
+	return p.session.UpdateUserPassword(ctx, username, password)
+}
+func (p nacosWorkspaceProvider) DeleteUser(ctx context.Context, username string) error {
+	return p.session.DeleteUser(ctx, username)
+}
 func (p nacosWorkspaceProvider) ListConfigHistory(ctx context.Context, tenant, dataID, group string, page, size int) ([]nacosworkspace.History, error) {
 	in, err := p.session.ListConfigHistory(ctx, tenant, dataID, group, page, size)
 	out := make([]nacosworkspace.History, len(in))

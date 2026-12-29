@@ -194,6 +194,10 @@ type DashboardSnapshot struct {
 	ServiceCount   int
 }
 
+type UserInfo struct {
+	Username string `json:"username"`
+}
+
 type ServiceInfo struct {
 	Name             string            `json:"name"`
 	GroupName        string            `json:"groupName"`
@@ -412,6 +416,52 @@ func (s *Session) Dashboard(ctx context.Context, tenant string) (DashboardSnapsh
 		return DashboardSnapshot{}, err
 	}
 	return DashboardSnapshot{Status: metrics.Status, NamespaceCount: len(namespaces), ConfigCount: configCount, ServiceCount: serviceCount}, nil
+}
+
+func (s *Session) ListUsers(ctx context.Context, query string, page, size int) ([]UserInfo, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 || size > 500 {
+		size = 100
+	}
+	q := url.Values{"search": {"blur"}, "username": {query}, "pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}}
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/auth/users?"+q.Encode(), nil)
+	if err != nil {
+		return nil, 0, safeError(err)
+	}
+	var out struct {
+		Total int        `json:"totalCount"`
+		Items []UserInfo `json:"pageItems"`
+	}
+	if json.Unmarshal(raw, &out) != nil {
+		return nil, 0, ErrProtocol
+	}
+	return out.Items, out.Total, nil
+}
+
+func (s *Session) CreateUser(ctx context.Context, username, password string) error {
+	if strings.TrimSpace(username) == "" || len([]rune(password)) < 6 || strings.ContainsAny(username, "\x00\r\n") {
+		return ErrInvalid
+	}
+	_, err := s.endpoint(ctx, http.MethodPost, "/v1/auth/users", url.Values{"username": {username}, "password": {password}})
+	return safeError(err)
+}
+
+func (s *Session) UpdateUserPassword(ctx context.Context, username, password string) error {
+	if strings.TrimSpace(username) == "" || len([]rune(password)) < 6 || strings.ContainsAny(username, "\x00\r\n") {
+		return ErrInvalid
+	}
+	_, err := s.endpoint(ctx, http.MethodPut, "/v1/auth/users", url.Values{"username": {username}, "newPassword": {password}})
+	return safeError(err)
+}
+
+func (s *Session) DeleteUser(ctx context.Context, username string) error {
+	if strings.TrimSpace(username) == "" || strings.ContainsAny(username, "\x00\r\n") {
+		return ErrInvalid
+	}
+	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/auth/users?username="+url.QueryEscape(username), nil)
+	return safeError(err)
 }
 func (s *Session) GetConfig(ctx context.Context, tenant, dataID, group string) (ConfigItem, error) {
 	q := url.Values{"tenant": {tenant}, "dataId": {dataID}, "group": {group}}
