@@ -51,6 +51,9 @@ func TestNativeIoTDBRoundTrip(t *testing.T) {
 		t.Fatalf("wrong password leaked in error: %v", e)
 	}
 	provider := session.(*Session)
+	if provider.Capabilities().EditableTables {
+		t.Fatal("tree IoTDB session incorrectly advertised editable tables")
+	}
 	name := "root.nyadb_it_" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	device := name + ".device"
 	seriesA, seriesB := device+".temperature", device+".ok"
@@ -251,6 +254,9 @@ func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
 		t.Fatalf("table data page mismatch: page=%+v err=%v", page, err)
 	}
 	runtime := provider.DataRuntime()
+	if !provider.Capabilities().EditableTables || !runtime.Capabilities.EditableTables {
+		t.Fatal("table IoTDB session did not advertise editable tables")
+	}
 	if !runtime.Capabilities.Explain {
 		t.Fatal("IoTDB EXPLAIN capability was not published")
 	}
