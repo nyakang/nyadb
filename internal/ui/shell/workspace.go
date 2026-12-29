@@ -114,6 +114,8 @@ func (s *State) workspace(c *ui.Context) {
 			tab.mqtt.View(c)
 		case tabMQ:
 			tab.mq.View(c)
+		case tabNacos:
+			tab.nacos.View(c)
 		case tabSettings:
 			s.settingsWorkspace(c)
 		case tabData:
@@ -868,6 +870,7 @@ func (s *State) disposeTab(t *tab) {
 	s.kvWorkspace.Close(t.kv)
 	s.mqttWorkspace.Close(t.mqtt)
 	s.mqWorkspace.Close(t.mq)
+	s.nacosWorkspace.Close(t.nacos)
 }
 func (t *tab) profileID() int64 {
 	if t.kv != nil {
@@ -878,6 +881,9 @@ func (t *tab) profileID() int64 {
 	}
 	if t.mq != nil {
 		return t.mq.ProfileID()
+	}
+	if t.nacos != nil {
+		return t.nacos.ProfileID()
 	}
 	if t.placeholder != nil {
 		return t.placeholder.ProfileID

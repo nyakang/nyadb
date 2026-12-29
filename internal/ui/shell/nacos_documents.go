@@ -1,0 +1,102 @@
+package shell
+
+import (
+	"context"
+
+	"github.com/nyakang/nyadb/internal/db/contract"
+	"github.com/nyakang/nyadb/internal/services/connections"
+	nacossvc "github.com/nyakang/nyadb/internal/services/nacos"
+	"github.com/nyakang/nyadb/internal/ui/nacosworkspace"
+)
+
+func (s *State) nacosWorkspaceDependencies() nacosworkspace.Dependencies {
+	return nacosworkspace.Dependencies{
+		ProviderFor: func(id int64) (nacosworkspace.Provider, error) {
+			if s.runtime == nil {
+				return nil, contract.ErrRevoked
+			}
+			raw, err := s.runtime.Underlying(id)
+			if err != nil {
+				return nil, err
+			}
+			for _, p := range s.navigation.Profiles() {
+				if p.ID == id && p.Kind == connections.Nacos {
+					if session, ok := raw.(*nacossvc.Session); ok {
+						return nacosWorkspaceProvider{session}, nil
+					}
+				}
+			}
+			return nil, contract.ErrRevoked
+		},
+		ProfileName: s.profileName,
+	}
+}
+
+type nacosWorkspaceProvider struct{ session *nacossvc.Session }
+
+func (p nacosWorkspaceProvider) Namespaces(ctx context.Context) ([]nacosworkspace.Namespace, error) {
+	in, err := p.session.Namespaces(ctx)
+	out := make([]nacosworkspace.Namespace, len(in))
+	for i, n := range in {
+		out[i] = nacosworkspace.Namespace{ID: n.ID, Name: n.Name}
+	}
+	return out, err
+}
+func (p nacosWorkspaceProvider) ListConfigs(ctx context.Context, tenant, query string, page, size int) ([]nacosworkspace.Config, int, error) {
+	in, total, err := p.session.ListConfigs(ctx, tenant, query, page, size)
+	out := make([]nacosworkspace.Config, len(in))
+	for i, item := range in {
+		out[i] = nacosworkspace.Config{DataID: item.DataID, Group: item.Group, Tenant: item.Tenant, Content: item.Content, Type: item.Type}
+	}
+	return out, total, err
+}
+func (p nacosWorkspaceProvider) PublishConfig(ctx context.Context, item nacosworkspace.Config) error {
+	return p.session.PublishConfig(ctx, nacossvc.ConfigItem{DataID: item.DataID, Group: item.Group, Tenant: item.Tenant, Content: item.Content, Type: item.Type})
+}
+func (p nacosWorkspaceProvider) DeleteConfig(ctx context.Context, tenant, dataID, group string) error {
+	return p.session.DeleteConfig(ctx, tenant, dataID, group)
+}
+func (p nacosWorkspaceProvider) ListServices(ctx context.Context, tenant, group, query string, page, size int) ([]nacosworkspace.Service, int, error) {
+	in, total, err := p.session.ListServices(ctx, tenant, group, query, page, size)
+	out := make([]nacosworkspace.Service, len(in))
+	for i, svc := range in {
+		out[i] = nacosworkspace.Service{Name: svc.Name, Group: svc.GroupName}
+	}
+	return out, total, err
+}
+func (p nacosWorkspaceProvider) ListInstances(ctx context.Context, tenant, group, service string, healthyOnly bool) ([]nacosworkspace.Instance, error) {
+	in, err := p.session.ListInstances(ctx, tenant, group, service, healthyOnly)
+	out := make([]nacosworkspace.Instance, len(in))
+	for i, item := range in {
+		out[i] = nacosworkspace.Instance{IP: item.IP, Port: item.Port, Weight: item.Weight, Healthy: item.Healthy, Enabled: item.Enabled}
+	}
+	return out, err
+}
+func (p nacosWorkspaceProvider) RegisterInstance(ctx context.Context, tenant, group, service, ip string, port int, metadata map[string]string) error {
+	return p.session.RegisterInstance(ctx, tenant, group, service, ip, port, metadata)
+}
+func (p nacosWorkspaceProvider) DeregisterInstance(ctx context.Context, tenant, group, service, ip string, port int) error {
+	return p.session.DeregisterInstance(ctx, tenant, group, service, ip, port)
+}
+
+func (s *State) OpenNacosConsole(profileID int64) bool {
+	if s.nacosWorkspace == nil || profileID <= 0 {
+		return false
+	}
+	for _, tab := range s.tabs {
+		if tab.kind == tabNacos && tab.profileID() == profileID {
+			s.selectTab(tab.id)
+			return true
+		}
+	}
+	d, err := s.nacosWorkspace.Open(profileID)
+	if err != nil {
+		s.status = "Nacos 控制台无法打开：" + err.Error()
+		return false
+	}
+	s.nextTabID++
+	t := &tab{id: s.nextTabID, kind: tabNacos, title: d.Name(), nacos: d}
+	s.tabs = append(s.tabs, t)
+	s.selectTab(t.id)
+	return true
+}

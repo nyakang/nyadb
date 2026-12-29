@@ -2,6 +2,7 @@ package shell
 
 import (
 	"context"
+	"fmt"
 	"github.com/egoist/mygo/ui"
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/connections"
@@ -46,6 +47,92 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	}
 	if s.sessions.Current().Kind != connections.Nacos {
 		t.Fatal("UI lost Nacos identity")
+	}
+	if !s.OpenNacosConsole(p.ID) || s.currentTab().kind != tabNacos {
+		t.Fatal("Nacos admin console did not open")
+	}
+	for i := 0; i < 400; i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+		if tt.HasText("配置") && tt.HasText("发布配置") {
+			break
+		}
+	}
+	for _, label := range []string{"命名空间", "Data ID", "发布配置", "删除配置", "服务", "注册实例", "注销实例"} {
+		if !tt.HasText(label) {
+			t.Fatalf("Nacos console missing %q", label)
+		}
+	}
+	dataID := fmt.Sprintf("nyadb-ui-%d", time.Now().UnixNano())
+	serviceName := fmt.Sprintf("nyadb-ui-service-%d", time.Now().UnixNano())
+	setTestInput(t, tt, "Data ID", dataID)
+	setTestInput(t, tt, "Content", "ui: verified")
+	if err := tt.Click("发布配置"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("配置已发布"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("配置已发布") {
+		t.Fatalf("Nacos config publish failed: %s", s.currentTab().nacos.Status())
+	}
+	setTestInput(t, tt, "Service name", serviceName)
+	setTestInput(t, tt, "IP", "127.0.0.1")
+	setTestInput(t, tt, "Port", "19997")
+	if err := tt.Click("注册实例"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("实例已注册"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("实例已注册") {
+		t.Fatalf("Nacos instance registration failed: %s", s.currentTab().nacos.Status())
+	}
+	if err := tt.Click("刷新"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("实例 127.0.0.1:19997"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("实例 127.0.0.1:19997") {
+		t.Fatal("Nacos console did not show registered instance")
+	}
+	if err := tt.Click("注销实例"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("实例已注销"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("实例已注销") {
+		t.Fatalf("Nacos instance deregistration failed: %s", s.currentTab().nacos.Status())
+	}
+	if raw, err := s.runtime.Underlying(p.ID); err == nil {
+		if session, ok := raw.(*nacossvc.Session); ok {
+			if err := session.DeleteService(context.Background(), "", "DEFAULT_GROUP", serviceName); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for i := 0; i < 100; i++ {
+		tt.Frame()
+		if !s.currentTab().nacos.Busy() {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err := tt.Click("删除配置"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("配置已删除"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("配置已删除") {
+		t.Fatalf("Nacos config deletion failed: %s", s.currentTab().nacos.Status())
 	}
 	s.disconnectMySQLProfile(p.ID)
 	if s.sessions.StatusFor(p.ID) == "已连接" {

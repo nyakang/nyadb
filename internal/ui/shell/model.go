@@ -18,6 +18,7 @@ import (
 	"github.com/nyakang/nyadb/internal/ui/kvworkspace"
 	"github.com/nyakang/nyadb/internal/ui/mqttworkspace"
 	"github.com/nyakang/nyadb/internal/ui/mqworkspace"
+	"github.com/nyakang/nyadb/internal/ui/nacosworkspace"
 	"github.com/nyakang/nyadb/internal/ui/navigation"
 	"github.com/nyakang/nyadb/internal/ui/objectworkspace"
 	"github.com/nyakang/nyadb/internal/ui/sessionbrowser"
@@ -40,6 +41,7 @@ const (
 	tabKV
 	tabMQTT
 	tabMQ
+	tabNacos
 )
 
 type tab struct {
@@ -52,6 +54,7 @@ type tab struct {
 	kv          *kvworkspace.Document
 	mqtt        *mqttworkspace.Document
 	mq          *mqworkspace.Document
+	nacos       *nacosworkspace.Document
 
 	object *objectworkspace.Document
 
@@ -113,6 +116,7 @@ type State struct {
 	kvWorkspace     *kvworkspace.State
 	mqttWorkspace   *mqttworkspace.State
 	mqWorkspace     *mqworkspace.State
+	nacosWorkspace  *nacosworkspace.State
 	sessions        *sessionbrowser.State
 	navigation      *navigation.State
 
@@ -147,6 +151,7 @@ func newState(preview bool) *State {
 	s.kvWorkspace = kvworkspace.New(s.kvWorkspaceDependencies())
 	s.mqttWorkspace = mqttworkspace.New(s.mqttWorkspaceDependencies())
 	s.mqWorkspace = mqworkspace.New(s.mqWorkspaceDependencies())
+	s.nacosWorkspace = nacosworkspace.New(s.nacosWorkspaceDependencies())
 	s.sessions = sessionbrowser.New(s.sessionBrowserDependencies())
 	s.navigation = navigation.New(s.navigationDependencies())
 	s.initRuntime()
@@ -197,6 +202,10 @@ func (s *State) openQuery() {
 	}
 	if p, ok := s.currentProfile(); s.profileMode && ok && p.Kind == connections.Pulsar {
 		s.OpenPulsarConsole(p.ID)
+		return
+	}
+	if p, ok := s.currentProfile(); s.profileMode && ok && p.Kind == connections.Nacos {
+		s.OpenNacosConsole(p.ID)
 		return
 	}
 	if p, ok := s.currentProfile(); s.profileMode && ok && p.Kind.IsNativeKV() {

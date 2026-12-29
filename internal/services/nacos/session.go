@@ -167,10 +167,28 @@ type ConfigItem struct {
 }
 
 type ServiceInfo struct {
-	Name      string `json:"name"`
-	GroupName string `json:"groupName"`
-	Clusters  string `json:"clusters"`
-	Healthy   bool   `json:"healthy"`
+	Name             string            `json:"name"`
+	GroupName        string            `json:"groupName"`
+	Clusters         string            `json:"clusters"`
+	Healthy          bool              `json:"healthy"`
+	ProtectThreshold float64           `json:"protectThreshold,omitempty"`
+	Metadata         map[string]string `json:"metadata,omitempty"`
+}
+
+type ServiceCluster struct {
+	Name          string            `json:"name"`
+	Metadata      map[string]string `json:"metadata,omitempty"`
+	HealthChecker map[string]any    `json:"healthChecker,omitempty"`
+}
+
+type ServiceDetails struct {
+	Name             string            `json:"name"`
+	GroupName        string            `json:"groupName"`
+	NamespaceID      string            `json:"namespaceId"`
+	ProtectThreshold float64           `json:"protectThreshold"`
+	Metadata         map[string]string `json:"metadata,omitempty"`
+	Clusters         []ServiceCluster  `json:"clusters,omitempty"`
+	Hosts            []InstanceInfo    `json:"hosts,omitempty"`
 }
 
 type InstanceInfo struct {
@@ -339,17 +357,93 @@ func (s *Session) ListInstances(ctx context.Context, tenant, group, service stri
 	}
 	return out.Hosts, nil
 }
-func (s *Session) RegisterInstance(ctx context.Context, tenant, group, service, ip string, port int, metadata map[string]string) error {
-	form := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}, "ip": {ip}, "port": {strconv.Itoa(port)}}
+func serviceForm(tenant, group, service string, protectThreshold float64, metadata map[string]string) url.Values {
+	form := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}}
+	if protectThreshold >= 0 {
+		form.Set("protectThreshold", strconv.FormatFloat(protectThreshold, 'f', -1, 64))
+	}
 	if len(metadata) > 0 {
 		raw, _ := json.Marshal(metadata)
 		form.Set("metadata", string(raw))
 	}
+	return form
+}
+
+func (s *Session) CreateService(ctx context.Context, tenant, group, service string, protectThreshold float64, metadata map[string]string) error {
+	if strings.TrimSpace(service) == "" || protectThreshold < 0 || protectThreshold > 1 {
+		return ErrInvalid
+	}
+	_, err := s.endpoint(ctx, http.MethodPost, "/v1/ns/service", serviceForm(tenant, group, service, protectThreshold, metadata))
+	return safeError(err)
+}
+
+func (s *Session) UpdateService(ctx context.Context, tenant, group, service string, protectThreshold float64, metadata map[string]string) error {
+	if strings.TrimSpace(service) == "" || protectThreshold < 0 || protectThreshold > 1 {
+		return ErrInvalid
+	}
+	_, err := s.endpoint(ctx, http.MethodPut, "/v1/ns/service", serviceForm(tenant, group, service, protectThreshold, metadata))
+	return safeError(err)
+}
+
+func (s *Session) GetService(ctx context.Context, tenant, group, service string) (ServiceDetails, error) {
+	if strings.TrimSpace(service) == "" {
+		return ServiceDetails{}, ErrInvalid
+	}
+	q := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}}
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/ns/service?"+q.Encode(), nil)
+	if err != nil {
+		return ServiceDetails{}, safeError(err)
+	}
+	var out ServiceDetails
+	if json.Unmarshal(raw, &out) != nil || out.Name == "" {
+		return ServiceDetails{}, ErrProtocol
+	}
+	return out, nil
+}
+
+func (s *Session) DeleteService(ctx context.Context, tenant, group, service string) error {
+	if strings.TrimSpace(service) == "" {
+		return ErrInvalid
+	}
+	q := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}}
+	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/ns/service?"+q.Encode(), nil)
+	return safeError(err)
+}
+
+func instanceForm(tenant, group, service, ip string, port int, weight float64, enabled, healthy bool, cluster string, metadata map[string]string) url.Values {
+	form := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}, "ip": {ip}, "port": {strconv.Itoa(port)}, "weight": {strconv.FormatFloat(weight, 'f', -1, 64)}, "enabled": {strconv.FormatBool(enabled)}, "healthy": {strconv.FormatBool(healthy)}, "ephemeral": {"false"}}
+	if cluster != "" {
+		form.Set("clusterName", cluster)
+	}
+	if len(metadata) > 0 {
+		raw, _ := json.Marshal(metadata)
+		form.Set("metadata", string(raw))
+	}
+	return form
+}
+
+func (s *Session) RegisterInstance(ctx context.Context, tenant, group, service, ip string, port int, metadata map[string]string) error {
+	if strings.TrimSpace(service) == "" || strings.TrimSpace(ip) == "" || port < 1 || port > 65535 {
+		return ErrInvalid
+	}
+	form := instanceForm(tenant, group, service, ip, port, 1, true, true, "", metadata)
 	_, err := s.endpoint(ctx, http.MethodPost, "/v1/ns/instance", form)
 	return safeError(err)
 }
+
+func (s *Session) UpdateInstance(ctx context.Context, tenant, group, service, ip string, port int, weight float64, enabled, healthy bool, cluster string, metadata map[string]string) error {
+	if strings.TrimSpace(service) == "" || strings.TrimSpace(ip) == "" || port < 1 || port > 65535 || weight < 0 {
+		return ErrInvalid
+	}
+	_, err := s.endpoint(ctx, http.MethodPut, "/v1/ns/instance", instanceForm(tenant, group, service, ip, port, weight, enabled, healthy, cluster, metadata))
+	return safeError(err)
+}
+
 func (s *Session) DeregisterInstance(ctx context.Context, tenant, group, service, ip string, port int) error {
-	q := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}, "ip": {ip}, "port": {strconv.Itoa(port)}}
+	if strings.TrimSpace(service) == "" || strings.TrimSpace(ip) == "" || port < 1 || port > 65535 {
+		return ErrInvalid
+	}
+	q := url.Values{"serviceName": {service}, "groupName": {group}, "namespaceId": {tenant}, "ip": {ip}, "port": {strconv.Itoa(port)}, "ephemeral": {"false"}}
 	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/ns/instance?"+q.Encode(), nil)
 	return safeError(err)
 }

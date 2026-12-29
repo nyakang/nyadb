@@ -24,6 +24,9 @@ func (s *State) workspaceTabCaption(t *tab) string {
 	if t.mq != nil {
 		return t.mq.Name()
 	}
+	if t.nacos != nil {
+		return t.nacos.Name()
+	}
 	if t.query != nil {
 		name := t.query.Name()
 		if t.query.Dirty() {

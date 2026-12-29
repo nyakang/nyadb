@@ -1,0 +1,267 @@
+package nacosworkspace
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/nyakang/nyadb/internal/ui/theme"
+)
+
+type Namespace struct{ ID, Name string }
+type Config struct{ DataID, Group, Tenant, Content, Type string }
+type Service struct{ Name, Group string }
+type Instance struct {
+	IP               string
+	Port             uint64
+	Weight           float64
+	Healthy, Enabled bool
+}
+
+type Provider interface {
+	Namespaces(context.Context) ([]Namespace, error)
+	ListConfigs(context.Context, string, string, int, int) ([]Config, int, error)
+	PublishConfig(context.Context, Config) error
+	DeleteConfig(context.Context, string, string, string) error
+	ListServices(context.Context, string, string, string, int, int) ([]Service, int, error)
+	ListInstances(context.Context, string, string, string, bool) ([]Instance, error)
+	RegisterInstance(context.Context, string, string, string, string, int, map[string]string) error
+	DeregisterInstance(context.Context, string, string, string, string, int) error
+}
+
+type Dependencies struct {
+	ProviderFor func(int64) (Provider, error)
+	ProfileName func(int64) string
+}
+type State struct{ deps Dependencies }
+
+func New(deps Dependencies) *State                { return &State{deps: deps} }
+func (s *State) Open(id int64) (*Document, error) { return Open(id, s.deps) }
+func (s *State) Close(d *Document) {
+	if d != nil {
+		d.Close()
+	}
+}
+
+type result struct {
+	namespaces []Namespace
+	configs    []Config
+	services   []Service
+	instances  []Instance
+	err        error
+	status     string
+}
+
+type Document struct {
+	mu                                            sync.Mutex
+	profileID                                     int64
+	provider                                      Provider
+	name                                          string
+	namespace, dataID, group, content, configType string
+	service, instanceIP, instancePort             string
+	status                                        string
+	busy, closed, loaded                          bool
+	cancel                                        context.CancelFunc
+	results                                       chan result
+	namespaces                                    []Namespace
+	configs                                       []Config
+	services                                      []Service
+	instances                                     []Instance
+}
+
+func Open(id int64, deps Dependencies) (*Document, error) {
+	if id <= 0 || deps.ProviderFor == nil {
+		return nil, fmt.Errorf("invalid Nacos workspace profile")
+	}
+	p, err := deps.ProviderFor(id)
+	if err != nil || p == nil {
+		return nil, err
+	}
+	name := "Nacos 控制台"
+	if deps.ProfileName != nil && deps.ProfileName(id) != "" {
+		name = deps.ProfileName(id) + " · Nacos"
+	}
+	return &Document{profileID: id, provider: p, name: name, group: "DEFAULT_GROUP", configType: "text", instanceIP: "127.0.0.1", instancePort: "19999", status: "就绪", results: make(chan result, 4)}, nil
+}
+func (d *Document) ProfileID() int64 { return d.profileID }
+func (d *Document) Name() string     { return d.name }
+func (d *Document) Busy() bool       { return d.busy }
+func (d *Document) Status() string   { return d.status }
+func (d *Document) Close() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return
+	}
+	d.closed = true
+	if d.cancel != nil {
+		d.cancel()
+	}
+}
+func (d *Document) start(work func(context.Context) result) {
+	if d.busy || d.closed {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	go func() {
+		r := work(ctx)
+		select {
+		case d.results <- r:
+		case <-ctx.Done():
+		}
+	}()
+}
+func (d *Document) refresh() {
+	namespace, group, service, provider := d.namespace, d.group, d.service, d.provider
+	d.start(func(ctx context.Context) result {
+		ns, err := provider.Namespaces(ctx)
+		if err != nil {
+			return result{err: err, status: "刷新失败"}
+		}
+		configs, _, err := provider.ListConfigs(ctx, namespace, "", 1, 100)
+		if err != nil {
+			return result{namespaces: ns, err: err, status: "配置刷新失败"}
+		}
+		services, _, err := provider.ListServices(ctx, namespace, group, "", 1, 100)
+		if err != nil {
+			return result{namespaces: ns, configs: configs, err: err, status: "服务刷新失败"}
+		}
+		var instances []Instance
+		if strings.TrimSpace(service) != "" {
+			instances, err = provider.ListInstances(ctx, namespace, group, service, false)
+		}
+		return result{namespaces: ns, configs: configs, services: services, instances: instances, err: err, status: "已刷新"}
+	})
+}
+func (d *Document) publish() {
+	if strings.TrimSpace(d.dataID) == "" {
+		d.status = "Data ID 不能为空"
+		return
+	}
+	item := Config{DataID: d.dataID, Group: d.group, Tenant: d.namespace, Content: d.content, Type: d.configType}
+	provider := d.provider
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.PublishConfig(ctx, item), status: "配置已发布"}
+	})
+}
+func (d *Document) deleteConfig() {
+	if strings.TrimSpace(d.dataID) == "" {
+		d.status = "Data ID 不能为空"
+		return
+	}
+	tenant, dataID, group, provider := d.namespace, d.dataID, d.group, d.provider
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.DeleteConfig(ctx, tenant, dataID, group), status: "配置已删除"}
+	})
+}
+func (d *Document) register() {
+	port, err := strconv.Atoi(strings.TrimSpace(d.instancePort))
+	if err != nil || port < 1 || port > 65535 || strings.TrimSpace(d.service) == "" || strings.TrimSpace(d.instanceIP) == "" {
+		d.status = "实例参数无效"
+		return
+	}
+	service, ip, group, ns, provider := d.service, d.instanceIP, d.group, d.namespace, d.provider
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.RegisterInstance(ctx, ns, group, service, ip, port, nil), status: "实例已注册"}
+	})
+}
+func (d *Document) deregister() {
+	port, err := strconv.Atoi(strings.TrimSpace(d.instancePort))
+	if err != nil || port < 1 || port > 65535 || strings.TrimSpace(d.service) == "" || strings.TrimSpace(d.instanceIP) == "" {
+		d.status = "实例参数无效"
+		return
+	}
+	service, ip, group, ns, provider := d.service, d.instanceIP, d.group, d.namespace, d.provider
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.DeregisterInstance(ctx, ns, group, service, ip, port), status: "实例已注销"}
+	})
+}
+func (d *Document) consume() {
+	for {
+		select {
+		case r := <-d.results:
+			d.busy = false
+			d.cancel = nil
+			if r.namespaces != nil {
+				d.namespaces = r.namespaces
+			}
+			if r.configs != nil {
+				d.configs = r.configs
+			}
+			if r.services != nil {
+				d.services = r.services
+			}
+			if r.instances != nil {
+				d.instances = r.instances
+			}
+			if r.err != nil {
+				d.status = r.err.Error()
+			} else {
+				d.status = r.status
+				d.loaded = r.namespaces != nil
+			}
+		default:
+			return
+		}
+	}
+}
+func (d *Document) View(c *ui.Context) {
+	d.consume()
+	if !d.busy && !d.loaded {
+		d.refresh()
+	}
+	p := theme.Colors(c)
+	ui.Column(c).Fill().Padding(12, 14).Gap(8).Background(p.Panel).Children(func() {
+		ui.Row(c).Gap(6).Children(func() {
+			ui.Text(c, "命名空间").Width(theme.Font(c, 70))
+			ui.TextInput(c, &d.namespace).Label("Namespace ID").Grow(1)
+			if ui.Button(c, "刷新").Disabled(d.busy).Clicked() {
+				d.refresh()
+			}
+		})
+		ui.Row(c).Gap(6).Children(func() {
+			ui.Text(c, "配置").Width(theme.Font(c, 70))
+			ui.TextInput(c, &d.dataID).Label("Data ID").Width(theme.Font(c, 180))
+			ui.TextInput(c, &d.group).Label("Group").Width(theme.Font(c, 150))
+			ui.TextInput(c, &d.configType).Label("Type").Width(theme.Font(c, 100))
+			ui.TextInput(c, &d.content).Label("Content").Grow(1)
+			if ui.Button(c, "发布配置").Disabled(d.busy).Clicked() {
+				d.publish()
+			}
+			if ui.Button(c, "删除配置").Disabled(d.busy).Clicked() {
+				d.deleteConfig()
+			}
+		})
+		ui.Row(c).Gap(6).Children(func() {
+			ui.Text(c, "服务").Width(theme.Font(c, 70))
+			ui.TextInput(c, &d.service).Label("Service name").Grow(1)
+			ui.TextInput(c, &d.instanceIP).Label("IP").Width(theme.Font(c, 130))
+			ui.TextInput(c, &d.instancePort).Label("Port").Width(theme.Font(c, 90))
+			if ui.Button(c, "注册实例").Disabled(d.busy).Clicked() {
+				d.register()
+			}
+			if ui.Button(c, "注销实例").Disabled(d.busy).Clicked() {
+				d.deregister()
+			}
+		})
+		ui.Row(c).Gap(6).Children(func() { ui.Text(c, d.status).TextColor(p.Muted) })
+		ui.Text(c, fmt.Sprintf("命名空间 %d · 配置 %d · 服务 %d · 实例 %d", len(d.namespaces), len(d.configs), len(d.services), len(d.instances))).TextColor(p.Muted)
+		for _, n := range d.namespaces {
+			ui.Text(c, fmt.Sprintf("Namespace %s · %s", n.ID, n.Name)).SingleLine()
+		}
+		for _, item := range d.configs {
+			ui.Text(c, fmt.Sprintf("配置 %s · %s · %s", item.DataID, item.Group, item.Type)).SingleLine()
+		}
+		for _, svc := range d.services {
+			ui.Text(c, fmt.Sprintf("服务 %s · %s", svc.Name, svc.Group)).SingleLine()
+		}
+		for _, ins := range d.instances {
+			ui.Text(c, fmt.Sprintf("实例 %s:%d · 权重 %.2f · 健康 %t · 启用 %t", ins.IP, ins.Port, ins.Weight, ins.Healthy, ins.Enabled)).SingleLine()
+		}
+	})
+}
