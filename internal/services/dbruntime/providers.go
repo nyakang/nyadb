@@ -72,7 +72,9 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Etcd, ProviderFunc(etcd.OpenSession))
 	m.Register(connections.Consul, ProviderFunc(consul.OpenSession))
 	m.Register(connections.Neo4j, ProviderFunc(neo4j.OpenSession))
-	m.Register(connections.NebulaGraph, ProviderFunc(nebula.OpenSession))
+	for _, kind := range []connections.Kind{connections.NebulaGraph, connections.Nebula} {
+		m.Register(kind, ProviderFunc(nebula.OpenSession))
+	}
 	m.Register(connections.VictoriaMetrics, ProviderFunc(victoriametrics.OpenSession))
 	m.Register(connections.DynamoDB, ProviderFunc(dynamodb.OpenSession))
 	m.Register(connections.Milvus, ProviderFunc(milvus.OpenSession))

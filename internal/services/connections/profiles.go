@@ -74,6 +74,7 @@ const (
 	Hive            Kind = "hive"
 	Spark           Kind = "spark"
 	NebulaGraph     Kind = "nebulagraph"
+	Nebula          Kind = "nebula"
 	Exasol          Kind = "exasol"
 	Oracle          Kind = "oracle"
 	MongoDB         Kind = "mongodb"
@@ -112,6 +113,9 @@ func (k Kind) IsPostgreSQLFamily() bool {
 // IsPostgreSQL identifies the two upstream PostgreSQL product labels. They
 // share the native PostgreSQL executor while retaining distinct profile kinds.
 func (k Kind) IsPostgreSQL() bool { return k == PostgreSQL || k == Postgres }
+
+// IsNebula identifies the DBX Nebula product labels backed by graphd.
+func (k Kind) IsNebula() bool { return k == NebulaGraph || k == Nebula }
 
 // IsGaussFamily identifies native Gauss syntax and catalog rules. Each product
 // retains its own connector, server identity, configuration and capabilities.

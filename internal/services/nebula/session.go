@@ -34,7 +34,7 @@ type Session struct {
 
 func OpenSession(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {
 	p, err := connections.NormalizeProfile(p)
-	if err != nil || p.Kind != connections.NebulaGraph || p.ID <= 0 {
+	if err != nil || !p.Kind.IsNebula() || p.ID <= 0 {
 		return nil, connections.ErrInvalid
 	}
 	if err := ctx.Err(); err != nil {

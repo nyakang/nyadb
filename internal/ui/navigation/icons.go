@@ -40,7 +40,7 @@ func profileBrand(kind connections.Kind, p theme.Palette) (asset, fallback strin
 		return "", "database", ui.Hex("#419eda")
 	case connections.Neo4j:
 		return "", "database", ui.Hex("#008cc1")
-	case connections.NebulaGraph:
+	case connections.NebulaGraph, connections.Nebula:
 		return "", "database", ui.Hex("#4f80ff")
 	case connections.Weaviate:
 		return "", "database", ui.Hex("#00a88f")

@@ -127,3 +127,93 @@ func TestNebulaGraph38RealQueryMetadataAndRecovery(t *testing.T) {
 	}
 	defer recovered.Close()
 }
+
+func TestNebulaProductAliasRealQueryMetadataAndRecovery(t *testing.T) {
+	if os.Getenv("NYADB_NEBULA_IT") != "1" {
+		t.Skip("requires explicit disposable NebulaGraph 3.8 cluster")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	space := "nyadb_nebula_alias_it"
+	p, _ := connections.Defaults(connections.Nebula)
+	p.ID, p.Name, p.Host, p.Port, p.Database, p.Username = 11007, "Nebula alias integration", "127.0.0.1", 9669, space, "root"
+	raw, err := OpenSession(ctx, p, "nebula")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	if p.Kind != connections.Nebula || !p.Kind.IsNebula() {
+		t.Fatalf("alias identity changed: %q", p.Kind)
+	}
+	bootstrapConf := nebula.GetDefaultConf()
+	bootstrapConf.MaxConnPoolSize, bootstrapConf.MinConnPoolSize = 1, 1
+	bootstrapPool, err := nebula.NewConnectionPool([]nebula.HostAddress{{Host: p.Host, Port: int(p.Port)}}, bootstrapConf, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bootstrapSession, err := bootstrapPool.GetSession(p.Username, "nebula")
+	if err != nil {
+		bootstrapPool.Close()
+		t.Fatal(err)
+	}
+	defer func() {
+		_, _ = bootstrapSession.Execute("DROP SPACE IF EXISTS " + space)
+		bootstrapSession.Release()
+		bootstrapPool.Close()
+	}()
+	created, err := bootstrapSession.Execute("CREATE SPACE IF NOT EXISTS " + space + "(partition_num=1, replica_factor=1, vid_type=FIXED_STRING(20))")
+	if err != nil || created == nil || !created.IsSucceed() {
+		t.Fatalf("create alias space result=%v err=%v", created, err)
+	}
+	q, err := raw.(contract.QueryProvider).ReserveQuery(uint64(p.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Release()
+	var tagErr error
+	for attempt := 0; attempt < 30; attempt++ {
+		if _, tagErr = q.Execute(ctx, space, `CREATE TAG IF NOT EXISTS person(name string)`); tagErr == nil {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	if tagErr != nil {
+		t.Fatal(tagErr)
+	}
+	var insertErr error
+	for attempt := 0; attempt < 30; attempt++ {
+		if _, insertErr = q.Execute(ctx, space, `INSERT VERTEX person(name) VALUES "p1":("alias")`); insertErr == nil {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	if insertErr != nil {
+		t.Fatal(insertErr)
+	}
+	result, err := q.Execute(ctx, space, `FETCH PROP ON person "p1" YIELD person.name AS name`)
+	if err != nil || len(result.Sets) != 1 || len(result.Sets[0].Rows) != 1 || result.Sets[0].Rows[0][0].Text != "alias" {
+		t.Fatalf("alias query result=%+v err=%v", result, err)
+	}
+	meta := raw.(contract.MetadataProvider)
+	objects, err := meta.Browse(ctx, contract.NamespaceRef{ProfileID: p.ID, Catalog: space})
+	if err != nil || len(objects) == 0 {
+		t.Fatalf("alias metadata=%+v err=%v", objects, err)
+	}
+	if err := raw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := OpenSession(ctx, p, "nebula")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer recovered.Close()
+	lease, err := recovered.(contract.QueryProvider).ReserveQuery(uint64(p.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err = lease.Execute(ctx, space, `FETCH PROP ON person "p1" YIELD person.name AS name`)
+	lease.Release()
+	if err != nil || len(result.Sets) != 1 || result.Sets[0].Rows[0][0].Text != "alias" {
+		t.Fatalf("alias recovery result=%+v err=%v", result, err)
+	}
+}

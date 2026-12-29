@@ -283,7 +283,7 @@ func (s *State) engineLabel(w *Workspace) string {
 	if w.Kind == connections.Neo4j {
 		return "Neo4j"
 	}
-	if w.Kind == connections.NebulaGraph {
+	if w.Kind.IsNebula() {
 		return "NebulaGraph"
 	}
 	if w.Kind == connections.Cassandra {
