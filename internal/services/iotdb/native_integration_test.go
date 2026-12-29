@@ -342,7 +342,7 @@ func TestNativeIoTDBClusterRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.ID, p.Name, p.Host, p.Port, p.Username = 187201, "IoTDB cluster integration", host, port, getenv("NYADB_IOTDB_USER", "root")
-	p.IoTDBOptions.NodeURLs = []string{net.JoinHostPort(host, strconv.Itoa(int(port)))}
+	p.IoTDBOptions.NodeURLs = []string{"127.0.0.1:1", net.JoinHostPort(host, strconv.Itoa(int(port)))}
 	p.IoTDBOptions.EnableCompression = os.Getenv("NYADB_IOTDB_COMPRESSION_IT") == "1"
 	p, err = connections.NormalizeProfile(p)
 	if err != nil {
