@@ -1,13 +1,13 @@
 package schemaddl
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
 	"sort"
-	"strings"
 	"unicode/utf8"
 )
 
@@ -75,13 +75,17 @@ func (p OpenGaussCatalog) Fingerprint() (string, error) {
 			return "", errors.New("duplicate openGauss catalog identity")
 		}
 		seen[key] = true
-		d := json.NewDecoder(strings.NewReader(string(e.Data)))
-		d.UseNumber()
-		var v map[string]any
+		// Keep nested values as raw JSON while normalizing the record's object
+		// keys. Catalog records can contain large expression and privilege
+		// arrays. Decoding those trees into interface values for every
+		// fingerprint made repeated conflict checks scale quadratically with
+		// the number of retained records.
+		d := json.NewDecoder(bytes.NewReader(e.Data))
+		var v map[string]json.RawMessage
 		if err := d.Decode(&v); err != nil || v == nil {
 			return "", errors.New("invalid openGauss catalog JSON object")
 		}
-		var extra any
+		var extra json.RawMessage
 		if d.Decode(&extra) != io.EOF {
 			return "", errors.New("multiple or incomplete openGauss catalog objects")
 		}
