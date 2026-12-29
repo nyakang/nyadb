@@ -247,6 +247,30 @@ func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
 	if err != nil || chunk == nil || chunk.Text != "a" || chunk.TotalUnits != 1 || chunk.HasMore {
 		t.Fatalf("table field chunk mismatch: chunk=%+v err=%v", chunk, err)
 	}
+	exec("CREATE TABLE \"" + database + "\".\"chunks\" (time TIMESTAMP TIME, device STRING TAG, note STRING FIELD)")
+	exec("INSERT INTO \"" + database + "\".\"chunks\"(time,device,note) VALUES(1,'unicode','猫🙂')")
+	chunkObjects, err := provider.Browse(ctx, provider.Namespace(database))
+	if err != nil || len(chunkObjects) != 2 {
+		t.Fatalf("chunk table browse mismatch: objects=%+v err=%v", chunkObjects, err)
+	}
+	var chunkObject contract.ObjectRef
+	for _, object := range chunkObjects {
+		if object.Name == "chunks" {
+			chunkObject = object.Ref
+		}
+	}
+	chunkPage, err := runtime.AdvancedLoader(ctx, p.ID, database, "chunks", contract.DataOptions{Object: chunkObject, Offset: 0, Limit: 2})
+	if err != nil || chunkPage == nil || len(chunkPage.RowRefs) != 1 {
+		t.Fatalf("unicode chunk page mismatch: page=%+v err=%v", chunkPage, err)
+	}
+	firstRune, err := runtime.Chunk(ctx, p.ID, database, "chunks", "note", *chunkPage.RowRefs[0], 0, 1)
+	if err != nil || firstRune == nil || firstRune.Text != "猫" || firstRune.TotalUnits != 2 || !firstRune.HasMore || firstRune.NextOffset != 1 {
+		t.Fatalf("unicode first chunk mismatch: chunk=%+v err=%v", firstRune, err)
+	}
+	lastRune, err := runtime.Chunk(ctx, p.ID, database, "chunks", "note", *chunkPage.RowRefs[0], 1, 1)
+	if err != nil || lastRune == nil || lastRune.Text != "🙂" || lastRune.NextOffset != 2 || lastRune.HasMore {
+		t.Fatalf("unicode second chunk mismatch: chunk=%+v err=%v", lastRune, err)
+	}
 	if !runtime.Capabilities.EditableTables || runtime.Saver == nil || page.Editable == nil || !*page.Editable || len(page.RowSnapshots) != 2 {
 		t.Fatalf("table editing capability mismatch: caps=%+v editable=%v snapshots=%d", runtime.Capabilities, page.Editable, len(page.RowSnapshots))
 	}
