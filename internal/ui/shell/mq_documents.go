@@ -249,6 +249,13 @@ func (p kafkaWorkspaceProvider) DeleteQueue(ctx context.Context, name string) er
 func (p kafkaWorkspaceProvider) IncreasePartitions(ctx context.Context, name string, total int) error {
 	return p.session.IncreasePartitions(ctx, name, total)
 }
+func (p kafkaWorkspaceProvider) TopicPolicy(ctx context.Context, name string) (mqworkspace.TopicPolicy, error) {
+	policy, err := p.session.TopicPolicy(ctx, name)
+	return mqworkspace.TopicPolicy{RetentionMillis: policy.RetentionMillis, CleanupPolicy: policy.CleanupPolicy}, err
+}
+func (p kafkaWorkspaceProvider) SetTopicPolicy(ctx context.Context, name string, retentionMillis int64, cleanupPolicy string) error {
+	return p.session.SetTopicPolicy(ctx, name, retentionMillis, cleanupPolicy)
+}
 func (p kafkaWorkspaceProvider) Subscriptions(ctx context.Context, topic string) ([]mqworkspace.Subscription, error) {
 	in, err := p.session.Subscriptions(ctx, topic)
 	out := make([]mqworkspace.Subscription, len(in))

@@ -30,6 +30,13 @@ func TestKafkaNativeTopicAndRoundTrip(t *testing.T) {
 	if err := s.DeclareQueue(ctx, p.KafkaOptions.Topic); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.SetTopicPolicy(ctx, p.KafkaOptions.Topic, 60000, "delete"); err != nil {
+		t.Fatal("set topic policy: ", err)
+	}
+	policy, err := s.TopicPolicy(ctx, p.KafkaOptions.Topic)
+	if err != nil || policy.RetentionMillis != 60000 || policy.CleanupPolicy != "delete" {
+		t.Fatalf("topic policy=%+v err=%v", policy, err)
+	}
 	if err := s.IncreasePartitions(ctx, p.KafkaOptions.Topic, 2); err != nil {
 		t.Fatal(err)
 	}

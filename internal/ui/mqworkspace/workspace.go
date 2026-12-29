@@ -60,6 +60,16 @@ type QueueMaintenanceProvider interface {
 	PurgeQueue(context.Context, string) error
 }
 
+type TopicPolicy struct {
+	RetentionMillis int64
+	CleanupPolicy   string
+}
+
+type TopicPolicyProvider interface {
+	TopicPolicy(context.Context, string) (TopicPolicy, error)
+	SetTopicPolicy(context.Context, string, int64, string) error
+}
+
 // ExchangeMutationProvider exposes optional exchange object management.
 type ExchangeMutationProvider interface {
 	DeclareExchange(context.Context, string, string) error
@@ -111,6 +121,7 @@ type result struct {
 	queues        []Queue
 	exchanges     []Exchange
 	subscriptions []Subscription
+	policy        *TopicPolicy
 	message       *Message
 	err           error
 	status        string
@@ -137,8 +148,11 @@ type Document struct {
 	exchanges     []Exchange
 	subscriptions []Subscription
 	messages      []Message
+	policy        *TopicPolicy
 	loaded        bool
 	partitions    string
+	retention     string
+	cleanupPolicy string
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -166,7 +180,7 @@ func Open(id int64, deps Dependencies) (*Document, error) {
 	if deps.DefaultSubscription != nil && deps.DefaultSubscription(id) != "" {
 		subscription = deps.DefaultSubscription(id)
 	}
-	return &Document{profileID: id, provider: p, name: name, queue: queue, routingKey: routingKey, subscription: subscription, partitions: "2", status: "就绪", results: make(chan result, 8)}, nil
+	return &Document{profileID: id, provider: p, name: name, queue: queue, routingKey: routingKey, subscription: subscription, partitions: "2", retention: "60000", cleanupPolicy: "delete", status: "就绪", results: make(chan result, 8)}, nil
 }
 
 func (d *Document) ProfileID() int64 { return d.profileID }
@@ -201,8 +215,24 @@ func (d *Document) refresh() {
 		queues, err := p.Queues(ctx)
 		var exchanges []Exchange
 		var subscriptions []Subscription
+		var policy *TopicPolicy
 		if err == nil {
 			exchanges, err = p.Exchanges(ctx)
+		}
+		if err == nil {
+			if tp, ok := p.(TopicPolicyProvider); ok {
+				for _, item := range queues {
+					if item.Name == d.queue {
+						value, policyErr := tp.TopicPolicy(ctx, d.queue)
+						if policyErr != nil {
+							err = policyErr
+						} else {
+							policy = &value
+						}
+						break
+					}
+				}
+			}
 		}
 		if err == nil {
 			if sp, ok := p.(SubscriptionListProvider); ok && strings.TrimSpace(d.queue) != "" {
@@ -210,7 +240,33 @@ func (d *Document) refresh() {
 			}
 		}
 		select {
-		case d.results <- result{queues: queues, exchanges: exchanges, subscriptions: subscriptions, err: err, status: "已刷新"}:
+		case d.results <- result{queues: queues, exchanges: exchanges, subscriptions: subscriptions, policy: policy, err: err, status: "已刷新"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
+func (d *Document) applyTopicPolicy() {
+	if d.busy || d.closed || strings.TrimSpace(d.queue) == "" {
+		return
+	}
+	p, ok := d.provider.(TopicPolicyProvider)
+	if !ok {
+		return
+	}
+	retention, err := strconv.ParseInt(strings.TrimSpace(d.retention), 10, 64)
+	if err != nil || (retention < 1000 && retention != -1) {
+		d.status = "保留时长无效"
+		return
+	}
+	queue, cleanup := d.queue, strings.TrimSpace(d.cleanupPolicy)
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	go func() {
+		err := p.SetTopicPolicy(ctx, queue, retention, cleanup)
+		select {
+		case d.results <- result{err: err, status: "Topic 策略已更新"}:
 		case <-ctx.Done():
 		}
 	}()
@@ -533,6 +589,11 @@ func (d *Document) consume() {
 				if r.subscriptions != nil {
 					d.subscriptions = r.subscriptions
 				}
+				if r.policy != nil {
+					d.policy = r.policy
+					d.retention = strconv.FormatInt(r.policy.RetentionMillis, 10)
+					d.cleanupPolicy = r.policy.CleanupPolicy
+				}
 				if r.status == "分区已扩容" {
 					d.loaded = false
 					d.queues = nil
@@ -579,6 +640,19 @@ func (d *Document) View(c *ui.Context) {
 				d.refresh()
 			}
 		})
+		if _, ok := d.provider.(TopicPolicyProvider); ok {
+			ui.Row(c).Gap(6).Children(func() {
+				ui.Text(c, "Topic 策略").Width(theme.Font(c, 70))
+				ui.TextInput(c, &d.retention).Label("Retention ms").Width(theme.Font(c, 130))
+				ui.TextInput(c, &d.cleanupPolicy).Label("Cleanup policy").Width(theme.Font(c, 140))
+				if ui.Button(c, "更新 Topic 策略").Disabled(d.busy).Clicked() {
+					d.applyTopicPolicy()
+				}
+				if d.policy != nil {
+					ui.Text(c, fmt.Sprintf("当前 %d ms · %s", d.policy.RetentionMillis, d.policy.CleanupPolicy)).TextColor(p.Muted)
+				}
+			})
+		}
 		ui.Row(c).Gap(6).Children(func() {
 			ui.Text(c, "发布").Width(theme.Font(c, 44))
 			ui.TextInput(c, &d.exchange).Label("Exchange").Width(theme.Font(c, 120))

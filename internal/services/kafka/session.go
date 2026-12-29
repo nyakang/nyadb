@@ -43,6 +43,10 @@ type Subscription struct {
 	BacklogAvailable bool
 	Consumers        int
 }
+type TopicPolicy struct {
+	RetentionMillis int64
+	CleanupPolicy   string
+}
 
 type Session struct {
 	mu           sync.Mutex
@@ -253,6 +257,74 @@ func (s *Session) IncreasePartitions(ctx context.Context, name string, total int
 		}
 	}
 	return safeError(last)
+}
+
+func validTopicName(name string) bool {
+	return strings.TrimSpace(name) != "" && !strings.ContainsAny(name, "\x00\r\n")
+}
+
+// TopicPolicy reads the broker's effective topic retention and cleanup policy.
+func (s *Session) TopicPolicy(ctx context.Context, name string) (TopicPolicy, error) {
+	if !validTopicName(name) {
+		return TopicPolicy{}, ErrInvalid
+	}
+	client, address, err := s.adminClient()
+	if err != nil {
+		return TopicPolicy{}, err
+	}
+	response, err := client.DescribeConfigs(ctx, &kafkago.DescribeConfigsRequest{Addr: address, Resources: []kafkago.DescribeConfigRequestResource{{ResourceType: kafkago.ResourceTypeTopic, ResourceName: name}}})
+	if err != nil {
+		return TopicPolicy{}, safeError(err)
+	}
+	if len(response.Resources) != 1 {
+		return TopicPolicy{}, errors.New("Kafka topic policy response missing topic")
+	}
+	resource := response.Resources[0]
+	if resource.Error != nil {
+		return TopicPolicy{}, safeError(resource.Error)
+	}
+	policy := TopicPolicy{RetentionMillis: -1, CleanupPolicy: "delete"}
+	for _, entry := range resource.ConfigEntries {
+		switch entry.ConfigName {
+		case "retention.ms":
+			if entry.ConfigValue != "" {
+				policy.RetentionMillis, err = strconv.ParseInt(entry.ConfigValue, 10, 64)
+				if err != nil {
+					return TopicPolicy{}, safeError(err)
+				}
+			}
+		case "cleanup.policy":
+			if entry.ConfigValue != "" {
+				policy.CleanupPolicy = entry.ConfigValue
+			}
+		}
+	}
+	return policy, nil
+}
+
+// SetTopicPolicy updates only supported topic-scoped retention settings.
+func (s *Session) SetTopicPolicy(ctx context.Context, name string, retentionMillis int64, cleanupPolicy string) error {
+	if !validTopicName(name) || (retentionMillis < 1000 && retentionMillis != -1) {
+		return ErrInvalid
+	}
+	policy := strings.ToLower(strings.TrimSpace(cleanupPolicy))
+	if policy != "delete" && policy != "compact" && policy != "compact,delete" && policy != "delete,compact" {
+		return ErrInvalid
+	}
+	client, address, err := s.adminClient()
+	if err != nil {
+		return err
+	}
+	response, err := client.AlterConfigs(ctx, &kafkago.AlterConfigsRequest{Addr: address, Resources: []kafkago.AlterConfigRequestResource{{ResourceType: kafkago.ResourceTypeTopic, ResourceName: name, Configs: []kafkago.AlterConfigRequestConfig{{Name: "retention.ms", Value: strconv.FormatInt(retentionMillis, 10)}, {Name: "cleanup.policy", Value: policy}}}}})
+	if err != nil {
+		return safeError(err)
+	}
+	for _, responseErr := range response.Errors {
+		if responseErr != nil {
+			return safeError(responseErr)
+		}
+	}
+	return nil
 }
 
 func (s *Session) adminClient() (*kafkago.Client, net.Addr, error) {
