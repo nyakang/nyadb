@@ -37,6 +37,7 @@ func (s *State) kafkaOptions(c *ui.Context, width float32, tab string) bool {
 		s.editorInputRow(c, "消费者组：", "Kafka 消费者组", &o.GroupID, labelWidth, fieldWidth)
 		s.editorInputRow(c, "默认 Topic：", "Kafka 默认 Topic", &o.Topic, labelWidth, fieldWidth)
 		s.editorInputRow(c, "连接超时（秒）：", "Kafka 连接超时", &s.engineNumbers[0], labelWidth, 120)
+		connectionFormSelect(c, &o.SASLMechanism, []string{"none", "plain", "scram-sha-256", "scram-sha-512"}, "Kafka SASL 机制", fieldWidth, false)
 	})
 	return true
 }

@@ -18,6 +18,9 @@ import (
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/connections"
 	kafkago "github.com/segmentio/kafka-go"
+	"github.com/segmentio/kafka-go/sasl"
+	"github.com/segmentio/kafka-go/sasl/plain"
+	"github.com/segmentio/kafka-go/sasl/scram"
 )
 
 var ErrInvalid = errors.New("invalid Kafka connection")
@@ -102,6 +105,11 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 		}
 	}
 	dialer := &kafkago.Dialer{Timeout: time.Duration(o.ConnectTimeoutSeconds) * time.Second, DualStack: true, TLS: tlsConfig}
+	mechanism, saslErr := kafkaSASLMechanism(o.SASLMechanism, p.Username, password)
+	if saslErr != nil {
+		return nil, saslErr
+	}
+	dialer.SASLMechanism = mechanism
 	address := net.JoinHostPort(p.Host, strconv.Itoa(int(p.Port)))
 	conn, err := dialer.DialContext(ctx, "tcp", address)
 	if err != nil {
@@ -109,6 +117,24 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 	}
 	_ = conn.Close()
 	return &Session{id: p.ID, brokers: []string{address}, dialer: dialer, tlsEnabled: p.TLSMode != "disable", groupID: o.GroupID, defaultTopic: o.Topic, readers: make(map[string]*kafkago.Reader)}, nil
+}
+
+func kafkaSASLMechanism(name, username, password string) (sasl.Mechanism, error) {
+	switch name {
+	case "", "none":
+		return nil, nil
+	case "plain":
+		if username == "" {
+			return nil, connections.ErrInvalid
+		}
+		return plain.Mechanism{Username: username, Password: password}, nil
+	case "scram-sha-256":
+		return scram.Mechanism(scram.SHA256, username, password)
+	case "scram-sha-512":
+		return scram.Mechanism(scram.SHA512, username, password)
+	default:
+		return nil, connections.ErrInvalid
+	}
 }
 
 func (s *Session) ProfileID() int64   { return s.id }

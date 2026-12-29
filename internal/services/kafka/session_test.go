@@ -227,3 +227,33 @@ func TestKafkaNativeTLSCertificateFixture(t *testing.T) {
 		}
 	}
 }
+
+func TestKafkaNativeSASLFixture(t *testing.T) {
+	if os.Getenv("NYADB_KAFKA_SASL_IT") != "1" {
+		t.Skip("requires explicit Kafka SASL fixture")
+	}
+	p, err := connections.Defaults(connections.Kafka)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.Name, p.Host, p.Port, p.Username = 44, "Kafka SASL IT", "127.0.0.1", 19093, "admin"
+	p.KafkaOptions.SASLMechanism = "plain"
+	p.KafkaOptions.Topic, p.KafkaOptions.GroupID = "nyadb-kafka-sasl-it", "nyadb-kafka-sasl-group"
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	raw, err := OpenSession(ctx, p, "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := raw.(*Session)
+	defer s.Close()
+	if err := s.DeclareQueue(ctx, p.KafkaOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteQueue(ctx, p.KafkaOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenSession(ctx, p, "wrong"); err == nil {
+		t.Fatal("Kafka SASL fixture accepted invalid credentials")
+	}
+}

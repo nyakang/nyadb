@@ -15,11 +15,11 @@ func TestKafkaDefaultsAndURI(t *testing.T) {
 	if _, err = connections.NormalizeProfile(p); err != nil {
 		t.Fatal(err)
 	}
-	parsed, err := connections.ParseURI("kafka://localhost:9092/events?sslmode=require&ca_cert_path=%2Ftmp%2Fca.pem&server_name=broker.example")
+	parsed, err := connections.ParseURI("kafka://localhost:9092/events?sslmode=require&ca_cert_path=%2Ftmp%2Fca.pem&server_name=broker.example&sasl_mechanism=plain")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parsed.Profile.Kind != connections.Kafka || parsed.Profile.KafkaOptions.Topic != "events" || parsed.Profile.KafkaOptions.CAFile != "/tmp/ca.pem" || parsed.Profile.KafkaOptions.ServerName != "broker.example" {
+	if parsed.Profile.Kind != connections.Kafka || parsed.Profile.KafkaOptions.Topic != "events" || parsed.Profile.KafkaOptions.CAFile != "/tmp/ca.pem" || parsed.Profile.KafkaOptions.ServerName != "broker.example" || parsed.Profile.KafkaOptions.SASLMechanism != "plain" {
 		t.Fatalf("unexpected URI profile %+v", parsed.Profile)
 	}
 	parsed.Profile.KafkaOptions.InsecureSkipVerify = true

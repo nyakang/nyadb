@@ -377,6 +377,13 @@ func ParseURI(raw string) (URIImport, error) {
 		}
 		opts := DefaultKafkaOptions()
 		for key, values := range options {
+			if key == "sasl_mechanism" {
+				if len(values) != 1 || values[0] != "none" && values[0] != "plain" && values[0] != "scram-sha-256" && values[0] != "scram-sha-512" {
+					return fail(ErrURIOptions)
+				}
+				opts.SASLMechanism = values[0]
+				continue
+			}
 			if key == "sslmode" {
 				if len(values) != 1 || values[0] != "disable" && values[0] != "require" && values[0] != "verify-full" {
 					return fail(ErrURIOptions)

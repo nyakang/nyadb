@@ -24,6 +24,7 @@ func TestKafkaProfileOptionsRoundTrip(t *testing.T) {
 	p.KafkaOptions.ClientCertFile = "/tmp/kafka-client.crt"
 	p.KafkaOptions.ClientKeyFile = "/tmp/kafka-client.key"
 	p.KafkaOptions.ServerName = "broker.example"
+	p.KafkaOptions.SASLMechanism = "scram-sha-256"
 	created, err := NewProfileStore(db).Create(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)
