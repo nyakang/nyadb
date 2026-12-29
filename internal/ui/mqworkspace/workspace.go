@@ -66,8 +66,12 @@ type BindingMutationProvider interface {
 }
 
 // SubscriptionProvider is optional for brokers with durable subscriptions.
-type SubscriptionProvider interface {
+type SubscriptionListProvider interface {
 	Subscriptions(context.Context, string) ([]Subscription, error)
+}
+
+type SubscriptionProvider interface {
+	SubscriptionListProvider
 	CreateSubscription(context.Context, string, string) error
 	ResetSubscriptionEarliest(context.Context, string, string) error
 	SkipSubscriptionBacklog(context.Context, string, string) error
@@ -194,7 +198,7 @@ func (d *Document) refresh() {
 			exchanges, err = p.Exchanges(ctx)
 		}
 		if err == nil {
-			if sp, ok := p.(SubscriptionProvider); ok && strings.TrimSpace(d.queue) != "" {
+			if sp, ok := p.(SubscriptionListProvider); ok && strings.TrimSpace(d.queue) != "" {
 				subscriptions, err = sp.Subscriptions(ctx, d.queue)
 			}
 		}
@@ -593,18 +597,20 @@ func (d *Document) View(c *ui.Context) {
 				d.publish()
 			}
 		})
-		if _, ok := d.subscriptionProvider(); ok {
+		if _, ok := d.provider.(SubscriptionListProvider); ok {
 			ui.Row(c).Gap(6).Children(func() {
 				ui.Text(c, "订阅").Width(theme.Font(c, 44))
 				ui.TextInput(c, &d.subscription).Label("订阅名称").Grow(1)
-				if ui.Button(c, "创建订阅").Disabled(d.busy).Clicked() {
-					d.manageSubscription(false)
-				}
-				if ui.Button(c, "重置到最早").Disabled(d.busy).Clicked() {
-					d.manageSubscription(true)
-				}
-				if ui.Button(c, "跳过积压").Disabled(d.busy).Clicked() {
-					d.skipSubscriptionBacklog()
+				if _, ok := d.subscriptionProvider(); ok {
+					if ui.Button(c, "创建订阅").Disabled(d.busy).Clicked() {
+						d.manageSubscription(false)
+					}
+					if ui.Button(c, "重置到最早").Disabled(d.busy).Clicked() {
+						d.manageSubscription(true)
+					}
+					if ui.Button(c, "跳过积压").Disabled(d.busy).Clicked() {
+						d.skipSubscriptionBacklog()
+					}
 				}
 				if _, ok := d.provider.(SubscriptionMutationProvider); ok {
 					if ui.Button(c, "删除订阅").Disabled(d.busy).Clicked() {

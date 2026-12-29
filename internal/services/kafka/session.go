@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -36,6 +37,7 @@ type Exchange struct {
 	Name string `json:"name"`
 	Type string `json:"type"`
 }
+type Subscription struct{ Name string }
 
 type Session struct {
 	mu           sync.Mutex
@@ -247,6 +249,70 @@ func (s *Session) IncreasePartitions(ctx context.Context, name string, total int
 	}
 	return safeError(last)
 }
+
+func (s *Session) adminClient() (*kafkago.Client, net.Addr, error) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return nil, nil, contract.ErrRevoked
+	}
+	dialer, address, tlsEnabled := s.dialer, s.brokers[0], s.tlsEnabled
+	s.mu.Unlock()
+	client := &kafkago.Client{Addr: kafkago.TCP(address), Timeout: 15 * time.Second}
+	if tlsEnabled {
+		client.Transport = &kafkago.Transport{Dial: func(ctx context.Context, network, target string) (net.Conn, error) {
+			return dialer.DialContext(ctx, network, target)
+		}, DialTimeout: 15 * time.Second}
+	}
+	return client, kafkago.TCP(address), nil
+}
+
+func (s *Session) Subscriptions(ctx context.Context, topic string) ([]Subscription, error) {
+	client, address, err := s.adminClient()
+	if err != nil {
+		return nil, err
+	}
+	response, err := client.ListGroups(ctx, &kafkago.ListGroupsRequest{Addr: address})
+	if err != nil {
+		return nil, safeError(err)
+	}
+	if response.Error != nil {
+		return nil, safeError(response.Error)
+	}
+	out := make([]Subscription, 0, len(response.Groups))
+	for _, group := range response.Groups {
+		if group.GroupID != "" {
+			out = append(out, Subscription{Name: group.GroupID})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+
+func (s *Session) DeleteSubscription(ctx context.Context, topic, group string) error {
+	if group == "" || strings.ContainsAny(group, "\x00\r\n") {
+		return ErrInvalid
+	}
+	s.mu.Lock()
+	reader := s.readers[topic]
+	delete(s.readers, topic)
+	s.mu.Unlock()
+	if reader != nil {
+		_ = reader.Close()
+	}
+	client, address, err := s.adminClient()
+	if err != nil {
+		return err
+	}
+	response, err := client.DeleteGroups(ctx, &kafkago.DeleteGroupsRequest{Addr: address, GroupIDs: []string{group}})
+	if err != nil {
+		return safeError(err)
+	}
+	if groupErr := response.Errors[group]; groupErr != nil {
+		return safeError(groupErr)
+	}
+	return nil
+}
 func (s *Session) Publish(ctx context.Context, exchange, routingKey string, body []byte) error {
 	if routingKey == "" || len(body) > 16<<20 {
 		return ErrInvalid
@@ -269,7 +335,7 @@ func (s *Session) Receive(ctx context.Context, topic string) (Message, error) {
 	}
 	r := s.readers[topic]
 	if r == nil {
-		r = kafkago.NewReader(kafkago.ReaderConfig{Brokers: s.brokers, Topic: topic, GroupID: "", MinBytes: 1, MaxBytes: 16 << 20, MaxWait: 250 * time.Millisecond, StartOffset: kafkago.FirstOffset})
+		r = kafkago.NewReader(kafkago.ReaderConfig{Brokers: s.brokers, Topic: topic, GroupID: s.groupID, MinBytes: 1, MaxBytes: 16 << 20, MaxWait: 250 * time.Millisecond, StartOffset: kafkago.FirstOffset})
 		s.readers[topic] = r
 	}
 	s.mu.Unlock()

@@ -249,6 +249,17 @@ func (p kafkaWorkspaceProvider) DeleteQueue(ctx context.Context, name string) er
 func (p kafkaWorkspaceProvider) IncreasePartitions(ctx context.Context, name string, total int) error {
 	return p.session.IncreasePartitions(ctx, name, total)
 }
+func (p kafkaWorkspaceProvider) Subscriptions(ctx context.Context, topic string) ([]mqworkspace.Subscription, error) {
+	in, err := p.session.Subscriptions(ctx, topic)
+	out := make([]mqworkspace.Subscription, len(in))
+	for i, sub := range in {
+		out[i] = mqworkspace.Subscription{Name: sub.Name}
+	}
+	return out, err
+}
+func (p kafkaWorkspaceProvider) DeleteSubscription(ctx context.Context, topic, group string) error {
+	return p.session.DeleteSubscription(ctx, topic, group)
+}
 func (p kafkaWorkspaceProvider) Publish(ctx context.Context, exchange, key string, body []byte) error {
 	return p.session.Publish(ctx, exchange, key, body)
 }

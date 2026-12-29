@@ -52,6 +52,23 @@ func TestKafkaNativeTopicAndRoundTrip(t *testing.T) {
 	if string(msg.Body) != "hello kafka" || msg.RoutingKey != p.KafkaOptions.Topic {
 		t.Fatalf("unexpected message %+v", msg)
 	}
+	groups, err := s.Subscriptions(ctx, p.KafkaOptions.Topic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	groupFound := false
+	for _, group := range groups {
+		if group.Name == p.KafkaOptions.GroupID {
+			groupFound = true
+			break
+		}
+	}
+	if !groupFound {
+		t.Fatalf("consumer group missing: %+v", groups)
+	}
+	if err := s.DeleteSubscription(ctx, p.KafkaOptions.Topic, p.KafkaOptions.GroupID); err != nil {
+		t.Fatal(err)
+	}
 	queues, err := s.Queues(ctx)
 	if err != nil {
 		t.Fatal(err)

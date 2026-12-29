@@ -49,7 +49,7 @@ func TestKafkaPublicConnectionAndConsole(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"队列", "声明队列", "删除队列", "总分区数", "扩容分区", "发布消息", "开始实时接收"} {
+	for _, label := range []string{"队列", "声明队列", "删除队列", "总分区数", "扩容分区", "发布消息", "订阅", "删除订阅", "开始实时接收"} {
 		if !tt.HasText(label) {
 			t.Fatalf("Kafka console missing %q", label)
 		}
