@@ -312,6 +312,9 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	if !tt.HasText("实例 127.0.0.1:19997") {
 		t.Fatal("Nacos console did not show registered instance")
 	}
+	if !tt.HasText(`Metadata {"owner":"nyadb-ui-updated"}`) {
+		t.Fatal("Nacos console did not show service metadata from the live definition")
+	}
 	if err := tt.Click("注销实例"); err != nil {
 		t.Fatal(err)
 	}

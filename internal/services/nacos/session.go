@@ -701,7 +701,20 @@ func (s *Session) ListServices(ctx context.Context, tenant, group, query string,
 	}
 	items := make([]ServiceInfo, len(out.Doms))
 	for i, name := range out.Doms {
-		items[i] = ServiceInfo{Name: name, GroupName: group}
+		details, err := s.GetService(ctx, tenant, group, name)
+		if err != nil {
+			return nil, 0, err
+		}
+		items[i] = ServiceInfo{
+			Name:             details.Name,
+			GroupName:        details.GroupName,
+			ProtectThreshold: details.ProtectThreshold,
+			Metadata:         details.Metadata,
+		}
+		items[i].Name = name
+		if items[i].GroupName == "" {
+			items[i].GroupName = group
+		}
 	}
 	return items, out.Count, nil
 }

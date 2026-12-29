@@ -135,7 +135,7 @@ func (p nacosWorkspaceProvider) ListServices(ctx context.Context, tenant, group,
 	in, total, err := p.session.ListServices(ctx, tenant, group, query, page, size)
 	out := make([]nacosworkspace.Service, len(in))
 	for i, svc := range in {
-		out[i] = nacosworkspace.Service{Name: svc.Name, Group: svc.GroupName}
+		out[i] = nacosworkspace.Service{Name: svc.Name, Group: svc.GroupName, ProtectThreshold: svc.ProtectThreshold, Metadata: svc.Metadata}
 	}
 	return out, total, err
 }

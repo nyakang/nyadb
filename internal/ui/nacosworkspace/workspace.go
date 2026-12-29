@@ -29,7 +29,11 @@ type Dashboard struct {
 type User struct{ Username string }
 type RoleBinding struct{ Role, Username string }
 type Permission struct{ Role, Resource, Action string }
-type Service struct{ Name, Group string }
+type Service struct {
+	Name, Group      string
+	ProtectThreshold float64
+	Metadata         map[string]string
+}
 type Instance struct {
 	IP               string
 	Port             uint64
@@ -654,7 +658,8 @@ func (d *Document) View(c *ui.Context) {
 			ui.Text(c, fmt.Sprintf("权限 %s · %s · %s", permission.Role, permission.Resource, permission.Action)).SingleLine()
 		}
 		for _, svc := range d.services {
-			ui.Text(c, fmt.Sprintf("服务 %s · %s", svc.Name, svc.Group)).SingleLine()
+			metadata, _ := json.Marshal(svc.Metadata)
+			ui.Text(c, fmt.Sprintf("服务 %s · %s · 保护阈值 %.2f · Metadata %s", svc.Name, svc.Group, svc.ProtectThreshold, string(metadata))).SingleLine()
 		}
 		for _, ins := range d.instances {
 			ui.Text(c, fmt.Sprintf("实例 %s:%d · 权重 %.2f · 健康 %t · 启用 %t", ins.IP, ins.Port, ins.Weight, ins.Healthy, ins.Enabled)).SingleLine()
