@@ -151,6 +151,30 @@ func (s *Session) DeclareQueue(ctx context.Context, name string) error {
 	}
 	return nil
 }
+
+// DeleteQueue removes a Kafka topic and its retained records. The operation is
+// explicit because Kafka topic deletion is irreversible once the broker
+// completes it.
+func (s *Session) DeleteQueue(ctx context.Context, name string) error {
+	if name == "" || strings.ContainsAny(name, "\x00\r\n") {
+		return ErrInvalid
+	}
+	c, err := s.conn(ctx)
+	if err != nil {
+		return safeError(err)
+	}
+	defer c.Close()
+	if err := c.DeleteTopics(name); err != nil && !strings.Contains(strings.ToLower(err.Error()), "unknown topic") {
+		return safeError(err)
+	}
+	s.mu.Lock()
+	if r := s.readers[name]; r != nil {
+		_ = r.Close()
+		delete(s.readers, name)
+	}
+	s.mu.Unlock()
+	return nil
+}
 func (s *Session) Publish(ctx context.Context, exchange, routingKey string, body []byte) error {
 	if routingKey == "" || len(body) > 16<<20 {
 		return ErrInvalid

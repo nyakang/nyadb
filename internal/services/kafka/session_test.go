@@ -53,4 +53,16 @@ func TestKafkaNativeTopicAndRoundTrip(t *testing.T) {
 	if !found {
 		t.Fatalf("topic missing: %+v", queues)
 	}
+	if err := s.DeleteQueue(ctx, p.KafkaOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	queues, err = s.Queues(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range queues {
+		if q.Name == p.KafkaOptions.Topic {
+			t.Fatalf("deleted topic still listed: %+v", queues)
+		}
+	}
 }

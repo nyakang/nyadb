@@ -243,6 +243,9 @@ func (p kafkaWorkspaceProvider) Exchanges(ctx context.Context) ([]mqworkspace.Ex
 func (p kafkaWorkspaceProvider) DeclareQueue(ctx context.Context, name string) error {
 	return p.session.DeclareQueue(ctx, name)
 }
+func (p kafkaWorkspaceProvider) DeleteQueue(ctx context.Context, name string) error {
+	return p.session.DeleteQueue(ctx, name)
+}
 func (p kafkaWorkspaceProvider) Publish(ctx context.Context, exchange, key string, body []byte) error {
 	return p.session.Publish(ctx, exchange, key, body)
 }
