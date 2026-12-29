@@ -108,8 +108,34 @@ func (s *Session) login(ctx context.Context, user, password string) (string, err
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if resp.StatusCode == http.StatusGone || resp.StatusCode == http.StatusInternalServerError {
+			return s.loginV3(ctx, user, password)
+		}
 		return "", fmt.Errorf("Nacos login returned HTTP %d", resp.StatusCode)
 	}
+	return parseLoginToken(raw)
+}
+
+func (s *Session) loginV3(ctx context.Context, user, password string) (string, error) {
+	body := strings.NewReader(url.Values{"username": {user}, "password": {password}}.Encode())
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.base+"/v3/auth/user/login", body)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("Nacos v3 login returned HTTP %d", resp.StatusCode)
+	}
+	return parseLoginToken(raw)
+}
+
+func parseLoginToken(raw []byte) (string, error) {
 	var out struct {
 		AccessToken string `json:"accessToken"`
 	}
