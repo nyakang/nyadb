@@ -297,6 +297,9 @@ func (c *Client) do(ctx context.Context, r Request, read bool) (Response, error)
 	response, err := c.http.Do(req)
 	if err != nil {
 		if child.Err() != nil {
+			if c.ctx.Err() == nil && read {
+				return result, child.Err()
+			}
 			return interrupted(child.Err())
 		}
 		return interrupted(errors.New("Meilisearch HTTP transport failed"))
@@ -313,6 +316,9 @@ func (c *Client) do(ctx context.Context, r Request, read bool) (Response, error)
 		return interrupted(ErrBounds)
 	}
 	if err := child.Err(); err != nil {
+		if c.ctx.Err() == nil && read {
+			return result, err
+		}
 		return interrupted(err)
 	}
 	if result.Status < 200 || result.Status >= 300 {

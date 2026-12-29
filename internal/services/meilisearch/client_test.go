@@ -172,6 +172,26 @@ func TestMeilisearchCanceledBeforeDispatchDoesNotRetireOrSubmit(t *testing.T) {
 	}
 }
 
+func TestMeilisearchCanceledReadDoesNotRetireClient(t *testing.T) {
+	var slowCalls atomic.Int32
+	c, _ := mockOpen(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/proxy/meili/slow" {
+			slowCalls.Add(1)
+			<-r.Context().Done()
+			return
+		}
+		_, _ = io.WriteString(w, `{}`)
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if _, err := c.Do(ctx, Request{Method: "GET", Path: "/slow"}); !errors.Is(err, context.DeadlineExceeded) || slowCalls.Load() != 1 {
+		t.Fatal("canceled read did not return its context error", err)
+	}
+	if _, err := c.Do(context.Background(), Request{Method: "GET", Path: "/alive"}); err != nil {
+		t.Fatal("canceled read retired healthy client", err)
+	}
+}
+
 func TestMeilisearchRedirectAndProxyNeverLeaveOriginalContext(t *testing.T) {
 	var leaked, requests atomic.Int32
 	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { leaked.Add(1) }))
