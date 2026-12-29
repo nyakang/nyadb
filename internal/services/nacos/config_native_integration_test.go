@@ -61,6 +61,13 @@ func TestNativeNacosNamespaceAndConfigCRUDFixture(t *testing.T) {
 	if err != nil || got.Content != item.Content {
 		t.Fatalf("get config: %+v %v", got, err)
 	}
+	history, err := s.ListConfigHistory(ctx, id, item.DataID, item.Group, 1, 20)
+	if err != nil || len(history) == 0 || history[0].DataID != item.DataID {
+		t.Fatalf("config history: %+v %v", history, err)
+	}
+	if _, err := s.GetConfigHistory(ctx, id, item.DataID, item.Group, history[0].ID); err != nil {
+		t.Fatal("get config history: ", err)
+	}
 	list, total, err := s.ListConfigs(ctx, id, item.DataID, 1, 10)
 	if err != nil || total < 1 || len(list) < 1 {
 		t.Fatalf("list configs: %d %+v %v", total, list, err)

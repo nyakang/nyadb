@@ -50,6 +50,14 @@ func (p nacosWorkspaceProvider) ListConfigs(ctx context.Context, tenant, query s
 	}
 	return out, total, err
 }
+func (p nacosWorkspaceProvider) ListConfigHistory(ctx context.Context, tenant, dataID, group string, page, size int) ([]nacosworkspace.History, error) {
+	in, err := p.session.ListConfigHistory(ctx, tenant, dataID, group, page, size)
+	out := make([]nacosworkspace.History, len(in))
+	for i, item := range in {
+		out[i] = nacosworkspace.History{ID: item.ID, DataID: item.DataID, Group: item.Group, Type: item.Type, LastModified: item.LastModified}
+	}
+	return out, err
+}
 func (p nacosWorkspaceProvider) PublishConfig(ctx context.Context, item nacosworkspace.Config) error {
 	return p.session.PublishConfig(ctx, nacossvc.ConfigItem{DataID: item.DataID, Group: item.Group, Tenant: item.Tenant, Content: item.Content, Type: item.Type})
 }

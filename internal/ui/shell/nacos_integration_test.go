@@ -77,6 +77,16 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	if !tt.HasText("配置已发布") {
 		t.Fatalf("Nacos config publish failed: %s", s.currentTab().nacos.Status())
 	}
+	if err := tt.Click("刷新"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("历史 0"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("历史 0") {
+		t.Fatalf("Nacos console did not display config history: %s", s.currentTab().nacos.Status())
+	}
 	setTestInput(t, tt, "Service name", serviceName)
 	setTestInput(t, tt, "IP", "127.0.0.1")
 	setTestInput(t, tt, "Port", "19997")

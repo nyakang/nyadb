@@ -13,6 +13,10 @@ import (
 
 type Namespace struct{ ID, Name string }
 type Config struct{ DataID, Group, Tenant, Content, Type string }
+type History struct {
+	ID, DataID, Group, Type string
+	LastModified            int64
+}
 type Service struct{ Name, Group string }
 type Instance struct {
 	IP               string
@@ -24,6 +28,7 @@ type Instance struct {
 type Provider interface {
 	Namespaces(context.Context) ([]Namespace, error)
 	ListConfigs(context.Context, string, string, int, int) ([]Config, int, error)
+	ListConfigHistory(context.Context, string, string, string, int, int) ([]History, error)
 	PublishConfig(context.Context, Config) error
 	DeleteConfig(context.Context, string, string, string) error
 	ListServices(context.Context, string, string, string, int, int) ([]Service, int, error)
@@ -49,6 +54,7 @@ func (s *State) Close(d *Document) {
 type result struct {
 	namespaces []Namespace
 	configs    []Config
+	histories  []History
 	services   []Service
 	instances  []Instance
 	err        error
@@ -68,6 +74,7 @@ type Document struct {
 	results                                       chan result
 	namespaces                                    []Namespace
 	configs                                       []Config
+	histories                                     []History
 	services                                      []Service
 	instances                                     []Instance
 }
@@ -117,7 +124,7 @@ func (d *Document) start(work func(context.Context) result) {
 	}()
 }
 func (d *Document) refresh() {
-	namespace, group, service, provider := d.namespace, d.group, d.service, d.provider
+	namespace, dataID, group, service, provider := d.namespace, d.dataID, d.group, d.service, d.provider
 	d.start(func(ctx context.Context) result {
 		ns, err := provider.Namespaces(ctx)
 		if err != nil {
@@ -127,6 +134,13 @@ func (d *Document) refresh() {
 		if err != nil {
 			return result{namespaces: ns, err: err, status: "配置刷新失败"}
 		}
+		var histories []History
+		if strings.TrimSpace(dataID) != "" {
+			histories, err = provider.ListConfigHistory(ctx, namespace, dataID, group, 1, 100)
+			if err != nil {
+				return result{namespaces: ns, configs: configs, err: err, status: "历史刷新失败"}
+			}
+		}
 		services, _, err := provider.ListServices(ctx, namespace, group, "", 1, 100)
 		if err != nil {
 			return result{namespaces: ns, configs: configs, err: err, status: "服务刷新失败"}
@@ -135,7 +149,7 @@ func (d *Document) refresh() {
 		if strings.TrimSpace(service) != "" {
 			instances, err = provider.ListInstances(ctx, namespace, group, service, false)
 		}
-		return result{namespaces: ns, configs: configs, services: services, instances: instances, err: err, status: "已刷新"}
+		return result{namespaces: ns, configs: configs, histories: histories, services: services, instances: instances, err: err, status: "已刷新"}
 	})
 }
 func (d *Document) publish() {
@@ -192,6 +206,9 @@ func (d *Document) consume() {
 			}
 			if r.configs != nil {
 				d.configs = r.configs
+			}
+			if r.histories != nil {
+				d.histories = r.histories
 			}
 			if r.services != nil {
 				d.services = r.services
@@ -250,12 +267,15 @@ func (d *Document) View(c *ui.Context) {
 			}
 		})
 		ui.Row(c).Gap(6).Children(func() { ui.Text(c, d.status).TextColor(p.Muted) })
-		ui.Text(c, fmt.Sprintf("命名空间 %d · 配置 %d · 服务 %d · 实例 %d", len(d.namespaces), len(d.configs), len(d.services), len(d.instances))).TextColor(p.Muted)
+		ui.Text(c, fmt.Sprintf("命名空间 %d · 配置 %d · 历史 %d · 服务 %d · 实例 %d", len(d.namespaces), len(d.configs), len(d.histories), len(d.services), len(d.instances))).TextColor(p.Muted)
 		for _, n := range d.namespaces {
 			ui.Text(c, fmt.Sprintf("Namespace %s · %s", n.ID, n.Name)).SingleLine()
 		}
 		for _, item := range d.configs {
 			ui.Text(c, fmt.Sprintf("配置 %s · %s · %s", item.DataID, item.Group, item.Type)).SingleLine()
+		}
+		for _, history := range d.histories {
+			ui.Text(c, fmt.Sprintf("历史 %s · %s", history.ID, history.Type)).SingleLine()
 		}
 		for _, svc := range d.services {
 			ui.Text(c, fmt.Sprintf("服务 %s · %s", svc.Name, svc.Group)).SingleLine()

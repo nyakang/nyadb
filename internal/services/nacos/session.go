@@ -166,6 +166,16 @@ type ConfigItem struct {
 	Encrypted bool   `json:"encrypted,omitempty"`
 }
 
+type ConfigHistory struct {
+	ID               string `json:"id"`
+	DataID           string `json:"dataId"`
+	Group            string `json:"group"`
+	Type             string `json:"type,omitempty"`
+	LastModified     int64  `json:"lastModified,omitempty"`
+	Content          string `json:"content,omitempty"`
+	EncryptedDataKey string `json:"encryptedDataKey,omitempty"`
+}
+
 type ServiceInfo struct {
 	Name             string            `json:"name"`
 	GroupName        string            `json:"groupName"`
@@ -313,6 +323,56 @@ func (s *Session) DeleteConfig(ctx context.Context, tenant, dataID, group string
 	q := url.Values{"tenant": {tenant}, "dataId": {dataID}, "group": {group}}
 	_, err := s.endpoint(ctx, http.MethodDelete, "/v1/cs/configs?"+q.Encode(), nil)
 	return safeError(err)
+}
+
+func (s *Session) ListConfigHistory(ctx context.Context, tenant, dataID, group string, page, size int) ([]ConfigHistory, error) {
+	if strings.TrimSpace(dataID) == "" {
+		return nil, ErrInvalid
+	}
+	if page < 1 {
+		page = 1
+	}
+	if size < 1 || size > 1000 {
+		size = 100
+	}
+	q := url.Values{"dataId": {dataID}, "group": {group}, "tenant": {tenant}, "pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}}
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/cs/history/configs?"+q.Encode(), nil)
+	if err != nil {
+		return nil, safeError(err)
+	}
+	var out []ConfigHistory
+	if len(strings.TrimSpace(string(raw))) == 0 {
+		return out, nil
+	}
+	if json.Unmarshal(raw, &out) != nil {
+		return nil, ErrProtocol
+	}
+	return out, nil
+}
+
+func (s *Session) GetConfigHistory(ctx context.Context, tenant, dataID, group, historyID string) (ConfigItem, error) {
+	if strings.TrimSpace(dataID) == "" || strings.TrimSpace(historyID) == "" {
+		return ConfigItem{}, ErrInvalid
+	}
+	q := url.Values{"dataId": {dataID}, "group": {group}, "tenant": {tenant}, "nid": {historyID}}
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/cs/history?"+q.Encode(), nil)
+	if err != nil {
+		return ConfigItem{}, safeError(err)
+	}
+	item := ConfigItem{DataID: dataID, Group: group, Tenant: tenant}
+	if len(raw) == 0 {
+		return item, nil
+	}
+	var structured struct {
+		Content string `json:"content"`
+		Type    string `json:"type"`
+	}
+	if json.Unmarshal(raw, &structured) == nil && (structured.Content != "" || structured.Type != "") {
+		item.Content, item.Type = structured.Content, structured.Type
+		return item, nil
+	}
+	item.Content = string(raw)
+	return item, nil
 }
 
 func (s *Session) ListServices(ctx context.Context, tenant, group, query string, page, size int) ([]ServiceInfo, int, error) {
