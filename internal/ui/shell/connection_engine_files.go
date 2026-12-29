@@ -53,6 +53,15 @@ const (
 	ClickHouseCAFile           = connectioneditor.ClickHouseCAFile
 	ClickHouseCertificateFile  = connectioneditor.ClickHouseCertificateFile
 	ClickHouseKeyFile          = connectioneditor.ClickHouseKeyFile
+	RabbitMQCAFile             = connectioneditor.RabbitMQCAFile
+	RabbitMQCertificateFile    = connectioneditor.RabbitMQCertificateFile
+	RabbitMQKeyFile            = connectioneditor.RabbitMQKeyFile
+	KafkaCAFile                = connectioneditor.KafkaCAFile
+	KafkaCertificateFile       = connectioneditor.KafkaCertificateFile
+	KafkaKeyFile               = connectioneditor.KafkaKeyFile
+	PulsarCAFile               = connectioneditor.PulsarCAFile
+	PulsarCertificateFile      = connectioneditor.PulsarCertificateFile
+	PulsarKeyFile              = connectioneditor.PulsarKeyFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) {

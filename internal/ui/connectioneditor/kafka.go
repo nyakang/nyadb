@@ -23,9 +23,9 @@ func (s *State) kafkaOptions(c *ui.Context, width float32, tab string) bool {
 				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"disable", "require", "verify-full"}, "Kafka TLS 模式", fieldWidth, false)
 			})
 			o := &s.connectionDraft.KafkaOptions
-			s.editorInputRow(c, "CA 证书文件", "Kafka CA 证书文件", &o.CAFile, labelWidth, fieldWidth)
-			s.editorInputRow(c, "客户端证书文件", "Kafka 客户端证书文件", &o.ClientCertFile, labelWidth, fieldWidth)
-			s.editorInputRow(c, "客户端私钥文件", "Kafka 客户端私钥文件", &o.ClientKeyFile, labelWidth, fieldWidth)
+			s.nativeTLSFile(c, "CA 证书文件", "Kafka CA 证书文件", &o.CAFile, KafkaCAFile, fieldWidth)
+			s.nativeTLSFile(c, "客户端证书文件", "Kafka 客户端证书文件", &o.ClientCertFile, KafkaCertificateFile, fieldWidth)
+			s.nativeTLSFile(c, "客户端私钥文件", "Kafka 客户端私钥文件", &o.ClientKeyFile, KafkaKeyFile, fieldWidth)
 			s.editorInputRow(c, "服务器名称", "Kafka TLS 服务器名称", &o.ServerName, labelWidth, fieldWidth)
 			connectionFormCheckbox(c, &o.InsecureSkipVerify, "跳过 TLS 证书校验", s.connectionDraft.TLSMode == "require")
 			ui.Text(c, "verify-full 会校验证书链和服务器名称，客户端证书与私钥必须成对设置。")

@@ -1,0 +1,53 @@
+package connectioneditor
+
+import (
+	"testing"
+
+	"github.com/nyakang/nyadb/internal/services/connections"
+)
+
+func TestMessageEditorsTLSFilePickersRejectStaleAndDisabledCompletions(t *testing.T) {
+	tests := []struct {
+		name          string
+		kind          connections.Kind
+		ca, cert, key EngineFile
+		get           func(*connections.Profile) (string, string, string)
+	}{
+		{"RabbitMQ", connections.RabbitMQ, RabbitMQCAFile, RabbitMQCertificateFile, RabbitMQKeyFile, func(p *connections.Profile) (string, string, string) {
+			return p.RabbitMQOptions.CAFile, p.RabbitMQOptions.ClientCertFile, p.RabbitMQOptions.ClientKeyFile
+		}},
+		{"Kafka", connections.Kafka, KafkaCAFile, KafkaCertificateFile, KafkaKeyFile, func(p *connections.Profile) (string, string, string) {
+			return p.KafkaOptions.CAFile, p.KafkaOptions.ClientCertFile, p.KafkaOptions.ClientKeyFile
+		}},
+		{"Pulsar", connections.Pulsar, PulsarCAFile, PulsarCertificateFile, PulsarKeyFile, func(p *connections.Profile) (string, string, string) {
+			return p.PulsarOptions.CAFile, p.PulsarOptions.ClientCertFile, p.PulsarOptions.ClientKeyFile
+		}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _, _, _ := profileTestState(t)
+			if err := s.OpenNew(tc.kind, ""); err != nil {
+				t.Fatal(err)
+			}
+			s.connectionDraft.TLSMode = "verify-full"
+			s.SetEngineFilePicker(func(EngineFile, int, uint64) {})
+			version := s.EngineFileVersion()
+			s.SelectEngineFile(tc.ca, -1, version, "/owned/ca.pem")
+			s.SelectEngineFile(tc.cert, -1, version, "/owned/client.crt")
+			s.SelectEngineFile(tc.key, -1, version, "/owned/client.key")
+			ca, cert, key := tc.get(&s.connectionDraft)
+			if ca != "/owned/ca.pem" || cert != "/owned/client.crt" || key != "/owned/client.key" {
+				t.Fatalf("fresh TLS picker selection lost: %q %q %q", ca, cert, key)
+			}
+			s.SelectEngineFile(tc.ca, -1, version-1, "/late/ca.pem")
+			if ca, _, _ := tc.get(&s.connectionDraft); ca != "/owned/ca.pem" {
+				t.Fatal("stale TLS picker completion was accepted")
+			}
+			s.connectionDraft.TLSMode = "disable"
+			s.SelectEngineFile(tc.ca, -1, s.EngineFileVersion(), "/disabled/ca.pem")
+			if ca, _, _ := tc.get(&s.connectionDraft); ca != "/owned/ca.pem" {
+				t.Fatal("disabled TLS picker completion was accepted")
+			}
+		})
+	}
+}

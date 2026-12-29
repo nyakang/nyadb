@@ -65,6 +65,15 @@ const (
 	ClickHouseCAFile
 	ClickHouseCertificateFile
 	ClickHouseKeyFile
+	RabbitMQCAFile
+	RabbitMQCertificateFile
+	RabbitMQKeyFile
+	KafkaCAFile
+	KafkaCertificateFile
+	KafkaKeyFile
+	PulsarCAFile
+	PulsarCertificateFile
+	PulsarKeyFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }
@@ -172,6 +181,54 @@ func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path 
 			s.connectionDraft.ClickHouseOptions.ClientCertFile = path
 		case ClickHouseKeyFile:
 			s.connectionDraft.ClickHouseOptions.ClientKeyFile = path
+		}
+		s.connectionError = ""
+		return
+	}
+	if kind >= RabbitMQCAFile && kind <= RabbitMQKeyFile {
+		if s.connectionDraft.Kind != connections.RabbitMQ || s.connectionDraft.TLSMode == "disable" {
+			return
+		}
+		s.cancelMySQLConnectionTest()
+		switch kind {
+		case RabbitMQCAFile:
+			s.connectionDraft.RabbitMQOptions.CAFile = path
+		case RabbitMQCertificateFile:
+			s.connectionDraft.RabbitMQOptions.ClientCertFile = path
+		case RabbitMQKeyFile:
+			s.connectionDraft.RabbitMQOptions.ClientKeyFile = path
+		}
+		s.connectionError = ""
+		return
+	}
+	if kind >= KafkaCAFile && kind <= KafkaKeyFile {
+		if s.connectionDraft.Kind != connections.Kafka || s.connectionDraft.TLSMode == "disable" {
+			return
+		}
+		s.cancelMySQLConnectionTest()
+		switch kind {
+		case KafkaCAFile:
+			s.connectionDraft.KafkaOptions.CAFile = path
+		case KafkaCertificateFile:
+			s.connectionDraft.KafkaOptions.ClientCertFile = path
+		case KafkaKeyFile:
+			s.connectionDraft.KafkaOptions.ClientKeyFile = path
+		}
+		s.connectionError = ""
+		return
+	}
+	if kind >= PulsarCAFile && kind <= PulsarKeyFile {
+		if s.connectionDraft.Kind != connections.Pulsar || s.connectionDraft.TLSMode == "disable" {
+			return
+		}
+		s.cancelMySQLConnectionTest()
+		switch kind {
+		case PulsarCAFile:
+			s.connectionDraft.PulsarOptions.CAFile = path
+		case PulsarCertificateFile:
+			s.connectionDraft.PulsarOptions.ClientCertFile = path
+		case PulsarKeyFile:
+			s.connectionDraft.PulsarOptions.ClientKeyFile = path
 		}
 		s.connectionError = ""
 		return
