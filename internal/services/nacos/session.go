@@ -292,7 +292,53 @@ func (s *Session) Namespaces(ctx context.Context) ([]Namespace, error) {
 	if json.Unmarshal(raw, &out) != nil || out.Code != 200 {
 		return nil, ErrProtocol
 	}
+	if s.authenticated() {
+		visible := out.Data[:0]
+		for _, namespace := range out.Data {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			readable, probeErr := s.namespaceReadable(ctx, namespace.ID)
+			if probeErr != nil {
+				return nil, probeErr
+			}
+			if readable {
+				visible = append(visible, namespace)
+			}
+		}
+		out.Data = visible
+	}
 	return out.Data, nil
+}
+
+func (s *Session) authenticated() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.token != "" && !s.closed
+}
+
+func (s *Session) namespaceReadable(ctx context.Context, namespace string) (bool, error) {
+	if _, _, err := s.ListConfigs(ctx, namespace, "", 1, 1); err != nil {
+		if isNacosAccessDenied(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if _, _, err := s.ListServices(ctx, namespace, "", "", 1, 1); err != nil {
+		if isNacosAccessDenied(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+func isNacosAccessDenied(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "403") || strings.Contains(message, "forbidden") || strings.Contains(message, "authorization failed") || strings.Contains(message, "access denied")
 }
 func (s *Session) CreateNamespace(ctx context.Context, id, name, description string) error {
 	_, err := s.endpoint(ctx, http.MethodPost, "/v1/console/namespaces", url.Values{"customNamespaceId": {id}, "namespaceName": {name}, "namespaceDesc": {description}})
