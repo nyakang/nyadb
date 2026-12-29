@@ -16,11 +16,11 @@ func TestRabbitMQDefaultsAndURIKeepVHostAndCredentialsTemporary(t *testing.T) {
 	if err != nil || p.RabbitMQOptions.VHost != "/" || p.RabbitMQOptions.ManagementPort != 15672 {
 		t.Fatalf("defaults invalid: %+v %v", p, err)
 	}
-	parsed, err := connections.ParseURI("amqp://guest:secret@localhost:5672/%2F")
+	parsed, err := connections.ParseURI("amqps://guest:secret@localhost:5671/%2F?ca_cert_path=%2Ftmp%2Fca.pem&server_name=broker.example")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parsed.Profile.Kind != connections.RabbitMQ || parsed.Profile.RabbitMQOptions.VHost != "/" || parsed.Password != "secret" || parsed.Profile.Username != "guest" {
+	if parsed.Profile.Kind != connections.RabbitMQ || parsed.Profile.RabbitMQOptions.VHost != "/" || parsed.Profile.RabbitMQOptions.CAFile != "/tmp/ca.pem" || parsed.Password != "secret" || parsed.Profile.Username != "guest" {
 		t.Fatalf("unexpected URI import: %+v password=%q", parsed.Profile, parsed.Password)
 	}
 }

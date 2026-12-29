@@ -5,12 +5,14 @@ package rabbitmq
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -63,6 +65,7 @@ type Session struct {
 	user        string
 	password    string
 	tlsMode     string
+	tlsConfig   *tls.Config
 	deliveries  map[string]<-chan amqp.Delivery
 	consumerSeq uint64
 	closed      bool
@@ -92,7 +95,11 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 		return dialer.DialContext(ctx, network, address)
 	}}
 	if p.TLSMode != "disable" {
-		cfg.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, ServerName: p.Host, InsecureSkipVerify: p.TLSMode == "require"} // #nosec G402 -- explicit profile setting.
+		tlsConfig, tlsErr := rabbitMQTLSConfig(p)
+		if tlsErr != nil {
+			return nil, tlsErr
+		}
+		cfg.TLSClientConfig = tlsConfig
 	}
 	conn, err := amqp.DialConfig(u.String(), cfg)
 	if err != nil {
@@ -103,7 +110,38 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 		_ = conn.Close()
 		return nil, safeError(err)
 	}
-	return &Session{id: p.ID, conn: conn, channel: ch, host: p.Host, mgmtPort: o.ManagementPort, vhost: vhost, user: p.Username, password: password, tlsMode: p.TLSMode, deliveries: make(map[string]<-chan amqp.Delivery)}, nil
+	return &Session{id: p.ID, conn: conn, channel: ch, host: p.Host, mgmtPort: o.ManagementPort, vhost: vhost, user: p.Username, password: password, tlsMode: p.TLSMode, tlsConfig: cfg.TLSClientConfig, deliveries: make(map[string]<-chan amqp.Delivery)}, nil
+}
+
+func rabbitMQTLSConfig(p connections.Profile) (*tls.Config, error) {
+	o := p.RabbitMQOptions
+	serverName := o.ServerName
+	if serverName == "" {
+		serverName = p.Host
+	}
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: serverName, InsecureSkipVerify: o.InsecureSkipVerify} // #nosec G402 -- explicit profile setting.
+	if o.CAFile != "" {
+		pool, err := x509.SystemCertPool()
+		if err != nil || pool == nil {
+			pool = x509.NewCertPool()
+		}
+		pem, err := os.ReadFile(o.CAFile)
+		if err != nil {
+			return nil, fmt.Errorf("read RabbitMQ TLS CA file: %w", err)
+		}
+		if !pool.AppendCertsFromPEM(pem) {
+			return nil, connections.ErrInvalid
+		}
+		cfg.RootCAs = pool
+	}
+	if o.ClientCertFile != "" {
+		cert, err := tls.LoadX509KeyPair(o.ClientCertFile, o.ClientKeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("load RabbitMQ TLS client certificate/key: %w", err)
+		}
+		cfg.Certificates = []tls.Certificate{cert}
+	}
+	return cfg, nil
 }
 
 func (s *Session) ProfileID() int64   { return s.id }
@@ -334,7 +372,11 @@ func (s *Session) management(ctx context.Context, path string, target any) error
 	req.SetBasicAuth(s.user, s.password)
 	client := &http.Client{Timeout: 15 * time.Second}
 	if s.tlsMode != "disable" {
-		client.Transport = &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, ServerName: s.host, InsecureSkipVerify: s.tlsMode == "require"}} // #nosec G402 -- explicit profile setting.
+		cfg := s.tlsConfig
+		if cfg != nil {
+			cfg = cfg.Clone()
+		}
+		client.Transport = &http.Transport{TLSClientConfig: cfg}
 	}
 	resp, err := client.Do(req)
 	if err != nil {

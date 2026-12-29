@@ -22,6 +22,11 @@ func TestRabbitMQProfileOptionsRoundTrip(t *testing.T) {
 	p.RabbitMQOptions.VHost = "tenant"
 	p.RabbitMQOptions.Queue = "events"
 	p.RabbitMQOptions.RoutingKey = "events.created"
+	p.TLSMode = "require"
+	p.RabbitMQOptions.CAFile = "/tmp/rabbit-ca.pem"
+	p.RabbitMQOptions.ClientCertFile = "/tmp/rabbit-client.crt"
+	p.RabbitMQOptions.ClientKeyFile = "/tmp/rabbit-client.key"
+	p.RabbitMQOptions.ServerName = "broker.example"
 	created, err := store.Create(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)

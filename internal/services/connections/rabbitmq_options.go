@@ -15,6 +15,11 @@ type RabbitMQOptions struct {
 	Queue                 string `json:"queue,omitempty"`
 	Exchange              string `json:"exchange,omitempty"`
 	RoutingKey            string `json:"routing_key,omitempty"`
+	CAFile                string `json:"ca_file,omitempty"`
+	ClientCertFile        string `json:"client_cert_file,omitempty"`
+	ClientKeyFile         string `json:"client_key_file,omitempty"`
+	ServerName            string `json:"server_name,omitempty"`
+	InsecureSkipVerify    bool   `json:"insecure_skip_verify,omitempty"`
 }
 
 func DefaultRabbitMQOptions() RabbitMQOptions {
@@ -37,7 +42,7 @@ func NormalizeRabbitMQOptions(o RabbitMQOptions) (RabbitMQOptions, error) {
 	valid := func(v string, max int) bool {
 		return v == "" || utf8.ValidString(v) && utf8.RuneCountInString(v) <= max && !strings.ContainsAny(v, "\x00\r\n")
 	}
-	if o.Version != 1 || o.ManagementPort == 0 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || !valid(o.VHost, 256) || !valid(o.Queue, 255) || !valid(o.Exchange, 255) || !valid(o.RoutingKey, 255) {
+	if o.Version != 1 || o.ManagementPort == 0 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || !valid(o.VHost, 256) || !valid(o.Queue, 255) || !valid(o.Exchange, 255) || !valid(o.RoutingKey, 255) || len(o.CAFile) > 4096 || len(o.ClientCertFile) > 4096 || len(o.ClientKeyFile) > 4096 || len(o.ServerName) > 253 || strings.ContainsAny(o.ServerName, "@/?#!\\ \t\r\n") || (o.ClientCertFile == "") != (o.ClientKeyFile == "") {
 		return o, ErrInvalid
 	}
 	return o, nil

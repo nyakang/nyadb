@@ -504,6 +504,18 @@ func NormalizeProfile(p Profile) (Profile, error) {
 			if strings.ContainsAny(p.Host, "@/?#\\") || strings.ContainsAny(p.Host, " \t\r\n") || p.Username == "" {
 				return p, fmt.Errorf("%w: RabbitMQ requires a valid hostname and username", ErrInvalid)
 			}
+			if p.TLSMode == "" {
+				p.TLSMode = "disable"
+			}
+			if p.TLSMode != "disable" && p.TLSMode != "require" && p.TLSMode != "verify-full" {
+				return p, fmt.Errorf("%w: RabbitMQ TLS must be disable, require or verify-full", ErrInvalid)
+			}
+			if p.TLSMode == "disable" && (p.RabbitMQOptions.CAFile != "" || p.RabbitMQOptions.ClientCertFile != "" || p.RabbitMQOptions.ClientKeyFile != "" || p.RabbitMQOptions.ServerName != "" || p.RabbitMQOptions.InsecureSkipVerify) {
+				return p, fmt.Errorf("%w: RabbitMQ TLS options require TLS", ErrInvalid)
+			}
+			if p.TLSMode == "verify-full" && p.RabbitMQOptions.InsecureSkipVerify {
+				return p, fmt.Errorf("%w: RabbitMQ verify-full cannot skip certificate verification", ErrInvalid)
+			}
 		}
 		if p.Kind == Kafka {
 			var err error

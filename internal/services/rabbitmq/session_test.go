@@ -164,3 +164,47 @@ func TestRabbitMQNativeRoundTripAndManagement(t *testing.T) {
 		}
 	}
 }
+
+func TestRabbitMQNativeTLSCertificateFixture(t *testing.T) {
+	if os.Getenv("NYADB_RABBITMQ_TLS_IT") != "1" {
+		t.Skip("requires explicit RabbitMQ mTLS proxy fixture")
+	}
+	p, err := connections.Defaults(connections.RabbitMQ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.Name, p.Host, p.Port, p.Username = 42, "RabbitMQ TLS IT", "127.0.0.1", 5673, "nyadb"
+	p.TLSMode = "verify-full"
+	p.RabbitMQOptions.ManagementPort = 15673
+	p.RabbitMQOptions.CAFile = os.Getenv("NYADB_RABBITMQ_CA_FILE")
+	p.RabbitMQOptions.ClientCertFile = os.Getenv("NYADB_RABBITMQ_CLIENT_CERT_FILE")
+	p.RabbitMQOptions.ClientKeyFile = os.Getenv("NYADB_RABBITMQ_CLIENT_KEY_FILE")
+	p.RabbitMQOptions.ServerName = "localhost"
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	raw, err := OpenSession(ctx, p, "nyadb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := raw.(*Session)
+	defer s.Close()
+	if err := s.DeclareQueue(ctx, "nyadb-tls-it"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Queues(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteQueue(ctx, "nyadb-tls-it"); err != nil {
+		t.Fatal(err)
+	}
+	p.RabbitMQOptions.ClientCertFile = ""
+	p.RabbitMQOptions.ClientKeyFile = ""
+	bad, err := OpenSession(ctx, p, "nyadb")
+	if err == nil {
+		badSession := bad.(*Session)
+		defer badSession.Close()
+		if _, callErr := badSession.Queues(ctx); callErr == nil {
+			t.Fatal("RabbitMQ TLS proxy accepted a connection without a client certificate")
+		}
+	}
+}
