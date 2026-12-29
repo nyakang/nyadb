@@ -80,6 +80,9 @@ const (
 	ChromaCAFile               = connectioneditor.ChromaCAFile
 	ChromaCertificateFile      = connectioneditor.ChromaCertificateFile
 	ChromaKeyFile              = connectioneditor.ChromaKeyFile
+	StarRocksCAFile            = connectioneditor.StarRocksCAFile
+	DorisCAFile                = connectioneditor.DorisCAFile
+	SelectDBCAFile             = connectioneditor.SelectDBCAFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) {

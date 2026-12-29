@@ -74,3 +74,28 @@ func (s *State) selectRESTTLSFile(kind EngineFile, path string) bool {
 	s.connectionError = ""
 	return true
 }
+
+func (s *State) selectAnalyticalCAFile(kind EngineFile, path string) bool {
+	if path == "" {
+		return false
+	}
+	var expected connections.Kind
+	var slot *string
+	switch kind {
+	case StarRocksCAFile:
+		expected, slot = connections.StarRocks, &s.connectionDraft.StarRocksOptions.CAFile
+	case DorisCAFile:
+		expected, slot = connections.Doris, &s.connectionDraft.DorisOptions.CAFile
+	case SelectDBCAFile:
+		expected, slot = connections.SelectDB, &s.connectionDraft.SelectDBOptions.CAFile
+	default:
+		return false
+	}
+	if s.connectionDraft.Kind != expected || s.connectionDraft.TLSMode == "disable" {
+		return true
+	}
+	s.cancelMySQLConnectionTest()
+	*slot = path
+	s.connectionError = ""
+	return true
+}

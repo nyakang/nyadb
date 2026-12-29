@@ -92,6 +92,9 @@ const (
 	ChromaCAFile
 	ChromaCertificateFile
 	ChromaKeyFile
+	StarRocksCAFile
+	DorisCAFile
+	SelectDBCAFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }
@@ -268,6 +271,9 @@ func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path 
 		return
 	}
 	if s.selectRESTTLSFile(kind, path) {
+		return
+	}
+	if s.selectAnalyticalCAFile(kind, path) {
 		return
 	}
 	if kind == TrinoDriverPackageFile || kind == TrinoCAFile {
@@ -957,7 +963,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 			theme.Field(c, locales.Text("TLS 模式："), func() {
 				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"verify-full", "disable"}, "StarRocks TLS 模式", fieldWidth, false)
 			})
-			s.editorInputRow(c, "CA 证书", "StarRocks CA 证书", &a.CAFile, labelWidth, fieldWidth)
+			s.nativeTLSFile(c, "CA 证书", "StarRocks CA 证书", &a.CAFile, StarRocksCAFile, fieldWidth)
 			s.editorInputRow(c, "证书服务器名", "证书服务器名", &a.ServerName, labelWidth, fieldWidth)
 			ui.Text(c, locales.Text("verify-full 校验证书链和主机名；disable 关闭 TLS。"))
 		})
@@ -972,7 +978,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 			theme.Field(c, locales.Text("TLS 模式："), func() {
 				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"verify-full", "disable"}, "Doris TLS 模式", fieldWidth, false)
 			})
-			s.editorInputRow(c, "CA 证书", "Doris CA 证书", &a.CAFile, labelWidth, fieldWidth)
+			s.nativeTLSFile(c, "CA 证书", "Doris CA 证书", &a.CAFile, DorisCAFile, fieldWidth)
 			s.editorInputRow(c, "证书服务器名", "证书服务器名", &a.ServerName, labelWidth, fieldWidth)
 			ui.Text(c, locales.Text("verify-full 校验证书链和主机名；disable 关闭 TLS。"))
 		})
@@ -993,7 +999,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 			theme.Field(c, locales.Text("TLS 模式："), func() {
 				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"verify-full", "disable"}, "SelectDB TLS 模式", fieldWidth, false)
 			})
-			s.editorInputRow(c, "CA 证书", "SelectDB CA 证书", &a.CAFile, labelWidth, fieldWidth)
+			s.nativeTLSFile(c, "CA 证书", "SelectDB CA 证书", &a.CAFile, SelectDBCAFile, fieldWidth)
 			s.editorInputRow(c, "证书服务器名", "证书服务器名", &a.ServerName, labelWidth, fieldWidth)
 			ui.Text(c, locales.Text("verify-full 校验证书链和主机名；disable 关闭 TLS。"))
 		})

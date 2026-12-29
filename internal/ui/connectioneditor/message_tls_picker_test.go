@@ -69,3 +69,39 @@ func TestMessageEditorsTLSFilePickersRejectStaleAndDisabledCompletions(t *testin
 		})
 	}
 }
+
+func TestAnalyticalEditorsCAPickersRejectStaleAndDisabledCompletions(t *testing.T) {
+	tests := []struct {
+		name string
+		kind connections.Kind
+		file EngineFile
+		get  func(*connections.Profile) string
+	}{
+		{"StarRocks", connections.StarRocks, StarRocksCAFile, func(p *connections.Profile) string { return p.StarRocksOptions.CAFile }},
+		{"Doris", connections.Doris, DorisCAFile, func(p *connections.Profile) string { return p.DorisOptions.CAFile }},
+		{"SelectDB", connections.SelectDB, SelectDBCAFile, func(p *connections.Profile) string { return p.SelectDBOptions.CAFile }},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _, _, _ := profileTestState(t)
+			if err := s.OpenNew(tc.kind, ""); err != nil {
+				t.Fatal(err)
+			}
+			s.connectionDraft.TLSMode = "verify-full"
+			version := s.EngineFileVersion()
+			s.SelectEngineFile(tc.file, -1, version, "/owned/ca.pem")
+			if got := tc.get(&s.connectionDraft); got != "/owned/ca.pem" {
+				t.Fatalf("fresh CA picker selection lost: %q", got)
+			}
+			s.SelectEngineFile(tc.file, -1, version-1, "/late/ca.pem")
+			if got := tc.get(&s.connectionDraft); got != "/owned/ca.pem" {
+				t.Fatal("stale CA picker completion was accepted")
+			}
+			s.connectionDraft.TLSMode = "disable"
+			s.SelectEngineFile(tc.file, -1, s.EngineFileVersion(), "/disabled/ca.pem")
+			if got := tc.get(&s.connectionDraft); got != "/owned/ca.pem" {
+				t.Fatal("disabled CA picker completion was accepted")
+			}
+		})
+	}
+}
