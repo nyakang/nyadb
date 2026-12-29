@@ -31,4 +31,8 @@ func TestIoTDBOptionsClusterAndCompressionURI(t *testing.T) {
 	if _, err := ParseURI("iotdb://root@localhost:6667/root?node_urls=not-an-endpoint"); err == nil {
 		t.Fatal("invalid node URL was accepted")
 	}
+	o.NodeURLs = append(o.NodeURLs, " ")
+	if _, err := NormalizeIoTDBOptions(o); err == nil {
+		t.Fatal("empty node URL was silently discarded")
+	}
 }

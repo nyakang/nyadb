@@ -75,7 +75,7 @@ func NormalizeIoTDBOptions(o IoTDBOptions) (IoTDBOptions, error) {
 	for _, raw := range o.NodeURLs {
 		node := strings.TrimSpace(raw)
 		if node == "" {
-			continue
+			return o, fmt.Errorf("%w: invalid IoTDB node URL", ErrInvalid)
 		}
 		host, port, err := net.SplitHostPort(node)
 		if err != nil || host == "" {
