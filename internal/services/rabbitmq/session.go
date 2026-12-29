@@ -157,6 +157,22 @@ func (s *Session) DeleteQueue(ctx context.Context, name string) error {
 	return safeError(err)
 }
 
+// PurgeQueue removes ready messages while retaining the queue declaration.
+func (s *Session) PurgeQueue(ctx context.Context, name string) error {
+	if name == "" || strings.ContainsAny(name, "\x00\r\n") {
+		return ErrInvalid
+	}
+	s.mu.Lock()
+	ch := s.channel
+	closed := s.closed
+	s.mu.Unlock()
+	if closed || ch == nil {
+		return contract.ErrRevoked
+	}
+	_, err := ch.QueuePurge(name, false)
+	return safeError(err)
+}
+
 func (s *Session) Publish(ctx context.Context, exchange, routingKey string, body []byte) error {
 	if routingKey == "" || len(body) > 16<<20 {
 		return ErrInvalid

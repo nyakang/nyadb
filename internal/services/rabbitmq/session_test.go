@@ -56,6 +56,28 @@ func TestRabbitMQNativeRoundTripAndManagement(t *testing.T) {
 	if _, err := x.Exchanges(ctx); err != nil {
 		t.Fatal(err)
 	}
+	purgeQueue := "nyadb-it-purge"
+	if err := x.DeclareQueue(ctx, purgeQueue); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.Publish(ctx, "", purgeQueue, []byte("discard me")); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.PurgeQueue(ctx, purgeQueue); err != nil {
+		t.Fatal(err)
+	}
+	queues, err = x.Queues(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range queues {
+		if q.Name == purgeQueue && q.Messages != 0 {
+			t.Fatalf("purged queue still has ready messages: %+v", q)
+		}
+	}
+	if err := x.DeleteQueue(ctx, purgeQueue); err != nil {
+		t.Fatal(err)
+	}
 	if err := x.DeleteQueue(ctx, "nyadb-it"); err != nil {
 		t.Fatal(err)
 	}

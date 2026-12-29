@@ -41,6 +41,11 @@ type QueueMutationProvider interface {
 	DeleteQueue(context.Context, string) error
 }
 
+// QueueMaintenanceProvider exposes non-destructive queue maintenance.
+type QueueMaintenanceProvider interface {
+	PurgeQueue(context.Context, string) error
+}
+
 // SubscriptionProvider is optional for brokers with durable subscriptions.
 type SubscriptionProvider interface {
 	Subscriptions(context.Context, string) ([]Subscription, error)
@@ -267,6 +272,27 @@ func (d *Document) deleteQueue() {
 	}()
 }
 
+func (d *Document) purgeQueue() {
+	if d.busy || d.closed || strings.TrimSpace(d.queue) == "" {
+		return
+	}
+	p, ok := d.provider.(QueueMaintenanceProvider)
+	if !ok {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	queue := d.queue
+	go func() {
+		err := p.PurgeQueue(ctx, queue)
+		select {
+		case d.results <- result{err: err, status: "队列积压已清除"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
 func (d *Document) publish() {
 	if d.busy || d.closed || strings.TrimSpace(d.routingKey) == "" {
 		return
@@ -373,6 +399,11 @@ func (d *Document) View(c *ui.Context) {
 			if _, ok := d.provider.(QueueMutationProvider); ok {
 				if ui.Button(c, "删除队列").Disabled(d.busy).Clicked() {
 					d.deleteQueue()
+				}
+			}
+			if _, ok := d.provider.(QueueMaintenanceProvider); ok {
+				if ui.Button(c, "清除积压").Disabled(d.busy).Clicked() {
+					d.purgeQueue()
 				}
 			}
 			if ui.Button(c, "刷新").Disabled(d.busy).Clicked() {

@@ -118,6 +118,9 @@ func (p rabbitWorkspaceProvider) DeclareQueue(ctx context.Context, name string) 
 func (p rabbitWorkspaceProvider) DeleteQueue(ctx context.Context, name string) error {
 	return p.session.DeleteQueue(ctx, name)
 }
+func (p rabbitWorkspaceProvider) PurgeQueue(ctx context.Context, name string) error {
+	return p.session.PurgeQueue(ctx, name)
+}
 func (p rabbitWorkspaceProvider) Publish(ctx context.Context, exchange, key string, body []byte) error {
 	return p.session.Publish(ctx, exchange, key, body)
 }
