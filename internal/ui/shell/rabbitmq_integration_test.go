@@ -69,7 +69,7 @@ func TestRabbitMQPublicConnectionAndConsole(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"队列", "声明队列", "删除队列", "清除积压", "声明 Exchange", "删除 Exchange", "发布消息", "开始实时接收", "RabbitMQ"} {
+	for _, label := range []string{"队列", "声明队列", "删除队列", "清除积压", "声明 Exchange", "删除 Exchange", "绑定队列", "解除绑定", "发布消息", "开始实时接收", "RabbitMQ"} {
 		if !tt.HasText(label) {
 			t.Fatalf("console missing %q", label)
 		}
@@ -119,6 +119,32 @@ func TestRabbitMQPublicConnectionAndConsole(t *testing.T) {
 	}
 	if !tt.HasText("Exchange 已声明") {
 		t.Fatal("RabbitMQ console did not declare exchange")
+	}
+	if err := tt.Click("绑定队列"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 200; i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+		if tt.HasText("队列已绑定") {
+			break
+		}
+	}
+	if !tt.HasText("队列已绑定") {
+		t.Fatal("RabbitMQ console did not bind queue")
+	}
+	if err := tt.Click("解除绑定"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 200; i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+		if tt.HasText("队列绑定已解除") {
+			break
+		}
+	}
+	if !tt.HasText("队列绑定已解除") {
+		t.Fatal("RabbitMQ console did not unbind queue")
 	}
 	if err := tt.Click("删除 Exchange"); err != nil {
 		t.Fatal(err)

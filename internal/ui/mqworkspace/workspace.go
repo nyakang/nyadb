@@ -52,6 +52,12 @@ type ExchangeMutationProvider interface {
 	DeleteExchange(context.Context, string) error
 }
 
+// BindingMutationProvider exposes optional queue/exchange routing management.
+type BindingMutationProvider interface {
+	BindQueue(context.Context, string, string, string) error
+	UnbindQueue(context.Context, string, string, string) error
+}
+
 // SubscriptionProvider is optional for brokers with durable subscriptions.
 type SubscriptionProvider interface {
 	Subscriptions(context.Context, string) ([]Subscription, error)
@@ -341,6 +347,34 @@ func (d *Document) deleteExchange() {
 	}()
 }
 
+func (d *Document) bindQueue(unbind bool) {
+	if d.busy || d.closed || strings.TrimSpace(d.queue) == "" || strings.TrimSpace(d.exchange) == "" {
+		return
+	}
+	p, ok := d.provider.(BindingMutationProvider)
+	if !ok {
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	queue, exchange, key := d.queue, d.exchange, d.routingKey
+	go func() {
+		var err error
+		status := "队列已绑定"
+		if unbind {
+			err = p.UnbindQueue(ctx, queue, exchange, key)
+			status = "队列绑定已解除"
+		} else {
+			err = p.BindQueue(ctx, queue, exchange, key)
+		}
+		select {
+		case d.results <- result{err: err, status: status}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
 func (d *Document) publish() {
 	if d.busy || d.closed || strings.TrimSpace(d.routingKey) == "" {
 		return
@@ -469,6 +503,14 @@ func (d *Document) View(c *ui.Context) {
 				}
 				if ui.Button(c, "删除 Exchange").Disabled(d.busy).Clicked() {
 					d.deleteExchange()
+				}
+			}
+			if _, ok := d.provider.(BindingMutationProvider); ok {
+				if ui.Button(c, "绑定队列").Disabled(d.busy).Clicked() {
+					d.bindQueue(false)
+				}
+				if ui.Button(c, "解除绑定").Disabled(d.busy).Clicked() {
+					d.bindQueue(true)
 				}
 			}
 			if ui.Button(c, "发布消息").Disabled(d.busy).Clicked() {

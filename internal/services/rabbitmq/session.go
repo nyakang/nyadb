@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nyakang/nyadb/internal/db/contract"
@@ -45,19 +46,26 @@ type Exchange struct {
 	Type string `json:"type"`
 }
 
+type Binding struct {
+	Source      string `json:"source"`
+	Destination string `json:"destination"`
+	RoutingKey  string `json:"routing_key"`
+}
+
 type Session struct {
-	mu         sync.Mutex
-	id         int64
-	conn       *amqp.Connection
-	channel    *amqp.Channel
-	host       string
-	mgmtPort   uint16
-	vhost      string
-	user       string
-	password   string
-	tlsMode    string
-	deliveries map[string]<-chan amqp.Delivery
-	closed     bool
+	mu          sync.Mutex
+	id          int64
+	conn        *amqp.Connection
+	channel     *amqp.Channel
+	host        string
+	mgmtPort    uint16
+	vhost       string
+	user        string
+	password    string
+	tlsMode     string
+	deliveries  map[string]<-chan amqp.Delivery
+	consumerSeq uint64
+	closed      bool
 }
 
 func OpenSession(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {
@@ -205,6 +213,38 @@ func (s *Session) DeleteExchange(ctx context.Context, name string) error {
 	return safeError(err)
 }
 
+// BindQueue attaches a queue to an exchange with the supplied routing key.
+func (s *Session) BindQueue(ctx context.Context, queue, exchange, routingKey string) error {
+	if queue == "" || exchange == "" || strings.ContainsAny(queue, "\x00\r\n") || strings.ContainsAny(exchange, "\x00\r\n") || strings.ContainsAny(routingKey, "\x00\r\n") {
+		return ErrInvalid
+	}
+	s.mu.Lock()
+	ch := s.channel
+	closed := s.closed
+	s.mu.Unlock()
+	if closed || ch == nil {
+		return contract.ErrRevoked
+	}
+	err := ch.QueueBind(queue, routingKey, exchange, false, nil)
+	return safeError(err)
+}
+
+// UnbindQueue removes a queue binding from an exchange.
+func (s *Session) UnbindQueue(ctx context.Context, queue, exchange, routingKey string) error {
+	if queue == "" || exchange == "" || strings.ContainsAny(queue, "\x00\r\n") || strings.ContainsAny(exchange, "\x00\r\n") || strings.ContainsAny(routingKey, "\x00\r\n") {
+		return ErrInvalid
+	}
+	s.mu.Lock()
+	ch := s.channel
+	closed := s.closed
+	s.mu.Unlock()
+	if closed || ch == nil {
+		return contract.ErrRevoked
+	}
+	err := ch.QueueUnbind(queue, routingKey, exchange, nil)
+	return safeError(err)
+}
+
 func (s *Session) Publish(ctx context.Context, exchange, routingKey string, body []byte) error {
 	if routingKey == "" || len(body) > 16<<20 {
 		return ErrInvalid
@@ -232,7 +272,8 @@ func (s *Session) Receive(ctx context.Context, queue string) (Message, error) {
 	closed := s.closed
 	if deliveries == nil && !closed && ch != nil {
 		var err error
-		deliveries, err = ch.Consume(queue, "nyadb", true, false, false, false, nil)
+		consumerTag := "nyadb-" + strconv.FormatUint(atomic.AddUint64(&s.consumerSeq, 1), 10)
+		deliveries, err = ch.Consume(queue, consumerTag, true, false, false, false, nil)
 		if err == nil {
 			s.deliveries[queue] = deliveries
 		}
@@ -267,6 +308,14 @@ func (s *Session) Queues(ctx context.Context) ([]Queue, error) {
 func (s *Session) Exchanges(ctx context.Context) ([]Exchange, error) {
 	var out []Exchange
 	if err := s.management(ctx, "/api/exchanges/"+url.PathEscape(s.vhost), &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (s *Session) Bindings(ctx context.Context) ([]Binding, error) {
+	var out []Binding
+	if err := s.management(ctx, "/api/bindings/"+url.PathEscape(s.vhost), &out); err != nil {
 		return nil, err
 	}
 	return out, nil

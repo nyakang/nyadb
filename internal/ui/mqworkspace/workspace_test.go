@@ -10,7 +10,7 @@ import (
 )
 
 type fakeProvider struct {
-	declared, deleted, purged, declaredExchanges, deletedExchanges, published int
+	declared, deleted, purged, declaredExchanges, deletedExchanges, bound, unbound, published int
 }
 
 func (f *fakeProvider) Queues(context.Context) ([]Queue, error) {
@@ -28,6 +28,14 @@ func (f *fakeProvider) DeclareExchange(context.Context, string, string) error {
 }
 func (f *fakeProvider) DeleteExchange(context.Context, string) error {
 	f.deletedExchanges++
+	return nil
+}
+func (f *fakeProvider) BindQueue(context.Context, string, string, string) error {
+	f.bound++
+	return nil
+}
+func (f *fakeProvider) UnbindQueue(context.Context, string, string, string) error {
+	f.unbound++
 	return nil
 }
 func (f *fakeProvider) Publish(context.Context, string, string, []byte) error {
@@ -50,7 +58,7 @@ func TestRabbitMQWorkspaceLoadsManagementAndRendersControls(t *testing.T) {
 		tt.Frame()
 		tt.Advance(time.Millisecond)
 	}
-	for _, label := range []string{"队列", "声明队列", "删除队列", "清除积压", "声明 Exchange", "删除 Exchange", "发布消息", "刷新", "开始实时接收", "队列 nyadb", "Exchange"} {
+	for _, label := range []string{"队列", "声明队列", "删除队列", "清除积压", "声明 Exchange", "删除 Exchange", "绑定队列", "解除绑定", "发布消息", "刷新", "开始实时接收", "队列 nyadb", "Exchange"} {
 		if !tt.HasText(label) {
 			t.Fatalf("missing %q", label)
 		}

@@ -96,6 +96,49 @@ func TestRabbitMQNativeRoundTripAndManagement(t *testing.T) {
 	if !foundExchange {
 		t.Fatalf("declared exchange missing from management API: %+v", exchanges)
 	}
+	bindingQueue := "nyadb-it-binding"
+	if err := x.DeclareQueue(ctx, bindingQueue); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.BindQueue(ctx, bindingQueue, exchange, "route"); err != nil {
+		t.Fatal(err)
+	}
+	bindings, err := x.Bindings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundBinding := false
+	for _, b := range bindings {
+		if b.Source == exchange && b.Destination == bindingQueue && b.RoutingKey == "route" {
+			foundBinding = true
+			break
+		}
+	}
+	if !foundBinding {
+		t.Fatalf("declared binding missing from management API: %+v", bindings)
+	}
+	if err := x.Publish(ctx, exchange, "route", []byte("bound message")); err != nil {
+		t.Fatal(err)
+	}
+	bound, err := x.Receive(ctx, bindingQueue)
+	if err != nil || string(bound.Body) != "bound message" {
+		t.Fatalf("bound message=%+v err=%v", bound, err)
+	}
+	if err := x.UnbindQueue(ctx, bindingQueue, exchange, "route"); err != nil {
+		t.Fatal(err)
+	}
+	bindings, err = x.Bindings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range bindings {
+		if b.Source == exchange && b.Destination == bindingQueue && b.RoutingKey == "route" {
+			t.Fatalf("removed binding still present: %+v", bindings)
+		}
+	}
+	if err := x.DeleteQueue(ctx, bindingQueue); err != nil {
+		t.Fatal(err)
+	}
 	if err := x.DeleteExchange(ctx, exchange); err != nil {
 		t.Fatal(err)
 	}
