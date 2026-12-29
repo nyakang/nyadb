@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -171,6 +172,73 @@ func TestNativeIoTDBRoundTrip(t *testing.T) {
 	}
 	recoveredLease.Release()
 	recovered.Close()
+}
+
+func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
+	if os.Getenv("NYADB_IOTDB_IT") != "1" {
+		t.Skip("set NYADB_IOTDB_IT=1 with an owned disposable IoTDB fixture")
+	}
+	p, err := connections.Defaults(connections.IoTDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.Name, p.Host, p.Port, p.Username = 187101, "IoTDB table integration", getenv("NYADB_IOTDB_HOST", "127.0.0.1"), uint16(atoi(getenv("NYADB_IOTDB_PORT", "6667"), 6667)), getenv("NYADB_IOTDB_USER", "root")
+	p.Database = ""
+	p.IoTDBOptions.Dialect = "table"
+	p, err = connections.NormalizeProfile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	session, err := OpenSession(ctx, p, getenv("NYADB_IOTDB_PASSWORD", "root"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	provider := session.(*Session)
+	database := "nyadb_table_" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	lease, err := provider.ReserveQuery(187101)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Release()
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := lease.Execute(ctx, database, sql); err != nil {
+			t.Fatalf("IoTDB table %s: %v", sql, err)
+		}
+	}
+	exec("CREATE DATABASE \"" + database + "\"")
+	defer func() { _, _ = lease.Execute(context.Background(), database, "DROP DATABASE \""+database+"\"") }()
+	exec("CREATE TABLE \"" + database + "\".\"events\" (time TIMESTAMP TIME, device STRING TAG, value INT64 FIELD)")
+	exec("INSERT INTO \"" + database + "\".\"events\"(time,device,value) VALUES(1,'a',42),(2,'a',43)")
+	namespaces, err := provider.Namespaces(ctx)
+	if err != nil || !containsNamespace(namespaces, database) {
+		t.Fatalf("table SHOW DATABASES did not expose %s: %v (%v)", database, err, namespaces)
+	}
+	objects, err := provider.Browse(ctx, provider.Namespace(database))
+	if err != nil || len(objects) != 1 || objects[0].Name != "events" || objects[0].Ref.Kind != "table" {
+		t.Fatalf("table browse mismatch: objects=%+v err=%v", objects, err)
+	}
+	structure, err := provider.TableMetadata(ctx, objects[0].Ref)
+	if err != nil || len(structure.Columns) != 3 || structure.Columns[0].Name != "time" || structure.Columns[1].Name != "device" || structure.Columns[2].Name != "value" || structure.Columns[0].Extra != "TIME" || structure.Columns[1].Extra != "TAG" {
+		t.Fatalf("table metadata mismatch: structure=%+v err=%v", structure, err)
+	}
+	page, err := provider.DataRuntime().AdvancedLoader(ctx, p.ID, database, "events", contract.DataOptions{Object: objects[0].Ref, Offset: 0, Limit: 10})
+	if err != nil || page == nil || len(page.Rows) != 2 || page.Rows[0][2].Text != "42" {
+		t.Fatalf("table data page mismatch: page=%+v err=%v", page, err)
+	}
+	if err := provider.DataRuntime().Exporter(ctx, p.ID, database, "events", contract.DataOptions{Object: objects[0].Ref}, []string{"value"}, func(values []contract.DataValue) error {
+		for _, value := range values {
+			if value.Text != "42" && value.Text != "43" {
+				return fmt.Errorf("unexpected exported value %q", value.Text)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("table export failed: %v", err)
+	}
 }
 
 func containsNamespace(values []contract.Namespace, name string) bool {

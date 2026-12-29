@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apache/iotdb-client-go/v2/client"
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/connections"
 )
@@ -36,6 +35,16 @@ func dataQuery(t *contract.TableStructure, o contract.DataOptions, paged bool) (
 		return "", connections.ErrInvalid
 	}
 	q := "SELECT * FROM " + t.Name
+	if strings.EqualFold(t.Engine, "Apache IoTDB") {
+		// Table-model objects use a qualified SQL identifier. Tree devices keep
+		// their dotted path unchanged.
+		if strings.Contains(t.Object.Name, `"`) || strings.Contains(t.Object.Catalog, `"`) {
+			return "", connections.ErrInvalid
+		}
+		if t.Object.Kind == "table" {
+			q = "SELECT * FROM " + quoteTableIdentifier(t.Object.Catalog) + "." + quoteTableIdentifier(t.Object.Name)
+		}
+	}
 	if paged {
 		q += " LIMIT " + strconv.Itoa(o.Limit+1) + " OFFSET " + strconv.FormatInt(o.Offset, 10)
 	}
@@ -55,7 +64,7 @@ func (s *Session) page(ctx context.Context, id int64, db, table string, o contra
 		return nil, err
 	}
 	var set contract.ResultSet
-	err = s.withConnection(ctx, func(child context.Context, c *client.Session) error {
+	err = s.withConnection(ctx, func(child context.Context, c nativeConnection) error {
 		var e error
 		set, e = readSet(child, c, q, nil, 0)
 		return e
@@ -126,7 +135,12 @@ func (s *Session) export(ctx context.Context, id int64, db, table string, o cont
 		}
 		q = "SELECT " + strings.Join(fields, ",") + " FROM " + t.Name
 	}
-	return s.withConnection(ctx, func(child context.Context, c *client.Session) error {
+	if t.Object.Kind == "table" {
+		if at := strings.LastIndex(q, " FROM "); at >= 0 {
+			q = q[:at+len(" FROM ")] + quoteTableIdentifier(t.Object.Catalog) + "." + quoteTableIdentifier(t.Object.Name)
+		}
+	}
+	return s.withConnection(ctx, func(child context.Context, c nativeConnection) error {
 		_, e := readSet(child, c, q, func(_ int, _ []contract.Column, row []contract.Cell) error {
 			values := make([]contract.DataValue, len(row))
 			for i, v := range row {

@@ -34,6 +34,65 @@ type Session struct {
 	closedDone              chan struct{}
 }
 
+// nativeConnection keeps tree and relational IoTDB sessions behind the same
+// cancellation-aware query surface. The upstream client exposes the table
+// session as a separate interface, so the adapter closes the physical session
+// when a context is canceled instead of allowing a query to outlive its lease.
+type nativeConnection interface {
+	ExecuteStatementWithContext(context.Context, string) (*iotclient.SessionDataSet, error)
+	Close() error
+}
+
+type treeConnection struct{ session *iotclient.Session }
+
+func (c treeConnection) ExecuteStatementWithContext(ctx context.Context, sql string) (*iotclient.SessionDataSet, error) {
+	return c.session.ExecuteStatementWithContext(ctx, sql)
+}
+func (c treeConnection) Close() error { return c.session.Close() }
+
+type tableConnection struct{ session iotclient.ITableSession }
+
+func (c *tableConnection) ExecuteStatementWithContext(ctx context.Context, sql string) (*iotclient.SessionDataSet, error) {
+	if !readonly(sql) {
+		result := make(chan error, 1)
+		go func() { result <- c.session.ExecuteNonQueryStatement(sql) }()
+		select {
+		case err := <-result:
+			return nil, err
+		case <-ctx.Done():
+			_ = c.session.Close()
+			return nil, ctx.Err()
+		}
+	}
+	deadline, ok := ctx.Deadline()
+	var timeout int64
+	if ok {
+		timeout = time.Until(deadline).Milliseconds()
+		if timeout < 1 {
+			return nil, ctx.Err()
+		}
+	}
+	result := make(chan struct {
+		set *iotclient.SessionDataSet
+		err error
+	}, 1)
+	go func() {
+		set, err := c.session.ExecuteQueryStatement(sql, &timeout)
+		result <- struct {
+			set *iotclient.SessionDataSet
+			err error
+		}{set, err}
+	}()
+	select {
+	case value := <-result:
+		return value.set, value.err
+	case <-ctx.Done():
+		_ = c.session.Close()
+		return nil, ctx.Err()
+	}
+}
+func (c *tableConnection) Close() error { return c.session.Close() }
+
 func OpenSession(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {
 	if ctx == nil {
 		return nil, connections.ErrInvalid
@@ -45,7 +104,7 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 	}
 	root, cancel := context.WithCancel(context.Background())
 	s := &Session{profile: p, password: password, ctx: root, cancel: cancel, leases: map[*queryLease]bool{}, metadataSlots: make(chan struct{}, p.IoTDBOptions.MaxConnections), sqlSlots: make(chan struct{}, p.IoTDBOptions.SQLMaxConnections), closedDone: make(chan struct{})}
-	err = s.withConnection(ctx, func(child context.Context, c *iotclient.Session) error {
+	err = s.withConnection(ctx, func(child context.Context, c nativeConnection) error {
 		// The Go client's Open establishes the transport before the server
 		// authenticates the user. A harmless authenticated statement makes
 		// wrong credentials fail during profile connect instead of on first
@@ -85,7 +144,7 @@ func (s *Session) request(ctx context.Context) (context.Context, func(), error) 
 	return child, func() { stop(); cancel(); s.active.Done() }, nil
 }
 
-func (s *Session) connect(ctx context.Context) (*iotclient.Session, error) {
+func (s *Session) connect(ctx context.Context) (nativeConnection, error) {
 	s.mu.Lock()
 	closed, password := s.closed, s.password
 	s.mu.Unlock()
@@ -98,21 +157,32 @@ func (s *Session) connect(ctx context.Context) (*iotclient.Session, error) {
 	// Tree SQL qualifies paths explicitly. IoTDB 2.x rejects a database
 	// context in the native session handshake for this dialect, so retain the
 	// profile database only as a workbench label and leave the RPC field empty.
-	cfg := &iotclient.Config{Host: s.profile.Host, Port: strconv.Itoa(int(s.profile.Port)), UserName: s.profile.Username, Password: password, FetchSize: int32(s.profile.IoTDBOptions.FetchSize), Database: ""}
+	database := ""
+	if s.profile.IoTDBOptions.Dialect == "table" {
+		database = s.profile.Database
+	}
+	cfg := &iotclient.Config{Host: s.profile.Host, Port: strconv.Itoa(int(s.profile.Port)), UserName: s.profile.Username, Password: password, FetchSize: int32(s.profile.IoTDBOptions.FetchSize), Database: database}
+	if s.profile.IoTDBOptions.Dialect == "table" {
+		c, err := iotclient.NewTableSession(cfg, false, s.profile.IoTDBOptions.ConnectTimeoutSeconds*1000)
+		if err != nil {
+			return nil, safeError(err, password)
+		}
+		return &tableConnection{session: c}, nil
+	}
 	c := iotclient.NewSession(cfg)
 	if err := c.Open(false, s.profile.IoTDBOptions.ConnectTimeoutSeconds*1000); err != nil {
 		return nil, safeError(err, password)
 	}
-	return &c, nil
+	return treeConnection{session: &c}, nil
 }
 
-func closeConnection(c *iotclient.Session) {
+func closeConnection(c nativeConnection) {
 	if c != nil {
 		_ = c.Close()
 	}
 }
 
-func (s *Session) withConnection(ctx context.Context, work func(context.Context, *iotclient.Session) error) error {
+func (s *Session) withConnection(ctx context.Context, work func(context.Context, nativeConnection) error) error {
 	child, done, err := s.request(ctx)
 	if err != nil {
 		return err
@@ -191,7 +261,7 @@ type queryLease struct {
 	mu, ops              sync.Mutex
 	ctx                  context.Context
 	cancel               context.CancelFunc
-	conn                 *iotclient.Session
+	conn                 nativeConnection
 	released, lost, slot bool
 	releasedDone         chan struct{}
 }

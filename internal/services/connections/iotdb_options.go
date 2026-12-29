@@ -14,22 +14,26 @@ import (
 // The client currently speaks the native Thrift transport and does not expose a
 // TLS configuration. TLSMode is consequently constrained to disable.
 type IoTDBOptions struct {
-	Version               int  `json:"version"`
-	ConnectTimeoutSeconds int  `json:"connect_timeout_seconds"`
-	QueryTimeoutSeconds   int  `json:"query_timeout_seconds"`
-	FetchSize             int  `json:"fetch_size"`
-	MaxConnections        int  `json:"max_connections"`
-	SQLMaxConnections     int  `json:"sql_max_connections"`
-	ReadOnly              bool `json:"read_only,omitempty"`
+	Version               int    `json:"version"`
+	Dialect               string `json:"dialect,omitempty"`
+	ConnectTimeoutSeconds int    `json:"connect_timeout_seconds"`
+	QueryTimeoutSeconds   int    `json:"query_timeout_seconds"`
+	FetchSize             int    `json:"fetch_size"`
+	MaxConnections        int    `json:"max_connections"`
+	SQLMaxConnections     int    `json:"sql_max_connections"`
+	ReadOnly              bool   `json:"read_only,omitempty"`
 }
 
 func DefaultIoTDBOptions() IoTDBOptions {
-	return IoTDBOptions{Version: 1, ConnectTimeoutSeconds: 10, QueryTimeoutSeconds: 60, FetchSize: 1024, MaxConnections: 4, SQLMaxConnections: 4}
+	return IoTDBOptions{Version: 1, Dialect: "tree", ConnectTimeoutSeconds: 10, QueryTimeoutSeconds: 60, FetchSize: 1024, MaxConnections: 4, SQLMaxConnections: 4}
 }
 
 func NormalizeIoTDBOptions(o IoTDBOptions) (IoTDBOptions, error) {
 	if o.Version == 0 {
 		d := DefaultIoTDBOptions()
+		if o.Dialect == "" {
+			o.Dialect = d.Dialect
+		}
 		if o.ConnectTimeoutSeconds == 0 {
 			o.ConnectTimeoutSeconds = d.ConnectTimeoutSeconds
 		}
@@ -47,7 +51,10 @@ func NormalizeIoTDBOptions(o IoTDBOptions) (IoTDBOptions, error) {
 		}
 		o.Version = 1
 	}
-	if o.Version != 1 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || o.QueryTimeoutSeconds < 1 || o.QueryTimeoutSeconds > 3600 || o.FetchSize < 1 || o.FetchSize > 100000 || o.MaxConnections < 1 || o.MaxConnections > 64 || o.SQLMaxConnections < 1 || o.SQLMaxConnections > 32 {
+	if o.Dialect == "" {
+		o.Dialect = "tree"
+	}
+	if (o.Dialect != "tree" && o.Dialect != "table") || o.Version != 1 || o.ConnectTimeoutSeconds < 1 || o.ConnectTimeoutSeconds > 300 || o.QueryTimeoutSeconds < 1 || o.QueryTimeoutSeconds > 3600 || o.FetchSize < 1 || o.FetchSize > 100000 || o.MaxConnections < 1 || o.MaxConnections > 64 || o.SQLMaxConnections < 1 || o.SQLMaxConnections > 32 {
 		return o, fmt.Errorf("%w: invalid IoTDB options", ErrInvalid)
 	}
 	return o, nil
@@ -107,6 +114,11 @@ func parseIoTDBURI(u *url.URL) (URIImport, error) {
 				return fail()
 			}
 			p.IoTDBOptions.ReadOnly = v == "true"
+		case "sql_dialect":
+			if v != "tree" && v != "table" {
+				return fail()
+			}
+			p.IoTDBOptions.Dialect = v
 		case "connect_timeout", "query_timeout", "fetch_size", "max_connections", "sql_max_connections":
 			n, e := strconv.Atoi(v)
 			if e != nil {

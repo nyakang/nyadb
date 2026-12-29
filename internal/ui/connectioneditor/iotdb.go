@@ -48,6 +48,7 @@ func (s *State) iotdbOptions(c *ui.Context, width float32, tab string) bool {
 	}
 	formWidth := connectionScaledFormWidth(c, width)
 	theme.Form(c, formWidth, func() {
+		connectionFormSelect(c, &s.connectionDraft.IoTDBOptions.Dialect, []string{"tree", "table"}, "IoTDB SQL 模式", 180, false)
 		for i, label := range []string{"连接超时（秒）", "查询超时（秒）", "后台连接上限", "SQL 会话上限"} {
 			s.editorInputRow(c, label, label, &s.engineNumbers[i], connectionFormLabelWidth, 120)
 		}
