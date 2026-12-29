@@ -49,7 +49,7 @@ func TestKafkaPublicConnectionAndConsole(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"队列", "声明队列", "删除队列", "发布消息", "开始实时接收"} {
+	for _, label := range []string{"队列", "声明队列", "删除队列", "总分区数", "扩容分区", "发布消息", "开始实时接收"} {
 		if !tt.HasText(label) {
 			t.Fatalf("Kafka console missing %q", label)
 		}
@@ -74,6 +74,20 @@ func TestKafkaPublicConnectionAndConsole(t *testing.T) {
 			status = tab.mq.Status()
 		}
 		t.Fatalf("Kafka topic declaration did not settle, status=%q", status)
+	}
+	setTestInput(t, tt, "总分区数", "2")
+	if err := tt.Click("扩容分区"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 400; i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+		if tt.HasText("分区已扩容") {
+			break
+		}
+	}
+	if !tt.HasText("分区已扩容") {
+		t.Fatal("Kafka partition expansion did not settle")
 	}
 	if err := tt.Click("删除队列"); err != nil {
 		t.Fatal(err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -39,6 +40,11 @@ type Provider interface {
 // object models can keep the shared workspace boundary unchanged.
 type QueueMutationProvider interface {
 	DeleteQueue(context.Context, string) error
+}
+
+// PartitionMutationProvider exposes Kafka-style partition expansion.
+type PartitionMutationProvider interface {
+	IncreasePartitions(context.Context, string, int) error
 }
 
 // QueueMaintenanceProvider exposes non-destructive queue maintenance.
@@ -120,6 +126,7 @@ type Document struct {
 	subscriptions []Subscription
 	messages      []Message
 	loaded        bool
+	partitions    string
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -147,7 +154,7 @@ func Open(id int64, deps Dependencies) (*Document, error) {
 	if deps.DefaultSubscription != nil && deps.DefaultSubscription(id) != "" {
 		subscription = deps.DefaultSubscription(id)
 	}
-	return &Document{profileID: id, provider: p, name: name, queue: queue, routingKey: routingKey, subscription: subscription, status: "就绪", results: make(chan result, 8)}, nil
+	return &Document{profileID: id, provider: p, name: name, queue: queue, routingKey: routingKey, subscription: subscription, partitions: "2", status: "就绪", results: make(chan result, 8)}, nil
 }
 
 func (d *Document) ProfileID() int64 { return d.profileID }
@@ -307,6 +314,32 @@ func (d *Document) deleteQueue() {
 		err := p.DeleteQueue(ctx, queue)
 		select {
 		case d.results <- result{err: err, status: "队列已删除"}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
+func (d *Document) increasePartitions() {
+	if d.busy || d.closed || strings.TrimSpace(d.queue) == "" {
+		return
+	}
+	p, ok := d.provider.(PartitionMutationProvider)
+	if !ok {
+		return
+	}
+	total, err := strconv.Atoi(strings.TrimSpace(d.partitions))
+	if err != nil || total < 1 {
+		d.status = "分区总数无效"
+		return
+	}
+	d.busy = true
+	ctx, cancel := context.WithCancel(context.Background())
+	d.cancel = cancel
+	queue := d.queue
+	go func() {
+		err := p.IncreasePartitions(ctx, queue, total)
+		select {
+		case d.results <- result{err: err, status: "分区已扩容"}:
 		case <-ctx.Done():
 		}
 	}()
@@ -512,6 +545,12 @@ func (d *Document) View(c *ui.Context) {
 			if _, ok := d.provider.(QueueMutationProvider); ok {
 				if ui.Button(c, "删除队列").Disabled(d.busy).Clicked() {
 					d.deleteQueue()
+				}
+			}
+			if _, ok := d.provider.(PartitionMutationProvider); ok {
+				ui.TextInput(c, &d.partitions).Label("总分区数").Width(theme.Font(c, 100))
+				if ui.Button(c, "扩容分区").Disabled(d.busy).Clicked() {
+					d.increasePartitions()
 				}
 			}
 			if _, ok := d.provider.(QueueMaintenanceProvider); ok {

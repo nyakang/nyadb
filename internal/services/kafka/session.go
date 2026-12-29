@@ -27,9 +27,10 @@ type Message struct {
 	Redelivered bool
 }
 type Queue struct {
-	Name      string `json:"name"`
-	Messages  int    `json:"messages"`
-	Consumers int    `json:"consumers"`
+	Name       string `json:"name"`
+	Messages   int    `json:"messages"`
+	Consumers  int    `json:"consumers"`
+	Partitions int    `json:"partitions"`
 }
 type Exchange struct {
 	Name string `json:"name"`
@@ -41,6 +42,7 @@ type Session struct {
 	id           int64
 	brokers      []string
 	dialer       *kafkago.Dialer
+	tlsEnabled   bool
 	groupID      string
 	defaultTopic string
 	readers      map[string]*kafkago.Reader
@@ -67,7 +69,7 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 		return nil, safeError(err)
 	}
 	_ = conn.Close()
-	return &Session{id: p.ID, brokers: []string{address}, dialer: dialer, groupID: o.GroupID, defaultTopic: o.Topic, readers: make(map[string]*kafkago.Reader)}, nil
+	return &Session{id: p.ID, brokers: []string{address}, dialer: dialer, tlsEnabled: p.TLSMode != "disable", groupID: o.GroupID, defaultTopic: o.Topic, readers: make(map[string]*kafkago.Reader)}, nil
 }
 
 func (s *Session) ProfileID() int64   { return s.id }
@@ -120,10 +122,20 @@ func (s *Session) Queues(ctx context.Context) ([]Queue, error) {
 	for _, p := range parts {
 		if !seen[p.Topic] {
 			seen[p.Topic] = true
-			out = append(out, Queue{Name: p.Topic})
+			out = append(out, Queue{Name: p.Topic, Partitions: len(partsForTopic(parts, p.Topic))})
 		}
 	}
 	return out, nil
+}
+
+func partsForTopic(parts []kafkago.Partition, topic string) []kafkago.Partition {
+	out := make([]kafkago.Partition, 0)
+	for _, p := range parts {
+		if p.Topic == topic {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 func (s *Session) Exchanges(ctx context.Context) ([]Exchange, error) {
 	queues, err := s.Queues(ctx)
@@ -174,6 +186,66 @@ func (s *Session) DeleteQueue(ctx context.Context, name string) error {
 	}
 	s.mu.Unlock()
 	return nil
+}
+
+// IncreasePartitions adds Kafka partitions. Kafka cannot safely reduce the
+// partition count, so requests at or below the current count are rejected.
+func (s *Session) IncreasePartitions(ctx context.Context, name string, total int) error {
+	if name == "" || strings.ContainsAny(name, "\x00\r\n") || total < 1 {
+		return ErrInvalid
+	}
+	c, err := s.conn(ctx)
+	if err != nil {
+		return safeError(err)
+	}
+	parts, err := c.ReadPartitions(name)
+	controller, controllerErr := c.Controller()
+	_ = c.Close()
+	if err != nil {
+		return safeError(err)
+	}
+	if controllerErr != nil {
+		return safeError(controllerErr)
+	}
+	if total <= len(parts) {
+		return ErrInvalid
+	}
+	s.mu.Lock()
+	dialer := s.dialer
+	address := s.brokers[0]
+	tlsEnabled := s.tlsEnabled
+	closed := s.closed
+	s.mu.Unlock()
+	if closed {
+		return contract.ErrRevoked
+	}
+	if controller.Host != "" && controller.Port > 0 {
+		address = net.JoinHostPort(controller.Host, strconv.Itoa(controller.Port))
+	}
+	client := &kafkago.Client{Addr: kafkago.TCP(address), Timeout: 15 * time.Second}
+	if tlsEnabled {
+		client.Transport = &kafkago.Transport{Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+			return dialer.DialContext(ctx, network, address)
+		}, DialTimeout: 15 * time.Second}
+	}
+	request := &kafkago.CreatePartitionsRequest{Addr: kafkago.TCP(address), Topics: []kafkago.TopicPartitionsConfig{{Name: name, Count: int32(total)}}}
+	var last error
+	for attempt := 0; attempt < 8; attempt++ {
+		result, requestErr := client.CreatePartitions(ctx, request)
+		if requestErr != nil {
+			last = requestErr
+		} else if responseErr := result.Errors[name]; responseErr != nil {
+			last = responseErr
+		} else {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+	return safeError(last)
 }
 func (s *Session) Publish(ctx context.Context, exchange, routingKey string, body []byte) error {
 	if routingKey == "" || len(body) > 16<<20 {

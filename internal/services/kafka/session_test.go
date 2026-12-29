@@ -30,6 +30,18 @@ func TestKafkaNativeTopicAndRoundTrip(t *testing.T) {
 	if err := s.DeclareQueue(ctx, p.KafkaOptions.Topic); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.IncreasePartitions(ctx, p.KafkaOptions.Topic, 2); err != nil {
+		t.Fatal(err)
+	}
+	parts, err := s.conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	metadata, err := parts.ReadPartitions(p.KafkaOptions.Topic)
+	_ = parts.Close()
+	if err != nil || len(metadata) != 2 {
+		t.Fatalf("Kafka partitions=%d err=%v", len(metadata), err)
+	}
 	if err := s.Publish(ctx, "", p.KafkaOptions.Topic, []byte("hello kafka")); err != nil {
 		t.Fatal(err)
 	}
