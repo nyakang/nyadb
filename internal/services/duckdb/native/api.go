@@ -154,6 +154,9 @@ func libraryNames(explicit string) []string {
 			paths = append(paths, filepath.Join(dir, "..", "Frameworks", name))
 		}
 	}
+	if cache := os.Getenv("NYADB_DUCKDB_CACHE_ROOT"); cache != "" {
+		paths = append(paths, filepath.Join(cache, Version, runtime.GOOS+"-"+runtime.GOARCH, name))
+	}
 	if cache, err := os.UserCacheDir(); err == nil {
 		paths = append(paths, filepath.Join(cache, "NyaDB", "duckdb", Version, runtime.GOOS+"-"+runtime.GOARCH, name))
 	}

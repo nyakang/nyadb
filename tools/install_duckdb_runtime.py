@@ -42,6 +42,8 @@ def host_target():
     return f"{system}-{arch}"
 
 def cache_root():
+    if override := os.environ.get("NYADB_DUCKDB_CACHE_ROOT"):
+        return Path(override)
     if platform.system() == "Windows":
         return Path(os.environ["LOCALAPPDATA"])
     if platform.system() == "Darwin":
@@ -66,7 +68,13 @@ def atomic_write(path, data):
 def install(target, output):
     entry = MANIFEST["archives"][target]
     version = MANIFEST["version"]
-    output = Path(output) if output else cache_root() / "NyaDB/duckdb" / version / target
+    if output:
+        output = Path(output)
+    else:
+        base = cache_root()
+        if "NYADB_DUCKDB_CACHE_ROOT" not in os.environ:
+            base /= "NyaDB/duckdb"
+        output = base / version / target
     output.mkdir(parents=True, exist_ok=True)
     suffix = {"linux": ".so", "darwin": ".dylib", "windows": ".dll"}[target.split("-")[0]]
     filename = "duckdb.dll" if suffix == ".dll" else "libduckdb" + suffix
