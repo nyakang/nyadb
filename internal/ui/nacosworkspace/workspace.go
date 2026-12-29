@@ -51,6 +51,7 @@ type Provider interface {
 	DeleteService(context.Context, string, string, string) error
 	ListInstances(context.Context, string, string, string, bool) ([]Instance, error)
 	RegisterInstance(context.Context, string, string, string, string, int, map[string]string) error
+	UpdateInstance(context.Context, string, string, string, string, int, float64, bool, bool, string, map[string]string) error
 	DeregisterInstance(context.Context, string, string, string, string, int) error
 }
 
@@ -81,24 +82,24 @@ type result struct {
 }
 
 type Document struct {
-	mu                                                                   sync.Mutex
-	profileID                                                            int64
-	provider                                                             Provider
-	name                                                                 string
-	namespace, namespaceName, dataID, group, content, configType         string
-	service, instanceIP, instancePort, protectThreshold, serviceMetadata string
-	status                                                               string
-	busy, closed, loaded                                                 bool
-	cancel                                                               context.CancelFunc
-	results                                                              chan result
-	namespaces                                                           []Namespace
-	configs                                                              []Config
-	histories                                                            []History
-	services                                                             []Service
-	instances                                                            []Instance
-	matches                                                              []ContentMatch
-	searchQuery                                                          string
-	dashboard                                                            Dashboard
+	mu                                                                                                                                                        sync.Mutex
+	profileID                                                                                                                                                 int64
+	provider                                                                                                                                                  Provider
+	name                                                                                                                                                      string
+	namespace, namespaceName, dataID, group, content, configType                                                                                              string
+	service, instanceIP, instancePort, instanceWeight, instanceEnabled, instanceHealthy, instanceCluster, instanceMetadata, protectThreshold, serviceMetadata string
+	status                                                                                                                                                    string
+	busy, closed, loaded                                                                                                                                      bool
+	cancel                                                                                                                                                    context.CancelFunc
+	results                                                                                                                                                   chan result
+	namespaces                                                                                                                                                []Namespace
+	configs                                                                                                                                                   []Config
+	histories                                                                                                                                                 []History
+	services                                                                                                                                                  []Service
+	instances                                                                                                                                                 []Instance
+	matches                                                                                                                                                   []ContentMatch
+	searchQuery                                                                                                                                               string
+	dashboard                                                                                                                                                 Dashboard
 }
 
 func Open(id int64, deps Dependencies) (*Document, error) {
@@ -113,7 +114,7 @@ func Open(id int64, deps Dependencies) (*Document, error) {
 	if deps.ProfileName != nil && deps.ProfileName(id) != "" {
 		name = deps.ProfileName(id) + " · Nacos"
 	}
-	return &Document{profileID: id, provider: p, name: name, group: "DEFAULT_GROUP", configType: "text", instanceIP: "127.0.0.1", instancePort: "19999", status: "就绪", protectThreshold: "0", results: make(chan result, 4)}, nil
+	return &Document{profileID: id, provider: p, name: name, group: "DEFAULT_GROUP", configType: "text", instanceIP: "127.0.0.1", instancePort: "19999", instanceWeight: "1", instanceEnabled: "true", instanceHealthy: "true", status: "就绪", protectThreshold: "0", results: make(chan result, 4)}, nil
 }
 func (d *Document) ProfileID() int64 { return d.profileID }
 func (d *Document) Name() string     { return d.name }
@@ -254,7 +255,10 @@ func (d *Document) serviceThreshold() (float64, bool) {
 	return value, err == nil && value >= 0 && value <= 1
 }
 func (d *Document) serviceMetadataValue() (map[string]string, bool) {
-	raw := strings.TrimSpace(d.serviceMetadata)
+	return parseMetadata(d.serviceMetadata)
+}
+func parseMetadata(raw string) (map[string]string, bool) {
+	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, true
 	}
@@ -300,13 +304,29 @@ func (d *Document) deleteService() {
 }
 func (d *Document) register() {
 	port, err := strconv.Atoi(strings.TrimSpace(d.instancePort))
-	if err != nil || port < 1 || port > 65535 || strings.TrimSpace(d.service) == "" || strings.TrimSpace(d.instanceIP) == "" {
+	metadata, metadataOK := parseMetadata(d.instanceMetadata)
+	if err != nil || port < 1 || port > 65535 || strings.TrimSpace(d.service) == "" || strings.TrimSpace(d.instanceIP) == "" || !metadataOK {
 		d.status = "实例参数无效"
 		return
 	}
 	service, ip, group, ns, provider := d.service, d.instanceIP, d.group, d.namespace, d.provider
 	d.start(func(ctx context.Context) result {
-		return result{err: provider.RegisterInstance(ctx, ns, group, service, ip, port, nil), status: "实例已注册"}
+		return result{err: provider.RegisterInstance(ctx, ns, group, service, ip, port, metadata), status: "实例已注册"}
+	})
+}
+func (d *Document) updateInstance() {
+	port, portErr := strconv.Atoi(strings.TrimSpace(d.instancePort))
+	weight, weightErr := strconv.ParseFloat(strings.TrimSpace(d.instanceWeight), 64)
+	enabled, enabledErr := strconv.ParseBool(strings.TrimSpace(d.instanceEnabled))
+	healthy, healthyErr := strconv.ParseBool(strings.TrimSpace(d.instanceHealthy))
+	metadata, metadataOK := parseMetadata(d.instanceMetadata)
+	if portErr != nil || port < 1 || port > 65535 || weightErr != nil || weight < 0 || enabledErr != nil || healthyErr != nil || !metadataOK || strings.TrimSpace(d.service) == "" || strings.TrimSpace(d.instanceIP) == "" {
+		d.status = "实例参数无效"
+		return
+	}
+	service, ip, group, ns, cluster, provider := d.service, d.instanceIP, d.group, d.namespace, d.instanceCluster, d.provider
+	d.start(func(ctx context.Context) result {
+		return result{err: provider.UpdateInstance(ctx, ns, group, service, ip, port, weight, enabled, healthy, cluster, metadata), status: "实例已更新"}
 	})
 }
 func (d *Document) deregister() {
@@ -414,8 +434,6 @@ func (d *Document) View(c *ui.Context) {
 		ui.Row(c).Gap(6).Children(func() {
 			ui.Text(c, "服务").Width(theme.Font(c, 70))
 			ui.TextInput(c, &d.service).Label("Service name").Grow(1)
-			ui.TextInput(c, &d.instanceIP).Label("IP").Width(theme.Font(c, 130))
-			ui.TextInput(c, &d.instancePort).Label("Port").Width(theme.Font(c, 90))
 			ui.TextInput(c, &d.protectThreshold).Label("保护阈值").Width(theme.Font(c, 100))
 			ui.TextInput(c, &d.serviceMetadata).Label("Metadata JSON").Width(theme.Font(c, 180))
 			if ui.Button(c, "创建服务").Disabled(d.busy).Clicked() {
@@ -427,8 +445,24 @@ func (d *Document) View(c *ui.Context) {
 			if ui.Button(c, "删除服务").Disabled(d.busy).Clicked() {
 				d.deleteService()
 			}
+		})
+		ui.Row(c).Gap(6).Children(func() {
+			ui.Text(c, "实例").Width(theme.Font(c, 70))
+			ui.TextInput(c, &d.instanceIP).Label("IP").Width(theme.Font(c, 130))
+			ui.TextInput(c, &d.instancePort).Label("Port").Width(theme.Font(c, 90))
+			ui.TextInput(c, &d.instanceWeight).Label("权重").Width(theme.Font(c, 70))
+			ui.TextInput(c, &d.instanceEnabled).Label("Enabled").Width(theme.Font(c, 90))
+			ui.TextInput(c, &d.instanceHealthy).Label("Healthy").Width(theme.Font(c, 90))
+			ui.TextInput(c, &d.instanceCluster).Label("Cluster").Width(theme.Font(c, 100))
+		})
+		ui.Row(c).Gap(6).Children(func() {
+			ui.Text(c, "实例属性").Width(theme.Font(c, 70))
+			ui.TextInput(c, &d.instanceMetadata).Label("Instance Metadata").Width(theme.Font(c, 180))
 			if ui.Button(c, "注册实例").Disabled(d.busy).Clicked() {
 				d.register()
+			}
+			if ui.Button(c, "更新实例").Disabled(d.busy).Clicked() {
+				d.updateInstance()
 			}
 			if ui.Button(c, "注销实例").Disabled(d.busy).Clicked() {
 				d.deregister()

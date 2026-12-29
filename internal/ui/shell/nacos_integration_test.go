@@ -58,7 +58,7 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "更新命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "内容搜索", "正文关键词", "搜索配置正文", "刷新仪表盘", "仪表盘", "服务", "Metadata JSON", "创建服务", "更新服务", "删除服务", "注册实例", "注销实例"} {
+	for _, label := range []string{"命名空间", "Namespace ID", "创建命名空间", "更新命名空间", "删除命名空间", "Data ID", "发布配置", "删除配置", "内容搜索", "正文关键词", "搜索配置正文", "刷新仪表盘", "仪表盘", "服务", "Metadata JSON", "Instance Metadata", "权重", "Enabled", "Healthy", "Cluster", "创建服务", "更新服务", "删除服务", "注册实例", "更新实例", "注销实例"} {
 		if !tt.HasText(label) {
 			t.Fatalf("Nacos console missing %q", label)
 		}
@@ -149,6 +149,7 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	setTestInput(t, tt, "IP", "127.0.0.1")
 	setTestInput(t, tt, "Port", "19997")
 	setTestInput(t, tt, "Metadata JSON", `{"owner":"nyadb-ui"}`)
+	setTestInput(t, tt, "Instance Metadata", `{"zone":"blue"}`)
 	if err := tt.Click("创建服务"); err != nil {
 		t.Fatal(err)
 	}
@@ -180,6 +181,19 @@ func TestNacosPublicConnectionUIAndExplicitRecoveryFixture(t *testing.T) {
 	}
 	if !tt.HasText("实例已注册") {
 		t.Fatalf("Nacos instance registration failed: %s", s.currentTab().nacos.Status())
+	}
+	setTestInput(t, tt, "权重", "0.5")
+	setTestInput(t, tt, "Cluster", "blue")
+	setTestInput(t, tt, "Instance Metadata", `{"zone":"updated"}`)
+	if err := tt.Click("更新实例"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600 && !tt.HasText("实例已更新"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("实例已更新") {
+		t.Fatalf("Nacos instance update failed: %s", s.currentTab().nacos.Status())
 	}
 	if err := tt.Click("刷新"); err != nil {
 		t.Fatal(err)

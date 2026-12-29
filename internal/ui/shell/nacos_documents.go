@@ -114,6 +114,9 @@ func (p nacosWorkspaceProvider) ListInstances(ctx context.Context, tenant, group
 func (p nacosWorkspaceProvider) RegisterInstance(ctx context.Context, tenant, group, service, ip string, port int, metadata map[string]string) error {
 	return p.session.RegisterInstance(ctx, tenant, group, service, ip, port, metadata)
 }
+func (p nacosWorkspaceProvider) UpdateInstance(ctx context.Context, tenant, group, service, ip string, port int, weight float64, enabled, healthy bool, cluster string, metadata map[string]string) error {
+	return p.session.UpdateInstance(ctx, tenant, group, service, ip, port, weight, enabled, healthy, cluster, metadata)
+}
 func (p nacosWorkspaceProvider) DeregisterInstance(ctx context.Context, tenant, group, service, ip string, port int) error {
 	return p.session.DeregisterInstance(ctx, tenant, group, service, ip, port)
 }
