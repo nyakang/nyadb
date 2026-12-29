@@ -28,7 +28,7 @@ func Describe(kind Kind) (Descriptor, bool) {
 		// IoTDB Table dialect exposes native row mutations. Tree dialect keeps
 		// the capability disabled at the session boundary because its runtime
 		// does not publish a Saver.
-		return Descriptor{kind, "Apache IoTDB", "iotdb", "server", "iotdb", 6667, contract.Capabilities{Query: true, Metadata: true, Objects: true, EditableTables: true, Export: true, JSONL: true}}, true
+		return Descriptor{kind, "Apache IoTDB", "iotdb", "server", "iotdb", 6667, contract.Capabilities{Query: true, Metadata: true, Objects: true, EditableTables: true, Explain: true, Export: true, JSONL: true}}, true
 	case QuestDB:
 		return Descriptor{kind, "QuestDB", "questdb", "server", "questdb", 8812, contract.Capabilities{Query: true, Metadata: true, Objects: true, EditableTables: true, Count: true, Export: true, JSONL: true, Explain: true}}, true
 	case RQLite:

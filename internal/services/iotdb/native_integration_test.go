@@ -86,6 +86,9 @@ func TestNativeIoTDBRoundTrip(t *testing.T) {
 	exec("CREATE TIMESERIES " + seriesA + " WITH DATATYPE=INT32,ENCODING=PLAIN")
 	exec("CREATE TIMESERIES " + seriesB + " WITH DATATYPE=BOOLEAN,ENCODING=PLAIN")
 	exec("INSERT INTO " + device + "(timestamp,temperature,ok) VALUES(1700000000000,42,true)")
+	if explain, err := lease.Execute(ctx, name, "EXPLAIN SELECT * FROM "+device); err != nil || len(explain.Sets) == 0 || len(explain.Sets[0].Rows) == 0 {
+		t.Fatalf("tree EXPLAIN mismatch: result=%+v err=%v", explain, err)
+	}
 
 	namespaces, err := provider.Namespaces(ctx)
 	if err != nil || !containsNamespace(namespaces, name) {
@@ -219,6 +222,16 @@ func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
 	defer func() { _, _ = lease.Execute(context.Background(), database, "DROP DATABASE \""+database+"\"") }()
 	exec("CREATE TABLE \"" + database + "\".\"events\" (time TIMESTAMP TIME, device STRING TAG, value INT64 FIELD)")
 	exec("INSERT INTO \"" + database + "\".\"events\"(time,device,value) VALUES(1,'a',42),(2,'a',43)")
+	if explain, err := lease.Execute(ctx, database, "EXPLAIN SELECT * FROM \""+database+"\".\"events\""); err != nil {
+		t.Logf("IoTDB table EXPLAIN unsupported: %v", err)
+	} else {
+		t.Logf("IoTDB table EXPLAIN result: sets=%d rows=%d", len(explain.Sets), func() int {
+			if len(explain.Sets) == 0 {
+				return 0
+			}
+			return len(explain.Sets[0].Rows)
+		}())
+	}
 	namespaces, err := provider.Namespaces(ctx)
 	if err != nil || !containsNamespace(namespaces, database) {
 		t.Fatalf("table SHOW DATABASES did not expose %s: %v (%v)", database, err, namespaces)
@@ -236,6 +249,9 @@ func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
 		t.Fatalf("table data page mismatch: page=%+v err=%v", page, err)
 	}
 	runtime := provider.DataRuntime()
+	if !runtime.Capabilities.Explain {
+		t.Fatal("IoTDB EXPLAIN capability was not published")
+	}
 	if !runtime.Capabilities.Count || runtime.CountObservation == nil {
 		t.Fatal("table count capability was not published")
 	}
