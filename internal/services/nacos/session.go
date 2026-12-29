@@ -172,6 +172,7 @@ type ConfigHistory struct {
 	ID               string `json:"id"`
 	DataID           string `json:"dataId"`
 	Group            string `json:"group"`
+	Tenant           string `json:"tenant,omitempty"`
 	Type             string `json:"type,omitempty"`
 	LastModified     int64  `json:"lastModified,omitempty"`
 	Content          string `json:"content,omitempty"`
@@ -640,6 +641,9 @@ func (s *Session) ListConfigHistory(ctx context.Context, tenant, dataID, group s
 	q := url.Values{"dataId": {dataID}, "group": {group}, "tenant": {tenant}, "pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}}
 	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/cs/history/configs?"+q.Encode(), nil)
 	if err != nil {
+		if strings.Contains(err.Error(), "HTTP 410") {
+			return s.listConfigHistoryV3(ctx, tenant, dataID, group, page, size)
+		}
 		return nil, safeError(err)
 	}
 	var out []ConfigHistory
@@ -652,6 +656,37 @@ func (s *Session) ListConfigHistory(ctx context.Context, tenant, dataID, group s
 	return out, nil
 }
 
+func (s *Session) listConfigHistoryV3(ctx context.Context, tenant, dataID, group string, page, size int) ([]ConfigHistory, error) {
+	namespace := tenant
+	if namespace == "" {
+		namespace = "public"
+	}
+	q := url.Values{"dataId": {dataID}, "groupName": {group}, "namespaceId": {namespace}, "pageNo": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(size)}}
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v3/admin/cs/history/configs?"+q.Encode(), nil)
+	if err != nil {
+		return nil, safeError(err)
+	}
+	var envelope struct {
+		Code int `json:"code"`
+		Data []struct {
+			ID           string `json:"id"`
+			DataID       string `json:"dataId"`
+			Group        string `json:"groupName"`
+			Tenant       string `json:"namespaceId"`
+			Type         string `json:"type"`
+			LastModified int64  `json:"modifyTime"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(raw, &envelope) != nil || envelope.Code != 0 {
+		return nil, ErrProtocol
+	}
+	out := make([]ConfigHistory, len(envelope.Data))
+	for i, item := range envelope.Data {
+		out[i] = ConfigHistory{ID: item.ID, DataID: item.DataID, Group: item.Group, Tenant: item.Tenant, Type: item.Type, LastModified: item.LastModified}
+	}
+	return out, nil
+}
+
 func (s *Session) GetConfigHistory(ctx context.Context, tenant, dataID, group, historyID string) (ConfigItem, error) {
 	if strings.TrimSpace(dataID) == "" || strings.TrimSpace(historyID) == "" {
 		return ConfigItem{}, ErrInvalid
@@ -659,6 +694,9 @@ func (s *Session) GetConfigHistory(ctx context.Context, tenant, dataID, group, h
 	q := url.Values{"dataId": {dataID}, "group": {group}, "tenant": {tenant}, "nid": {historyID}}
 	raw, err := s.endpoint(ctx, http.MethodGet, "/v1/cs/history?"+q.Encode(), nil)
 	if err != nil {
+		if strings.Contains(err.Error(), "HTTP 410") {
+			return s.getConfigHistoryV3(ctx, tenant, dataID, group, historyID)
+		}
 		return ConfigItem{}, safeError(err)
 	}
 	item := ConfigItem{DataID: dataID, Group: group, Tenant: tenant}
@@ -675,6 +713,29 @@ func (s *Session) GetConfigHistory(ctx context.Context, tenant, dataID, group, h
 	}
 	item.Content = string(raw)
 	return item, nil
+}
+
+func (s *Session) getConfigHistoryV3(ctx context.Context, tenant, dataID, group, historyID string) (ConfigItem, error) {
+	namespace := tenant
+	if namespace == "" {
+		namespace = "public"
+	}
+	q := url.Values{"dataId": {dataID}, "groupName": {group}, "namespaceId": {namespace}, "nid": {historyID}}
+	raw, err := s.endpoint(ctx, http.MethodGet, "/v3/admin/cs/history?"+q.Encode(), nil)
+	if err != nil {
+		return ConfigItem{}, safeError(err)
+	}
+	var envelope struct {
+		Code int `json:"code"`
+		Data struct {
+			Content string `json:"content"`
+			Type    string `json:"type"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(raw, &envelope) != nil || envelope.Code != 0 {
+		return ConfigItem{}, ErrProtocol
+	}
+	return ConfigItem{DataID: dataID, Group: group, Tenant: tenant, Content: envelope.Data.Content, Type: envelope.Data.Type}, nil
 }
 
 func (s *Session) ListServices(ctx context.Context, tenant, group, query string, page, size int) ([]ServiceInfo, int, error) {
