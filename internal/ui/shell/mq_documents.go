@@ -166,6 +166,9 @@ func (p pulsarWorkspaceProvider) Exchanges(ctx context.Context) ([]mqworkspace.E
 func (p pulsarWorkspaceProvider) DeclareQueue(ctx context.Context, n string) error {
 	return p.session.DeclareQueue(ctx, n)
 }
+func (p pulsarWorkspaceProvider) DeleteQueue(ctx context.Context, n string) error {
+	return p.session.DeleteQueue(ctx, n)
+}
 func (p pulsarWorkspaceProvider) Publish(ctx context.Context, e, k string, b []byte) error {
 	return p.session.Publish(ctx, e, k, b)
 }

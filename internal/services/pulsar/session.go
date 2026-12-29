@@ -227,6 +227,31 @@ func (s *Session) DeclareQueue(ctx context.Context, name string) error {
 	}
 	return nil
 }
+
+// DeleteQueue removes a persistent topic through the Pulsar Admin API. A
+// missing topic is treated as an idempotent success so recovery cleanup can be
+// retried safely.
+func (s *Session) DeleteQueue(ctx context.Context, name string) error {
+	if name == "" || strings.ContainsAny(name, "\x00\r\n/") {
+		return errors.New("invalid Pulsar topic")
+	}
+	resp, err := s.adminRequest(ctx, http.MethodDelete, s.topicPath(name)+"?force=true")
+	if err != nil {
+		return safeError(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 && resp.StatusCode != http.StatusNotFound {
+		return fmt.Errorf("Pulsar topic deletion returned HTTP %d", resp.StatusCode)
+	}
+	s.mu.Lock()
+	delete(s.topics, name)
+	if conn := s.consumers[name]; conn != nil {
+		_ = conn.Close()
+		delete(s.consumers, name)
+	}
+	s.mu.Unlock()
+	return nil
+}
 func (s *Session) partitions() int { return s.partitionCount }
 func (s *Session) partitionCountForTopic(ctx context.Context, topic string) int {
 	resp, err := s.adminRequest(ctx, http.MethodGet, s.topicPath(topic)+"/partitions")

@@ -88,4 +88,16 @@ func TestPulsarNativeTopicAndRoundTrip(t *testing.T) {
 	if string(got.Body) != string(secondBody) {
 		t.Fatalf("switched subscription body=%q", got.Body)
 	}
+	if err := rs.DeleteQueue(ctx, p.PulsarOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	queues, err := rs.Queues(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, queue := range queues {
+		if queue.Name == p.PulsarOptions.Topic {
+			t.Fatalf("deleted Pulsar topic still listed: %+v", queues)
+		}
+	}
 }

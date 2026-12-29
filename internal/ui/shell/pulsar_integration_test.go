@@ -52,7 +52,7 @@ func TestPulsarPublicConnectionAndConsole(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"队列", "声明队列", "发布消息", "订阅", "创建订阅", "重置到最早", "跳过积压", "开始实时接收"} {
+	for _, label := range []string{"队列", "声明队列", "删除队列", "发布消息", "订阅", "创建订阅", "重置到最早", "跳过积压", "开始实时接收"} {
 		if !tt.HasText(label) {
 			t.Fatalf("Pulsar console missing %q", label)
 		}
