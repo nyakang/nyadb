@@ -2,7 +2,9 @@ package iotdb
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"strconv"
 	"strings"
@@ -13,7 +15,11 @@ import (
 )
 
 func (s *Session) DataRuntime() contract.DataRuntime {
-	return contract.DataRuntime{PageCancellationAcknowledged: true, ReserveDocument: s.ReserveDataDocument, Loader: s.load, AdvancedLoader: s.page, TableMetadata: s.tableMetadata, TableInfo: s.tableInfo, Exporter: s.export, JSONL: s.jsonl, Capabilities: s.Capabilities(), ReadScopeHint: "IoTDB 分页读取当前路径数据；跨页不提供一致快照。"}
+	caps := s.Capabilities()
+	if s.tableDialect() {
+		caps.EditableTables = true
+	}
+	return contract.DataRuntime{PageCancellationAcknowledged: true, ReserveDocument: s.ReserveDataDocument, Loader: s.load, AdvancedLoader: s.page, Saver: s.save, TableMetadata: s.tableMetadata, TableInfo: s.tableInfo, Exporter: s.export, JSONL: s.jsonl, Capabilities: caps, EditKinds: []string{"insert", "update", "delete"}, ReadScopeHint: "IoTDB 分页读取当前路径数据；跨页不提供一致快照。"}
 }
 func (s *Session) tableMetadata(ctx context.Context, id int64, db, table string) (*contract.TableStructure, error) {
 	return s.TableMetadata(ctx, contract.ObjectRef{ProfileID: id, Catalog: db, Kind: "timeseries", Name: table})
@@ -72,7 +78,7 @@ func (s *Session) page(ctx context.Context, id int64, db, table string, o contra
 	if err != nil {
 		return nil, err
 	}
-	editable := false
+	editable := s.tableDialect() && !s.profile.IoTDBOptions.ReadOnly
 	page := &contract.DataPage{Database: db, Table: table, Offset: o.Offset, Limit: o.Limit, Editable: &editable, Object: t.Object, LiveRead: true, PagingMode: "offset", QuerySQL: q, CompletedAt: time.Now(), Duration: time.Since(start)}
 	page.HasMore = len(set.Rows) > o.Limit
 	if page.HasMore {
@@ -96,9 +102,345 @@ func (s *Session) page(ctx context.Context, id int64, db, table string, o contra
 			cells[i] = contract.DataCell{Value: &copy, Text: v.Display(), Null: v.Kind == contract.Null, Truncated: v.Truncated}
 		}
 		page.Rows = append(page.Rows, cells)
+		if editable {
+			original := make([]contract.Cell, len(row))
+			for i := range row {
+				original[i] = row[i].Clone()
+			}
+			ref := contract.RowRef{Object: t.Object, Database: db, Table: table, Columns: append([]string(nil), page.Columns...), TypedValues: cloneCells(original)}
+			page.RowRefs = append(page.RowRefs, &ref)
+			page.RowSnapshots = append(page.RowSnapshots, &contract.RowSnapshot{Mode: "values", Original: original, Ref: ref, Columns: append([]string(nil), page.Columns...)})
+		}
 	}
 	return page, nil
 }
+
+func cloneCells(cells []contract.Cell) []contract.Cell {
+	out := make([]contract.Cell, len(cells))
+	for i := range cells {
+		out[i] = cells[i].Clone()
+	}
+	return out
+}
+
+func sameCell(a, b contract.Cell) bool {
+	if a.Kind != b.Kind {
+		return false
+	}
+	if a.Kind == contract.Binary {
+		return string(a.Bytes) == string(b.Bytes)
+	}
+	return a.Text == b.Text
+}
+
+func tableCellLiteral(v contract.Cell) (string, error) {
+	if v.Kind == contract.Null {
+		return "NULL", nil
+	}
+	if v.Kind == contract.Binary {
+		return "X'" + hex.EncodeToString(v.Bytes) + "'", nil
+	}
+	if v.Kind == contract.Boolean {
+		if strings.EqualFold(v.Text, "true") || v.Text == "1" {
+			return "TRUE", nil
+		}
+		if strings.EqualFold(v.Text, "false") || v.Text == "0" {
+			return "FALSE", nil
+		}
+		return "", connections.ErrInvalid
+	}
+	if v.Kind == contract.DateTime {
+		if parsed, err := time.Parse(time.RFC3339Nano, v.Text); err == nil {
+			return strconv.FormatInt(parsed.UnixMilli(), 10), nil
+		}
+	}
+	if v.Kind == contract.Integer || v.Kind == contract.Floating || v.Kind == contract.DateTime {
+		if strings.TrimSpace(v.Text) == "" || strings.ContainsAny(v.Text, "'\r\n;") {
+			return "", connections.ErrInvalid
+		}
+		return v.Text, nil
+	}
+	return "'" + strings.ReplaceAll(v.Text, "'", "''") + "'", nil
+}
+
+func dataValueCell(v contract.DataValue) contract.Cell {
+	if v.Null || v.Kind == contract.Null {
+		return contract.Cell{Kind: contract.Null}
+	}
+	return contract.Cell{Kind: v.Kind, Text: v.Text, Bytes: append([]byte(nil), v.Bytes...)}
+}
+
+func (s *Session) tablePrimaryColumns(ctx context.Context, o contract.ObjectRef) ([]string, error) {
+	meta, err := s.TableMetadata(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	var keys []string
+	for _, col := range meta.Columns {
+		if strings.EqualFold(col.Extra, "TIME") || strings.EqualFold(col.Extra, "TAG") {
+			keys = append(keys, col.Name)
+		}
+	}
+	if len(keys) == 0 {
+		return nil, contract.ErrUnsupported
+	}
+	return keys, nil
+}
+
+func snapshotColumn(snapshot *contract.RowSnapshot, name string) (contract.Cell, bool) {
+	for i, column := range snapshot.Columns {
+		if strings.EqualFold(column, name) && i < len(snapshot.Original) {
+			return snapshot.Original[i], true
+		}
+	}
+	return contract.Cell{}, false
+}
+
+func tableWhere(keys []string, snapshot *contract.RowSnapshot) (string, error) {
+	parts := make([]string, 0, len(keys))
+	for _, key := range keys {
+		cell, ok := snapshotColumn(snapshot, key)
+		if !ok || cell.Kind == contract.Null {
+			return "", connections.ErrInvalid
+		}
+		literal, err := tableCellLiteral(cell)
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, quoteTableIdentifier(key)+" = "+literal)
+	}
+	return strings.Join(parts, " AND "), nil
+}
+
+func (s *Session) tableCurrentRow(ctx context.Context, o contract.ObjectRef, keys []string, snapshot *contract.RowSnapshot) ([]contract.Cell, error) {
+	row, err := s.tableReadRow(ctx, o, keys, snapshot)
+	if err != nil {
+		return nil, err
+	}
+	for i := range row {
+		if !sameCell(row[i], snapshot.Original[i]) {
+			return nil, contract.ErrDataConflict
+		}
+	}
+	return row, nil
+}
+
+func (s *Session) tableReadRow(ctx context.Context, o contract.ObjectRef, keys []string, snapshot *contract.RowSnapshot) ([]contract.Cell, error) {
+	where, err := tableWhere(keys, snapshot)
+	if err != nil {
+		return nil, err
+	}
+	q := "SELECT * FROM " + quoteTableIdentifier(o.Catalog) + "." + quoteTableIdentifier(o.Name) + " WHERE " + where + " LIMIT 1"
+	var set contract.ResultSet
+	err = s.withConnection(ctx, func(child context.Context, c nativeConnection) error {
+		var e error
+		set, e = readSet(child, c, q, nil, 0)
+		return e
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(set.Rows) != 1 {
+		return nil, contract.ErrDataConflict
+	}
+	row := make([]contract.Cell, len(snapshot.Columns))
+	for i, name := range snapshot.Columns {
+		for j, column := range set.Columns {
+			if strings.EqualFold(name, column.Name) && j < len(set.Rows[0]) {
+				row[i] = set.Rows[0][j]
+				break
+			}
+		}
+	}
+	return row, nil
+}
+
+func (s *Session) save(ctx context.Context, id int64, db, table string, edits []contract.DataEdit) (*contract.DataEditResult, error) {
+	if id != s.ProfileID() || !s.tableDialect() {
+		return nil, contract.ErrUnsupported
+	}
+	if s.profile.IoTDBOptions.ReadOnly {
+		return nil, contract.ErrUnsupported
+	}
+	if len(edits) != 1 {
+		return nil, contract.ErrUnsupported
+	}
+	o := contract.ObjectRef{ProfileID: id, Catalog: db, Kind: "table", Name: table}
+	if err := s.checkObject(o); err != nil {
+		return nil, err
+	}
+	keys, err := s.tablePrimaryColumns(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	meta, err := s.TableMetadata(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	known := make(map[string]bool, len(meta.Columns))
+	for _, column := range meta.Columns {
+		known[strings.ToLower(column.Name)] = true
+	}
+	edit := edits[0]
+	result := &contract.DataEditResult{CommitConfirmed: true, RefreshRequired: true}
+	if edit.Kind == "delete" || edit.Kind == "update" {
+		if edit.Original == nil || len(edit.Original.Original) != len(edit.Original.Columns) {
+			return nil, connections.ErrInvalid
+		}
+		if _, err = s.tableCurrentRow(ctx, o, keys, edit.Original); err != nil {
+			result.CommitConfirmed = false
+			return result, err
+		}
+	}
+	if edit.Kind != "insert" && edit.Kind != "update" && edit.Kind != "delete" {
+		return nil, contract.ErrUnsupported
+	}
+	if edit.Kind == "delete" {
+		where, e := tableWhere(keys, edit.Original)
+		if e != nil {
+			return nil, e
+		}
+		q := "DELETE FROM " + quoteTableIdentifier(db) + "." + quoteTableIdentifier(table) + " WHERE " + where
+		if err = s.executeTableMutation(ctx, q); err != nil {
+			result.CommitConfirmed = false
+			return result, err
+		}
+		result.Applied = 1
+		result.Outcomes = []contract.DataEditOutcome{{Kind: "delete", Original: edit.Original}}
+		return result, nil
+	}
+	values := map[string]contract.Cell{}
+	if edit.Kind == "update" {
+		for i, column := range edit.Original.Columns {
+			if !known[strings.ToLower(column)] {
+				return nil, connections.ErrInvalid
+			}
+			values[column] = edit.Original.Original[i]
+		}
+		for column, value := range edit.Values {
+			if !known[strings.ToLower(column)] {
+				return nil, connections.ErrInvalid
+			}
+			if isTableKey(keys, column) {
+				return nil, contract.ErrUnsupported
+			}
+			cell := dataValueCell(value)
+			if cell.Kind == contract.Null {
+				return nil, contract.ErrUnsupported
+			}
+			values[column] = cell
+		}
+	} else {
+		for column, value := range edit.Values {
+			if !known[strings.ToLower(column)] {
+				return nil, connections.ErrInvalid
+			}
+			cell := dataValueCell(value)
+			if cell.Kind == contract.Null {
+				continue
+			}
+			values[column] = cell
+		}
+	}
+	for _, key := range keys {
+		if cell, ok := values[key]; !ok || cell.Kind == contract.Null {
+			return nil, connections.ErrInvalid
+		}
+	}
+	columns := make([]string, 0, len(values))
+	for column := range values {
+		if !validName(column) {
+			return nil, connections.ErrInvalid
+		}
+		columns = append(columns, column)
+	}
+	// Keep server metadata order stable in the native request and receipt.
+	ordered := columns[:0]
+	for _, col := range meta.Columns {
+		if _, ok := values[col.Name]; ok {
+			ordered = append(ordered, col.Name)
+		}
+	}
+	columns = ordered
+	literals := make([]string, 0, len(columns))
+	for _, column := range columns {
+		literal, e := tableCellLiteral(values[column])
+		if e != nil {
+			return nil, e
+		}
+		literals = append(literals, literal)
+	}
+	q := "INSERT INTO " + quoteTableIdentifier(db) + "." + quoteTableIdentifier(table) + " (" + strings.Join(mapQuote(columns), ",") + ") VALUES (" + strings.Join(literals, ",") + ")"
+	if err = s.executeTableMutation(ctx, q); err != nil {
+		result.CommitConfirmed = false
+		return result, err
+	}
+	result.Applied = 1
+	postColumns := metaColumnNames(meta)
+	post := &contract.RowSnapshot{Mode: "values", Ref: contract.RowRef{Object: o, Database: db, Table: table, Columns: append([]string(nil), postColumns...)}, Columns: postColumns, Original: make([]contract.Cell, len(meta.Columns))}
+	for i, column := range meta.Columns {
+		post.Original[i] = values[column.Name]
+		if post.Original[i].Kind == "" {
+			post.Original[i] = contract.Cell{Kind: contract.Null}
+		}
+	}
+	saved, readErr := s.tableReadRow(ctx, o, keys, post)
+	if readErr != nil {
+		result.CommitConfirmed = false
+		result.CommitUncertain = true
+		return result, errors.Join(contract.ErrDataCommitUncertain, readErr)
+	}
+	post.Original = saved
+	post.Ref.TypedValues = cloneCells(saved)
+	result.Outcomes = []contract.DataEditOutcome{{Kind: edit.Kind, Original: edit.Original, Saved: post, PreviewColumns: append([]string(nil), post.Columns...), Previews: snapshotPreviews(post)}}
+	return result, nil
+}
+
+func isTableKey(keys []string, column string) bool {
+	for _, key := range keys {
+		if strings.EqualFold(key, column) {
+			return true
+		}
+	}
+	return false
+}
+
+func metaColumnNames(meta *contract.TableStructure) []string {
+	out := make([]string, len(meta.Columns))
+	for i := range meta.Columns {
+		out[i] = meta.Columns[i].Name
+	}
+	return out
+}
+
+func snapshotPreviews(snapshot *contract.RowSnapshot) []contract.DataCell {
+	if snapshot == nil {
+		return nil
+	}
+	out := make([]contract.DataCell, len(snapshot.Original))
+	for i := range snapshot.Original {
+		cell := snapshot.Original[i].Clone()
+		out[i] = contract.DataCell{Value: &cell, Text: cell.Display(), Null: cell.Kind == contract.Null}
+	}
+	return out
+}
+
+func mapQuote(values []string) []string {
+	out := make([]string, len(values))
+	for i, value := range values {
+		out[i] = quoteTableIdentifier(value)
+	}
+	return out
+}
+
+func (s *Session) executeTableMutation(ctx context.Context, query string) error {
+	return s.withConnection(ctx, func(child context.Context, c nativeConnection) error {
+		set, err := readSet(child, c, query, nil, 0)
+		_ = set
+		return err
+	})
+}
+
 func (s *Session) tableInfo(ctx context.Context, id int64, db, table string) (*contract.TableInfo, error) {
 	t, err := s.tableMetadata(ctx, id, db, table)
 	if err != nil {

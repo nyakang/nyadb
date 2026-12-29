@@ -229,9 +229,31 @@ func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
 	if err != nil || page == nil || len(page.Rows) != 2 || page.Rows[0][2].Text != "42" {
 		t.Fatalf("table data page mismatch: page=%+v err=%v", page, err)
 	}
+	runtime := provider.DataRuntime()
+	if !runtime.Capabilities.EditableTables || runtime.Saver == nil || page.Editable == nil || !*page.Editable || len(page.RowSnapshots) != 2 {
+		t.Fatalf("table editing capability mismatch: caps=%+v editable=%v snapshots=%d", runtime.Capabilities, page.Editable, len(page.RowSnapshots))
+	}
+	original := page.RowSnapshots[0]
+	updated, err := runtime.Saver(ctx, p.ID, database, "events", []contract.DataEdit{{Kind: "update", Original: original, Values: map[string]contract.DataValue{"value": {Kind: contract.Integer, Text: "99"}}}})
+	if err != nil || updated.Applied != 1 || updated.Outcomes[0].Saved == nil {
+		t.Fatalf("table update mismatch: result=%+v err=%v", updated, err)
+	}
+	if _, err = runtime.Saver(ctx, p.ID, database, "events", []contract.DataEdit{{Kind: "update", Original: original, Values: map[string]contract.DataValue{"value": {Kind: contract.Integer, Text: "100"}}}}); !errors.Is(err, contract.ErrDataConflict) {
+		t.Fatalf("stale table update err=%v", err)
+	}
+	inserted, err := runtime.Saver(ctx, p.ID, database, "events", []contract.DataEdit{{Kind: "insert", Values: map[string]contract.DataValue{
+		"time": {Kind: contract.DateTime, Text: "3"}, "device": {Kind: contract.Text, Text: "b"}, "value": {Kind: contract.Integer, Text: "7"},
+	}}})
+	if err != nil || inserted.Applied != 1 || inserted.Outcomes[0].Saved == nil {
+		t.Fatalf("table insert mismatch: result=%+v err=%v", inserted, err)
+	}
+	deleted, err := runtime.Saver(ctx, p.ID, database, "events", []contract.DataEdit{{Kind: "delete", Original: inserted.Outcomes[0].Saved}})
+	if err != nil || deleted.Applied != 1 {
+		t.Fatalf("table delete mismatch: result=%+v err=%v", deleted, err)
+	}
 	if err := provider.DataRuntime().Exporter(ctx, p.ID, database, "events", contract.DataOptions{Object: objects[0].Ref}, []string{"value"}, func(values []contract.DataValue) error {
 		for _, value := range values {
-			if value.Text != "42" && value.Text != "43" {
+			if value.Text != "99" && value.Text != "43" {
 				return fmt.Errorf("unexpected exported value %q", value.Text)
 			}
 		}

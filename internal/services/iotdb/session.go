@@ -210,6 +210,9 @@ func (s *Session) Catalog() string       { return s.profile.Database }
 func (s *Session) Alive() bool           { s.mu.Lock(); defer s.mu.Unlock(); return !s.closed }
 func (s *Session) Capabilities() contract.Capabilities {
 	d, _ := connections.Describe(connections.IoTDB)
+	if s.tableDialect() && !s.profile.IoTDBOptions.ReadOnly {
+		d.Capabilities.EditableTables = true
+	}
 	return d.Capabilities
 }
 
