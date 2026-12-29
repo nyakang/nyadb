@@ -257,3 +257,38 @@ func TestKafkaNativeSASLFixture(t *testing.T) {
 		t.Fatal("Kafka SASL fixture accepted invalid credentials")
 	}
 }
+
+func TestKafkaNativeSASLOverTLSFixture(t *testing.T) {
+	if os.Getenv("NYADB_KAFKA_SASL_TLS_IT") != "1" {
+		t.Skip("requires explicit Kafka SASL over TLS fixture")
+	}
+	p, err := connections.Defaults(connections.Kafka)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.Name, p.Host, p.Port, p.Username = 45, "Kafka SASL TLS IT", "127.0.0.1", 19193, "admin"
+	p.TLSMode = "verify-full"
+	p.KafkaOptions.CAFile = os.Getenv("NYADB_KAFKA_CA_FILE")
+	p.KafkaOptions.ClientCertFile = os.Getenv("NYADB_KAFKA_CLIENT_CERT_FILE")
+	p.KafkaOptions.ClientKeyFile = os.Getenv("NYADB_KAFKA_CLIENT_KEY_FILE")
+	p.KafkaOptions.ServerName = "localhost"
+	p.KafkaOptions.SASLMechanism = "plain"
+	p.KafkaOptions.Topic, p.KafkaOptions.GroupID = "nyadb-kafka-sasl-tls-it", "nyadb-kafka-sasl-tls-group"
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	raw, err := OpenSession(ctx, p, "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := raw.(*Session)
+	defer s.Close()
+	if err := s.DeclareQueue(ctx, p.KafkaOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteQueue(ctx, p.KafkaOptions.Topic); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenSession(ctx, p, "wrong"); err == nil {
+		t.Fatal("Kafka SASL over TLS fixture accepted invalid credentials")
+	}
+}
