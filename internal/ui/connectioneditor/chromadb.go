@@ -81,10 +81,10 @@ func (s *State) chromaOptions(c *ui.Context, width float32, tab string) bool {
 		theme.Field(c, locales.Text("TLS 模式："), func() {
 			connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"verify-full", "require", "disable"}, "ChromaDB TLS 模式", fieldWidth, false)
 		})
-		s.editorInputRow(c, "CA 证书", "ChromaDB CA 证书", &o.CAFile, labelWidth, fieldWidth)
+		s.nativeTLSFile(c, "CA 证书", "ChromaDB CA 证书", &o.CAFile, ChromaCAFile, fieldWidth)
 		s.editorInputRow(c, "证书服务器名", "证书服务器名", &o.ServerName, labelWidth, fieldWidth)
-		s.editorInputRow(c, "客户端证书", "ChromaDB 客户端证书", &o.ClientCertFile, labelWidth, fieldWidth)
-		s.editorInputRow(c, "客户端私钥", "ChromaDB 客户端私钥", &o.ClientKeyFile, labelWidth, fieldWidth)
+		s.nativeTLSFile(c, "客户端证书", "ChromaDB 客户端证书", &o.ClientCertFile, ChromaCertificateFile, fieldWidth)
+		s.nativeTLSFile(c, "客户端私钥", "ChromaDB 客户端私钥", &o.ClientKeyFile, ChromaKeyFile, fieldWidth)
 	})
 	return true
 }

@@ -1,0 +1,76 @@
+package connectioneditor
+
+import "github.com/nyakang/nyadb/internal/services/connections"
+
+// selectRESTTLSFile applies a native certificate picker result to REST and
+// gRPC clients that support the same CA/mTLS file trio. It returns true for
+// recognized picker kinds, including rejected completions, so callers do not
+// fall through to another engine's file handling.
+func (s *State) selectRESTTLSFile(kind EngineFile, path string) bool {
+	if path == "" {
+		return false
+	}
+	var profileKind connections.Kind
+	var slot *string
+	switch kind {
+	case MeilisearchCAFile, MeilisearchCertificateFile, MeilisearchKeyFile:
+		profileKind = connections.Meilisearch
+		switch kind {
+		case MeilisearchCAFile:
+			slot = &s.connectionDraft.MeilisearchOptions.CAFile
+		case MeilisearchCertificateFile:
+			slot = &s.connectionDraft.MeilisearchOptions.ClientCertFile
+		case MeilisearchKeyFile:
+			slot = &s.connectionDraft.MeilisearchOptions.ClientKeyFile
+		}
+	case QdrantCAFile, QdrantCertificateFile, QdrantKeyFile:
+		profileKind = connections.Qdrant
+		switch kind {
+		case QdrantCAFile:
+			slot = &s.connectionDraft.QdrantOptions.CAFile
+		case QdrantCertificateFile:
+			slot = &s.connectionDraft.QdrantOptions.ClientCertFile
+		case QdrantKeyFile:
+			slot = &s.connectionDraft.QdrantOptions.ClientKeyFile
+		}
+	case WeaviateCAFile, WeaviateCertificateFile, WeaviateKeyFile:
+		profileKind = connections.Weaviate
+		switch kind {
+		case WeaviateCAFile:
+			slot = &s.connectionDraft.WeaviateOptions.CAFile
+		case WeaviateCertificateFile:
+			slot = &s.connectionDraft.WeaviateOptions.ClientCertFile
+		case WeaviateKeyFile:
+			slot = &s.connectionDraft.WeaviateOptions.ClientKeyFile
+		}
+	case MilvusCAFile, MilvusCertificateFile, MilvusKeyFile:
+		profileKind = connections.Milvus
+		switch kind {
+		case MilvusCAFile:
+			slot = &s.connectionDraft.MilvusOptions.CAFile
+		case MilvusCertificateFile:
+			slot = &s.connectionDraft.MilvusOptions.ClientCertFile
+		case MilvusKeyFile:
+			slot = &s.connectionDraft.MilvusOptions.ClientKeyFile
+		}
+	case ChromaCAFile, ChromaCertificateFile, ChromaKeyFile:
+		profileKind = connections.ChromaDB
+		switch kind {
+		case ChromaCAFile:
+			slot = &s.connectionDraft.ChromaOptions.CAFile
+		case ChromaCertificateFile:
+			slot = &s.connectionDraft.ChromaOptions.ClientCertFile
+		case ChromaKeyFile:
+			slot = &s.connectionDraft.ChromaOptions.ClientKeyFile
+		}
+	default:
+		return false
+	}
+	if s.connectionDraft.Kind != profileKind || s.connectionDraft.TLSMode == "disable" || slot == nil {
+		return true
+	}
+	s.cancelMySQLConnectionTest()
+	*slot = path
+	s.connectionError = ""
+	return true
+}

@@ -25,6 +25,21 @@ func TestMessageEditorsTLSFilePickersRejectStaleAndDisabledCompletions(t *testin
 		{"MQTT", connections.MQTT, MQTTCAFile, MQTTCertificateFile, MQTTKeyFile, func(p *connections.Profile) (string, string, string) {
 			return p.MQTTOptions.CAFile, p.MQTTOptions.ClientCertFile, p.MQTTOptions.ClientKeyFile
 		}},
+		{"Meilisearch", connections.Meilisearch, MeilisearchCAFile, MeilisearchCertificateFile, MeilisearchKeyFile, func(p *connections.Profile) (string, string, string) {
+			return p.MeilisearchOptions.CAFile, p.MeilisearchOptions.ClientCertFile, p.MeilisearchOptions.ClientKeyFile
+		}},
+		{"Qdrant", connections.Qdrant, QdrantCAFile, QdrantCertificateFile, QdrantKeyFile, func(p *connections.Profile) (string, string, string) {
+			return p.QdrantOptions.CAFile, p.QdrantOptions.ClientCertFile, p.QdrantOptions.ClientKeyFile
+		}},
+		{"Weaviate", connections.Weaviate, WeaviateCAFile, WeaviateCertificateFile, WeaviateKeyFile, func(p *connections.Profile) (string, string, string) {
+			return p.WeaviateOptions.CAFile, p.WeaviateOptions.ClientCertFile, p.WeaviateOptions.ClientKeyFile
+		}},
+		{"Milvus", connections.Milvus, MilvusCAFile, MilvusCertificateFile, MilvusKeyFile, func(p *connections.Profile) (string, string, string) {
+			return p.MilvusOptions.CAFile, p.MilvusOptions.ClientCertFile, p.MilvusOptions.ClientKeyFile
+		}},
+		{"ChromaDB", connections.ChromaDB, ChromaCAFile, ChromaCertificateFile, ChromaKeyFile, func(p *connections.Profile) (string, string, string) {
+			return p.ChromaOptions.CAFile, p.ChromaOptions.ClientCertFile, p.ChromaOptions.ClientKeyFile
+		}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

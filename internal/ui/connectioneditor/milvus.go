@@ -86,10 +86,10 @@ func (s *State) milvusOptions(c *ui.Context, width float32, tab string) bool {
 		theme.Field(c, locales.Text("TLS 模式："), func() {
 			connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"verify-full", "require", "disable"}, "Milvus TLS 模式", fieldWidth, false)
 		})
-		s.editorInputRow(c, "CA 证书", "Milvus CA 证书", &o.CAFile, labelWidth, fieldWidth)
+		s.nativeTLSFile(c, "CA 证书", "Milvus CA 证书", &o.CAFile, MilvusCAFile, fieldWidth)
 		s.editorInputRow(c, "证书服务器名", "证书服务器名", &o.ServerName, labelWidth, fieldWidth)
-		s.editorInputRow(c, "客户端证书", "Milvus 客户端证书", &o.ClientCertFile, labelWidth, fieldWidth)
-		s.editorInputRow(c, "客户端私钥", "Milvus 客户端私钥", &o.ClientKeyFile, labelWidth, fieldWidth)
+		s.nativeTLSFile(c, "客户端证书", "Milvus 客户端证书", &o.ClientCertFile, MilvusCertificateFile, fieldWidth)
+		s.nativeTLSFile(c, "客户端私钥", "Milvus 客户端私钥", &o.ClientKeyFile, MilvusKeyFile, fieldWidth)
 	})
 	return true
 }

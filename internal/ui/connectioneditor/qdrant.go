@@ -81,10 +81,10 @@ func (s *State) qdrantOptions(c *ui.Context, width float32, tab string) bool {
 		theme.Field(c, locales.Text("TLS 模式："), func() {
 			connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"verify-full", "disable"}, "Qdrant TLS 模式", fieldWidth, false)
 		})
-		s.editorInputRow(c, "CA 证书", "Qdrant CA 证书", &o.CAFile, labelWidth, fieldWidth)
+		s.nativeTLSFile(c, "CA 证书", "Qdrant CA 证书", &o.CAFile, QdrantCAFile, fieldWidth)
 		s.editorInputRow(c, "证书服务器名", "证书服务器名", &o.ServerName, labelWidth, fieldWidth)
-		s.editorInputRow(c, "客户端证书", "Qdrant 客户端证书", &o.ClientCertFile, labelWidth, fieldWidth)
-		s.editorInputRow(c, "客户端私钥", "Qdrant 客户端私钥", &o.ClientKeyFile, labelWidth, fieldWidth)
+		s.nativeTLSFile(c, "客户端证书", "Qdrant 客户端证书", &o.ClientCertFile, QdrantCertificateFile, fieldWidth)
+		s.nativeTLSFile(c, "客户端私钥", "Qdrant 客户端私钥", &o.ClientKeyFile, QdrantKeyFile, fieldWidth)
 	})
 	return true
 }

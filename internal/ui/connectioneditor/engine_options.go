@@ -77,6 +77,21 @@ const (
 	MQTTCAFile
 	MQTTCertificateFile
 	MQTTKeyFile
+	MeilisearchCAFile
+	MeilisearchCertificateFile
+	MeilisearchKeyFile
+	QdrantCAFile
+	QdrantCertificateFile
+	QdrantKeyFile
+	WeaviateCAFile
+	WeaviateCertificateFile
+	WeaviateKeyFile
+	MilvusCAFile
+	MilvusCertificateFile
+	MilvusKeyFile
+	ChromaCAFile
+	ChromaCertificateFile
+	ChromaKeyFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }
@@ -250,6 +265,9 @@ func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path 
 			s.connectionDraft.MQTTOptions.ClientKeyFile = path
 		}
 		s.connectionError = ""
+		return
+	}
+	if s.selectRESTTLSFile(kind, path) {
 		return
 	}
 	if kind == TrinoDriverPackageFile || kind == TrinoCAFile {

@@ -65,6 +65,21 @@ const (
 	MQTTCAFile                 = connectioneditor.MQTTCAFile
 	MQTTCertificateFile        = connectioneditor.MQTTCertificateFile
 	MQTTKeyFile                = connectioneditor.MQTTKeyFile
+	MeilisearchCAFile          = connectioneditor.MeilisearchCAFile
+	MeilisearchCertificateFile = connectioneditor.MeilisearchCertificateFile
+	MeilisearchKeyFile         = connectioneditor.MeilisearchKeyFile
+	QdrantCAFile               = connectioneditor.QdrantCAFile
+	QdrantCertificateFile      = connectioneditor.QdrantCertificateFile
+	QdrantKeyFile              = connectioneditor.QdrantKeyFile
+	WeaviateCAFile             = connectioneditor.WeaviateCAFile
+	WeaviateCertificateFile    = connectioneditor.WeaviateCertificateFile
+	WeaviateKeyFile            = connectioneditor.WeaviateKeyFile
+	MilvusCAFile               = connectioneditor.MilvusCAFile
+	MilvusCertificateFile      = connectioneditor.MilvusCertificateFile
+	MilvusKeyFile              = connectioneditor.MilvusKeyFile
+	ChromaCAFile               = connectioneditor.ChromaCAFile
+	ChromaCertificateFile      = connectioneditor.ChromaCertificateFile
+	ChromaKeyFile              = connectioneditor.ChromaKeyFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) {
