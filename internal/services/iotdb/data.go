@@ -20,8 +20,59 @@ func (s *Session) DataRuntime() contract.DataRuntime {
 	if s.tableDialect() {
 		caps.EditableTables = true
 		caps.Count = true
+		caps.FieldChunks = true
 	}
-	return contract.DataRuntime{PageCancellationAcknowledged: true, ReserveDocument: s.ReserveDataDocument, Loader: s.load, AdvancedLoader: s.page, CountObservation: s.count, Saver: s.save, TableMetadata: s.tableMetadata, TableInfo: s.tableInfo, Exporter: s.export, JSONL: s.jsonl, Capabilities: caps, EditKinds: []string{"insert", "update", "delete"}, ReadScopeHint: "IoTDB 分页读取当前路径数据；跨页不提供一致快照。"}
+	return contract.DataRuntime{PageCancellationAcknowledged: true, ReserveDocument: s.ReserveDataDocument, Loader: s.load, AdvancedLoader: s.page, CountObservation: s.count, Chunk: s.chunk, Saver: s.save, TableMetadata: s.tableMetadata, TableInfo: s.tableInfo, Exporter: s.export, JSONL: s.jsonl, Capabilities: caps, EditKinds: []string{"insert", "update", "delete"}, FieldReadScopeHint: "IoTDB 字段读取原始行并检查主键；每次最多读取 1024 个字符或字节。", ReadScopeHint: "IoTDB 分页读取当前路径数据；跨页不提供一致快照。"}
+}
+
+func (s *Session) chunk(ctx context.Context, id int64, db, table, field string, ref contract.RowRef, offset int64, units int) (*contract.FieldChunk, error) {
+	if id != s.ProfileID() || !s.tableDialect() {
+		return nil, contract.ErrUnsupported
+	}
+	if offset < 0 || offset > 1<<50 || units < 1 || units > 1024 || len(ref.Columns) != len(ref.TypedValues) {
+		return nil, connections.ErrInvalid
+	}
+	o := contract.ObjectRef{ProfileID: id, Catalog: db, Kind: "table", Name: table}
+	if ref.Object.ProfileID != 0 && ref.Object != o {
+		return nil, connections.ErrInvalid
+	}
+	columnIndex := -1
+	for i, name := range ref.Columns {
+		if strings.EqualFold(name, field) {
+			columnIndex = i
+			break
+		}
+	}
+	if columnIndex < 0 {
+		return nil, connections.ErrInvalid
+	}
+	snapshot := &contract.RowSnapshot{Mode: "values", Ref: ref, Columns: append([]string(nil), ref.Columns...), Original: cloneCells(ref.TypedValues)}
+	keys, err := s.tablePrimaryColumns(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	row, err := s.tableReadRow(ctx, o, keys, snapshot)
+	if err != nil {
+		return nil, err
+	}
+	if columnIndex >= len(row) {
+		return nil, connections.ErrInvalid
+	}
+	value := row[columnIndex]
+	if value.Kind == contract.Null {
+		return &contract.FieldChunk{Offset: offset, NextOffset: offset, Null: true}, nil
+	}
+	if value.Kind == contract.Binary {
+		total := int64(len(value.Bytes))
+		start := min(offset, total)
+		end := min(start+int64(units), total)
+		return &contract.FieldChunk{Text: hex.EncodeToString(value.Bytes[start:end]), Offset: offset, NextOffset: end, TotalUnits: total, Binary: true, HasMore: end < total}, nil
+	}
+	runes := []rune(value.Text)
+	total := int64(len(runes))
+	start := min(offset, total)
+	end := min(start+int64(units), total)
+	return &contract.FieldChunk{Text: string(runes[start:end]), Offset: offset, NextOffset: end, TotalUnits: total, HasMore: end < total}, nil
 }
 
 func (s *Session) count(ctx context.Context, id int64, db, table string) (*contract.DataCount, error) {

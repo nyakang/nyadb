@@ -243,6 +243,10 @@ func TestNativeIoTDBTableDialectRoundTrip(t *testing.T) {
 	if err != nil || count == nil || count.Value != 2 {
 		t.Fatalf("table count mismatch: count=%+v err=%v", count, err)
 	}
+	chunk, err := runtime.Chunk(ctx, p.ID, database, "events", "device", *page.RowRefs[0], 0, 1)
+	if err != nil || chunk == nil || chunk.Text != "a" || chunk.TotalUnits != 1 || chunk.HasMore {
+		t.Fatalf("table field chunk mismatch: chunk=%+v err=%v", chunk, err)
+	}
 	if !runtime.Capabilities.EditableTables || runtime.Saver == nil || page.Editable == nil || !*page.Editable || len(page.RowSnapshots) != 2 {
 		t.Fatalf("table editing capability mismatch: caps=%+v editable=%v snapshots=%d", runtime.Capabilities, page.Editable, len(page.RowSnapshots))
 	}
