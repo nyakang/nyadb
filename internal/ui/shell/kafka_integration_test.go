@@ -52,7 +52,7 @@ func TestKafkaPublicConnectionAndConsole(t *testing.T) {
 			break
 		}
 	}
-	for _, label := range []string{"队列", "声明队列", "删除队列", "总分区数", "扩容分区", "Topic 策略", "Retention ms", "Cleanup policy", "更新 Topic 策略", "发布消息", "订阅", "删除订阅", "开始实时接收"} {
+	for _, label := range []string{"队列", "声明队列", "删除队列", "总分区数", "扩容分区", "Topic 策略", "Retention ms", "Cleanup policy", "更新 Topic 策略", "发布消息", "订阅", "创建订阅", "重置到最早", "跳过积压", "删除订阅", "开始实时接收"} {
 		if !tt.HasText(label) {
 			t.Fatalf("Kafka console missing %q", label)
 		}
@@ -160,6 +160,26 @@ func TestKafkaPublicConnectionAndConsole(t *testing.T) {
 			status = tab.mq.Status()
 		}
 		t.Fatalf("Kafka console did not display topic-filtered subscription backlog, status=%q", status)
+	}
+	if err := tt.Click("重置到最早"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 400 && !tt.HasText("订阅游标已重置"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("订阅游标已重置") {
+		t.Fatal("Kafka earliest offset reset did not settle")
+	}
+	if err := tt.Click("跳过积压"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 400 && !tt.HasText("订阅积压已跳过"); i++ {
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tt.HasText("订阅积压已跳过") {
+		t.Fatal("Kafka backlog skip did not settle")
 	}
 	if err := tt.Click("删除队列"); err != nil {
 		t.Fatal(err)

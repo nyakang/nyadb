@@ -267,6 +267,15 @@ func (p kafkaWorkspaceProvider) Subscriptions(ctx context.Context, topic string)
 func (p kafkaWorkspaceProvider) DeleteSubscription(ctx context.Context, topic, group string) error {
 	return p.session.DeleteSubscription(ctx, topic, group)
 }
+func (p kafkaWorkspaceProvider) CreateSubscription(ctx context.Context, topic, group string) error {
+	return p.session.CreateSubscription(ctx, topic, group)
+}
+func (p kafkaWorkspaceProvider) ResetSubscriptionEarliest(ctx context.Context, topic, group string) error {
+	return p.session.ResetSubscriptionEarliest(ctx, topic, group)
+}
+func (p kafkaWorkspaceProvider) SkipSubscriptionBacklog(ctx context.Context, topic, group string) error {
+	return p.session.SkipSubscriptionBacklog(ctx, topic, group)
+}
 func (p kafkaWorkspaceProvider) Publish(ctx context.Context, exchange, key string, body []byte) error {
 	return p.session.Publish(ctx, exchange, key, body)
 }

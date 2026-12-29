@@ -467,6 +467,112 @@ func (s *Session) DeleteSubscription(ctx context.Context, topic, group string) e
 	}
 	return nil
 }
+
+func (s *Session) CreateSubscription(ctx context.Context, topic, group string) error {
+	if !validTopicName(topic) || !validTopicName(group) {
+		return ErrInvalid
+	}
+	return nil
+}
+
+func (s *Session) commitSubscriptionOffsets(ctx context.Context, topic, group string, offsets map[int]int64) error {
+	if !validTopicName(topic) || !validTopicName(group) || len(offsets) == 0 {
+		return ErrInvalid
+	}
+	client, address, err := s.adminClient()
+	if err != nil {
+		return err
+	}
+	commits := make([]kafkago.OffsetCommit, 0, len(offsets))
+	for partition, offset := range offsets {
+		if partition < 0 || offset < 0 {
+			return ErrInvalid
+		}
+		commits = append(commits, kafkago.OffsetCommit{Partition: partition, Offset: offset})
+	}
+	response, err := client.OffsetCommit(ctx, &kafkago.OffsetCommitRequest{Addr: address, GroupID: group, GenerationID: -1, Topics: map[string][]kafkago.OffsetCommit{topic: commits}})
+	if err != nil {
+		return safeError(err)
+	}
+	for _, rows := range response.Topics {
+		for _, row := range rows {
+			if row.Error != nil {
+				return safeError(row.Error)
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Session) closeTopicReader(topic string) {
+	s.mu.Lock()
+	reader := s.readers[topic]
+	delete(s.readers, topic)
+	s.mu.Unlock()
+	if reader != nil {
+		_ = reader.Close()
+	}
+}
+
+func (s *Session) ResetSubscriptionEarliest(ctx context.Context, topic, group string) error {
+	if !validTopicName(topic) || !validTopicName(group) {
+		return ErrInvalid
+	}
+	conn, err := s.conn(ctx)
+	if err != nil {
+		return safeError(err)
+	}
+	parts, err := conn.ReadPartitions(topic)
+	_ = conn.Close()
+	if err != nil {
+		return safeError(err)
+	}
+	offsets := make(map[int]int64, len(parts))
+	for _, part := range parts {
+		offsets[part.ID] = 0
+	}
+	s.closeTopicReader(topic)
+	return s.commitSubscriptionOffsets(ctx, topic, group, offsets)
+}
+
+func (s *Session) SkipSubscriptionBacklog(ctx context.Context, topic, group string) error {
+	if !validTopicName(topic) || !validTopicName(group) {
+		return ErrInvalid
+	}
+	conn, err := s.conn(ctx)
+	if err != nil {
+		return safeError(err)
+	}
+	parts, err := conn.ReadPartitions(topic)
+	_ = conn.Close()
+	if err != nil {
+		return safeError(err)
+	}
+	partitionIDs := make([]int, 0, len(parts))
+	for _, part := range parts {
+		partitionIDs = append(partitionIDs, part.ID)
+	}
+	client, address, err := s.adminClient()
+	if err != nil {
+		return err
+	}
+	response, err := client.ListOffsets(ctx, &kafkago.ListOffsetsRequest{Addr: address, Topics: map[string][]kafkago.OffsetRequest{topic: lastOffsetRequests(partitionIDs)}})
+	if err != nil {
+		return safeError(err)
+	}
+	offsets := make(map[int]int64, len(partitionIDs))
+	for _, row := range response.Topics[topic] {
+		if row.Error != nil || row.LastOffset < 0 {
+			if row.Error != nil {
+				return safeError(row.Error)
+			}
+			return ErrInvalid
+		}
+		offsets[row.Partition] = row.LastOffset
+	}
+	s.closeTopicReader(topic)
+	return s.commitSubscriptionOffsets(ctx, topic, group, offsets)
+}
 func (s *Session) Publish(ctx context.Context, exchange, routingKey string, body []byte) error {
 	if routingKey == "" || len(body) > 16<<20 {
 		return ErrInvalid

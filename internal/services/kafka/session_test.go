@@ -73,6 +73,12 @@ func TestKafkaNativeTopicAndRoundTrip(t *testing.T) {
 	if !groupFound {
 		t.Fatalf("consumer group missing: %+v", groups)
 	}
+	if err := s.ResetSubscriptionEarliest(ctx, p.KafkaOptions.Topic, p.KafkaOptions.GroupID); err != nil {
+		t.Fatal("reset subscription earliest: ", err)
+	}
+	if err := s.SkipSubscriptionBacklog(ctx, p.KafkaOptions.Topic, p.KafkaOptions.GroupID); err != nil {
+		t.Fatal("skip subscription backlog: ", err)
+	}
 	if err := s.DeleteSubscription(ctx, p.KafkaOptions.Topic, p.KafkaOptions.GroupID); err != nil {
 		t.Fatal(err)
 	}
