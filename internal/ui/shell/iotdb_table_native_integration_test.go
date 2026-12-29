@@ -137,11 +137,8 @@ func TestIoTDBTableNativePublicChooserGridAndRecovery(t *testing.T) {
 		t.Fatalf("saved IoTDB table profile missing: %+v %v", list, err)
 	}
 	saved := list[0]
-	// The URI password remains an editor-scoped secret. Seed the test vault
-	// explicitly before opening the saved profile so the live shell path tests
-	// session publication and grid recovery independently.
-	if err := vault.Set(saved.ID, "", password); err != nil {
-		t.Fatal(err)
+	if stored, found, err := vault.Get(saved.ID, ""); err != nil || !found || stored != password {
+		t.Fatalf("IoTDB editor did not persist credential: found=%v stored=%q err=%v", found, stored, err)
 	}
 	s.selectProfileByName(saved.Name)
 	var services ui.Services

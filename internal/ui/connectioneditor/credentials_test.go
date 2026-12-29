@@ -97,6 +97,40 @@ func TestMySQLSavedPasswordReopenCancelAndDelete(t *testing.T) {
 	}
 }
 
+func TestNativeHTTPAndIoTDBPasswordsPersist(t *testing.T) {
+	for _, tc := range []struct {
+		kind     connections.Kind
+		password string
+	}{
+		{connections.IoTDB, "iotdb-secret"},
+		{connections.HBase, "hbase-secret"},
+		{connections.Turso, "turso-secret"},
+	} {
+		t.Run(string(tc.kind), func(t *testing.T) {
+			s, _, service, _ := profileTestState(t)
+			vault := &memoryCredentialVault{secrets: make(map[string]string)}
+			s.SetCredentialVault(vault)
+			s.openConnectionDialog()
+			s.chooseConnectionKind(tc.kind)
+			s.nextConnectionStep()
+			s.connectionDraft.Name = string(tc.kind) + " saved credential"
+			s.connectionSecret = tc.password
+			s.connectionSavePassword = true
+			s.Save()
+			if s.connectionDialog || s.connectionError != "" {
+				t.Fatalf("save failed: %q", s.connectionError)
+			}
+			profiles, err := service.List(context.Background())
+			if err != nil || len(profiles) != 1 {
+				t.Fatalf("profile save failed: %v %+v", err, profiles)
+			}
+			if password, found, err := vault.Get(profiles[0].ID, ""); err != nil || !found || password != tc.password {
+				t.Fatalf("credential was not persisted: found=%v password=%q err=%v", found, password, err)
+			}
+		})
+	}
+}
+
 func TestMySQLSavedPasswordVariantsIndependentAndRenamed(t *testing.T) {
 	s, _, _, id := editMySQLProfileTester(t)
 	vault := &memoryCredentialVault{secrets: make(map[string]string)}
