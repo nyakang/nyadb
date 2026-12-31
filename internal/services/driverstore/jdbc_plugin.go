@@ -50,6 +50,11 @@ func (l *Lease) StartJDBCPlugin(ctx context.Context, profile string, connection 
 	if err != nil {
 		return nil, startup, err
 	}
+	// Both Dremio drivers use Arrow's direct buffers. Match the original
+	// DBX JDBC launcher on JDK 21, scoped to the two known driver classes.
+	if m.Key == "dremio" && profile == "dremio" && (class == "org.apache.arrow.driver.jdbc.ArrowFlightJdbcDriver" || class == "com.dremio.jdbc.Driver") {
+		spec.Args = append([]string{"--add-opens=java.base/java.nio=ALL-UNNAMED"}, spec.Args...)
+	}
 	client, startup, err := jdbcplugin.StartWithReceipt(ctx, spec, bound, options)
 	if err != nil {
 		return nil, startup, errors.Join(err, l.releaseRuntime())
