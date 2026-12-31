@@ -364,10 +364,7 @@ func mysqlStructureIndexesView(c *ui.Context, t *Document) {
 		theme.EmptyTable(c, &t.indexes, translatedStructureColumns(mysqlStructureIndexColumns), locales.Text("没有已加载的表结构"))
 		return
 	}
-	indexes := t.data.Indexes
-	if t.data.Engine != "Db2" {
-		indexes = mysqlStructureDesignIndexes(indexes)
-	}
+	indexes := mysqlStructureDesignIndexes(t.data.Indexes)
 	if len(indexes) == 0 {
 		theme.EmptyTable(c, &t.indexes, translatedStructureColumns(mysqlStructureIndexColumns), locales.Text("此表没有可见的次级索引"))
 		return
@@ -379,8 +376,8 @@ func mysqlStructureIndexesView(c *ui.Context, t *Document) {
 		case 0:
 			value = index.Name
 		case 1:
-			if t.data.Engine == "Db2" {
-				value = db2IndexColumns(index.Columns)
+			if index.Schema != "" {
+				value = qualifiedIndexColumns(index.Columns)
 			} else {
 				value = mysqlStructureIndexColumnNames(index.Columns)
 			}

@@ -76,3 +76,24 @@ func TestMySQLStructureDesignPresentation(t *testing.T) {
 		t.Fatalf("integer display length is not shown in observed design grid: %q", got)
 	}
 }
+
+func TestQualifiedIndexesRetainPrimaryNamesAndExpressions(t *testing.T) {
+	indexes := []mysqlsvc.MySQLStructureIndex{
+		{Schema: "s", Name: "PRIMARY", Columns: []mysqlsvc.MySQLStructureIndexColumn{
+			{Expression: "lower(label)", Direction: "DESC"},
+			{Name: `a"b`, Direction: "ASC"},
+			{Name: "extra", Included: true},
+		}},
+		{Schema: "s", Name: "key", Primary: true, Unique: true},
+	}
+	shown := mysqlStructureDesignIndexes(indexes)
+	if len(shown) != 2 || shown[0].Name != "PRIMARY" || shown[0].Primary || !shown[1].Primary {
+		t.Fatal(shown)
+	}
+	if got := qualifiedIndexColumns(shown[0].Columns); got != `lower(label) DESC, "a""b" ASC INCLUDE ("extra")` {
+		t.Fatal(got)
+	}
+	if got := qualifiedIndexColumns([]mysqlsvc.MySQLStructureIndexColumn{{Name: "tag"}}); got != `"tag"` {
+		t.Fatal(got)
+	}
+}

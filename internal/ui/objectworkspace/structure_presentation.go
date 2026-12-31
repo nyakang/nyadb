@@ -16,7 +16,8 @@ import (
 func mysqlStructureDesignIndexes(all []contract.StructureIndex) []contract.StructureIndex {
 	indexes := make([]contract.StructureIndex, 0, len(all))
 	for _, index := range all {
-		if !strings.EqualFold(index.Name, "PRIMARY") {
+		// A schema-qualified index named PRIMARY can be an ordinary index.
+		if index.Schema != "" || !strings.EqualFold(index.Name, "PRIMARY") {
 			indexes = append(indexes, index)
 		}
 	}
@@ -222,7 +223,7 @@ func (s *State) InspectorView(c *ui.Context, d *Document) {
 	}
 }
 
-func db2IndexColumns(cols []contract.StructureIndexColumn) string {
+func qualifiedIndexColumns(cols []contract.StructureIndexColumn) string {
 	var keys, included []string
 	for _, col := range cols {
 		name := col.Expression
@@ -232,7 +233,10 @@ func db2IndexColumns(cols []contract.StructureIndexColumn) string {
 		if col.Included {
 			included = append(included, name)
 		} else {
-			keys = append(keys, name+" "+col.Direction)
+			if col.Direction != "" {
+				name += " " + col.Direction
+			}
+			keys = append(keys, name)
 		}
 	}
 	text := strings.Join(keys, ", ")

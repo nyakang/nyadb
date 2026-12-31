@@ -471,6 +471,8 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	}
 	pgCatalog := kind == connections.HighGo || kind == connections.GBase8c || kind == connections.Vastbase
 	if pgCatalog {
+		run("CREATE UNIQUE INDEX " + name + "a ON " + target + " (enabled DESC,id ASC)")
+		run("CREATE INDEX " + name + "b ON " + target + " (lower(label))")
 		// The constraint adds system triggers. Finish grid edits first.
 		run("ALTER TABLE " + target + " ADD CONSTRAINT fk_owner FOREIGN KEY(enabled) REFERENCES " + target + "(id) ON UPDATE CASCADE ON DELETE SET NULL")
 	}
@@ -485,6 +487,12 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	}
 	capture("structure")
 	if pgCatalog {
+		click("索引")
+		indexes := d.Data().Indexes
+		if len(indexes) != 3 || !tt.HasText("PRIMARY") || !tt.HasText("UNIQUE") || !tt.HasText("NORMAL") || !tt.HasText(`"enabled" DESC, "id" ASC`) || len(indexes[2].Columns) != 1 || !strings.Contains(indexes[2].Columns[0].Expression, "lower(") || !tt.HasText(indexes[2].Columns[0].Expression+" ASC") {
+			t.Fatal("indexes", indexes)
+		}
+		capture("indexes")
 		click("外键")
 		if len(d.Data().ForeignKeys) != 1 || !tt.HasText("fk_owner") || !tt.HasText("enabled") || !tt.HasText(login.Database+" / "+schema) || !tt.HasText(name) || !tt.HasText("SET NULL") || !tt.HasText("CASCADE") {
 			t.Fatal("foreign key structure", d.Data().ForeignKeys)

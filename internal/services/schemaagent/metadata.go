@@ -339,6 +339,12 @@ func (s *Session) tableDetails(ctx context.Context, t *contract.TableStructure) 
 		target := quote(o.Schema) + "." + quote(o.Name)
 		t.Definition = strings.ReplaceAll(t.Definition, pattern, target)
 	}
+	if s.desc.Kind == connections.GBase8c || s.desc.Kind == connections.HighGo || s.desc.Kind == connections.Vastbase {
+		if err := s.pgIndexes(ctx, t); err != nil {
+			return err
+		}
+		return s.pgForeignKeys(ctx, t)
+	}
 	var indexes []struct {
 		Name    string
 		Columns []string
@@ -360,9 +366,6 @@ func (s *Session) tableDetails(ctx context.Context, t *contract.TableStructure) 
 			idx.Columns = append(idx.Columns, contract.StructureIndexColumn{Name: name, Position: int64(i + 1)})
 		}
 		t.Indexes = append(t.Indexes, idx)
-	}
-	if s.desc.Kind == connections.GBase8c || s.desc.Kind == connections.HighGo || s.desc.Kind == connections.Vastbase {
-		return s.pgForeignKeys(ctx, t)
 	}
 	return nil
 }
