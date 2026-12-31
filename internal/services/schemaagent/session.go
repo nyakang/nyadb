@@ -33,16 +33,21 @@ func Product(kind connections.Kind) (driverstore.Product, error) {
 type Provider struct{ Store *driverstore.Store }
 
 type Session struct {
-	desc     connections.Descriptor
-	id       int64
-	catalog  string
-	timeout  int
-	runtime  *driverstore.Runtime
-	metadata *agentbridge.Session
-	queries  *agentbridge.QueryPool
-	closed   atomic.Bool
-	once     sync.Once
-	closeErr error
+	owner          string
+	catalogSQL     string
+	connectTimeout time.Duration
+	editMu         sync.Mutex
+	editParams     map[string]any
+	desc           connections.Descriptor
+	id             int64
+	catalog        string
+	timeout        int
+	runtime        *driverstore.Runtime
+	metadata       *agentbridge.Session
+	queries        *agentbridge.QueryPool
+	closed         atomic.Bool
+	once           sync.Once
+	closeErr       error
 }
 
 func (p Provider) Open(ctx context.Context, profile connections.Profile, password string) (contract.Session, error) {
@@ -112,6 +117,8 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 	}
 	s := &Session{id: c.ID, catalog: c.Database, timeout: a.QueryTimeoutSeconds, runtime: runtime, metadata: metadata}
 	s.desc, _ = connections.Describe(c.Kind)
+	s.owner, s.catalogSQL, s.editParams = metadata.ID(), catalogSQL, params
+	s.connectTimeout = time.Duration(a.ConnectTimeoutSeconds) * time.Second
 	set, err := s.dataQuery(open, catalogSQL, 1)
 	if err != nil {
 		return nil, err
@@ -163,6 +170,9 @@ func (s *Session) ReserveQuery(id uint64) (contract.QueryLease, error) {
 func (s *Session) Close() error {
 	s.once.Do(func() {
 		s.closed.Store(true)
+		s.editMu.Lock()
+		s.editParams = nil
+		s.editMu.Unlock()
 		s.queries.Close()
 		_, err := s.metadata.Close()
 		s.closeErr = errors.Join(err, s.runtime.Close())

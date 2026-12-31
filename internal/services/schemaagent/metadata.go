@@ -155,7 +155,7 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 			return nil, agentbridge.ErrProtocol
 		}
 		seen[c.Name] = true
-		col := contract.StructureColumn{Name: c.Name, Position: int64(i + 1), Type: c.Type, DataType: c.Type, Nullable: *c.Nullable, Default: c.Default, Extra: c.Extra, Generated: strings.EqualFold(c.Extra, "identity"), Comment: c.Comment, NumericPrecision: c.Precision, NumericScale: c.Scale, CharacterMaxLength: c.Length}
+		col := contract.StructureColumn{Name: c.Name, Position: int64(i + 1), Type: c.Type, DataType: c.Type, Nullable: *c.Nullable, Default: c.Default, Extra: c.Extra, Generated: strings.EqualFold(c.Extra, "identity") || strings.EqualFold(c.Extra, "auto_increment"), Comment: c.Comment, NumericPrecision: c.Precision, NumericScale: c.Scale, CharacterMaxLength: c.Length}
 		if *c.Primary {
 			col.Key = "PRI"
 		}
@@ -167,14 +167,18 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 	if s.desc.Kind == connections.YashanDB {
 		// JDBC getColumns treats '_' and '%' as wildcards. Check the exact
 		// relation and order before associating any metadata with this object.
-		set, err := s.dataQuery(ctx, "SELECT COLUMN_NAME FROM ALL_TAB_COLUMNS WHERE OWNER="+literal(o.Schema)+" AND TABLE_NAME="+literal(o.Name)+" ORDER BY COLUMN_ID", len(columns))
+		set, err := s.dataQuery(ctx, "SELECT COLUMN_NAME,IDENTITY_COLUMN FROM ALL_TAB_COLUMNS WHERE OWNER="+literal(o.Schema)+" AND TABLE_NAME="+literal(o.Name)+" ORDER BY COLUMN_ID", len(columns))
 		if err != nil {
 			return nil, err
 		}
-		if len(set.Columns) != 1 || len(set.Rows) != len(columns) {
+		if len(set.Columns) != 2 || len(set.Rows) != len(columns) {
 			return nil, agentbridge.ErrProtocol
 		}
 		for i, row := range set.Rows {
+			if row[1].Text == "Y" {
+				t.Columns[i].Generated = true
+				t.Columns[i].Extra = "identity"
+			}
 			if row[0].Text != columns[i].Name {
 				return nil, agentbridge.ErrProtocol
 			}

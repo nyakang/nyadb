@@ -93,7 +93,7 @@ func (s *Session) page(ctx context.Context, id int64, schema, name string, opt c
 		return nil, contract.ErrDataPage
 	}
 	dialect := agentbridge.GridDialect{
-		Ident: quote, Kind: gridKind, Query: s.dataQuery,
+		Ident: quote, Kind: gridKind, Query: s.dataQuery, EditScope: s.editScope,
 		Preview: func(expr string) string { return "SUBSTRING(src." + expr + ",1,1025) AS " + expr },
 		Paginate: func(body string, offset int64, limit int) string {
 			return fmt.Sprintf("SELECT %s LIMIT %d OFFSET %d", body, limit, offset)

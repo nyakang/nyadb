@@ -65,7 +65,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	}
 	defer opened.Close()
 	s := opened.(*Session)
-	if s.Catalog() != login.Database || s.Capabilities().EditableTables {
+	if s.Catalog() != login.Database || !s.Capabilities().EditableTables {
 		t.Fatal("catalog or capabilities")
 	}
 	ns, err := s.Namespaces(ctx)
@@ -133,7 +133,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	reads := s.DataReads()
 	opt := contract.DataOptions{Object: o, Limit: 1, SortColumn: "ID"}
 	page, err := reads.AdvancedLoader(ctx, p.ID, schema, o.Name, opt)
-	if err != nil || page.Editable == nil || *page.Editable || !page.HasMore || len(page.Rows) != 1 || page.Rows[0][1].Text != "你好" || page.Rows[0][2].Value.Kind != contract.Decimal || !page.StableOrder {
+	if err != nil || page.Editable == nil || !*page.Editable || !page.HasMore || len(page.Rows) != 1 || page.Rows[0][1].Text != "你好" || page.Rows[0][2].Value.Kind != contract.Decimal || !page.StableOrder {
 		t.Fatal("first page", err)
 	}
 	opt.Offset = 1
@@ -143,7 +143,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	}
 	opt.Object, opt.Offset, opt.FilterColumn, opt.FilterMode, opt.FilterValue = view, 0, "LABEL", "equal", "你好"
 	page, err = reads.AdvancedLoader(ctx, p.ID, schema, view.Name, opt)
-	if err != nil || len(page.Rows) != 1 || page.HasMore || page.Rows[0][0].Text != "1" || strings.Contains(page.QuerySQL, "你好") {
+	if err != nil || len(page.Rows) != 1 || page.HasMore || page.Rows[0][0].Text != "1" || page.Editable == nil || *page.Editable || strings.Contains(page.QuerySQL, "你好") {
 		t.Fatal("filtered view", err)
 	}
 	opt.FilterValue = "a'b"
@@ -154,6 +154,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if count, err := reads.Count(ctx, p.ID, schema, o.Name); err != nil || count != 2 {
 		t.Fatal("count", count, err)
 	}
+	verifyEdits(t, ctx, s, q, s.Namespace(schema))
 	// A new physical session must check its own catalog before dispatch.
 	mismatched := &Session{catalog: "NYADB_ABSENT"}
 	initSQL := "SELECT CURRENT_DATABASE"

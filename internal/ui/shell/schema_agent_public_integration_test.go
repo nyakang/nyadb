@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,7 +28,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	prefix := "NYADB_" + strings.ToUpper(key)
 	dir := os.Getenv(prefix + "_FIXTURE")
 	if os.Getenv(prefix+"_IT") != "1" {
-		t.Skip("requires isolated " + key + " with GRID_TEST in the login schema")
+		t.Skip("requires isolated " + key + " with a private writable login schema")
 	}
 	var login struct{ Username, Password, Database string }
 	data, err := os.ReadFile(filepath.Join(dir, "uilogin.json"))
@@ -35,7 +36,8 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		t.Fatal("fixture login")
 	}
 	schema := strings.ToUpper(login.Username)
-	target := schema + ".GRID_TEST"
+	name := fmt.Sprintf("NYAUI%d", time.Now().UnixNano())
+	target := schema + "." + name
 	desc, _ := connections.Describe(kind)
 	title := key + " UI"
 	product, err := schemaagent.Product(kind)
@@ -179,6 +181,36 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		t.Fatal("lost saved settings")
 	}
 
+	// Own the disposable table on a separate connection so competing
+	// changes and saved values are observed outside the UI transaction.
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	fixture, err := (schemaagent.Provider{}).Open(ctx, p, login.Password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fixture.Close()
+	lease, err := fixture.(contract.QueryProvider).ReserveQuery(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Release()
+	run := func(source string) contract.SQLResult {
+		t.Helper()
+		r, e := lease.Execute(ctx, schema, source)
+		if e != nil {
+			t.Fatal("fixture SQL", e)
+		}
+		return r
+	}
+	flagType, flag := "INTEGER", "1"
+	if kind == connections.Xugu {
+		flagType, flag = "BOOLEAN", "TRUE"
+	}
+	run("CREATE TABLE " + target + " (ID INTEGER PRIMARY KEY,LABEL VARCHAR(120), PRICE DECIMAL(12,2), ENABLED " + flagType + ")")
+	defer run("DROP TABLE " + target)
+	run("INSERT INTO " + target + " VALUES (1,'你好',12.34," + flag + ")")
+	run("INSERT INTO " + target + " VALUES (2,NULL,NULL,NULL)")
 	var services ui.Services
 	tt = ui.NewTester(func(c *ui.Context) { services = c.Services(); s.View(c) }, 1400, 950)
 	click("连接所选数据库")
@@ -192,11 +224,11 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 
 	var item contract.DBObject
 	for _, x := range items {
-		if x.Name == "GRID_TEST" {
+		if x.Name == name {
 			item = x
 		}
 	}
-	if item.Ref != (contract.NamespaceRef{ProfileID: p.ID, Catalog: login.Database, Schema: schema}).Object("table", "GRID_TEST") {
+	if item.Ref != (contract.NamespaceRef{ProfileID: p.ID, Catalog: login.Database, Schema: schema}).Object("table", name) {
 		t.Fatal("missing fixture table", s.sessions.Current().Errors)
 	}
 	s.submitNavigation(services, navigation.Node{Kind: "object", ProfileID: p.ID, Database: schema, Object: item.Name, Category: item.Kind})
@@ -206,10 +238,45 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	}
 	wait(func() bool { return !grid.Busy() })
 	page := grid.Page()
-	if page == nil || page.Editable == nil || *page.Editable || len(page.Rows) == 0 || len(page.Columns) != 4 || page.Columns[0] != "ID" {
-		t.Fatal("read-only grid", grid.Error())
+	if page == nil || page.Editable == nil || !*page.Editable || len(page.Rows) != 2 || len(page.Columns) != 4 || page.Columns[0] != "ID" {
+		t.Fatal("editable table", grid.Error())
 	}
 	capture("grid")
+	if page.RowSnapshots[0] == nil || contract.DataColumnEditAllowed(page, "ID", "update") {
+		t.Fatal("key policy")
+	}
+	click("批量编辑")
+	edit := func(text string) {
+		t.Helper()
+		s.dataWorkspace.EditCell(services, grid, 0, "LABEL", contract.Cell{Kind: contract.Text, Text: text})
+		tt.Frame()
+		if !grid.HasDraft() {
+			t.Fatal("missing draft")
+		}
+	}
+	save := func() {
+		t.Helper()
+		click("保存数据更改")
+		wait(func() bool { return !grid.Busy() })
+	}
+	label := func() string { return run("SELECT LABEL FROM " + target + " WHERE ID=1").Sets[0].Rows[0][0].Text }
+	edit("保存 'A'")
+	save()
+	if grid.HasDraft() || grid.Page() == nil || grid.Page().Rows[0][1].Value.Text != "保存 'A'" || label() != "保存 'A'" {
+		t.Fatal("save and refresh", grid.Error())
+	}
+	capture("edited")
+	edit("stale")
+	run("UPDATE " + target + " SET LABEL='外部更新' WHERE ID=1")
+	save()
+	if !grid.HasDraft() || label() != "外部更新" || !tt.HasText("记录已被修改或删除，请重新加载后再保存") {
+		t.Fatal("stale draft or external change lost", grid.Error())
+	}
+	capture("conflict")
+	click("取消数据更改")
+	if grid.HasDraft() {
+		t.Fatal("discard after conflict")
+	}
 	s.openMySQLStructure(services, schema, item.Name)
 	d := s.currentTab().object
 	if d == nil || d.Object() != item.Ref {

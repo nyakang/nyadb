@@ -21,9 +21,9 @@ func Describe(kind Kind) (Descriptor, bool) {
 	case DB2:
 		return Descriptor{kind, "IBM Db2", "db2", "server", "db2", 50000, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Objects: true, Count: true, EditableTables: true}}, true
 	case Xugu:
-		return Descriptor{kind, "虚谷 XuguDB", "xugu", "server", "xugu", 5138, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true}}, true
+		return Descriptor{kind, "虚谷 XuguDB", "xugu", "server", "xugu", 5138, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
 	case YashanDB:
-		return Descriptor{kind, "崖山 YashanDB", "yashandb", "server", "yashandb", 1688, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true}}, true
+		return Descriptor{kind, "崖山 YashanDB", "yashandb", "server", "yashandb", 1688, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
 	case Kylin:
 		return Descriptor{kind, "Apache Kylin", "kylin", "server", "kylin", 7070, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true}}, true
 	case Phoenix:
