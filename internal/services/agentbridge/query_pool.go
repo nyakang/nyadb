@@ -462,7 +462,10 @@ func cloneQueryCells(row []contract.Cell) []contract.Cell {
 }
 
 func (l *queryLease) settleError(err error) error {
-	if !l.pool.client.Alive() || errors.Is(err, ErrLost) || errors.Is(err, ErrClosed) {
+	// A driver can discard just this physical connection after canceling
+	// a statement. Report it with the original completion so the editor
+	// offers recovery before the user tries another statement.
+	if errors.Is(l.CheckQueryLease(), contract.ErrSQLSessionLost) || errors.Is(err, ErrLost) || errors.Is(err, ErrClosed) {
 		l.mu.Lock()
 		l.lost = true
 		l.mu.Unlock()

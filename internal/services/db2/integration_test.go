@@ -261,6 +261,7 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	verifyTriggers(t, ctx, s, q, n)
 	verifyIndexes(t, ctx, s, q, n)
 	testDB2Grid(t, ctx, s, q, n)
+	verifyBlockedCancellation(t, ctx, s, other, n)
 	canceled, stop := context.WithCancel(ctx)
 	stop()
 	if _, err = q.Execute(canceled, "", "DELETE FROM ITEMS"); !errors.Is(err, context.Canceled) {

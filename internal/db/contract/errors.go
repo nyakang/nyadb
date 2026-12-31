@@ -15,7 +15,7 @@ var (
 	ErrDataCommitUncertain  = errors.New("commit acknowledgement failed; verify before retrying")
 	ErrDataPage             = errors.New("invalid MySQL data page")
 	ErrDataTransactionLost  = errors.New("MySQL data transaction lost; refresh the table before starting another transaction")
-	ErrSQLSessionLost       = errors.New("MySQL SQL tab session lost; open a new query tab")
+	ErrSQLSessionLost       = errors.New("SQL session lost. Reconnect before executing another statement")
 	ErrSQLSessionLimit      = errors.New("MySQL SQL tab session limit reached")
 )
 

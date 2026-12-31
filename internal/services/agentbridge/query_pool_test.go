@@ -257,3 +257,37 @@ func TestQueryFileLeaseOptInAndReplacement(t *testing.T) {
 		next.Release()
 	}
 }
+
+func TestQueryPoolReportsQuarantineWithOriginalFailure(t *testing.T) {
+	c := helperClient(t, "query_pool", Options{})
+	cfg := testQueryConfig()
+	cfg.RetainUnsentSteps = true
+	p, err := NewQueryPool(c, nil, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	q, err := p.ReserveQuery(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	var remote *RemoteError
+	if _, e := q.Execute(ctx, "", "SELECT rejected"); !errors.As(e, &remote) || errors.Is(e, contract.ErrSQLSessionLost) {
+		t.Fatal("ordinary rejection lost session", e)
+	}
+	r, e := q.Execute(ctx, "", "SELECT quarantined; SELECT 2")
+	if !errors.As(e, &remote) || remote.SessionDisposition != "quarantine" || !errors.Is(e, contract.ErrSQLSessionLost) || len(r.Steps) != 2 || r.Steps[1].State != "not_started" || !c.Alive() {
+		t.Fatal("quarantine missing from original failure", r.Steps, e)
+	}
+	if r, e = q.Execute(ctx, "", "SELECT 3"); !errors.Is(e, contract.ErrSQLSessionLost) || len(r.Steps) != 0 {
+		t.Fatal("implicit recovery", e)
+	}
+	replacement, e := q.Replace()
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = replacement.Execute(ctx, "", "SELECT 4"); e != nil {
+		t.Fatal("explicit recovery", e)
+	}
+}

@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/nyakang/nyadb/internal/db/contract"
+	"github.com/nyakang/nyadb/internal/services/agentbridge"
 	"github.com/nyakang/nyadb/internal/services/connections"
 	"github.com/nyakang/nyadb/internal/services/db2"
 	"github.com/nyakang/nyadb/internal/services/driverstore"
@@ -365,6 +367,41 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 		t.Fatal("wrong query schema")
 	}
 	wait(func() bool { return !q.Preparing() })
+	// Wait for a real server-side operation before clicking Cancel.
+	q.Editor.Buffer.Set("VALUES MON_GET_APPLICATION_HANDLE()")
+	click("运行当前或选中 SQL")
+	wait(func() bool { return !q.Loading() })
+	if q.Result() == nil || len(q.Result().Sets) != 1 || len(q.Result().Sets[0].Rows) != 1 {
+		t.Fatal("application handle", q.Error())
+	}
+	h := strings.TrimSpace(q.Result().Sets[0].Rows[0][0].Text)
+	if _, err := strconv.ParseUint(h, 10, 64); err != nil {
+		t.Fatal("application handle", err)
+	}
+	releaseLock := holdDB2Row(t, ctx, store, p, password, schema)
+	defer releaseLock()
+	const blocked = "DELETE FROM ITEMS WHERE ID=1"
+	q.Editor.Buffer.Set(blocked)
+	click("运行当前或选中 SQL")
+	wait(func() bool {
+		if !q.Loading() {
+			t.Fatal("Db2 command ended before cancellation", q.Error())
+		}
+		return run("SELECT COUNT(*) FROM TABLE(MON_GET_APPL_LOCKWAIT(NULL,-2)) W WHERE W.REQ_APPLICATION_HANDLE=" + h).Sets[0].Rows[0][0].Text != "0"
+	})
+	click("取消")
+	wait(func() bool { return !q.Loading() })
+	if !q.NeedsRecovery() || q.Editor.Buffer.String() != blocked || !strings.Contains(q.Error(), "停止") {
+		t.Fatal("cancellation recovery", q.Error())
+	}
+	releaseLock()
+	capture("cancelled")
+	click("建立新物理会话（不执行现有 SQL）")
+	wait(func() bool { return !q.Preparing() && !q.Loading() })
+	if q.NeedsRecovery() || q.Editor.Buffer.String() != blocked {
+		t.Fatal("lost cancelled editor", q.Error())
+	}
+	capture("cancel-recovery")
 	q.Editor.Buffer.Set("SELECT ID,LABEL FROM ITEMS")
 	click("运行当前或选中 SQL")
 	wait(func() bool { return !q.Loading() })
@@ -395,4 +432,45 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	}
 	capture("recovered")
 	s.disconnectMySQLProfile(p.ID)
+}
+
+// Hold a lock outside the UI session and the connection observing lock waits.
+func holdDB2Row(t *testing.T, ctx context.Context, store *driverstore.Store, p connections.Profile, password, schema string) func() {
+	t.Helper()
+	pin, err := store.Acquire(ctx, "db2", p.DB2Options.DriverVersion, p.DB2Options.DriverSHA256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pin.Close() })
+	driver, err := pin.StartJDBCObserved(ctx, "db2", driverstore.JDBCSettings{Direct: true}, agentbridge.Options{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = driver.Close() })
+	params := map[string]any{"host": p.Host, "port": p.Port, "database": p.Database, "username": p.Username, "password": password}
+	if p.TLSMode != "disable" {
+		params["url_params"] = "sslConnection=true;sslClientHostnameValidation=BASIC;sslCertLocation=" + p.DB2Options.CertificateFile + ";"
+	}
+	locker, _, err := driver.Client.OpenSession(ctx, params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = locker.Close() })
+	if _, err = locker.Call(ctx, "begin_manual_transaction", map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = locker.Call(ctx, "execute_query", map[string]any{"sql": "UPDATE " + schema + ".ITEMS SET LABEL='locked' WHERE ID=1", "maxRows": 1, "timeoutSecs": 15})
+	if err != nil {
+		_, _ = locker.Close()
+		t.Fatal(err)
+	}
+	released := false
+	return func() {
+		if !released {
+			released = true
+			if _, e := locker.Call(ctx, "rollback_manual_transaction", map[string]any{}); e != nil {
+				t.Error("rollback lock owner", e)
+			}
+		}
+	}
 }

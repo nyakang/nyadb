@@ -80,6 +80,18 @@ func TestAgentBridgeProcess(t *testing.T) {
 				if scenario == "query_pool" {
 					statement, _ := rawString(request.Params["sql"])
 					result = map[string]any{"columns": []string{"exact"}, "column_types": []string{"BIGINT"}, "rows": [][]any{{json.Number("9007199254740993")}}, "affected_rows": 0, "execution_time_ms": 1, "truncated": false}
+					if statement == "SELECT quarantined" || statement == "SELECT rejected" {
+						disposition := "keep"
+						if statement == "SELECT quarantined" {
+							disposition = "quarantine"
+						}
+						err := map[string]any{"code": -1, "message": "failed", "data": map[string]any{
+							"contractVersion": 1, "category": "sql", "retryable": false, "sessionDisposition": disposition,
+							"stage": "execute", "operationOutcome": "unknown", "agentSessionId": session,
+						}}
+						write(map[string]any{"jsonrpc": "2.0", "id": request.ID, "error": err})
+						return
+					}
 					if statement == "SELECT binary" {
 						result = map[string]any{"columns": []string{"binary"}, "column_types": []string{"BLOB"}, "rows": [][]any{{"0x" + strings.Repeat("00", 70000)}, {"0xff"}}, "affected_rows": 0, "execution_time_ms": 1, "truncated": false}
 					}
