@@ -24,6 +24,8 @@ type engineOptionsEnvelope struct {
 	DB2             *connections.DB2Options             `json:"db2,omitempty"`
 	Phoenix         *connections.PhoenixOptions         `json:"phoenix,omitempty"`
 	Dremio          *connections.DremioOptions          `json:"dremio,omitempty"`
+	Xugu            *connections.SchemaAgentOptions     `json:"xugu,omitempty"`
+	YashanDB        *connections.SchemaAgentOptions     `json:"yashandb,omitempty"`
 	Kylin           *connections.KylinOptions           `json:"kylin,omitempty"`
 	IRIS            *connections.IRISOptions            `json:"iris,omitempty"`
 	Firebird        *connections.FirebirdOptions        `json:"firebird,omitempty"`
@@ -88,6 +90,10 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Phoenix: &p.PhoenixOptions}
 	case connections.Dremio:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Dremio: &p.DremioOptions}
+	case connections.Xugu:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Xugu: &p.SchemaAgentOptions}
+	case connections.YashanDB:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, YashanDB: &p.SchemaAgentOptions}
 	case connections.Kylin:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Kylin: &p.KylinOptions}
 	case connections.IRIS:
@@ -233,7 +239,7 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 		return decodeDB2SavedOptions(p, raw)
 	}
 	switch p.Kind {
-	case connections.Kylin, connections.Phoenix, connections.Dremio, connections.IRIS:
+	case connections.Xugu, connections.YashanDB, connections.Kylin, connections.Phoenix, connections.Dremio, connections.IRIS:
 		return decodeManagedJDBCOptions(p, raw)
 	}
 	if p.Kind == connections.Firebird {

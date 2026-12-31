@@ -47508,6 +47508,126 @@ func (msgs Messages) DremioMode() string {
 	return Catalog.Format(msgs.locale, "dremioMode", nil)
 }
 
+// SchemaAgentXuguName says "虚谷 XuguDB"
+// in the language the app shows.
+func SchemaAgentXuguName() string { return In(i18n.Locale()).SchemaAgentXuguName() }
+
+// SchemaAgentXuguName says "虚谷 XuguDB"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentXuguName() string {
+	return Catalog.Format(msgs.locale, "schemaAgentXuguName", nil)
+}
+
+// SchemaAgentYashanName says "崖山 YashanDB"
+// in the language the app shows.
+func SchemaAgentYashanName() string { return In(i18n.Locale()).SchemaAgentYashanName() }
+
+// SchemaAgentYashanName says "崖山 YashanDB"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentYashanName() string {
+	return Catalog.Format(msgs.locale, "schemaAgentYashanName", nil)
+}
+
+// SchemaAgentDatabase says "目标数据库名"
+// in the language the app shows.
+func SchemaAgentDatabase() string { return In(i18n.Locale()).SchemaAgentDatabase() }
+
+// SchemaAgentDatabase says "目标数据库名"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentDatabase() string {
+	return Catalog.Format(msgs.locale, "schemaAgentDatabase", nil)
+}
+
+// SchemaAgentPackage says "数据库驱动包"
+// in the language the app shows.
+func SchemaAgentPackage() string { return In(i18n.Locale()).SchemaAgentPackage() }
+
+// SchemaAgentPackage says "数据库驱动包"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentPackage() string {
+	return Catalog.Format(msgs.locale, "schemaAgentPackage", nil)
+}
+
+// SchemaAgentXuguPlain says "虚谷当前仅支持未加密连接。数据库名需与服务器返回的名称一致。"
+// in the language the app shows.
+func SchemaAgentXuguPlain() string { return In(i18n.Locale()).SchemaAgentXuguPlain() }
+
+// SchemaAgentXuguPlain says "虚谷当前仅支持未加密连接。数据库名需与服务器返回的名称一致。"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentXuguPlain() string {
+	return Catalog.Format(msgs.locale, "schemaAgentXuguPlain", nil)
+}
+
+// SchemaAgentYashanPlain says "崖山当前仅支持未加密连接。选择模式不会切换 SQL 默认模式，请使用模式名限定表名。"
+// in the language the app shows.
+func SchemaAgentYashanPlain() string { return In(i18n.Locale()).SchemaAgentYashanPlain() }
+
+// SchemaAgentYashanPlain says "崖山当前仅支持未加密连接。选择模式不会切换 SQL 默认模式，请使用模式名限定表名。"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentYashanPlain() string {
+	return Catalog.Format(msgs.locale, "schemaAgentYashanPlain", nil)
+}
+
+// SchemaAgentMismatch says "驱动包与所选数据库不匹配。"
+// in the language the app shows.
+func SchemaAgentMismatch() string { return In(i18n.Locale()).SchemaAgentMismatch() }
+
+// SchemaAgentMismatch says "驱动包与所选数据库不匹配。"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentMismatch() string {
+	return Catalog.Format(msgs.locale, "schemaAgentMismatch", nil)
+}
+
+// SchemaAgentRemove says "移除所选驱动包？"
+// in the language the app shows.
+func SchemaAgentRemove() string { return In(i18n.Locale()).SchemaAgentRemove() }
+
+// SchemaAgentRemove says "移除所选驱动包？"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentRemove() string {
+	return Catalog.Format(msgs.locale, "schemaAgentRemove", nil)
+}
+
+// SchemaAgentInvalidTimes says "请检查连接和查询超时设置"
+// in the language the app shows.
+func SchemaAgentInvalidTimes() string { return In(i18n.Locale()).SchemaAgentInvalidTimes() }
+
+// SchemaAgentInvalidTimes says "请检查连接和查询超时设置"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentInvalidTimes() string {
+	return Catalog.Format(msgs.locale, "schemaAgentInvalidTimes", nil)
+}
+
+// SchemaAgentInvalidTarget says "请检查主机、数据库名和用户名"
+// in the language the app shows.
+func SchemaAgentInvalidTarget() string { return In(i18n.Locale()).SchemaAgentInvalidTarget() }
+
+// SchemaAgentInvalidTarget says "请检查主机、数据库名和用户名"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentInvalidTarget() string {
+	return Catalog.Format(msgs.locale, "schemaAgentInvalidTarget", nil)
+}
+
+// SchemaAgentInvalidSecret says "请检查连接密码是否包含不支持的字符"
+// in the language the app shows.
+func SchemaAgentInvalidSecret() string { return In(i18n.Locale()).SchemaAgentInvalidSecret() }
+
+// SchemaAgentInvalidSecret says "请检查连接密码是否包含不支持的字符"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentInvalidSecret() string {
+	return Catalog.Format(msgs.locale, "schemaAgentInvalidSecret", nil)
+}
+
+// SchemaAgentSelect says "请选择或导入匹配的数据库驱动包"
+// in the language the app shows.
+func SchemaAgentSelect() string { return In(i18n.Locale()).SchemaAgentSelect() }
+
+// SchemaAgentSelect says "请选择或导入匹配的数据库驱动包"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentSelect() string {
+	return Catalog.Format(msgs.locale, "schemaAgentSelect", nil)
+}
+
 // KylinProjectLabel says "项目："
 // in the language the app shows.
 func KylinProjectLabel() string { return In(i18n.Locale()).KylinProjectLabel() }

@@ -19,6 +19,10 @@ func decodeManagedJDBCOptions(p *connections.Profile, raw string) error {
 		return connections.ErrInvalid
 	}
 	switch {
+	case p.Kind == connections.Xugu && value.Xugu != nil:
+		p.SchemaAgentOptions = *value.Xugu
+	case p.Kind == connections.YashanDB && value.YashanDB != nil:
+		p.SchemaAgentOptions = *value.YashanDB
 	case p.Kind == connections.Kylin && value.Kylin != nil:
 		p.KylinOptions = *value.Kylin
 	case p.Kind == connections.Phoenix && value.Phoenix != nil:

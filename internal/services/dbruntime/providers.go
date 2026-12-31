@@ -49,6 +49,7 @@ import (
 	redissvc "github.com/nyakang/nyadb/internal/services/redis"
 	rocketmqsvc "github.com/nyakang/nyadb/internal/services/rocketmq"
 	"github.com/nyakang/nyadb/internal/services/rqlite"
+	"github.com/nyakang/nyadb/internal/services/schemaagent"
 	"github.com/nyakang/nyadb/internal/services/selectdb"
 	"github.com/nyakang/nyadb/internal/services/solr"
 	"github.com/nyakang/nyadb/internal/services/sqlserver"
@@ -70,6 +71,8 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Phoenix, phoenix.Provider{})
 	m.Register(connections.Dremio, dremio.Provider{})
 	m.Register(connections.IRIS, iris.Provider{})
+	m.Register(connections.Xugu, schemaagent.Provider{})
+	m.Register(connections.YashanDB, schemaagent.Provider{})
 	m.Register(connections.Kylin, kylin.Provider{})
 	m.Register(connections.Firebird, firebird.Provider{})
 	m.Register(connections.ZooKeeper, ProviderFunc(zookeeper.OpenSession))

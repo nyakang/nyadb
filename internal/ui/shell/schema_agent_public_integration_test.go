@@ -1,0 +1,256 @@
+package shell
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/nyakang/nyadb/internal/db/contract"
+	"github.com/nyakang/nyadb/internal/services/connections"
+	"github.com/nyakang/nyadb/internal/services/driverstore"
+	"github.com/nyakang/nyadb/internal/services/schemaagent"
+	"github.com/nyakang/nyadb/internal/storage/localdb"
+	"github.com/nyakang/nyadb/internal/ui/connectioneditor"
+	"github.com/nyakang/nyadb/internal/ui/navigation"
+)
+
+func TestXuguPublicWorkbench(t *testing.T)     { verifySchemaWorkbench(t, connections.Xugu) }
+func TestYashanDBPublicWorkbench(t *testing.T) { verifySchemaWorkbench(t, connections.YashanDB) }
+
+func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
+	key := string(kind)
+	prefix := "NYADB_" + strings.ToUpper(key)
+	dir := os.Getenv(prefix + "_FIXTURE")
+	if os.Getenv(prefix+"_IT") != "1" {
+		t.Skip("requires isolated " + key + " with GRID_TEST in the login schema")
+	}
+	var login struct{ Username, Password, Database string }
+	data, err := os.ReadFile(filepath.Join(dir, "uilogin.json"))
+	if err != nil || json.Unmarshal(data, &login) != nil || login.Username == "" || login.Password == "" || login.Database == "" {
+		t.Fatal("fixture login")
+	}
+	schema := strings.ToUpper(login.Username)
+	target := schema + ".GRID_TEST"
+	desc, _ := connections.Describe(kind)
+	title := key + " UI"
+	product, err := schemaagent.Product(kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := driverstore.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _, _, path := profileTestState(t)
+	vault := &memoryCredentialVault{secrets: map[string]string{}}
+	s.SetCredentialVault(vault)
+	s.SetDriverPackages(connectioneditor.DriverPackages{
+		Remove: func(ctx context.Context, k connections.Kind, d connections.ManagedDriver) error {
+			if k != kind || d.Key != key {
+				return connections.ErrInvalid
+			}
+			return store.RemovePinned(ctx, d.Key, d.Version, d.SHA256)
+		},
+		List: func(ctx context.Context, k connections.Kind, dir string) ([]connections.ManagedDriver, error) {
+			if k != kind {
+				return nil, connections.ErrInvalid
+			}
+			return store.List(ctx, product)
+		},
+		Import: func(ctx context.Context, k connections.Kind, dir, file string) (connections.ManagedDriver, error) {
+			if k != kind {
+				return connections.ManagedDriver{}, connections.ErrInvalid
+			}
+			return store.Import(ctx, product, file)
+		},
+	})
+	s.SetEngineFilePicker(func(k EngineFile, row int, v uint64) {
+		if k != SchemaAgentDriverPackageFile {
+			t.Fatal("foreign picker")
+		}
+		s.SelectEngineFile(k, row, v, filepath.Join(dir, key+".zip"))
+	})
+	s.SetConnectionWindowHost(func() {}, func() {})
+	s.openConnectionDialog()
+	tt := ui.NewTester(s.ConnectionWindowView, 960, 850)
+	wait := func(ready func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(240 * time.Second)
+		for time.Now().Before(deadline) {
+			tt.Frame()
+			if ready() {
+				tt.Frame()
+				return
+			}
+			time.Sleep(40 * time.Millisecond)
+		}
+		t.Fatal(key, "UI did not settle")
+	}
+	click := func(label string) {
+		t.Helper()
+		tt.Frame()
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+	}
+	capture := func(stage string) {
+		t.Helper()
+		tt.Frame()
+		if dir := os.Getenv(prefix + "_EVIDENCE"); dir != "" {
+			writeDomainCapture(t, dir, key+"-"+stage, tt)
+		}
+	}
+	click("搜索连接类型")
+	tt.Type(key)
+	click("选择 " + desc.Label)
+	capture("chooser")
+	click("下一步")
+	wait(func() bool { return !s.connectionEditor.DriverBusy() })
+	if s.connectionEditor.Draft().Kind != kind {
+		t.Fatal("wrong product")
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, key+".digest"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest := strings.TrimSpace(string(raw))
+	click("导入驱动包")
+	wait(func() bool { return !s.connectionEditor.DriverBusy() })
+	if pin := s.connectionEditor.Draft().SchemaAgentOptions.DriverSHA256; pin == "" || pin != digest {
+		t.Fatal("pin mismatch")
+	}
+	click("移除驱动包")
+	capture("remove")
+	click("确认移除驱动包")
+	wait(func() bool { return !s.connectionEditor.DriverBusy() })
+	if a := s.connectionEditor.Draft().SchemaAgentOptions; a.DriverVersion != "" || a.DriverSHA256 != "" {
+		t.Fatal("removed pin remained selected")
+	}
+	click("导入驱动包")
+	wait(func() bool { return !s.connectionEditor.DriverBusy() })
+	if s.connectionEditor.Draft().SchemaAgentOptions.DriverSHA256 != digest {
+		t.Fatal("reimport pin mismatch")
+	}
+	input := func(label, value string) {
+		t.Helper()
+		click(label)
+		tt.Command("selectAll")
+		tt.Type(value)
+		tt.Frame()
+	}
+	input("连接名称", title)
+	input("主机", "127.0.0.1")
+	input("目标数据库名", login.Database)
+	input("用户名", login.Username)
+
+	click("高级")
+	input("连接超时（秒）", "100")
+	input("查询超时（秒）", "60")
+	capture("advanced")
+	click("常规")
+	input("连接密码", login.Password)
+	click("保存凭据")
+	click("测试连接")
+	wait(func() bool { return !s.connectionEditor.Testing() })
+	if s.connectionEditor.Error() != "" || !tt.HasText(desc.Label+" 连接测试成功（已关闭测试会话）") {
+		t.Fatal("connection check", s.connectionEditor.Error())
+	}
+	capture("tested")
+	click("保存连接")
+	if s.connectionDialog {
+		t.Fatal("profile save", s.connectionEditor.Error())
+	}
+	db, err := localdb.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	s = NewWithProfiles(connections.NewService(localdb.NewProfileStore(db)))
+	defer s.CloseMySQLSessions()
+	s.SetCredentialVault(vault)
+	s.selectProfileByName(title)
+	p, ok := s.currentProfile()
+	if !ok || p.Port != desc.DefaultPort || p.Username != login.Username || p.Database != login.Database || p.SchemaAgentOptions.QueryTimeoutSeconds != 60 || p.SchemaAgentOptions.DriverSHA256 != digest {
+		t.Fatal("lost saved settings")
+	}
+
+	var services ui.Services
+	tt = ui.NewTester(func(c *ui.Context) { services = c.Services(); s.View(c) }, 1400, 950)
+	click("连接所选数据库")
+	wait(func() bool { return s.sessions.StatusFor(p.ID) != "连接中" })
+	if !s.runtime.IsConnected(p.ID) {
+		t.Fatal("saved connection", s.sessions.Current().Error)
+	}
+	s.openMySQLDatabase(services, schema, true)
+	wait(func() bool { return s.sessions.Current().Pending == "" })
+	items := s.sessions.Current().Cache[schema]
+
+	var item contract.DBObject
+	for _, x := range items {
+		if x.Name == "GRID_TEST" {
+			item = x
+		}
+	}
+	if item.Ref != (contract.NamespaceRef{ProfileID: p.ID, Catalog: login.Database, Schema: schema}).Object("table", "GRID_TEST") {
+		t.Fatal("missing fixture table", s.sessions.Current().Errors)
+	}
+	s.submitNavigation(services, navigation.Node{Kind: "object", ProfileID: p.ID, Database: schema, Object: item.Name, Category: item.Kind})
+	grid := s.currentTab().data
+	if grid == nil || grid.Object() != item.Ref {
+		t.Fatal("wrong grid")
+	}
+	wait(func() bool { return !grid.Busy() })
+	page := grid.Page()
+	if page == nil || page.Editable == nil || *page.Editable || len(page.Rows) == 0 || len(page.Columns) != 4 || page.Columns[0] != "ID" {
+		t.Fatal("read-only grid", grid.Error())
+	}
+	capture("grid")
+	s.openMySQLStructure(services, schema, item.Name)
+	d := s.currentTab().object
+	if d == nil || d.Object() != item.Ref {
+		t.Fatal("wrong structure")
+	}
+	wait(func() bool { return !d.Loading() })
+	if d.Data() == nil || len(d.Data().Columns) != 4 || d.Data().Columns[1].Name != "LABEL" {
+		t.Fatal("structure", d.Error())
+	}
+	capture("structure")
+	s.openQuery()
+	q := s.currentTab().query
+	if q == nil || q.Database() != schema {
+		t.Fatal("wrong query schema")
+	}
+	wait(func() bool { return !q.Preparing() })
+	q.Editor.Buffer.Set("SELECT ID,LABEL FROM " + target + " WHERE ID=1")
+	click("运行当前或选中 SQL")
+	wait(func() bool { return !q.Loading() })
+	if q.Result() == nil || len(q.Result().Sets) != 1 || len(q.Result().Sets[0].Rows) != 1 || q.Result().Sets[0].Rows[0][0].Text != "1" {
+		t.Fatal("qualified SQL", q.Error())
+	}
+	capture("query")
+	verifyManagedSQLFile(t, s, tt, wait, "SELECT COUNT(*) FROM "+target+"; SELECT 4273 FROM "+target+" WHERE ID=1;")
+	capture("file")
+	receipt := q.Result().NativeJSON
+	generation := s.runtime.Generation(p.ID)
+	pending := "SELECT 'do not replay'"
+	q.Editor.Buffer.Set(pending)
+	s.disconnectMySQLProfile(p.ID)
+	tt.Frame()
+	if receipt == "" || !q.NeedsRecovery() || q.Editor.Buffer.String() != pending {
+		t.Fatal("lost pending editor")
+	}
+	s.sessions.Connect(p, services.Invalidate)
+	wait(func() bool { return s.sessions.StatusFor(p.ID) == "已连接" })
+	click("建立新物理会话（不执行现有 SQL）")
+	wait(func() bool { return !q.Preparing() && !q.Loading() })
+	if q.NeedsRecovery() || q.Result() == nil || q.Result().NativeJSON != receipt || q.Editor.Buffer.String() != pending || s.runtime.Generation(p.ID) <= generation {
+		t.Fatal("failed to recover original document")
+	}
+	capture("recovered")
+	s.disconnectMySQLProfile(p.ID)
+}

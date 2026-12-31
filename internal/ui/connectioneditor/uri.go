@@ -123,6 +123,9 @@ func (s *State) ImportURI(raw string) error {
 			}
 			s.connectionDraft.DremioOptions = a
 		}
+		if isSchemaAgent(original.Kind) && original.Kind == parsed.Profile.Kind {
+			s.connectionDraft.SchemaAgentOptions = original.SchemaAgentOptions
+		}
 		if original.Kind == connections.Kylin && parsed.Profile.Kind == connections.Kylin {
 			s.connectionDraft.KylinOptions = original.KylinOptions
 		}

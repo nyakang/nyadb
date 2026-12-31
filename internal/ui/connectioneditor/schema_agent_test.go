@@ -1,0 +1,55 @@
+package connectioneditor
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/nyakang/nyadb/internal/services/connections"
+)
+
+func TestSchemaAgentURIKeepsOnlyMatchingDriver(t *testing.T) {
+	for _, test := range []struct {
+		kind               connections.Kind
+		port, user, prefix string
+	}{
+		{connections.Xugu, "5138", "", "jdbc:xugu"}, {connections.YashanDB, "1688", "sys", "jdbc:yasdb"},
+	} {
+		t.Run(string(test.kind), func(t *testing.T) {
+			s := New(Dependencies{})
+			defer s.Close()
+			if err := s.OpenNew(test.kind, ""); err != nil {
+				t.Fatal(err)
+			}
+			if s.connectionPort != test.port || s.connectionDraft.Username != test.user {
+				t.Fatal("defaults")
+			}
+			d := connections.ManagedDriver{Key: string(test.kind), Profiles: []string{string(test.kind)}, Version: "1.2.3", SHA256: strings.Repeat("a", 64), Directory: t.TempDir()}
+			s.selectSchemaAgentDriver(d)
+			s.BeginURIFromEditor()
+			if err := s.ImportURI(test.prefix + "://tester:p%40ss@localhost:3210/Mixed_Case"); err != nil {
+				t.Fatal(err)
+			}
+			p := s.connectionDraft
+			if p.SchemaAgentOptions.DriverSHA256 != d.SHA256 || p.Database != "Mixed_Case" || s.connectionPort != "3210" || s.connectionSecret != "p@ss" {
+				t.Fatal("lost pin or target")
+			}
+			d.Key = "iris"
+			d.Version = "other"
+			s.selectSchemaAgentDriver(d)
+			if s.driverWork.message == "" || s.connectionDraft.SchemaAgentOptions.DriverVersion != "1.2.3" {
+				t.Fatal("replaced pin with foreign driver")
+			}
+			s.schemaAgentNumbers[1] = "3601"
+			if _, err := s.validateSchemaAgentDraft(p); err == nil {
+				t.Fatal("invalid timeout")
+			}
+			if test.kind == connections.Xugu {
+				s.schemaAgentNumbers[1] = "30"
+				s.connectionSecret = "x;Port=123"
+				if _, err := s.validateSchemaAgentDraft(p); err == nil {
+					t.Fatal("invalid native DSN")
+				}
+			}
+		})
+	}
+}

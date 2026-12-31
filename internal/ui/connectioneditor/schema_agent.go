@@ -1,0 +1,74 @@
+package connectioneditor
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/nyakang/nyadb/internal/services/connections"
+	"github.com/nyakang/nyadb/internal/ui/theme"
+	"github.com/nyakang/nyadb/locales"
+)
+
+func isSchemaAgent(k connections.Kind) bool {
+	return k == connections.Xugu || k == connections.YashanDB
+}
+
+func (s *State) editorSchemaAgentFields(c *ui.Context, labelWidth, fieldWidth float32) {
+	p := &s.connectionDraft
+	a := &p.SchemaAgentOptions
+	s.editorInputRow(c, "数据库：", "目标数据库名", &p.Database, labelWidth, fieldWidth)
+	s.managedLoginFields(c, labelWidth, fieldWidth, &s.schemaAgentDriverChoice, &a.DriverVersion, &a.DriverSHA256, "数据库驱动包", SchemaAgentDriverPackageFile, s.selectSchemaAgentDriver)
+	if p.Kind == connections.Xugu {
+		ui.Text(c, locales.Text("虚谷当前仅支持未加密连接。数据库名需与服务器返回的名称一致。")).Wrap()
+	} else {
+		ui.Text(c, locales.Text("崖山当前仅支持未加密连接。选择模式不会切换 SQL 默认模式，请使用模式名限定表名。")).Wrap()
+	}
+}
+
+func (s *State) selectSchemaAgentDriver(d connections.ManagedDriver) {
+	kind := s.connectionDraft.Kind
+	if !isSchemaAgent(kind) || d.Key != string(kind) || !d.Supports(string(kind)) || d.JDBCClass != "" {
+		s.driverWork.message = "驱动包与所选数据库不匹配。"
+		return
+	}
+	s.cancelMySQLConnectionTest()
+	a := &s.connectionDraft.SchemaAgentOptions
+	a.DriverVersion, a.DriverSHA256, a.DriverDirectory = d.Version, d.SHA256, d.Directory
+	s.schemaAgentDriverChoice, s.driverWork.message = d.Version, ""
+}
+
+var schemaAgentTimeoutLabels = [2]string{"连接超时（秒）", "查询超时（秒）"}
+
+func (s *State) schemaAgentOptions(c *ui.Context, width float32, tab string) bool {
+	if tab != "高级" {
+		return false
+	}
+	theme.Form(c, connectionScaledFormWidth(c, width), func() {
+		for i, label := range schemaAgentTimeoutLabels {
+			s.editorInputRow(c, label, label, &s.schemaAgentNumbers[i], connectionFormLabelWidth, 120)
+		}
+	})
+	return true
+}
+func (s *State) validateSchemaAgentDraft(p connections.Profile) (connections.Profile, error) {
+	a := &p.SchemaAgentOptions
+	for i, v := range []*int{&a.ConnectTimeoutSeconds, &a.QueryTimeoutSeconds} {
+		n, e := strconv.Atoi(strings.TrimSpace(s.schemaAgentNumbers[i]))
+		if e != nil || i == 0 && (n < 1 || n > 300) || i == 1 && (n < 0 || n > 3600) {
+			return p, fieldError(schemaAgentTimeoutLabels[i], "高级", "请检查连接和查询超时设置")
+		}
+		*v = n
+	}
+	if a.DriverVersion == "" || a.DriverSHA256 == "" {
+		return p, fieldError("数据库驱动包", "常规", "请选择或导入匹配的数据库驱动包")
+	}
+	if !connections.ValidSchemaAgentPassword(p.Kind, s.connectionSecret) {
+		return p, fieldError("连接密码", "常规", "请检查连接密码是否包含不支持的字符")
+	}
+	checked, err := connections.NormalizeProfile(p)
+	if err != nil {
+		return p, fieldError("目标数据库名", "常规", "请检查主机、数据库名和用户名")
+	}
+	return checked, nil
+}
