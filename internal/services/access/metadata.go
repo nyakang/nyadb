@@ -66,6 +66,11 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 	if t.Kind == "" {
 		return nil, connections.ErrNotFound
 	}
+	return s.describe(ctx, t)
+}
+
+func (s *Session) describe(ctx context.Context, t *contract.TableStructure) (*contract.TableStructure, error) {
+	o := t.Object
 	params := map[string]string{"schema": "", "table": o.Name}
 	var columns []struct {
 		Name, Comment string

@@ -165,6 +165,17 @@ func TestAccessPublicFileQueryRecovery(t *testing.T) {
 		t.Fatal("missing file tables", items, s.sessions.Current().Errors)
 	}
 	s.submitNavigation(services, navigation.Node{Kind: "object", ProfileID: p.ID, Database: catalog, Object: items[0].Name, Category: items[0].Kind})
+	grid := s.currentTab().data
+	if grid == nil || grid.Object() != items[0].Ref {
+		t.Fatal("missing file grid")
+	}
+	wait(func() bool { return !grid.Busy() })
+	page := grid.Page()
+	if page == nil || page.Editable == nil || *page.Editable || !page.StableOrder || len(page.Rows) != 1 || page.Rows[0][1].Value.Text != "原始值" {
+		t.Fatal("grid", grid.Error())
+	}
+	capture("grid")
+	s.openMySQLStructure(services, catalog, items[0].Name)
 	d := s.currentTab().object
 	if d == nil || d.Object() != items[0].Ref {
 		t.Fatal("structure missing")
@@ -199,7 +210,7 @@ func TestAccessPublicFileQueryRecovery(t *testing.T) {
 	q.Editor.Buffer.Set(pending)
 	s.disconnectMySQLProfile(p.ID)
 	tt.Frame()
-	if !q.NeedsRecovery() || q.Editor.Buffer.String() != pending {
+	if grid.Page() != nil || !q.NeedsRecovery() || q.Editor.Buffer.String() != pending {
 		t.Fatal("lost pending editor")
 	}
 	s.sessions.Connect(p, services.Invalidate)

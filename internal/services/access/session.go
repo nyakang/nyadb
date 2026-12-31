@@ -26,6 +26,7 @@ type Provider struct{ Store *driverstore.Store }
 type Session struct {
 	id       int64
 	path     string
+	timeout  int
 	file     os.FileInfo
 	runtime  *driverstore.Runtime
 	metadata *agentbridge.Session
@@ -71,7 +72,7 @@ func (p Provider) OpenManaged(ctx context.Context, id int64, config connections.
 	if err != nil || !file.Mode().IsRegular() || file.Size() == 0 {
 		return nil, connections.ErrInvalid
 	}
-	s := &Session{id: id, path: c.Path, file: file}
+	s := &Session{id: id, path: c.Path, file: file, timeout: c.QueryTimeoutSeconds}
 	if !s.claimFile() {
 		return nil, driverstore.ErrBusy
 	}

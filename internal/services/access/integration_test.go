@@ -120,6 +120,7 @@ func TestAccessManagedFiles(t *testing.T) {
 			if err != nil || len(r.Steps) != 3 || r.AffectedRows != 1 || len(r.Sets) != 2 || len(r.Sets[0].Rows) != 1 || r.Sets[0].Rows[0][0].Kind != contract.Integer || r.Sets[0].Rows[0][1].Text != "原始值" || len(r.Sets[1].Rows) != 1 || r.Sets[1].Rows[0][1].Text != "保存;O'Reilly" {
 				t.Fatal("query and write", err, r.Steps, len(r.Sets), r.AffectedRows)
 			}
+			testGrid(t, ctx, s, q, n)
 			failed, err := q.Execute(ctx, "", "SELECT * FROM [NoSuchTable];DELETE FROM [Records]")
 			if err == nil || len(failed.Steps) != 2 || failed.Steps[1].State != "not_started" {
 				t.Fatal("failure boundary", err)
@@ -157,5 +158,61 @@ func TestAccessManagedFiles(t *testing.T) {
 			}
 			fixture("原始值")
 		})
+	}
+}
+
+func testGrid(t *testing.T, ctx context.Context, s *Session, q contract.QueryLease, n contract.NamespaceRef) {
+	t.Helper()
+	r := contract.ComposeData(s)
+	if r.AdvancedLoader == nil || r.Count == nil || r.Saver != nil {
+		t.Fatal("grid capabilities")
+	}
+	_, err := q.Execute(ctx, n.Catalog, "INSERT INTO [Records] ([ID],[Label]) VALUES (-2,NULL);INSERT INTO [Records] ([ID],[Label]) VALUES (3,'other')")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if _, e := q.Execute(ctx, n.Catalog, "DELETE FROM [Records] WHERE [ID]<>1"); e != nil {
+			t.Error(e)
+		}
+	}()
+	count, err := r.Count(ctx, n.ProfileID, n.Catalog, "Records")
+	if err != nil || count != 3 {
+		t.Fatal("count", count, err)
+	}
+	o := n.Object("table", "Records")
+	load := func(opt contract.DataOptions) *contract.DataPage {
+		t.Helper()
+		p, e := r.AdvancedLoader(ctx, n.ProfileID, n.Catalog, "Records", opt)
+		if e != nil || p.Object != o || !p.StableOrder || !p.LiveRead || p.Editable == nil || *p.Editable {
+			t.Fatal("page", e)
+		}
+		return p
+	}
+	p := load(contract.DataOptions{Object: o, Limit: 1})
+	if !p.HasMore || len(p.Rows) != 1 || p.Rows[0][0].Value.Text != "-2" || !p.Rows[0][1].Null {
+		t.Fatal("first row", p.Rows)
+	}
+	p = load(contract.DataOptions{Object: o, Limit: 2, Offset: 1, SortColumn: "ID", SortDescending: true})
+	if p.HasMore || len(p.Rows) != 2 || p.Rows[0][0].Value.Text != "1" || p.Rows[1][0].Value.Text != "-2" {
+		t.Fatal("descending", p.Rows)
+	}
+	p = load(contract.DataOptions{Object: o, Limit: 2, FilterColumn: "Label", FilterMode: "equal", FilterValue: "保存;O'Reilly"})
+	if len(p.Rows) != 1 || p.Rows[0][0].Value.Text != "1" || strings.Contains(p.QuerySQL, "Reilly") {
+		t.Fatal("quoted filter", p.Rows)
+	}
+	p = load(contract.DataOptions{Object: o, Limit: 2, FilterColumn: "ID", FilterMode: "greater", FilterValue: "0"})
+	if len(p.Rows) != 2 || p.Rows[1][0].Value.Text != "3" {
+		t.Fatal("integer filter", p.Rows)
+	}
+	for _, bad := range []contract.DataOptions{
+		{Object: n.Object("view", "Records"), Limit: 1},
+		{Object: o, Limit: 1, FilterColumn: "ID", FilterMode: "equal", FilterValue: "1 OR 1=1"},
+		{Object: o, Limit: 1, SortColumn: "ID] DESC"},
+		{Object: o, Limit: contract.DataMaxPageSize + 1},
+	} {
+		if _, e := r.AdvancedLoader(ctx, n.ProfileID, n.Catalog, "Records", bad); e == nil {
+			t.Fatal("invalid grid request")
+		}
 	}
 }
