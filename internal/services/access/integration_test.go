@@ -164,7 +164,7 @@ func TestAccessManagedFiles(t *testing.T) {
 func testGrid(t *testing.T, ctx context.Context, s *Session, q contract.QueryLease, n contract.NamespaceRef) {
 	t.Helper()
 	r := contract.ComposeData(s)
-	if r.AdvancedLoader == nil || r.Count == nil || r.Saver != nil {
+	if r.AdvancedLoader == nil || r.Count == nil || r.Saver == nil {
 		t.Fatal("grid capabilities")
 	}
 	_, err := q.Execute(ctx, n.Catalog, "INSERT INTO [Records] ([ID],[Label]) VALUES (-2,NULL);INSERT INTO [Records] ([ID],[Label]) VALUES (3,'other')")
@@ -184,7 +184,7 @@ func testGrid(t *testing.T, ctx context.Context, s *Session, q contract.QueryLea
 	load := func(opt contract.DataOptions) *contract.DataPage {
 		t.Helper()
 		p, e := r.AdvancedLoader(ctx, n.ProfileID, n.Catalog, "Records", opt)
-		if e != nil || p.Object != o || !p.StableOrder || !p.LiveRead || p.Editable == nil || *p.Editable {
+		if e != nil || p.Object != o || !p.StableOrder || !p.LiveRead || p.Editable == nil || !*p.Editable {
 			t.Fatal("page", e)
 		}
 		return p
@@ -204,6 +204,63 @@ func testGrid(t *testing.T, ctx context.Context, s *Session, q contract.QueryLea
 	p = load(contract.DataOptions{Object: o, Limit: 2, FilterColumn: "ID", FilterMode: "greater", FilterValue: "0"})
 	if len(p.Rows) != 2 || p.Rows[1][0].Value.Text != "3" {
 		t.Fatal("integer filter", p.Rows)
+	}
+	save := func(edits ...contract.DataEdit) {
+		t.Helper()
+		result, err := r.Saver(ctx, n.ProfileID, n.Catalog, "Records", edits)
+		if err != nil || !result.CommitConfirmed || !result.RefreshRequired || result.Applied != len(edits) || result.NativeJSON == "" {
+			t.Fatal("save", err, result)
+		}
+	}
+	p = load(contract.DataOptions{Object: o, Limit: 10})
+	if p.RowSnapshots[0] == nil || contract.DataColumnEditAllowed(p, "ID", "update") {
+		t.Fatal("missing protected identity")
+	}
+	update := contract.DataEdit{Kind: "update", Original: p.RowSnapshots[0], Values: map[string]contract.DataValue{"Label": {Kind: contract.Text, Text: "中'文;abc"}}}
+	insert := contract.DataEdit{Kind: "insert", Values: map[string]contract.DataValue{"ID": {Kind: contract.Integer, Text: "7"}, "Label": {Kind: contract.Null, Null: true}}}
+	save(update, insert)
+	p = load(contract.DataOptions{Object: o, Limit: 10})
+	if len(p.Rows) != 4 || p.Rows[0][1].Value.Text != "中'文;abc" || !p.Rows[3][1].Null {
+		t.Fatal("batch changes", p.Rows)
+	}
+	remove := contract.DataEdit{Kind: "delete", Original: p.RowSnapshots[3]}
+	update.Original = p.RowSnapshots[0]
+	update.Values = map[string]contract.DataValue{"Label": {Kind: contract.Null, Null: true}}
+	if _, err := q.Execute(ctx, n.Catalog, "UPDATE [Records] SET [Label]='中''文;ABC' WHERE [ID]=-2"); err != nil {
+		t.Fatal(err)
+	}
+	result, err := r.Saver(ctx, n.ProfileID, n.Catalog, "Records", []contract.DataEdit{remove, update})
+	if !errors.Is(err, contract.ErrDataConflict) || result.CommitConfirmed || result.CommitUncertain || result.Applied != 0 {
+		t.Fatal("stale batch", err, result)
+	}
+	p = load(contract.DataOptions{Object: o, Limit: 10})
+	if len(p.Rows) != 4 || p.Rows[0][1].Value.Text != "中'文;ABC" {
+		t.Fatal("failed rollback", p.Rows)
+	}
+	update.Original = p.RowSnapshots[0]
+	save(update, remove)
+	p = load(contract.DataOptions{Object: o, Limit: 10})
+	if len(p.Rows) != 3 || !p.Rows[0][1].Null {
+		t.Fatal("delete or null", p.Rows)
+	}
+	for _, invalid := range []contract.DataEdit{
+		{Kind: "update", Original: p.RowSnapshots[0], Values: map[string]contract.DataValue{"ID": {Text: "5"}}},
+		{Kind: "insert", Values: map[string]contract.DataValue{"ID": {Text: "2147483648"}}},
+		{Kind: "insert", Values: map[string]contract.DataValue{"Label": {Text: strings.Repeat("文", 256)}}},
+	} {
+		if _, err := r.Saver(ctx, n.ProfileID, n.Catalog, "Records", []contract.DataEdit{invalid}); err == nil {
+			t.Fatal("unsafe edit accepted")
+		}
+	}
+	if _, err := q.Execute(ctx, n.Catalog, "CREATE TABLE [AutoItems] ([ID] COUNTER PRIMARY KEY, [Label] TEXT(40))"); err != nil {
+		t.Fatal("autonumber fixture", err)
+	}
+	auto, err := r.AdvancedLoader(ctx, n.ProfileID, n.Catalog, "AutoItems", contract.DataOptions{Limit: 1, Object: n.Object("table", "AutoItems")})
+	if err != nil || auto.Editable == nil || *auto.Editable {
+		t.Fatal("AutoNumber incorrectly allowed", err)
+	}
+	if _, err := r.Saver(ctx, n.ProfileID, n.Catalog, "AutoItems", []contract.DataEdit{insert}); !errors.Is(err, contract.ErrDataReadOnly) {
+		t.Fatal("generated primary key", err)
 	}
 	for _, bad := range []contract.DataOptions{
 		{Object: n.Object("view", "Records"), Limit: 1},

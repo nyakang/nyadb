@@ -212,6 +212,20 @@ func (s *Session) page(ctx context.Context, id int64, catalog, name string, opt 
 			keys = append(keys, c.Name)
 		}
 	}
+	scope, err := s.editScope(ctx, t)
+	if err != nil {
+		return nil, err
+	}
+	editable = scope != ""
+	if editable {
+		p.ColumnEditKinds = map[string][]string{}
+		for _, c := range t.Columns {
+			p.ColumnEditKinds[c.Name] = []string{"insert"}
+			if c.Key != "PRI" {
+				p.ColumnEditKinds[c.Name] = append(p.ColumnEditKinds[c.Name], "update")
+			}
+		}
+	}
 	sorts := opt.Sorts
 	if opt.SortColumn != "" {
 		if len(sorts) > 0 {
@@ -284,8 +298,13 @@ func (s *Session) page(ctx context.Context, id int64, catalog, name string, opt 
 			cells[i] = contract.DataCell{Value: &v, Text: v.Display(), Null: v.Kind == contract.Null}
 		}
 		p.Rows = append(p.Rows, cells)
-		p.RowRefs = append(p.RowRefs, nil)
-		p.RowSnapshots = append(p.RowSnapshots, nil)
+		snap := agentbridge.OriginalGridRow(t, scope, row)
+		var ref *contract.RowRef
+		if snap != nil {
+			ref = &snap.Ref
+		}
+		p.RowRefs = append(p.RowRefs, ref)
+		p.RowSnapshots = append(p.RowSnapshots, snap)
 	}
 	p.CompletedAt = time.Now()
 	p.Duration = p.CompletedAt.Sub(start)

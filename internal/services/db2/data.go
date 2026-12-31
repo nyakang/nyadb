@@ -302,7 +302,7 @@ func (s *Session) dataPage(ctx context.Context, id int64, schema, name string, o
 			values[i] = contract.DataCell{Value: &v, Null: v.Kind == contract.Null, Text: v.Display(), Truncated: v.Truncated}
 		}
 		page.Rows = append(page.Rows, values)
-		snap := originalRow(t, scope, row)
+		snap := agentbridge.OriginalGridRow(t, scope, row)
 		var ref *contract.RowRef
 		if snap != nil {
 			ref = &snap.Ref

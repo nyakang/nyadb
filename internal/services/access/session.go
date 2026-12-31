@@ -24,16 +24,19 @@ const mainClass = "com.dbx.agent.access.AccessAgent"
 type Provider struct{ Store *driverstore.Store }
 
 type Session struct {
-	id       int64
-	path     string
-	timeout  int
-	file     os.FileInfo
-	runtime  *driverstore.Runtime
-	metadata *agentbridge.Session
-	queries  *agentbridge.QueryPool
-	closed   atomic.Bool
-	once     sync.Once
-	closeErr error
+	id             int64
+	path           string
+	timeout        int
+	connectTimeout time.Duration
+	editMu         sync.Mutex
+	editParams     map[string]any
+	file           os.FileInfo
+	runtime        *driverstore.Runtime
+	metadata       *agentbridge.Session
+	queries        *agentbridge.QueryPool
+	closed         atomic.Bool
+	once           sync.Once
+	closeErr       error
 }
 
 // UCanAccess caches a file in its JVM. Separate agents must not flush
@@ -105,6 +108,8 @@ func (p Provider) OpenManaged(ctx context.Context, id int64, config connections.
 		return nil, contract.ErrRevoked
 	}
 	params := map[string]any{"host": c.Path, "database": c.Path, "port": 0, "username": c.Username, "password": password}
+	s.connectTimeout = time.Duration(c.ConnectTimeoutSeconds) * time.Second
+	s.editParams = params
 	s.metadata, _, err = s.runtime.Client.OpenSession(open, params)
 	if err != nil {
 		return nil, err
@@ -152,6 +157,9 @@ func (s *Session) Close() error {
 	s.once.Do(func() {
 		defer s.releaseFile()
 		s.closed.Store(true)
+		s.editMu.Lock()
+		s.editParams = nil
+		s.editMu.Unlock()
 		s.queries.Close()
 		_, err := s.metadata.Close()
 		s.closeErr = errors.Join(err, s.runtime.Close())

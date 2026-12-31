@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/connections"
 
 	"github.com/nyakang/nyadb/internal/services/driverstore"
@@ -171,10 +172,22 @@ func TestAccessPublicFileQueryRecovery(t *testing.T) {
 	}
 	wait(func() bool { return !grid.Busy() })
 	page := grid.Page()
-	if page == nil || page.Editable == nil || *page.Editable || !page.StableOrder || len(page.Rows) != 1 || page.Rows[0][1].Value.Text != "原始值" {
+	if page == nil || page.Editable == nil || !*page.Editable || !page.StableOrder || len(page.Rows) != 1 || page.Rows[0][1].Value.Text != "原始值" {
 		t.Fatal("grid", grid.Error())
 	}
 	capture("grid")
+	click("批量编辑")
+	s.dataWorkspace.EditCell(services, grid, 0, "Label", contract.Cell{Kind: contract.Text, Text: "网格已保存"})
+	tt.Frame()
+	if !grid.HasDraft() {
+		t.Fatal("missing draft")
+	}
+	click("保存数据更改")
+	wait(func() bool { return !grid.Busy() })
+	if grid.HasDraft() || grid.Page() == nil || grid.Page().Rows[0][1].Value.Text != "网格已保存" {
+		t.Fatal("grid save", grid.Error())
+	}
+	capture("edited")
 	s.openMySQLStructure(services, catalog, items[0].Name)
 	d := s.currentTab().object
 	if d == nil || d.Object() != items[0].Ref {
@@ -191,7 +204,7 @@ func TestAccessPublicFileQueryRecovery(t *testing.T) {
 		t.Fatal("wrong query schema")
 	}
 	wait(func() bool { return !q.Preparing() })
-	q.Editor.Buffer.Set("UPDATE [Records] SET [Label]='已保存' WHERE [ID]=1")
+	q.Editor.Buffer.Set("UPDATE [Records] SET [Label]='已保存' WHERE [ID]=1 AND [Label]='网格已保存'")
 	click("运行当前或选中 SQL")
 	wait(func() bool { return !q.Loading() })
 	if q.Result() == nil || q.Result().AffectedRows != 1 {
