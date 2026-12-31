@@ -42,7 +42,7 @@ func (s *Session) dataQuery(ctx context.Context, o contract.ObjectRef, owner con
 		}
 		return err
 	}
-	if s.kind.IsIgnite() {
+	if s.kind.IsIgnite() || s.kind.IsHiveServer2() {
 		// The thin drivers cannot begin a transaction. Each statement is a
 		// separate live read. Preserve connection affinity and do not offer seek.
 		conn, err := s.db.Conn(ctx)
@@ -148,7 +148,13 @@ func (s *Session) dataProjection(t contract.Table, units int) string {
 			if typeKind(f.DatabaseType) == contract.Text && igniteString(f.DatabaseType) {
 				cols[i] = fmt.Sprintf("SUBSTRING(%s,1,%d)", c, units+1)
 			}
-		} else if s.kind == connections.Hive || s.kind == connections.Spark || s.kind == connections.Exasol || pgDataScalar(f.DatabaseType) {
+		} else if s.kind.IsHiveServer2() {
+			cols[i] = c
+			switch canonicalDataType(f.DatabaseType) {
+			case "string", "varchar", "char", "binary":
+				cols[i] = fmt.Sprintf("substring(%s,1,%d)", c, units+1)
+			}
+		} else if s.kind == connections.Exasol || pgDataScalar(f.DatabaseType) {
 			cols[i] = c
 		} else if s.kind == connections.KWDB && (canonicalDataType(f.DatabaseType) == "bytea" || canonicalDataType(f.DatabaseType) == "bytes") {
 			// KWDB supports left(BYTES, n) but only text substring.
@@ -258,7 +264,7 @@ func (s *Session) dataOrder(ctx context.Context, q queryer, t contract.Table, r 
 	cols := validColumns(t)
 	stable := len(t.Key) > 0 && len(t.Key) <= 16
 	var identity string
-	if s.kind.IsIgnite() {
+	if s.kind.IsIgnite() || s.kind.IsHiveServer2() {
 		stable = false
 	} else if s.kind == connections.SQLite {
 		var version int64
@@ -328,7 +334,7 @@ func (s *Session) dataOrder(ctx context.Context, q queryer, t contract.Table, r 
 		if f.Nullable || (s.kind.IsPostgreSQLFamily() && !pgDataScalar(f.DatabaseType) && !pgDataNumeric(f.DatabaseType) && !pgDataText(f.DatabaseType) && canonicalDataType(f.DatabaseType) != "bytea") {
 			stable = false
 		}
-		orders = append(orders, dataOrder{sort.Column, quote(sort.Column), sort.Descending})
+		orders = append(orders, dataOrder{sort.Column, quoteFor(s.kind, sort.Column), sort.Descending})
 	}
 	for _, key := range t.Key {
 		f := cols[key]
@@ -426,7 +432,7 @@ func (s *Session) advancedDataPage(ctx context.Context, q queryer, r contract.Pa
 		}
 		where = "(" + where + ") AND " + seek
 	}
-	text := "SELECT " + s.dataProjection(t, 1024) + " FROM " + qualified(t.Object) + " WHERE " + where
+	text := "SELECT " + s.dataProjection(t, 1024) + " FROM " + qualifiedFor(s.kind, t.Object) + " WHERE " + where
 	if len(order) > 0 {
 		var terms []string
 		for _, v := range order {
@@ -475,7 +481,7 @@ func (s *Session) advancedDataPage(ctx context.Context, q queryer, r contract.Pa
 	out.Limit = r.Limit
 	out.QuerySQL = text
 	out.StableOrder = stable
-	if s.kind.IsIgnite() {
+	if s.kind.IsIgnite() || s.kind.IsHiveServer2() {
 		out.LiveRead = true
 		out.PagingMode = "offset"
 		out.StableOrder = len(t.Key) > 0

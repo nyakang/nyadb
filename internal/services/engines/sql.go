@@ -41,7 +41,7 @@ func execute(ctx context.Context, c queryer, kind connections.Kind, src string, 
 		if word == "" {
 			continue
 		}
-		returns := word == "SELECT" || word == "WITH" || word == "SHOW" || word == "EXPLAIN" || word == "VALUES" || word == "TABLE" || word == "PRAGMA" || word == "CALL" || hasReturning(q)
+		returns := kind.IsHiveServer2() && (word == "DESCRIBE" || word == "DESC") || word == "SELECT" || word == "WITH" || word == "SHOW" || word == "EXPLAIN" || word == "VALUES" || word == "TABLE" || word == "PRAGMA" || word == "CALL" || hasReturning(q)
 		step := contract.StatementOutcome{SQL: q, State: "executed"}
 		if !returns {
 			r, err := c.ExecContext(ctx, q)
@@ -215,6 +215,14 @@ func cell(v any, decl string, kind connections.Kind) contract.Cell {
 		return contract.Cell{Kind: contract.DateTime, Text: n.Format(time.RFC3339Nano)}
 	case string:
 		k := contract.Text
+		if kind.IsHiveServer2() {
+			switch strings.TrimSuffix(typ, "_TYPE") {
+			case "DECIMAL":
+				k = contract.Decimal
+			case "DATE", "TIMESTAMP":
+				k = contract.DateTime
+			}
+		}
 		if kind == connections.Ignite3 {
 			switch typ {
 			case "DECIMAL":

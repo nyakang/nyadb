@@ -34,7 +34,6 @@ type stmt struct {
 	c     *conn
 	query string
 }
-type tx struct{ c *conn }
 type rows struct {
 	columns []string
 	types   []string
@@ -157,21 +156,21 @@ func (c *conn) check() error {
 	}
 	return nil
 }
-func (c *conn) Begin() (driver.Tx, error) { return c.begin() }
+
+// A successful Begin would promise rollback for writes which the Thrift
+// cursor sends directly to the server. No transaction handle is available.
+func (c *conn) Begin() (driver.Tx, error) {
+	if err := c.check(); err != nil {
+		return nil, err
+	}
+	return nil, errors.New("HiveServer2 driver does not support transactions")
+}
 func (c *conn) BeginTx(ctx context.Context, _ driver.TxOptions) (driver.Tx, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return c.begin()
+	return c.Begin()
 }
-func (c *conn) begin() (driver.Tx, error) {
-	if err := c.check(); err != nil {
-		return nil, err
-	}
-	return tx{c: c}, nil
-}
-func (tx) Commit() error   { return nil }
-func (tx) Rollback() error { return nil }
 func (c *conn) Prepare(query string) (driver.Stmt, error) {
 	if err := c.check(); err != nil {
 		return nil, err
@@ -185,12 +184,6 @@ func (s stmt) Exec(args []driver.Value) (driver.Result, error) {
 }
 func (s stmt) Query(args []driver.Value) (driver.Rows, error) {
 	return s.c.query(context.Background(), substitute(s.query, args))
-}
-func (tx tx) Exec(query string, args []driver.Value) (driver.Result, error) {
-	return tx.c.exec(context.Background(), substitute(query, args))
-}
-func (tx tx) Query(query string, args []driver.Value) (driver.Rows, error) {
-	return tx.c.query(context.Background(), substitute(query, args))
 }
 func (c *conn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
 	return c.exec(ctx, substituteNamed(query, args))
@@ -238,12 +231,17 @@ func (c *conn) query(ctx context.Context, query string) (driver.Rows, error) {
 		}
 	}
 	out := &rows{columns: columns, types: types}
+	// FetchOne only consults the Thrift null bitmap for typed nullable
+	// destinations. Keep these positional so duplicate aliases stay distinct.
+	vals := make([]any, len(types))
+	for i, typ := range types {
+		vals[i] = nullableDestination(typ)
+	}
 	for cursor.HasMore(ctx) {
 		if err := cursor.Error(); err != nil {
 			cursor.Close()
 			return nil, err
 		}
-		vals := make([]interface{}, len(columns))
 		cursor.FetchOne(ctx, vals...)
 		if err := cursor.Error(); err != nil {
 			cursor.Close()
@@ -251,7 +249,15 @@ func (c *conn) query(ctx context.Context, query string) (driver.Rows, error) {
 		}
 		row := make([]driver.Value, len(vals))
 		for i, v := range vals {
-			row[i] = value(v)
+			if b, ok := v.(*[]byte); ok && *b == nil {
+				continue
+			}
+			value, err := driver.DefaultParameterConverter.ConvertValue(v)
+			if err != nil {
+				cursor.Close()
+				return nil, err
+			}
+			row[i] = value
 		}
 		out.values = append(out.values, row)
 	}
@@ -262,12 +268,24 @@ func (c *conn) query(ctx context.Context, query string) (driver.Rows, error) {
 	cursor.Close()
 	return out, nil
 }
-func value(v interface{}) driver.Value {
-	switch x := v.(type) {
-	case nil, int8, int16, int32, int64, float32, float64, bool, string, []byte, time.Time:
-		return x
+func nullableDestination(typ string) any {
+	switch typ {
+	case "BOOLEAN_TYPE":
+		return new(*bool)
+	case "TINYINT_TYPE":
+		return new(*int8)
+	case "SMALLINT_TYPE":
+		return new(*int16)
+	case "INT_TYPE":
+		return new(*int32)
+	case "BIGINT_TYPE":
+		return new(*int64)
+	case "FLOAT_TYPE", "DOUBLE_TYPE":
+		return new(*float64)
+	case "BINARY_TYPE":
+		return new([]byte)
 	default:
-		return fmt.Sprint(x)
+		return new(*string)
 	}
 }
 func (r *rows) Columns() []string { return append([]string(nil), r.columns...) }
@@ -297,8 +315,12 @@ func substitute(query string, args []driver.Value) string {
 func substituteNamed(query string, args []driver.NamedValue) string {
 	var b strings.Builder
 	i := 0
+	inName := false
 	for _, r := range query {
-		if r == '?' && i < len(args) {
+		if r == '`' {
+			inName = !inName
+		}
+		if !inName && r == '?' && i < len(args) {
 			b.WriteString(literal(args[i].Value))
 			i++
 		} else {
@@ -313,7 +335,9 @@ func literal(v driver.Value) string {
 	}
 	switch x := v.(type) {
 	case string:
-		return "'" + strings.ReplaceAll(x, "'", "''") + "'"
+		// Hive and Spark both accept backslash escapes in SQL literals.
+		// Encode values separately from identifier and SQL syntax.
+		return fmt.Sprintf("decode(unhex('%X'),'UTF-8')", []byte(x))
 	case []byte:
 		return "X'" + fmt.Sprintf("%X", x) + "'"
 	case bool:

@@ -18,7 +18,10 @@ func (s *Session) Schemas(ctx context.Context) ([]string, error) {
 	return s.strategy.schemas(ctx, s.db)
 }
 func (s *Session) Objects(ctx context.Context, schema string) ([]contract.Object, error) {
-	if s.kind == connections.Hive || s.kind == connections.Spark {
+	if s.kind == connections.Kyuubi {
+		return s.kyuubiObjects(ctx, s.Namespace(schema))
+	}
+	if s.kind.IsHiveServer2() {
 		ctx, done := s.requestContext(ctx)
 		defer done()
 		if s.isClosed() {

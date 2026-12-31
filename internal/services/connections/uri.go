@@ -168,6 +168,8 @@ func ParseURI(raw string) (URIImport, error) {
 		kind = Ignite3
 	case "hive", "hives":
 		kind = Hive
+	case "kyuubi", "kyuubis":
+		kind = Kyuubi
 	case "spark", "sparks":
 		kind = Spark
 	case "nebula", "nebulagraph", "nebulas":
@@ -305,11 +307,22 @@ func ParseURI(raw string) (URIImport, error) {
 	if err != nil {
 		return fail(ErrURI)
 	}
+	if kind == Kyuubi {
+		if p.Database == "" {
+			p.Database = "default"
+		}
+		if auth, ok := options["auth"]; ok {
+			if len(auth) != 1 || !strings.EqualFold(auth[0], "NONE") {
+				return fail(ErrURIOptions)
+			}
+			delete(options, "auth")
+		}
+	}
 	if kind == Kingbase && (p.Database == "" || u.User == nil || p.Username == "") {
 		return fail(ErrURI)
 	}
 	switch strings.ToLower(u.Scheme) {
-	case "nebulas", "hives", "sparks":
+	case "kyuubis", "nebulas", "hives", "sparks":
 		p.TLSMode = "verify-full"
 		if modes, ok := options["sslmode"]; ok && (len(modes) != 1 || !strings.EqualFold(modes[0], "verify-full") && !strings.EqualFold(modes[0], "require")) {
 			return fail(ErrURIOptions)

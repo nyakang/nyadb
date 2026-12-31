@@ -31,7 +31,12 @@ func (hiveDialect) open(p connections.Profile, password string, _ func(context.C
 	q.Set("user", p.Username)
 	q.Set("password", password)
 	q.Set("auth", "NONE")
-	q.Set("connect_timeout", "15")
+	if p.Kind == connections.Kyuubi {
+		// The first session can start a Spark SQL engine before returning.
+		q.Set("connect_timeout", "120")
+	} else {
+		q.Set("connect_timeout", "15")
+	}
 	if p.TLSMode != "disable" {
 		q.Set("tls", "yes")
 		q.Set("tls_insecure_skip_verify", strconv.FormatBool(p.TLSMode == "require"))
@@ -82,9 +87,12 @@ func (hiveDialect) objects(ctx context.Context, q queryer, schema string) (*sql.
 	return q.QueryContext(ctx, `SELECT TABLE_NAME, TABLE_TYPE FROM information_schema.tables WHERE TABLE_SCHEMA=? ORDER BY TABLE_NAME`, schema)
 }
 
-func (hiveDialect) structure(ctx context.Context, _ *Session, q queryer, o contract.ObjectRef) (contract.Table, error) {
+func (hiveDialect) structure(ctx context.Context, s *Session, q queryer, o contract.ObjectRef) (contract.Table, error) {
+	return describeHiveTable(ctx, q, o, qualifiedFor(s.kind, o))
+}
+
+func describeHiveTable(ctx context.Context, q queryer, o contract.ObjectRef, name string) (contract.Table, error) {
 	t := contract.Table{Object: o}
-	name := o.Schema + "." + o.Name
 	rows, err := q.QueryContext(ctx, "DESCRIBE "+name)
 	if err != nil {
 		return t, err
@@ -96,6 +104,9 @@ func (hiveDialect) structure(ctx context.Context, _ *Session, q queryer, o contr
 			return t, err
 		}
 		column := strings.TrimSpace(name.String)
+		if column == "# Partition Information" {
+			break
+		}
 		if !name.Valid || column == "" || strings.HasPrefix(column, "#") || strings.HasPrefix(column, "--") {
 			continue
 		}

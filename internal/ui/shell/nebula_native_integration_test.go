@@ -16,7 +16,7 @@ import (
 )
 
 func TestQueryBeforeConnectionPreservesEngineNamespace(t *testing.T) {
-	for _, kind := range []connections.Kind{connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.NebulaGraph, connections.Exasol} {
+	for _, kind := range []connections.Kind{connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.NebulaGraph, connections.Exasol} {
 		t.Run(string(kind), func(t *testing.T) {
 			s, tt, profiles, _ := profileTestState(t)
 			p, _ := connections.Defaults(kind)

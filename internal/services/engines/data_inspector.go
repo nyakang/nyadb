@@ -24,7 +24,7 @@ func (s *Session) countData(ctx context.Context, id int64, schema, name string) 
 		if err != nil {
 			return err
 		}
-		return queryOne(ctx, q, "SELECT COUNT(*) FROM "+qualified(t.Object), nil, &count)
+		return queryOne(ctx, q, "SELECT COUNT(*) FROM "+qualifiedFor(s.kind, t.Object), nil, &count)
 	})
 	return count, err
 }

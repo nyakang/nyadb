@@ -51,13 +51,13 @@ func validateKWDBServer(ctx context.Context, db *sql.DB) error {
 }
 
 func (m *Manager) Connect(ctx context.Context, p connections.Profile, password string) error {
-	if !p.Kind.IsPostgreSQLFamily() && p.Kind != connections.SQLite && p.Kind != connections.Ignite && p.Kind != connections.Ignite3 && p.Kind != connections.Hive && p.Kind != connections.Spark && p.Kind != connections.Exasol {
+	if !p.Kind.IsPostgreSQLFamily() && p.Kind != connections.SQLite && p.Kind != connections.Ignite && p.Kind != connections.Ignite3 && !p.Kind.IsHiveServer2() && p.Kind != connections.Exasol {
 		return fmt.Errorf("unsupported engine %s", p.Kind)
 	}
 	if p.ID <= 0 || p.Database == "" {
 		return errors.New("profile and fixed database/file are required")
 	}
-	if p.Kind == connections.GaussDB || p.Kind == connections.Kingbase {
+	if p.Kind == connections.Kyuubi || p.Kind == connections.GaussDB || p.Kind == connections.Kingbase {
 		var err error
 		p, err = connections.NormalizeProfile(p)
 		if err != nil {
@@ -89,7 +89,7 @@ func (m *Manager) Connect(ctx context.Context, p connections.Profile, password s
 	if p.Kind == connections.Ignite || p.Kind == connections.Ignite3 {
 		maxConnections, sqlLimit = 8, 6
 	}
-	if p.Kind == connections.Hive || p.Kind == connections.Spark {
+	if p.Kind.IsHiveServer2() {
 		maxConnections, sqlLimit = 4, 3
 	}
 	if p.Kind == connections.Exasol {
@@ -299,14 +299,14 @@ func (s *Session) check(o contract.ObjectRef) error {
 }
 func quote(v string) string { return `"` + strings.ReplaceAll(v, `"`, `""`) + `"` }
 func quoteFor(kind connections.Kind, v string) string {
-	if kind == connections.Hive || kind == connections.Spark {
+	if kind.IsHiveServer2() {
 		return "`" + strings.ReplaceAll(v, "`", "``") + "`"
 	}
 	return quote(v)
 }
 func qualified(o contract.ObjectRef) string { return quote(o.Schema) + "." + quote(o.Name) }
 func qualifiedFor(kind connections.Kind, o contract.ObjectRef) string {
-	if kind == connections.Hive || kind == connections.Spark {
+	if kind.IsHiveServer2() {
 		return "`" + strings.ReplaceAll(o.Schema, "`", "``") + "`.`" + strings.ReplaceAll(o.Name, "`", "``") + "`"
 	}
 	return qualified(o)

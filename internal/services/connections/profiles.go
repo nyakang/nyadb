@@ -71,6 +71,7 @@ const (
 	Ignite3         Kind = "ignite3"
 	Hive            Kind = "hive"
 	Spark           Kind = "spark"
+	Kyuubi          Kind = "kyuubi"
 	NebulaGraph     Kind = "nebulagraph"
 	Exasol          Kind = "exasol"
 	Oracle          Kind = "oracle"

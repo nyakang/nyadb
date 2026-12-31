@@ -80,7 +80,7 @@ func connectionEditorTabNames(kind connections.Kind) []string {
 		return []string{"常规", "高级", "SSL", "备注"}
 	case connections.Access, connections.DB2, connections.IRIS, connections.Firebird, connections.ManticoreSearch, connections.DuckDB, connections.H2:
 		return []string{"常规", "高级", "备注"}
-	case connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.NebulaGraph, connections.Exasol:
+	case connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.NebulaGraph, connections.Exasol:
 		return []string{"常规", "SSL", "备注"}
 	case connections.SQLite:
 		return []string{"常规", "高级", "附加的数据库", "HTTP", "备注"}
@@ -320,7 +320,7 @@ func (s *State) connectionEditorGeneral(c *ui.Context, width float32) {
 			s.editorInputRow(c, "默认 Catalog：", "Trino 默认 Catalog", &p.Database, labelWidth, fieldWidth)
 			s.editorInputRow(c, "默认 Schema：", "Trino 默认 Schema", &p.TrinoOptions.DefaultSchema, labelWidth, fieldWidth)
 		}
-		if p.Kind.IsIgnite() || p.Kind == connections.Hive || p.Kind == connections.Spark || p.Kind == connections.NebulaGraph || p.Kind == connections.Exasol || p.Kind.IsPostgreSQLFamily() || p.Kind == connections.ClickHouse || p.Kind == connections.Doris || p.Kind == connections.SelectDB || p.Kind == connections.StarRocks || p.Kind == connections.SQLServer || p.Kind == connections.MongoDB || p.Kind == connections.Redis || p.Kind == connections.Dameng {
+		if p.Kind.IsIgnite() || p.Kind.IsHiveServer2() || p.Kind == connections.NebulaGraph || p.Kind == connections.Exasol || p.Kind.IsPostgreSQLFamily() || p.Kind == connections.ClickHouse || p.Kind == connections.Doris || p.Kind == connections.SelectDB || p.Kind == connections.StarRocks || p.Kind == connections.SQLServer || p.Kind == connections.MongoDB || p.Kind == connections.Redis || p.Kind == connections.Dameng {
 			s.editorInputRow(c, "初始数据库：", "初始数据库", &p.Database, labelWidth, fieldWidth)
 		}
 		if p.Kind == connections.Oracle {
