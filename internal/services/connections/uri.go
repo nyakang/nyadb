@@ -59,6 +59,12 @@ func ParseURI(raw string) (URIImport, error) {
 	if strings.HasPrefix(strings.ToLower(raw), "jdbc:db2://") {
 		raw = raw[len("jdbc:"):]
 	}
+	if strings.HasPrefix(strings.ToLower(raw), "jdbc:dremio:direct=") {
+		raw = "dremio://" + raw[len("jdbc:dremio:direct="):]
+	}
+	if strings.HasPrefix(strings.ToLower(raw), "jdbc:arrow-flight-sql://") {
+		raw = "arrow-flight-sql://" + raw[len("jdbc:arrow-flight-sql://"):]
+	}
 	if strings.HasPrefix(strings.ToLower(raw), "jdbc:iris://") {
 		raw = raw[len("jdbc:"):]
 	}
@@ -80,6 +86,8 @@ func ParseURI(raw string) (URIImport, error) {
 		return parseAccessURI(u)
 	case "db2":
 		return parseDB2URI(u)
+	case "dremio", "arrow-flight-sql":
+		return parseDremioURI(u)
 	case "iris":
 		return parseIRISURI(u)
 	case "firebird":

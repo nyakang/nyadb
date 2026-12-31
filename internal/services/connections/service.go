@@ -59,6 +59,10 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: Access, AccessOptions: AccessOptions{Version: 1, ConnectTimeoutSeconds: 30}}, nil
 	case DB2:
 		return Profile{Kind: DB2, Host: "localhost", Port: 50000, Username: "db2inst1", DB2Options: DB2Options{Version: 1, ConnectTimeoutSeconds: 30}}, nil
+	case Dremio:
+		var a DremioOptions
+		a.Version, a.Mode, a.ConnectTimeoutSeconds = 1, DremioLegacy, 60
+		return Profile{Kind: Dremio, Host: "localhost", Port: 31010, Database: "DREMIO", DremioOptions: a}, nil
 	case IRIS:
 		return Profile{Kind: IRIS, Host: "localhost", Port: 1972, Database: "USER", Username: "_SYSTEM", IRISOptions: IRISOptions{Version: 1, ConnectTimeoutSeconds: 30}}, nil
 	case Firebird:
