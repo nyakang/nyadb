@@ -453,12 +453,16 @@ type StructureColumn struct {
 }
 
 type StructureIndexColumn struct {
+	Expression      string `json:",omitempty"`
+	Included        bool   `json:",omitempty"`
 	Name, Direction string
 	Position        int64
 	SubPart         *int64
 }
 
 type StructureIndex struct {
+	Schema     string `json:",omitempty"`
+	Primary    bool   `json:",omitempty"`
 	Name, Type string
 	Unique     bool
 	Columns    []StructureIndexColumn

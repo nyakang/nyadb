@@ -178,30 +178,13 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 		if err := s.read(ctx, "get_table_ddl", params, &t.Definition); err != nil {
 			return nil, err
 		}
-		var indexes []struct {
-			Name    string
-			Columns []string
-			Unique  *bool `json:"is_unique"`
-		}
-		if err := s.read(ctx, "list_indexes", params, &indexes); err != nil {
-			return nil, err
-		}
 		seen := make(map[string]bool, len(t.Columns))
 		for _, col := range t.Columns {
 			seen[col.Name] = true
 		}
-		for _, index := range indexes {
-			if index.Unique == nil || index.Name == "" {
-				return nil, agentbridge.ErrProtocol
-			}
-			idx := contract.StructureIndex{Name: index.Name, Unique: *index.Unique}
-			for i, name := range index.Columns {
-				if !seen[name] {
-					return nil, contract.ErrUnsupported
-				}
-				idx.Columns = append(idx.Columns, contract.StructureIndexColumn{Name: name, Position: int64(i + 1)})
-			}
-			t.Indexes = append(t.Indexes, idx)
+		t.Indexes, err = s.indexes(ctx, o, seen)
+		if err != nil {
+			return nil, err
 		}
 		t.ForeignKeys, err = s.foreignKeys(ctx, o, seen)
 		if err != nil {

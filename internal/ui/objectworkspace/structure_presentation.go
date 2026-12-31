@@ -221,3 +221,23 @@ func (s *State) InspectorView(c *ui.Context, d *Document) {
 		fieldAttributes(c, field)
 	}
 }
+
+func db2IndexColumns(cols []contract.StructureIndexColumn) string {
+	var keys, included []string
+	for _, col := range cols {
+		name := col.Expression
+		if name == "" {
+			name = `"` + strings.ReplaceAll(col.Name, `"`, `""`) + `"`
+		}
+		if col.Included {
+			included = append(included, name)
+		} else {
+			keys = append(keys, name+" "+col.Direction)
+		}
+	}
+	text := strings.Join(keys, ", ")
+	if len(included) > 0 {
+		text += " INCLUDE (" + strings.Join(included, ", ") + ")"
+	}
+	return text
+}

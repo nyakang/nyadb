@@ -189,6 +189,10 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	run("INSERT INTO " + schema + ".PARENTS VALUES(1),(2)")
 	run("CREATE TABLE " + schema + ".ITEMS(ID INTEGER NOT NULL PRIMARY KEY, LABEL VARCHAR(40), CONSTRAINT FK_ITEM FOREIGN KEY (ID) REFERENCES " + schema + ".PARENTS(P_ID) ON DELETE RESTRICT ON UPDATE NO ACTION)")
 	defer run("DROP TABLE " + schema + ".ITEMS")
+	run("CREATE INDEX " + schema + `."Mix+ed" ON ` + schema + ".ITEMS (LABEL DESC, ID ASC)")
+	run("CREATE INDEX " + schema + `."PRIMARY" ON ` + schema + ".ITEMS (LABEL RANDOM)")
+	run("CREATE INDEX " + schema + ".LABEL_UP ON " + schema + ".ITEMS (UPPER(LABEL) DESC)")
+	run("CREATE UNIQUE INDEX " + schema + ".WITH_ID ON " + schema + ".ITEMS (LABEL) INCLUDE (ID)")
 	run("INSERT INTO " + schema + ".ITEMS VALUES (1,'original')")
 	run("CREATE VIEW " + schema + ".V_ITEMS AS SELECT * FROM " + schema + ".ITEMS")
 	defer run("DROP VIEW " + schema + ".V_ITEMS")
@@ -217,7 +221,7 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	s.openMySQLDatabase(services, schema, true)
 	wait(func() bool { return s.sessions.Current().Pending == "" })
 	items := s.sessions.Current().Cache[schema]
-	if len(items) != 9 || !s.toolbarActionAvailable("函数") || !s.toolbarActionAvailable("其它") {
+	if len(items) != 10 || !s.toolbarActionAvailable("函数") || !s.toolbarActionAvailable("其它") {
 		t.Fatal("missing Db2 objects", s.sessions.Current().Errors)
 	}
 	ns := contract.NamespaceRef{ProfileID: p.ID, Catalog: p.Database, Schema: schema}
@@ -269,6 +273,9 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 		t.Fatal("missing Db2 overload or procedure executed")
 	}
 	for _, item := range items {
+		if item.Name == "LABEL_UP_V" && item.Ref.Kind == "view" { // Db2 creates a backing view for the expression index.
+			continue
+		}
 		if item.Name == "PARENTS" || item.Ref.Kind == "function" || item.Ref.Kind == "procedure" || item.Ref.Kind == "sequence" {
 			continue
 		}
@@ -333,6 +340,11 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 		}
 		capture(item.Ref.Kind)
 		if item.Ref.Kind == "table" {
+			click("索引")
+			if len(d.Data().Indexes) != 5 || !tt.HasText(`"LABEL" RANDOM`) || !tt.HasText(`"LABEL" ASC INCLUDE ("ID")`) || !tt.HasText("LABEL_UP") || !tt.HasText("Mix+ed") || !tt.HasText(`"LABEL" DESC, "ID" ASC`) || !tt.HasText("PRIMARY") || !tt.HasText("REG") {
+				t.Fatal("index structure", d.Data().Indexes)
+			}
+			capture("indexes")
 			click("外键")
 			if len(d.Data().ForeignKeys) != 1 || !tt.HasText("引用模式") || !tt.HasText("FK_ITEM") || !tt.HasText("PARENTS") || !tt.HasText("P_ID") || !tt.HasText("RESTRICT") || !tt.HasText("NO ACTION") {
 				t.Fatal("foreign key structure", d.Data().ForeignKeys)

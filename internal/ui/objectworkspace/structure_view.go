@@ -364,7 +364,10 @@ func mysqlStructureIndexesView(c *ui.Context, t *Document) {
 		theme.EmptyTable(c, &t.indexes, translatedStructureColumns(mysqlStructureIndexColumns), locales.Text("没有已加载的表结构"))
 		return
 	}
-	indexes := mysqlStructureDesignIndexes(t.data.Indexes)
+	indexes := t.data.Indexes
+	if t.data.Engine != "Db2" {
+		indexes = mysqlStructureDesignIndexes(indexes)
+	}
 	if len(indexes) == 0 {
 		theme.EmptyTable(c, &t.indexes, translatedStructureColumns(mysqlStructureIndexColumns), locales.Text("此表没有可见的次级索引"))
 		return
@@ -376,9 +379,15 @@ func mysqlStructureIndexesView(c *ui.Context, t *Document) {
 		case 0:
 			value = index.Name
 		case 1:
-			value = mysqlStructureIndexColumnNames(index.Columns)
+			if t.data.Engine == "Db2" {
+				value = db2IndexColumns(index.Columns)
+			} else {
+				value = mysqlStructureIndexColumnNames(index.Columns)
+			}
 		case 2:
-			if index.Unique {
+			if index.Primary {
+				value = "PRIMARY"
+			} else if index.Unique {
 				value = "UNIQUE"
 			} else {
 				value = "NORMAL"
@@ -386,7 +395,11 @@ func mysqlStructureIndexesView(c *ui.Context, t *Document) {
 		case 3:
 			value = index.Type
 		}
-		ui.Text(c, value).FontSize(theme.Font(c, 12)).SingleLine()
+		tip := value
+		if col == 0 && index.Schema != "" {
+			tip = `"` + strings.ReplaceAll(index.Schema, `"`, `""`) + `"."` + strings.ReplaceAll(value, `"`, `""`) + `"`
+		}
+		ui.Text(c, value).FontSize(theme.Font(c, 12)).SingleLine().Tooltip(tip)
 	}).Grow(1)
 }
 
