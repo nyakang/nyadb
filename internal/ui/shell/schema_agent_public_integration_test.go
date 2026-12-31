@@ -22,6 +22,7 @@ import (
 
 func TestVastbasePublicWorkbench(t *testing.T) { verifySchemaWorkbench(t, connections.Vastbase) }
 func TestCachePublicWorkbench(t *testing.T)    { verifySchemaWorkbench(t, connections.Cache) }
+func TestUXDBPublicWorkbench(t *testing.T)     { verifySchemaWorkbench(t, connections.UXDB) }
 func TestVerticaPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.Vertica) }
 func TestHighGoPublicWorkbench(t *testing.T)   { verifySchemaWorkbench(t, connections.HighGo) }
 func TestGBase8aPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.GBase8a) }
@@ -42,17 +43,25 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		Username, Password, Database string
 		Port                         uint16
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "uilogin.json"))
+	catalogTable := kind == connections.UXDB
+	loginFile := "uilogin.json"
+	if catalogTable {
+		loginFile = "readonly.json"
+	}
+	data, err := os.ReadFile(filepath.Join(dir, loginFile))
 	if err != nil || json.Unmarshal(data, &login) != nil || login.Username == "" || login.Password == "" || login.Database == "" {
 		t.Fatal("fixture login")
 	}
 	schema := strings.ToUpper(login.Username)
 	name := fmt.Sprintf("NYAUI%d", time.Now().UnixNano())
 	idColumn, labelColumn := "ID", "LABEL"
-	readOnly := kind == connections.GBase8a
+	readOnly := kind == connections.GBase8a || catalogTable
 	if readOnly || kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.GBase8s || kind == connections.HighGo || kind == connections.Vertica {
 		schema, name = strings.ToLower(schema), strings.ToLower(name)
 		idColumn, labelColumn = "id", "label"
+	}
+	if catalogTable {
+		schema, name, idColumn, labelColumn = "ux_catalog", "ux_description", "objoid", "classoid"
 	}
 	target := schema + "." + name
 	if kind == connections.GBase8s {
@@ -210,40 +219,43 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		t.Fatal("lost saved settings")
 	}
 
-	// Own the disposable table on a separate connection so competing
-	// changes and saved values are observed outside the UI transaction.
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-	defer cancel()
-	fixture, err := (schemaagent.Provider{}).Open(ctx, p, login.Password)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer fixture.Close()
-	lease, err := fixture.(contract.QueryProvider).ReserveQuery(1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer lease.Release()
-	run := func(source string) contract.SQLResult {
-		t.Helper()
-		r, e := lease.Execute(ctx, schema, source)
-		if e != nil {
-			t.Fatal("fixture SQL", e)
+	var run func(string) contract.SQLResult
+	if !catalogTable {
+		// Own the disposable table on a separate connection so competing
+		// changes and saved values are observed outside the UI transaction.
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		fixture, err := (schemaagent.Provider{}).Open(ctx, p, login.Password)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return r
+		defer fixture.Close()
+		lease, err := fixture.(contract.QueryProvider).ReserveQuery(1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer lease.Release()
+		run = func(source string) contract.SQLResult {
+			t.Helper()
+			r, e := lease.Execute(ctx, schema, source)
+			if e != nil {
+				t.Fatal("fixture SQL", e)
+			}
+			return r
+		}
+		flagType, flag := "INTEGER", "1"
+		if kind == connections.Xugu {
+			flagType, flag = "BOOLEAN", "TRUE"
+		}
+		primary := "INTEGER PRIMARY KEY"
+		if kind == connections.Vertica {
+			primary += " ENABLED"
+		}
+		run("CREATE TABLE " + target + " (" + idColumn + " " + primary + "," + labelColumn + " VARCHAR(120), price DECIMAL(12,2), enabled " + flagType + ")")
+		defer run("DROP TABLE " + target)
+		run("INSERT INTO " + target + " VALUES (1,'你好',12.34," + flag + ")")
+		run("INSERT INTO " + target + " VALUES (2,NULL,NULL,NULL)")
 	}
-	flagType, flag := "INTEGER", "1"
-	if kind == connections.Xugu {
-		flagType, flag = "BOOLEAN", "TRUE"
-	}
-	primary := "INTEGER PRIMARY KEY"
-	if kind == connections.Vertica {
-		primary += " ENABLED"
-	}
-	run("CREATE TABLE " + target + " (" + idColumn + " " + primary + "," + labelColumn + " VARCHAR(120), price DECIMAL(12,2), enabled " + flagType + ")")
-	defer run("DROP TABLE " + target)
-	run("INSERT INTO " + target + " VALUES (1,'你好',12.34," + flag + ")")
-	run("INSERT INTO " + target + " VALUES (2,NULL,NULL,NULL)")
 	var services ui.Services
 	tt = ui.NewTester(func(c *ui.Context) { services = c.Services(); s.View(c) }, 1400, 950)
 	click("连接所选数据库")
@@ -262,7 +274,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		}
 	}
 	ns := contract.NamespaceRef{ProfileID: p.ID, Catalog: login.Database, Schema: schema}
-	if readOnly {
+	if kind == connections.GBase8a {
 		ns.Schema = ""
 	}
 	if item.Ref != ns.Object("table", name) {
@@ -275,7 +287,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	}
 	wait(func() bool { return !grid.Busy() })
 	page := grid.Page()
-	if page == nil || page.Editable == nil || *page.Editable == readOnly || len(page.Rows) != 2 || len(page.Columns) != 4 || page.Columns[0] != idColumn {
+	if page == nil || page.Editable == nil || *page.Editable == readOnly || len(page.Rows) < 2 || !catalogTable && len(page.Rows) != 2 || len(page.Columns) != 4 || page.Columns[0] != idColumn {
 		t.Fatal("table and edit permissions", grid.Error())
 	}
 	capture("grid")
@@ -334,14 +346,20 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		t.Fatal("wrong query schema")
 	}
 	wait(func() bool { return !q.Preparing() })
-	q.Editor.Buffer.Set("SELECT " + idColumn + "," + labelColumn + " FROM " + target + " WHERE " + idColumn + "=1")
+	query := "SELECT " + idColumn + "," + labelColumn + " FROM " + target + " WHERE " + idColumn + "=1"
+	fileQuery := "SELECT COUNT(*) FROM " + target + "; SELECT 4273 FROM " + target + " WHERE " + idColumn + "=1;"
+	if catalogTable {
+		query = "SELECT 1,description FROM ux_catalog.ux_description ORDER BY objoid LIMIT 1"
+		fileQuery = "SELECT COUNT(*) FROM ux_catalog.ux_description; SELECT 4273 FROM ux_catalog.ux_description LIMIT 1;"
+	}
+	q.Editor.Buffer.Set(query)
 	click("运行当前或选中 SQL")
 	wait(func() bool { return !q.Loading() })
 	if q.Result() == nil || len(q.Result().Sets) != 1 || len(q.Result().Sets[0].Rows) != 1 || q.Result().Sets[0].Rows[0][0].Text != "1" {
 		t.Fatal("qualified SQL", q.Error())
 	}
 	capture("query")
-	verifyManagedSQLFile(t, s, tt, wait, "SELECT COUNT(*) FROM "+target+"; SELECT 4273 FROM "+target+" WHERE "+idColumn+"=1;")
+	verifyManagedSQLFile(t, s, tt, wait, fileQuery)
 	capture("file")
 	receipt := q.Result().NativeJSON
 	generation := s.runtime.Generation(p.ID)

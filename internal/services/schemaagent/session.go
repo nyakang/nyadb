@@ -25,6 +25,8 @@ func Product(kind connections.Kind) (driverstore.Product, error) {
 		return driverstore.Product{Key: string(kind), Runtime: "native"}, nil
 	case connections.Cache:
 		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.cache.CacheAgent"}, nil
+	case connections.UXDB:
+		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.uxdb.UxdbAgent"}, nil
 	case connections.Vertica:
 		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.vertica.VerticaAgent"}, nil
 	case connections.HighGo:
@@ -120,6 +122,9 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 	}
 	if c.Kind == connections.GBase8s {
 		catalogSQL = `SELECT CASE WHEN TRIM(DBINFO('version','full')) LIKE 'GBase Server Version %' AND @@sql_mode='mysql' AND LENGTH('a\\b')=4 THEN TRIM(DBINFO('dbname')) END, TRIM(DBINFO('version','full')) FROM systables WHERE tabid=1`
+	}
+	if c.Kind == connections.UXDB {
+		catalogSQL = `SELECT CASE WHEN ux_catalog.version() LIKE 'UXsinoDB %' AND ux_catalog.current_setting('standard_conforming_strings')='on' THEN ux_catalog.current_database()::text END`
 	}
 	if c.Kind == connections.Cache {
 		catalogSQL = cacheSessionSQL(c.Username)
@@ -276,6 +281,14 @@ func (s *Session) decodeValue(typ string, raw json.RawMessage) (contract.Cell, e
 	// These drivers report the NAME type for CURRENT_DATABASE and CURRENT_SCHEMA.
 	if (s.desc.Kind == connections.Oscar || s.desc.Kind == connections.GBase8c || s.desc.Kind == connections.Vastbase || s.desc.Kind == connections.HighGo) && strings.EqualFold(typ, "name") {
 		typ = "VARCHAR"
+	}
+	if s.desc.Kind == connections.UXDB {
+		switch strings.ToUpper(typ) {
+		case "NAME":
+			typ = "VARCHAR"
+		case "OID":
+			typ = "BIGINT"
+		}
 	}
 	if s.desc.Kind == connections.GBase8s {
 		switch strings.ToUpper(typ) {

@@ -21,6 +21,7 @@ import (
 // Each fixture owns NYADB.GRID_TEST (ID primary key, LABEL, PRICE, ENABLED)
 // and GRID_VIEW (ID, LABEL). Row 1 contains 你好 and row 2 has a NULL label.
 func TestVastbaseSession(t *testing.T) { verifySchemaAgent(t, connections.Vastbase) }
+func TestUXDBSession(t *testing.T)     { verifySchemaAgent(t, connections.UXDB) }
 func TestCacheSession(t *testing.T)    { verifySchemaAgent(t, connections.Cache) }
 func TestVerticaSession(t *testing.T)  { verifySchemaAgent(t, connections.Vertica) }
 func TestHighGoSession(t *testing.T)   { verifySchemaAgent(t, connections.HighGo) }
@@ -41,7 +42,11 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 		Username, Password, Database string
 		Port                         uint16
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, "login.json"))
+	loginFile := "login.json"
+	if kind == connections.UXDB {
+		loginFile = "readonly.json"
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, loginFile))
 	if err != nil || json.Unmarshal(raw, &login) != nil || login.Database == "" || login.Username == "" || login.Password == "" {
 		t.Fatal("fixture login")
 	}
@@ -85,6 +90,10 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	}
 	defer opened.Close()
 	s := opened.(*Session)
+	if kind == connections.UXDB {
+		verifyUXDBCatalog(t, ctx, s, p, login.Password)
+		return
+	}
 	readOnly := kind == connections.GBase8a
 	lower := readOnly || kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.GBase8s || kind == connections.HighGo || kind == connections.Vertica
 	ident := func(name string) string {

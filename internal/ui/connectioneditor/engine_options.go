@@ -934,7 +934,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.phoenixOptions(c, width, tab)
 	case connections.Dremio:
 		return s.dremioOptions(c, width, tab)
-	case connections.Xugu, connections.YashanDB, connections.Oscar, connections.Vastbase, connections.GBase8a, connections.GBase8s, connections.GBase8c, connections.HighGo, connections.Cache, connections.Vertica:
+	case connections.Xugu, connections.YashanDB, connections.Oscar, connections.Vastbase, connections.GBase8a, connections.GBase8s, connections.GBase8c, connections.HighGo, connections.UXDB, connections.Cache, connections.Vertica:
 		return s.schemaAgentOptions(c, width, tab)
 	case connections.Kylin:
 		return s.kylinOptions(c, width, tab)

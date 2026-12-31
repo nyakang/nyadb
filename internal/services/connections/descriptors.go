@@ -26,6 +26,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "海量 Vastbase", "vastbase", "server", "vastbase", 5432, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
 	case Cache:
 		return Descriptor{kind, "InterSystems Caché", "cache", "server", "cache", 1972, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
+	case UXDB:
+		return Descriptor{kind, "优炫 UXDB", "uxdb", "server", "uxdb", 52025, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true}}, true
 	case Vertica:
 		return Descriptor{kind, "Vertica", "vertica", "server", "vertica", 5433, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
 	case HighGo:

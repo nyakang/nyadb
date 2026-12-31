@@ -47558,6 +47558,26 @@ func (msgs Messages) SchemaAgentCachePlain() string {
 	return Catalog.Format(msgs.locale, "schemaAgentCachePlain", nil)
 }
 
+// SchemaAgentUXDBName says "优炫 UXDB"
+// in the language the app shows.
+func SchemaAgentUXDBName() string { return In(i18n.Locale()).SchemaAgentUXDBName() }
+
+// SchemaAgentUXDBName says "优炫 UXDB"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentUXDBName() string {
+	return Catalog.Format(msgs.locale, "schemaAgentUXDBName", nil)
+}
+
+// SchemaAgentUXDBPlain says "UXDB 当前仅支持未加密连接。表格只读，执行 SQL 仍受数据库权限控制。"
+// in the language the app shows.
+func SchemaAgentUXDBPlain() string { return In(i18n.Locale()).SchemaAgentUXDBPlain() }
+
+// SchemaAgentUXDBPlain says "UXDB 当前仅支持未加密连接。表格只读，执行 SQL 仍受数据库权限控制。"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentUXDBPlain() string {
+	return Catalog.Format(msgs.locale, "schemaAgentUXDBPlain", nil)
+}
+
 // SchemaAgentVerticaPlain says "Vertica 当前仅支持未加密连接。编辑数据需要已启用的主键约束。"
 // in the language the app shows.
 func SchemaAgentVerticaPlain() string { return In(i18n.Locale()).SchemaAgentVerticaPlain() }

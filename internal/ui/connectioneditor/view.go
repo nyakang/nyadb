@@ -78,7 +78,7 @@ func connectionEditorTabNames(kind connections.Kind) []string {
 		return []string{"常规", "高级", "SSL", "备注"}
 	case connections.TDengine, connections.IoTDB, connections.HBase, connections.QuestDB, connections.RQLite, connections.Turso, connections.Consul, connections.Etcd, connections.Neo4j, connections.VictoriaMetrics, connections.InfluxDB, connections.InfluxDB3, connections.Milvus, connections.Weaviate, connections.ChromaDB, connections.Qdrant, connections.Meilisearch, connections.DynamoDB:
 		return []string{"常规", "高级", "SSL", "备注"}
-	case connections.Access, connections.DB2, connections.Phoenix, connections.Dremio, connections.IRIS, connections.Xugu, connections.YashanDB, connections.Oscar, connections.Vastbase, connections.GBase8a, connections.GBase8s, connections.GBase8c, connections.HighGo, connections.Cache, connections.Vertica, connections.Kylin, connections.Firebird, connections.ManticoreSearch, connections.DuckDB, connections.H2:
+	case connections.Access, connections.DB2, connections.Phoenix, connections.Dremio, connections.IRIS, connections.Xugu, connections.YashanDB, connections.Oscar, connections.Vastbase, connections.GBase8a, connections.GBase8s, connections.GBase8c, connections.HighGo, connections.UXDB, connections.Cache, connections.Vertica, connections.Kylin, connections.Firebird, connections.ManticoreSearch, connections.DuckDB, connections.H2:
 		return []string{"常规", "高级", "备注"}
 	case connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.Impala, connections.NebulaGraph, connections.Exasol:
 		return []string{"常规", "SSL", "备注"}

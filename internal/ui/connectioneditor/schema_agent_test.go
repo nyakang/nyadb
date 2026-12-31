@@ -14,6 +14,7 @@ func TestSchemaAgentURIKeepsOnlyMatchingDriver(t *testing.T) {
 	}{
 		{connections.Vastbase, "5432", "vastbase", "jdbc:vastbase"},
 		{connections.Cache, "1972", "_SYSTEM", "jdbc:cache"},
+		{connections.UXDB, "52025", "uxdb", "jdbc:uxdb"},
 		{connections.Vertica, "5433", "dbadmin", "jdbc:vertica"},
 		{connections.HighGo, "5866", "highgo", "jdbc:highgo"},
 		{connections.GBase8a, "5258", "gbasedbt", "jdbc:gbase8a"},

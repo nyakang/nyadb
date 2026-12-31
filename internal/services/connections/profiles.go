@@ -19,6 +19,7 @@ const (
 	Xugu            Kind = "xugu"
 	Vastbase        Kind = "vastbase"
 	Cache           Kind = "cache"
+	UXDB            Kind = "uxdb"
 	Vertica         Kind = "vertica"
 	HighGo          Kind = "highgo"
 	GBase8a         Kind = "gbase8a"

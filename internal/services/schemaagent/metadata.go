@@ -25,6 +25,20 @@ func (s *Session) Namespaces(ctx context.Context) ([]contract.Namespace, error) 
 	if err := s.read(ctx, "list_schemas", params, &names); err != nil {
 		return nil, err
 	}
+	if s.desc.Kind == connections.UXDB {
+		// The DBX agent deliberately omits ux_catalog from list_schemas.
+		// Offer it for inspection only when this login can see the namespace.
+		set, err := s.dataQuery(ctx, "SELECT nspname::text FROM ux_catalog.ux_namespace WHERE nspname='ux_catalog' AND ux_catalog.has_schema_privilege(oid,'USAGE')", 1)
+		if err != nil {
+			return nil, err
+		}
+		if len(set.Columns) != 1 {
+			return nil, agentbridge.ErrProtocol
+		}
+		if len(set.Rows) == 1 && set.Rows[0][0].Text == "ux_catalog" {
+			names = append(names, "ux_catalog")
+		}
+	}
 	out := make([]contract.Namespace, 0, len(names))
 	seen := map[string]bool{}
 	for _, name := range names {
@@ -61,7 +75,10 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 		TableType             string `json:"table_type"`
 	}
 	method := "list_objects"
-	if s.desc.Kind == connections.Vastbase {
+	if s.desc.Kind == connections.UXDB {
+		// The routine lookup in list_objects references a column missing in 2.1.
+		method = "list_tables"
+	} else if s.desc.Kind == connections.Vastbase {
 		// The package lookup in list_objects requires gs_namespace, which
 		// is absent in G100 A mode. list_tables scopes relations by schema.
 		method = "list_tables"
@@ -140,7 +157,7 @@ func (s *Session) dataObject(ctx context.Context, id int64, schema, name string,
 }
 
 func (s *Session) viewSource(ctx context.Context, o contract.ObjectRef) (string, error) {
-	if s.desc.Kind == connections.Xugu || s.desc.Kind == connections.Oscar || s.desc.Kind == connections.Vastbase || s.desc.Kind == connections.GBase8a || s.desc.Kind == connections.GBase8s {
+	if s.desc.Kind == connections.Xugu || s.desc.Kind == connections.Oscar || s.desc.Kind == connections.Vastbase || s.desc.Kind == connections.GBase8a || s.desc.Kind == connections.GBase8s || s.desc.Kind == connections.UXDB {
 		var source struct{ Name, Schema, Source string }
 		if err := s.read(ctx, "get_object_source", map[string]string{"schema": s.qualifier(o.Namespace()), "name": o.Name, "object_type": "VIEW"}, &source); err != nil {
 			return "", err
@@ -312,7 +329,8 @@ func (s *Session) tableDetails(ctx context.Context, t *contract.TableStructure) 
 		}
 		idx := contract.StructureIndex{Name: index.Name, Unique: *index.Unique}
 		for i, name := range index.Columns {
-			if !seen[name] {
+			// Some UXDB system tables have an implicit oid index.
+			if !seen[name] && !(s.desc.Kind == connections.UXDB && o.Schema == "ux_catalog" && name == "oid") {
 				return contract.ErrUnsupported
 			}
 			idx.Columns = append(idx.Columns, contract.StructureIndexColumn{Name: name, Position: int64(i + 1)})

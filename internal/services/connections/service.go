@@ -59,7 +59,7 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: Access, AccessOptions: AccessOptions{Version: 1, ConnectTimeoutSeconds: 30}}, nil
 	case DB2:
 		return Profile{Kind: DB2, Host: "localhost", Port: 50000, Username: "db2inst1", DB2Options: DB2Options{Version: 1, ConnectTimeoutSeconds: 30}}, nil
-	case Xugu, YashanDB, Oscar, Vastbase, GBase8a, GBase8s, GBase8c, HighGo, Cache, Vertica:
+	case Xugu, YashanDB, Oscar, Vastbase, GBase8a, GBase8s, GBase8c, HighGo, UXDB, Cache, Vertica:
 		desc, _ := Describe(kind)
 		p := Profile{Kind: kind, Host: "localhost", Port: desc.DefaultPort, SchemaAgentOptions: SchemaAgentOptions{Version: 1, ConnectTimeoutSeconds: 30}}
 		switch kind {
@@ -67,6 +67,8 @@ func Defaults(kind Kind) (Profile, error) {
 			p.Username = "vastbase"
 		case Cache:
 			p.Username = "_SYSTEM"
+		case UXDB:
+			p.Username = "uxdb"
 		case Vertica:
 			p.Username = "dbadmin"
 		case HighGo:

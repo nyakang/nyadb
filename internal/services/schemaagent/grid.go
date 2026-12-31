@@ -129,7 +129,18 @@ func (s *Session) page(ctx context.Context, id int64, schema, name string, opt c
 		dialect.TextLiteral = gbaseText
 		dialect.UnenforcedKeys = true
 	}
-	if s.desc.Kind == connections.Cache {
+	if s.desc.Kind == connections.UXDB {
+		// Map values for the grid without replacing native types in the inspector.
+		dialect.Kind = func(typ string) contract.CellKind {
+			switch strings.ToLower(typ) {
+			case "name", "text", `"char"`:
+				return contract.Text
+			case "oid":
+				return contract.Integer
+			}
+			return gridKind(typ)
+		}
+	} else if s.desc.Kind == connections.Cache {
 		dialect.Paginate = func(body string, offset int64, limit int) string {
 			inner := fmt.Sprintf("SELECT TOP %d %s", offset+int64(limit), body)
 			if offset == 0 {

@@ -4671,6 +4671,8 @@
   "schemaAgentGBase8aName": "GBase 8a",
   "schemaAgentGBase8aPlain": "GBase 8a EXPRESS tables can contain duplicate primary keys. Grids are read-only. Only unencrypted connections are supported.",
   "schemaAgentCachePlain": "Caché supports unencrypted connections only. Include the schema name in SQL.",
+  "schemaAgentUXDBName": "UXDB",
+  "schemaAgentUXDBPlain": "UXDB supports unencrypted connections only. Grids are read-only. SQL uses your database permissions.",
   "schemaAgentVerticaPlain": "Vertica supports unencrypted connections only. Grid edits require an enabled primary key.",
   "schemaAgentHighGoName": "HighGo",
   "schemaAgentHighGoPlain": "HighGo supports unencrypted connections only. Match the database name returned by the server.",

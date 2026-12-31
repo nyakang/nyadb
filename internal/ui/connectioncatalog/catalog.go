@@ -80,6 +80,7 @@ var databaseCatalog = []catalogEntry{
 	{"虚谷 XuguDB", "虚谷 XuguDB", "", "全部", "database", "#357ba6", connections.Xugu},
 	{"海量 Vastbase", "海量 Vastbase", "", "全部", "database", "#126cb5", connections.Vastbase},
 	{"InterSystems Caché", "InterSystems Caché", "", "全部", "database", "#385e9a", connections.Cache},
+	{"优炫 UXDB", "优炫 UXDB", "", "全部", "database", "#385e9a", connections.UXDB},
 	{"Vertica", "Vertica", "", "全部", "database", "#257563", connections.Vertica},
 	{"瀚高 HighGo", "瀚高 HighGo", "", "全部", "database", "#12688c", connections.HighGo},
 	{"南大通用 GBase 8a", "南大通用 GBase 8a", "", "全部", "database", "#385e9a", connections.GBase8a},
@@ -116,7 +117,7 @@ var databaseCatalog = []catalogEntry{
 	{"Nacos", "Nacos", "", "全部", "database", "#d02020", connections.Nacos},
 }
 
-var catalogEngines = []string{"Microsoft Access", "IBM Db2", "虚谷 XuguDB", "神通 OSCAR", "崖山 YashanDB", "Apache Kylin", "Apache Phoenix", "Dremio", "InterSystems IRIS", "Firebird", "MySQL", "PostgreSQL", "Apache Cloudberry", "OpenTenBase", "SQL Server", "Oracle", "SQLite", "DuckDB", "ClickHouse", "Apache Doris", "SelectDB", "StarRocks", "PrestoSQL", "Trino", "Databend", "MariaDB", "TiDB", "TDSQL", "PolarDB", "GreatSQL", "Dolt", "OceanBase", "CockroachDB", "KWDB", "openGauss", "GaussDB", "KingbaseES", "海量 Vastbase", "InterSystems Caché", "Vertica", "瀚高 HighGo", "南大通用 GBase 8a", "南大通用 GBase 8s", "南大通用 GBase 8c", "达梦", "MongoDB", "Redis", "Elasticsearch", "Easysearch", "Apache Solr", "Apache Cassandra", "Apache CouchDB", "Meilisearch", "Qdrant", "ChromaDB", "Milvus", "Weaviate", "InfluxDB", "InfluxDB 3", "VictoriaMetrics", "Neo4j", "NebulaGraph", "Exasol", "etcd", "Consul", "ZooKeeper", "Snowflake", "H2", "Apache Ignite", "Apache Ignite 3", "Apache Hive", "Apache Impala", "Apache Kyuubi", "Apache Spark SQL", "RQLite", "Turso", "QuestDB", "TDengine", "Apache IoTDB", "Apache HBase", "Manticore Search", "Amazon DynamoDB", "MQTT", "RabbitMQ", "Apache Kafka", "Apache RocketMQ", "Apache Pulsar", "Nacos"}
+var catalogEngines = []string{"Microsoft Access", "IBM Db2", "虚谷 XuguDB", "神通 OSCAR", "崖山 YashanDB", "Apache Kylin", "Apache Phoenix", "Dremio", "InterSystems IRIS", "Firebird", "MySQL", "PostgreSQL", "Apache Cloudberry", "OpenTenBase", "SQL Server", "Oracle", "SQLite", "DuckDB", "ClickHouse", "Apache Doris", "SelectDB", "StarRocks", "PrestoSQL", "Trino", "Databend", "MariaDB", "TiDB", "TDSQL", "PolarDB", "GreatSQL", "Dolt", "OceanBase", "CockroachDB", "KWDB", "openGauss", "GaussDB", "KingbaseES", "海量 Vastbase", "InterSystems Caché", "优炫 UXDB", "Vertica", "瀚高 HighGo", "南大通用 GBase 8a", "南大通用 GBase 8s", "南大通用 GBase 8c", "达梦", "MongoDB", "Redis", "Elasticsearch", "Easysearch", "Apache Solr", "Apache Cassandra", "Apache CouchDB", "Meilisearch", "Qdrant", "ChromaDB", "Milvus", "Weaviate", "InfluxDB", "InfluxDB 3", "VictoriaMetrics", "Neo4j", "NebulaGraph", "Exasol", "etcd", "Consul", "ZooKeeper", "Snowflake", "H2", "Apache Ignite", "Apache Ignite 3", "Apache Hive", "Apache Impala", "Apache Kyuubi", "Apache Spark SQL", "RQLite", "Turso", "QuestDB", "TDengine", "Apache IoTDB", "Apache HBase", "Manticore Search", "Amazon DynamoDB", "MQTT", "RabbitMQ", "Apache Kafka", "Apache RocketMQ", "Apache Pulsar", "Nacos"}
 var catalogVendors = catalogTreeVendorOrder
 
 func catalogMatch(e catalogEntry, query string, engines, vendors map[string]bool) bool {
