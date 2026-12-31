@@ -65,7 +65,7 @@ func (s *Session) editValue(c contract.StructureColumn, v contract.DataValue) (s
 			break
 		}
 		if int64(len(v.Text)) <= *c.CharacterMaxLength {
-			if s.desc.Kind == connections.Vertica {
+			if s.desc.Kind == connections.Vertica || s.desc.Kind == connections.GBase8s {
 				return literal(v.Text), nil
 			}
 			if s.mode != "" {
@@ -133,11 +133,15 @@ func (s *Session) save(ctx context.Context, id int64, schema, name string, edits
 	if scope == "" {
 		return out, contract.ErrDataReadOnly
 	}
-	dialect.Ident, dialect.Value = quote, s.editValue
-	dialect.Target = func(o contract.ObjectRef) string { return quote(o.Schema) + "." + quote(o.Name) }
+	dialect.Ident, dialect.Value = s.ident, s.editValue
+	dialect.Target = s.target
 	dialect.CompareText = func(col, val string) string { return "RAWTOHEX(" + col + ")=RAWTOHEX(" + val + ")" }
 	if s.desc.Kind == connections.Vertica {
 		dialect.CompareText = verticaCompare
+	} else if s.desc.Kind == connections.GBase8s {
+		dialect.CompareText = func(col, val string) string {
+			return col + "=" + val + " AND OCTET_LENGTH(" + col + ")=OCTET_LENGTH(" + val + ")"
+		}
 	} else if s.mode != "" {
 		dialect.CompareText = func(col, val string) string {
 			return "pg_catalog.convert_to(" + col + ",'UTF8')=pg_catalog.convert_to(" + val + ",'UTF8')"

@@ -24,6 +24,7 @@ func TestVastbasePublicWorkbench(t *testing.T) { verifySchemaWorkbench(t, connec
 func TestVerticaPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.Vertica) }
 func TestHighGoPublicWorkbench(t *testing.T)   { verifySchemaWorkbench(t, connections.HighGo) }
 func TestGBase8aPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.GBase8a) }
+func TestGBase8sPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.GBase8s) }
 func TestGBase8cPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.GBase8c) }
 func TestOscarPublicWorkbench(t *testing.T)    { verifySchemaWorkbench(t, connections.Oscar) }
 func TestXuguPublicWorkbench(t *testing.T)     { verifySchemaWorkbench(t, connections.Xugu) }
@@ -48,11 +49,14 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	name := fmt.Sprintf("NYAUI%d", time.Now().UnixNano())
 	idColumn, labelColumn := "ID", "LABEL"
 	readOnly := kind == connections.GBase8a
-	if readOnly || kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.HighGo || kind == connections.Vertica {
+	if readOnly || kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.GBase8s || kind == connections.HighGo || kind == connections.Vertica {
 		schema, name = strings.ToLower(schema), strings.ToLower(name)
 		idColumn, labelColumn = "id", "label"
 	}
 	target := schema + "." + name
+	if kind == connections.GBase8s {
+		target = login.Database + "." + name
+	}
 	desc, _ := connections.Describe(kind)
 	title := key + " UI"
 	product, err := schemaagent.Product(kind)

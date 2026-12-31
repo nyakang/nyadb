@@ -68,7 +68,7 @@ func ParseURI(raw string) (URIImport, error) {
 	if strings.HasPrefix(strings.ToLower(raw), "jdbc:arrow-flight-sql://") {
 		raw = "arrow-flight-sql://" + raw[len("jdbc:arrow-flight-sql://"):]
 	}
-	for _, scheme := range []string{"xugu", "oscar", "yasdb", "iris", "kylin", "highgo", "vertica", "gbase", "gbase8a", "gbase8c", "vastbase"} {
+	for _, scheme := range []string{"xugu", "oscar", "yasdb", "iris", "kylin", "highgo", "vertica", "gbase", "gbase8a", "gbase8s", "gbasedbt-sqli", "gbase8c", "vastbase"} {
 		if strings.HasPrefix(strings.ToLower(raw), "jdbc:"+scheme+"://") {
 			raw = raw[len("jdbc:"):]
 			break
@@ -104,6 +104,14 @@ func ParseURI(raw string) (URIImport, error) {
 		return parseJDBCServerURI(u, HighGo)
 	case "gbase", "gbase8a":
 		return parseJDBCServerURI(u, GBase8a)
+	case "gbasedbt-sqli", "gbase8s":
+		if db, opts, ok := strings.Cut(u.Path, ":"); ok {
+			if !strings.EqualFold(opts, "GBASEDBTSERVER=gbase8s") {
+				return fail(ErrURIOptions)
+			}
+			u.Path = db
+		}
+		return parseJDBCServerURI(u, GBase8s)
 	case "gbase8c":
 		return parseJDBCServerURI(u, GBase8c)
 	case "oscar":

@@ -21,6 +21,7 @@ const (
 	Vertica         Kind = "vertica"
 	HighGo          Kind = "highgo"
 	GBase8a         Kind = "gbase8a"
+	GBase8s         Kind = "gbase8s"
 	GBase8c         Kind = "gbase8c"
 	Oscar           Kind = "oscar"
 	YashanDB        Kind = "yashandb"

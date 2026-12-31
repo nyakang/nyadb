@@ -17,6 +17,7 @@ func TestSchemaAgentURIAndPackageIsolation(t *testing.T) {
 		{"vertica", connections.Vertica, 5433, "dbadmin"}, {"jdbc:vertica", connections.Vertica, 5433, "dbadmin"},
 		{"highgo", connections.HighGo, 5866, "highgo"}, {"jdbc:highgo", connections.HighGo, 5866, "highgo"},
 		{"jdbc:gbase", connections.GBase8a, 5258, "gbasedbt"}, {"gbase8a", connections.GBase8a, 5258, "gbasedbt"}, {"jdbc:gbase8a", connections.GBase8a, 5258, "gbasedbt"},
+		{"jdbc:gbasedbt-sqli", connections.GBase8s, 9088, "gbasedbt"}, {"gbase8s", connections.GBase8s, 9088, "gbasedbt"}, {"jdbc:gbase8s", connections.GBase8s, 9088, "gbasedbt"},
 		{"gbase8c", connections.GBase8c, 5432, "gbase"}, {"jdbc:gbase8c", connections.GBase8c, 5432, "gbase"},
 		{"oscar", connections.Oscar, 2003, "SYSDBA"}, {"jdbc:oscar", connections.Oscar, 2003, "SYSDBA"},
 		{"xugu", connections.Xugu, 5138, ""}, {"jdbc:xugu", connections.Xugu, 5138, ""},
@@ -61,6 +62,19 @@ func TestSchemaAgentURIAndPackageIsolation(t *testing.T) {
 	for _, secret := range []string{"a%3BIP=other", "%20secret", "secret%20", "a%0Ab", "a%0Db"} {
 		if _, err := connections.ParseURI("xugu://tester:" + secret + "@localhost/Test"); err == nil {
 			t.Error("invalid native credential")
+		}
+	}
+}
+
+func TestGBase8sServerURI(t *testing.T) {
+	const base = "jdbc:gbasedbt-sqli://tester@localhost:9088/db:"
+	u, err := connections.ParseURI(base + "GBASEDBTSERVER=gbase8s")
+	if err != nil || u.Profile.Database != "db" || u.Profile.Kind != connections.GBase8s {
+		t.Fatal(err)
+	}
+	for _, extra := range []string{"GBASEDBTSERVER=other", "GBASEDBTSERVER=gbase8s;DB_LOCALE=en_US", "USER=other", ""} {
+		if _, err := connections.ParseURI(base + extra); err == nil {
+			t.Error("accepted", extra)
 		}
 	}
 }

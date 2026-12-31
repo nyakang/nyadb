@@ -24,6 +24,7 @@ func TestVastbaseSession(t *testing.T) { verifySchemaAgent(t, connections.Vastba
 func TestVerticaSession(t *testing.T)  { verifySchemaAgent(t, connections.Vertica) }
 func TestHighGoSession(t *testing.T)   { verifySchemaAgent(t, connections.HighGo) }
 func TestGBase8aSession(t *testing.T)  { verifySchemaAgent(t, connections.GBase8a) }
+func TestGBase8sSession(t *testing.T)  { verifySchemaAgent(t, connections.GBase8s) }
 func TestGBase8cSession(t *testing.T)  { verifySchemaAgent(t, connections.GBase8c) }
 func TestOscarSession(t *testing.T)    { verifySchemaAgent(t, connections.Oscar) }
 func TestXuguSession(t *testing.T)     { verifySchemaAgent(t, connections.Xugu) }
@@ -48,6 +49,12 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	uri, err := connections.ParseURI(string(kind) + "://" + url.User(login.Username).String() + "@127.0.0.1/" + login.Database)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if kind == connections.GBase8s {
+		uri, err = connections.ParseURI("jdbc:gbasedbt-sqli://" + url.User(login.Username).String() + "@127.0.0.1/" + login.Database + ":GBASEDBTSERVER=gbase8s")
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	p := uri.Profile
 	if login.Port != 0 {
@@ -78,7 +85,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	defer opened.Close()
 	s := opened.(*Session)
 	readOnly := kind == connections.GBase8a
-	lower := readOnly || kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.HighGo || kind == connections.Vertica
+	lower := readOnly || kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.GBase8s || kind == connections.HighGo || kind == connections.Vertica
 	ident := func(name string) string {
 		if lower {
 			return strings.ToLower(name)
@@ -234,6 +241,27 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if other, err := provider.Open(ctx, bad, login.Password); err == nil {
 		other.Close()
 		t.Fatal("wrong database")
+	}
+	if kind == connections.GBase8s {
+		// The second disposable database has the same owner and table but no transaction log.
+		noLog := p
+		noLog.Database = "nyanolog"
+		other, err := provider.Open(ctx, noLog, login.Password)
+		if err != nil {
+			t.Fatal("unlogged fixture", err)
+		}
+		defer other.Close()
+		data := contract.ComposeData(other)
+		page, err := data.AdvancedLoader(ctx, p.ID, schema, o.Name, contract.DataOptions{Limit: 2})
+		if err != nil || page.Editable == nil || *page.Editable || !page.StableOrder || len(page.ColumnMetadata) != 2 || len(page.Rows) != 0 || !strings.Contains(page.QuerySQL, "`nyanolog`.`grid_test`") {
+			t.Fatal("unlogged grid", err)
+		}
+		if count, e := data.Count(ctx, p.ID, schema, o.Name); e != nil || count != 0 {
+			t.Fatal("unlogged count", e)
+		}
+		if _, err = data.Saver(ctx, p.ID, schema, o.Name, []contract.DataEdit{{Kind: "insert", Values: map[string]contract.DataValue{"id": {Text: "1"}}}}); !errors.Is(err, contract.ErrDataReadOnly) {
+			t.Fatal("unlogged write", err)
+		}
 	}
 	// Never send incorrect credentials for a real fixture account.
 	p.Username = "NYADB_ABSENT_USER"

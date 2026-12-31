@@ -69,6 +69,9 @@ func (s *Session) checkEditScope(ctx context.Context, t *contract.TableStructure
  AND s.SCHEMA_NAME=` + literal(t.Object.Schema) + " AND t.TABLE_NAME=" + literal(t.Name) + " ORDER BY c.COL_NO"
 	if s.desc.Kind == connections.Vertica {
 		sql = verticaKeySQL(t.Object)
+	} else if s.desc.Kind == connections.GBase8s {
+		sql = gbase8sKeySQL(t.Object) + ` AND NOT EXISTS(SELECT 1 FROM systriggers tr WHERE tr.tabid=t.tabid)
+ AND EXISTS(SELECT 1 FROM sysmaster.sysdatabases d WHERE d.is_logging=1 AND d.is_case_insens=0 AND d.name=` + literal(s.catalog) + ")"
 	} else if s.mode != "" {
 		sql = pgKeySQL(t.Object)
 	} else if s.desc.Kind == connections.Oscar {
@@ -98,6 +101,8 @@ func (s *Session) checkEditScope(ctx context.Context, t *contract.TableStructure
 			writeGuard := pgWriteGuard
 			if s.desc.Kind == connections.Vertica {
 				writeGuard = verticaWriteGuard
+			} else if s.desc.Kind == connections.GBase8s {
+				writeGuard = gbase8sGuard
 			}
 			guard, err := writeGuard(sql, set.Rows[0][0].Text, set.Rows[0][2].Text)
 			if err != nil {

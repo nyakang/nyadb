@@ -15,7 +15,9 @@ func (s *State) editorSchemaAgentFields(c *ui.Context, labelWidth, fieldWidth fl
 	a := &p.SchemaAgentOptions
 	s.editorInputRow(c, "数据库：", "目标数据库名", &p.Database, labelWidth, fieldWidth)
 	s.managedLoginFields(c, labelWidth, fieldWidth, &s.schemaAgentDriverChoice, &a.DriverVersion, &a.DriverSHA256, "数据库驱动包", SchemaAgentDriverPackageFile, s.selectSchemaAgentDriver)
-	if p.Kind == connections.GBase8a {
+	if p.Kind == connections.GBase8s {
+		ui.Text(c, locales.Text("GBase 8s 当前仅支持未加密连接，服务名为 gbase8s。")).Wrap()
+	} else if p.Kind == connections.GBase8a {
 		ui.Text(c, locales.Text("GBase 8a 的 EXPRESS 表允许主键重复。数据表格只读，当前仅支持未加密连接。")).Wrap()
 	} else if p.Kind == connections.Vertica {
 		ui.Text(c, locales.Text("Vertica 当前仅支持未加密连接。编辑数据需要已启用的主键约束。")).Wrap()

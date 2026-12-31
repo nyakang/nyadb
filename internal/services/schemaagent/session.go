@@ -1,5 +1,4 @@
 // Package schemaagent binds schema-aware products to their DBX agents.
-// They expose a single catalog with named schemas and the same grid syntax.
 package schemaagent
 
 import (
@@ -30,6 +29,8 @@ func Product(kind connections.Kind) (driverstore.Product, error) {
 		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.highgo.HighgoAgent"}, nil
 	case connections.GBase8a:
 		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.gbase8a.Gbase8aAgent"}, nil
+	case connections.GBase8s:
+		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.gbase8s.Gbase8sAgent"}, nil
 	case connections.GBase8c:
 		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.gbase8c.Gbase8cAgent"}, nil
 	case connections.Oscar:
@@ -115,6 +116,9 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 		catalogSQL = "SELECT CASE WHEN " + productMode + " AND pg_catalog.current_setting('standard_conforming_strings')='on' THEN pg_catalog.current_database()::text END, pg_catalog.current_setting('sql_compatibility')"
 		split = sqltext.SplitOpenGauss
 	}
+	if c.Kind == connections.GBase8s {
+		catalogSQL = `SELECT CASE WHEN TRIM(DBINFO('version','full')) LIKE 'GBase Server Version %' AND @@sql_mode='mysql' AND LENGTH('a\\b')=4 THEN TRIM(DBINFO('dbname')) END, TRIM(DBINFO('version','full')) FROM systables WHERE tabid=1`
+	}
 	if c.Kind == connections.Vertica {
 		// Vertica has SHOW STANDARD_CONFORMING_STRINGS but no current_setting.
 		// Verify literal semantics on the actual session, including the writer.
@@ -150,6 +154,8 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 	params := map[string]any{"host": host, "port": c.Port, "database": c.Database, "username": c.Username, "password": password}
 	if c.Kind == connections.Vastbase {
 		params["url_params"] = "sslmode=disable"
+	} else if c.Kind == connections.GBase8s {
+		params["gbase_server"] = "gbase8s"
 	}
 	metadata, _, err := runtime.Client.OpenSession(open, params)
 	if err != nil {
@@ -163,7 +169,7 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 	if err != nil {
 		return nil, err
 	}
-	if c.Kind == connections.Vastbase || c.Kind == connections.GBase8c || c.Kind == connections.HighGo || c.Kind == connections.Vertica {
+	if c.Kind == connections.Vastbase || c.Kind == connections.GBase8c || c.Kind == connections.HighGo || c.Kind == connections.Vertica || c.Kind == connections.GBase8s {
 		if len(set.Columns) != 2 || len(set.Rows) != 1 || set.Rows[0][1].Kind != contract.Text || set.Rows[0][1].Text == "" || set.Rows[0][1].Truncated {
 			return nil, agentbridge.ErrProtocol
 		}
@@ -265,6 +271,14 @@ func (s *Session) decodeValue(typ string, raw json.RawMessage) (contract.Cell, e
 	// These drivers report the NAME type for CURRENT_DATABASE and CURRENT_SCHEMA.
 	if (s.desc.Kind == connections.Oscar || s.desc.Kind == connections.GBase8c || s.desc.Kind == connections.Vastbase || s.desc.Kind == connections.HighGo) && strings.EqualFold(typ, "name") {
 		typ = "VARCHAR"
+	}
+	if s.desc.Kind == connections.GBase8s {
+		switch strings.ToUpper(typ) {
+		case "SERIAL":
+			typ = "INTEGER"
+		case "LVARCHAR":
+			typ = "VARCHAR"
+		}
 	}
 	return agentbridge.DecodeStandardValue(typ, raw)
 }

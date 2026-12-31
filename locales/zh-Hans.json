@@ -4666,6 +4666,8 @@
   "dremioInvalidTarget": "请检查 Dremio 主机和用户名",
   "dremioModeLabel": "连接模式：",
   "dremioMode": "Dremio 连接模式",
+  "schemaAgentGBase8sName": "南大通用 GBase 8s",
+  "schemaAgentGBase8sPlain": "GBase 8s 当前仅支持未加密连接，服务名为 gbase8s。",
   "schemaAgentGBase8aName": "南大通用 GBase 8a",
   "schemaAgentGBase8aPlain": "GBase 8a 的 EXPRESS 表允许主键重复。数据表格只读，当前仅支持未加密连接。",
   "schemaAgentVerticaPlain": "Vertica 当前仅支持未加密连接。编辑数据需要已启用的主键约束。",

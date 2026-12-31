@@ -16,6 +16,7 @@ func TestSchemaAgentURIKeepsOnlyMatchingDriver(t *testing.T) {
 		{connections.Vertica, "5433", "dbadmin", "jdbc:vertica"},
 		{connections.HighGo, "5866", "highgo", "jdbc:highgo"},
 		{connections.GBase8a, "5258", "gbasedbt", "jdbc:gbase8a"},
+		{connections.GBase8s, "9088", "gbasedbt", "jdbc:gbase8s"},
 		{connections.GBase8c, "5432", "gbase", "jdbc:gbase8c"},
 		{connections.Oscar, "2003", "SYSDBA", "jdbc:oscar"},
 		{connections.Xugu, "5138", "", "jdbc:xugu"}, {connections.YashanDB, "1688", "sys", "jdbc:yasdb"},

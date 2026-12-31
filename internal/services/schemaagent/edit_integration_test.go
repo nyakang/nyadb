@@ -42,6 +42,9 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	if s.mode != "" {
 		ddl = "CREATE TABLE " + table + ` ("ID" INTEGER PRIMARY KEY,"LABEL" VARCHAR(120),"PRICE" DECIMAL(12,2),"ENABLED" INTEGER)`
 	}
+	if s.desc.Kind == connections.GBase8s {
+		ddl = strings.ReplaceAll(ddl, `"`, "`")
+	}
 	if s.desc.Kind == connections.Vertica {
 		ddl = strings.Replace(ddl, "PRIMARY KEY", "PRIMARY KEY ENABLED", 1)
 	}
@@ -71,7 +74,7 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	}
 	update := contract.DataEdit{Kind: "update", Original: first.RowSnapshots[0], Values: map[string]contract.DataValue{"LABEL": {Text: "Edited"}, "PRICE": {Text: "-2.43"}}}
 	remove := contract.DataEdit{Kind: "delete", Original: first.RowSnapshots[1]}
-	run("UPDATE " + table + " SET \"LABEL\"='原始 ''a'';test ' WHERE \"ID\"=1")
+	run("UPDATE " + table + " SET " + s.ident("LABEL") + "='原始 ''a'';test ' WHERE " + s.ident("ID") + "=1")
 	result, err := r.Saver(ctx, n.ProfileID, n.Schema, name, []contract.DataEdit{remove, update})
 	if !errors.Is(err, contract.ErrDataConflict) || result.Applied != 0 || result.CommitConfirmed || result.CommitUncertain || result.NativeJSON == "" {
 		t.Fatal("stale rollback", err)
@@ -123,7 +126,7 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	var pending string
 	if s.mode != "" {
 		meta := &contract.TableStructure{Object: n.Object("table", name), Name: name, Database: n.Schema, Columns: changed.ColumnMetadata}
-		d := agentbridge.GridMutation{Ident: quote, Target: func(o contract.ObjectRef) string { return quote(o.Schema) + "." + quote(o.Name) }, Value: s.editValue, CompareText: func(c, v string) string { return c + "=" + v }}
+		d := agentbridge.GridMutation{Ident: s.ident, Target: s.target, Value: s.editValue, CompareText: func(c, v string) string { return c + "=" + v }}
 		scope, e := s.checkEditScope(ctx, meta, &d)
 		if e != nil || scope == "" || d.Guard == "" {
 			t.Fatal("missing writer predicate", e)

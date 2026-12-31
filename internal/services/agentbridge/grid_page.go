@@ -60,6 +60,7 @@ type GridDialect struct {
 	CatalogOnly      bool
 	UnenforcedKeys   bool
 	Ident            func(string) string
+	Target           func(contract.ObjectRef) string
 	TextLiteral      func(string) string
 	Kind             func(string) contract.CellKind
 	Preview          func(string) string
@@ -160,7 +161,9 @@ func (dialect GridDialect) LoadGrid(ctx context.Context, t *contract.TableStruct
 			return "", err
 		}
 		target := ident(o.Name)
-		if schema != "" || !dialect.AllowUnqualified {
+		if dialect.Target != nil {
+			target = dialect.Target(o)
+		} else if schema != "" || !dialect.AllowUnqualified {
 			target = ident(schema) + "." + target
 		}
 		text := strings.Join(projection, ",") + " FROM " + target + " AS src"

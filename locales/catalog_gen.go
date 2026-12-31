@@ -47508,6 +47508,26 @@ func (msgs Messages) DremioMode() string {
 	return Catalog.Format(msgs.locale, "dremioMode", nil)
 }
 
+// SchemaAgentGBase8sName says "南大通用 GBase 8s"
+// in the language the app shows.
+func SchemaAgentGBase8sName() string { return In(i18n.Locale()).SchemaAgentGBase8sName() }
+
+// SchemaAgentGBase8sName says "南大通用 GBase 8s"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentGBase8sName() string {
+	return Catalog.Format(msgs.locale, "schemaAgentGBase8sName", nil)
+}
+
+// SchemaAgentGBase8sPlain says "GBase 8s 当前仅支持未加密连接，服务名为 gbase8s。"
+// in the language the app shows.
+func SchemaAgentGBase8sPlain() string { return In(i18n.Locale()).SchemaAgentGBase8sPlain() }
+
+// SchemaAgentGBase8sPlain says "GBase 8s 当前仅支持未加密连接，服务名为 gbase8s。"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentGBase8sPlain() string {
+	return Catalog.Format(msgs.locale, "schemaAgentGBase8sPlain", nil)
+}
+
 // SchemaAgentGBase8aName says "南大通用 GBase 8a"
 // in the language the app shows.
 func SchemaAgentGBase8aName() string { return In(i18n.Locale()).SchemaAgentGBase8aName() }

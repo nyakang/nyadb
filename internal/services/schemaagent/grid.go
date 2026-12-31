@@ -50,12 +50,22 @@ func pgEncodedText(value string) string {
 
 func quote(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
 
+func (s *Session) target(o contract.ObjectRef) string {
+	qualifier := s.qualifier(o.Namespace())
+	// MySQL mode parses the first identifier as the database, not the
+	// owner in systables. Never switch databases based on the owner.
+	if s.desc.Kind == connections.GBase8s {
+		qualifier = o.Catalog
+	}
+	return s.ident(qualifier) + "." + s.ident(o.Name)
+}
+
 func (s *Session) count(ctx context.Context, id int64, schema, name string) (int64, error) {
 	t, err := s.lookup(ctx, id, schema, name)
 	if err != nil {
 		return 0, err
 	}
-	set, err := s.dataQuery(ctx, "SELECT COUNT(*) FROM "+quote(t.Database)+"."+quote(t.Object.Name), 1)
+	set, err := s.dataQuery(ctx, "SELECT COUNT(*) FROM "+s.target(t.Object), 1)
 	if err != nil {
 		return 0, err
 	}
@@ -108,7 +118,7 @@ func (s *Session) page(ctx context.Context, id int64, schema, name string, opt c
 		return nil, contract.ErrDataPage
 	}
 	dialect := agentbridge.GridDialect{
-		Ident: quote, Kind: gridKind, Query: s.dataQuery, EditScope: s.editScope,
+		Ident: s.ident, Target: s.target, Kind: gridKind, Query: s.dataQuery, EditScope: s.editScope,
 		Preview: func(expr string) string { return "SUBSTRING(src." + expr + ",1,1025) AS " + expr },
 		Paginate: func(body string, offset int64, limit int) string {
 			return fmt.Sprintf("SELECT %s LIMIT %d OFFSET %d", body, limit, offset)
@@ -119,7 +129,15 @@ func (s *Session) page(ctx context.Context, id int64, schema, name string, opt c
 		dialect.TextLiteral = gbaseText
 		dialect.UnenforcedKeys = true
 	}
-	if s.mode != "" && s.desc.Kind != connections.Vertica {
+	if s.desc.Kind == connections.GBase8s {
+		// SUBSTR('',1,n) returns NULL. Preserve empty text in row snapshots.
+		dialect.Preview = func(expr string) string {
+			return fmt.Sprintf("CASE WHEN OCTET_LENGTH(src.%[1]s)=0 THEN src.%[1]s ELSE SUBSTR(src.%[1]s,1,1025) END AS %[1]s", expr)
+		}
+		dialect.Paginate = func(body string, offset int64, limit int) string {
+			return fmt.Sprintf("SELECT SKIP %d FIRST %d %s", offset, limit, body)
+		}
+	} else if s.mode != "" && s.desc.Kind != connections.Vertica {
 		dialect.TextLiteral = pgText
 	}
 	return dialect.LoadGrid(ctx, t, opt, started)

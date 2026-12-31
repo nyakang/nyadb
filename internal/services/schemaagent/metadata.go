@@ -52,6 +52,9 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 	if n != s.Namespace(schema) || !sqltext.ValidName(schema) {
 		return nil, connections.ErrInvalid
 	}
+	if s.desc.Kind == connections.GBase8s {
+		return s.gbase8sBrowse(ctx, n)
+	}
 	var items []struct {
 		Name, Schema, Comment string
 		Type                  string `json:"object_type"`
@@ -137,7 +140,7 @@ func (s *Session) dataObject(ctx context.Context, id int64, schema, name string,
 }
 
 func (s *Session) viewSource(ctx context.Context, o contract.ObjectRef) (string, error) {
-	if s.desc.Kind == connections.Xugu || s.desc.Kind == connections.Oscar || s.desc.Kind == connections.Vastbase || s.desc.Kind == connections.GBase8a {
+	if s.desc.Kind == connections.Xugu || s.desc.Kind == connections.Oscar || s.desc.Kind == connections.Vastbase || s.desc.Kind == connections.GBase8a || s.desc.Kind == connections.GBase8s {
 		var source struct{ Name, Schema, Source string }
 		if err := s.read(ctx, "get_object_source", map[string]string{"schema": s.qualifier(o.Namespace()), "name": o.Name, "object_type": "VIEW"}, &source); err != nil {
 			return "", err
@@ -222,6 +225,8 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 	}
 	if s.desc.Kind == connections.Vertica {
 		return t, s.verticaColumns(ctx, t)
+	} else if s.desc.Kind == connections.GBase8s {
+		return t, s.gbase8sColumns(ctx, t)
 	}
 	if s.mode != "" {
 		// GBase 8c B mode reports a nullable PK through JDBC even though

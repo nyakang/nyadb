@@ -4666,6 +4666,8 @@
   "dremioInvalidTarget": "Check the Dremio host and username",
   "dremioModeLabel": "Connection mode:",
   "dremioMode": "Dremio connection mode",
+  "schemaAgentGBase8sName": "GBase 8s",
+  "schemaAgentGBase8sPlain": "Only unencrypted connections to server gbase8s are supported.",
   "schemaAgentGBase8aName": "GBase 8a",
   "schemaAgentGBase8aPlain": "GBase 8a EXPRESS tables can contain duplicate primary keys. Grids are read-only. Only unencrypted connections are supported.",
   "schemaAgentVerticaPlain": "Vertica supports unencrypted connections only. Grid edits require an enabled primary key.",
