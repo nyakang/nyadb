@@ -3,7 +3,6 @@ package schemaagent
 import (
 	"context"
 	"fmt"
-	"math/big"
 
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/db/sqltext"
@@ -55,7 +54,11 @@ func (s *Session) pgSequences(ctx context.Context, n contract.NamespaceRef) ([]c
 			return nil, agentbridge.ErrProtocol
 		}
 		seen[name] = true
-		seq := &contract.SequenceInfo{DataType: r[2].Text, Cycle: r[8].Text == "CYCLE"}
+		seq, ok := contract.ParseSequenceSettings(r[3].Text, r[4].Text, r[5].Text, r[6].Text, r[7].Text, large)
+		if !ok {
+			return nil, agentbridge.ErrProtocol
+		}
+		seq.DataType, seq.Cycle = r[2].Text, r[8].Text == "CYCLE"
 		ddl := "CREATE SEQUENCE "
 		if large {
 			ddl = "CREATE LARGE SEQUENCE "
@@ -66,33 +69,6 @@ func (s *Session) pgSequences(ctx context.Context, n contract.NamespaceRef) ([]c
 			case "smallint", "integer", "bigint":
 				ddl += "\n AS " + seq.DataType
 			default:
-				return nil, agentbridge.ErrProtocol
-			}
-		}
-		fields := []struct {
-			value *int64
-			wide  *string
-		}{
-			{&seq.Start, &seq.WideStart},
-			{&seq.Increment, &seq.WideIncrement},
-			{&seq.Min, &seq.WideMin},
-			{&seq.Max, &seq.WideMax},
-			{&seq.Cache, &seq.WideCache},
-		}
-		for i, f := range fields {
-			raw := r[i+3].Text
-			if len(raw) > 40 {
-				return nil, agentbridge.ErrProtocol
-			}
-			v, ok := new(big.Int).SetString(raw, 10)
-			if !ok || v.String() != raw {
-				return nil, agentbridge.ErrProtocol
-			}
-			if v.IsInt64() {
-				*f.value = v.Int64()
-			} else if large {
-				*f.wide = raw
-			} else {
 				return nil, agentbridge.ErrProtocol
 			}
 		}

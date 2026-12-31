@@ -175,6 +175,10 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	defer run("DROP SPECIFIC PROCEDURE " + schema + ".ALLROWS")
 	run("CREATE PROCEDURE " + schema + ".PURGE(IN K INTEGER) SPECIFIC " + schema + ".ONEROW LANGUAGE SQL DELETE FROM " + schema + ".ITEMS WHERE ID=K")
 	defer run("DROP SPECIFIC PROCEDURE " + schema + ".ONEROW")
+	run("CREATE SEQUENCE " + schema + ".DOWN AS SMALLINT START WITH 77 INCREMENT BY -3 MINVALUE -299 MAXVALUE 87 CYCLE CACHE 5 ORDER")
+	defer run("DROP SEQUENCE " + schema + ".DOWN")
+	run("CREATE SEQUENCE " + schema + ".WIDE AS DECIMAL(31,0) START WITH 9223372036854775817 INCREMENT BY 7 MINVALUE 1 MAXVALUE 10000000000000000000000 NO CYCLE NO CACHE NO ORDER")
+	defer run("DROP SEQUENCE " + schema + ".WIDE")
 	var services ui.Services
 	tt = ui.NewTester(func(c *ui.Context) { services = c.Services(); s.View(c) }, 1400, 950)
 	click("连接所选数据库")
@@ -185,11 +189,13 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	s.openMySQLDatabase(services, schema, true)
 	wait(func() bool { return s.sessions.Current().Pending == "" })
 	items := s.sessions.Current().Cache[schema]
-	if len(items) != 6 || !s.toolbarActionAvailable("函数") || !s.toolbarActionAvailable("其它") {
+	if len(items) != 8 || !s.toolbarActionAvailable("函数") || !s.toolbarActionAvailable("其它") {
 		t.Fatal("missing Db2 objects", s.sessions.Current().Errors)
 	}
 	ns := contract.NamespaceRef{ProfileID: p.ID, Catalog: p.Database, Schema: schema}
 	programs := map[contract.ObjectRef]string{
+		ns.Object("sequence", "DOWN"):                        "CACHE 5\n ORDER;",
+		ns.Object("sequence", "WIDE"):                        "NO CACHE\n NO ORDER;",
 		ns.Object("function", `"CALC" SPECIFIC "CALCI"`):     "RETURN A+11",
 		ns.Object("function", `"CALC" SPECIFIC "CALCT"`):     "RETURN A || '文'",
 		ns.Object("procedure", `"PURGE" SPECIFIC "ALLROWS"`): "ALLROWS LANGUAGE SQL DELETE FROM",
@@ -197,7 +203,7 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	}
 	for _, key := range s.navigation.Children(navigation.DatabaseNode(p.ID, schema).Key()) {
 		category := navigation.Parse(key).Category
-		if category != "函数" && category != "存储过程" {
+		if category != "函数" && category != "存储过程" && category != "序列" {
 			continue
 		}
 		s.navigation.Tree.Open.Add(key)
@@ -214,6 +220,19 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 			if !ok || ref.Name != node.Object || !strings.Contains(tab.object.ProgramData().Definition, fragment) {
 				t.Fatal("wrong Db2 program", node.Object)
 			}
+			if ref.Kind == "sequence" {
+				start, maximum := "77", "87"
+				if ref.Name == "WIDE" {
+					start, maximum = "9223372036854775817", "10000000000000000000000"
+				}
+				if !tt.HasText(start) || !tt.HasText(maximum) {
+					t.Fatal("sequence bounds", ref)
+				}
+				state := run("SELECT RTRIM(VARCHAR(NEXTCACHEFIRSTVALUE),'.') FROM SYSCAT.SEQUENCES WHERE SEQSCHEMA='" + schema + "' AND SEQNAME='" + ref.Name + "'")
+				if state.Sets[0].Rows[0][0].Text != start {
+					t.Fatal("viewing sequence advanced counter")
+				}
+			}
 			delete(programs, ref)
 			capture(fmt.Sprintf("program-%s-%d", ref.Kind, len(programs)))
 		}
@@ -222,7 +241,7 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 		t.Fatal("missing Db2 overload or procedure executed")
 	}
 	for _, item := range items {
-		if item.Ref.Kind == "function" || item.Ref.Kind == "procedure" {
+		if item.Ref.Kind == "function" || item.Ref.Kind == "procedure" || item.Ref.Kind == "sequence" {
 			continue
 		}
 		s.submitNavigation(services, navigation.Node{Kind: "object", ProfileID: p.ID, Database: schema, Object: item.Name, Category: item.Kind})

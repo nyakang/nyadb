@@ -97,7 +97,11 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 		seen[ref] = true
 		out = append(out, contract.DBObject{Ref: ref, Name: name, Kind: label, Engine: "Db2", Definition: r[3].Text})
 	}
-	return out, nil
+	sequences, err := s.sequences(ctx, n)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, sequences...), nil
 }
 
 func (s *Session) source(ctx context.Context, o contract.ObjectRef) (string, error) {

@@ -22,11 +22,8 @@ func (s *State) toolbarMenu(services ui.Services, action string, m *ui.Menu) {
 			m.Item(locales.Text("此数据库没有其它对象分类")).Disabled(true)
 			return
 		}
-		if w.Kind.IsPostgreSQLFamily() || w.Kind == connections.HighGo || w.Kind == connections.Vastbase || w.Kind == connections.GBase8c || w.Kind == connections.SQLServer || w.Kind == connections.Oracle {
+		if w.Kind.IsPostgreSQLFamily() || w.Kind == connections.DB2 || w.Kind == connections.HighGo || w.Kind == connections.Vastbase || w.Kind == connections.GBase8c || w.Kind == connections.SQLServer || w.Kind == connections.Oracle {
 			kinds = []string{"存储过程", "序列"}
-		}
-		if w.Kind == connections.DB2 {
-			kinds = []string{"存储过程"}
 		}
 		if w.Kind == connections.Oracle || w.Kind == connections.Dameng {
 			kinds = []string{"存储过程", "包", "触发器", "序列", "类型"}

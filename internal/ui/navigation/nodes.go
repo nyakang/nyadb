@@ -152,11 +152,9 @@ func (s *State) databaseChildren(key string) []string {
 				// DynamoDB exposes tables and native requests. It has no
 				// relational views, routines, or database-level DDL.
 				categories = []string{"表", "查询"}
-			case connections.DB2:
-				categories = []string{"表", "视图", "函数", "存储过程", "查询"}
 			case connections.Oracle, connections.Dameng:
 				categories = oracleNavigationCategories
-			case connections.PostgreSQL, connections.HighGo, connections.Vastbase, connections.GBase8c, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase, connections.SQLServer, connections.DuckDB:
+			case connections.PostgreSQL, connections.DB2, connections.HighGo, connections.Vastbase, connections.GBase8c, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase, connections.SQLServer, connections.DuckDB:
 				categories = postgresNavigationCategories
 			case connections.MySQL, connections.MariaDB, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt:
 			case connections.TiDB:

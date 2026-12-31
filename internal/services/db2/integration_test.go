@@ -222,6 +222,7 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	created = append(created, "TABLE "+schema+".PAIRS")
 	run(q, "CREATE TABLE AUTO_IDS (ID INTEGER GENERATED ALWAYS AS IDENTITY NOT NULL PRIMARY KEY, LABEL VARCHAR(80))")
 	created = append(created, "TABLE "+schema+".AUTO_IDS")
+	verifySequences(t, ctx, s, q, n)
 	testDB2Grid(t, ctx, s, q, n)
 	canceled, stop := context.WithCancel(ctx)
 	stop()
