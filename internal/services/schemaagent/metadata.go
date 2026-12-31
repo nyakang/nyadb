@@ -63,10 +63,15 @@ func (s *Session) Namespaces(ctx context.Context) ([]contract.Namespace, error) 
 
 func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contract.DBObject, error) {
 	tables, err := s.relations(ctx, n)
-	if err != nil || s.desc.Kind != connections.HighGo {
-		return tables, err
+	if err != nil {
+		return nil, err
 	}
-	programs, err := s.highGoRoutines(ctx, n)
+	switch s.desc.Kind {
+	case connections.HighGo, connections.Vastbase, connections.GBase8c:
+	default:
+		return tables, nil
+	}
+	programs, err := s.pgRoutines(ctx, n)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +93,7 @@ func (s *Session) relations(ctx context.Context, n contract.NamespaceRef) ([]con
 		TableType             string `json:"table_type"`
 	}
 	method := "list_objects"
-	if s.desc.Kind == connections.HighGo {
+	if s.desc.Kind == connections.HighGo || s.desc.Kind == connections.GBase8c {
 		method = "list_tables"
 	} else if s.desc.Kind == connections.UXDB {
 		// The routine lookup in list_objects references a column missing in 2.1.

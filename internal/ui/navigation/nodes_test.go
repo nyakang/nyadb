@@ -74,7 +74,7 @@ func TestNavigatorCategoriesAndMetadataProgress(t *testing.T) {
 
 func TestPostgreSQLCategoriesKeepOverloadsAndOtherEnginesUnchanged(t *testing.T) {
 	objects := []Object{{Name: "over(integer)", Kind: "函数"}, {Name: "over(text)", Kind: "函数"}, {Name: "counter", Kind: "序列"}}
-	for _, kind := range []connections.Kind{connections.PostgreSQL, connections.HighGo, connections.SQLite, connections.ClickHouse} {
+	for _, kind := range []connections.Kind{connections.PostgreSQL, connections.HighGo, connections.Vastbase, connections.GBase8c, connections.SQLite, connections.ClickHouse} {
 		t.Run(string(kind), func(t *testing.T) {
 			s := New(Dependencies{
 				Engine:         func(int64) connections.Kind { return kind },
@@ -83,7 +83,7 @@ func TestPostgreSQLCategoriesKeepOverloadsAndOtherEnginesUnchanged(t *testing.T)
 				Objects:        func(int64, string) (iter.Seq[Object], bool) { return slices.Values(objects), true },
 			})
 			want := []string{"表", "视图", "查询"}
-			if kind == connections.HighGo {
+			if kind == connections.HighGo || kind == connections.Vastbase || kind == connections.GBase8c {
 				want = []string{"表", "视图", "函数", "存储过程", "查询"}
 			}
 			if kind == connections.PostgreSQL {
