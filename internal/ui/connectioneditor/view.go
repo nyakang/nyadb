@@ -80,7 +80,7 @@ func connectionEditorTabNames(kind connections.Kind) []string {
 		return []string{"常规", "高级", "SSL", "备注"}
 	case connections.Access, connections.DB2, connections.IRIS, connections.Firebird, connections.ManticoreSearch, connections.DuckDB, connections.H2:
 		return []string{"常规", "高级", "备注"}
-	case connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.NebulaGraph, connections.Exasol:
+	case connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.Impala, connections.NebulaGraph, connections.Exasol:
 		return []string{"常规", "SSL", "备注"}
 	case connections.SQLite:
 		return []string{"常规", "高级", "附加的数据库", "HTTP", "备注"}
@@ -330,6 +330,10 @@ func (s *State) connectionEditorGeneral(c *ui.Context, width float32) {
 			s.editorInputRow(c, "服务名 / SID：", "服务名 / SID", &p.Database, labelWidth, fieldWidth)
 		}
 		s.editorInputRow(c, "用户名：", "用户名", &p.Username, labelWidth, min(fieldWidth, float32(200)))
+		if p.Kind == connections.Impala {
+			ui.Text(c, "NOSASL").TextColor(theme.Colors(c).Muted)
+			return
+		}
 		theme.Field(c, locales.Text("密码："), func() {
 
 			s.formTextInput(c, &s.connectionSecret, "密码", min(fieldWidth, float32(200)), false, true)

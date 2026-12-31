@@ -31,3 +31,21 @@ func TestKyuubiProfileAndURI(t *testing.T) {
 		}
 	}
 }
+
+func TestImpalaURI(t *testing.T) {
+	for _, tc := range []struct{ uri, tls string }{
+		{"impala://impala@127.0.0.1?auth=NOSASL", "disable"},
+		{"impalas://impala@127.0.0.1/default", "verify-full"},
+	} {
+		v, err := connections.ParseURI(tc.uri)
+		p := v.Profile
+		if err != nil || p.Kind != connections.Impala || p.Port != 21050 || p.Database != "default" || p.Username != "impala" || p.TLSMode != tc.tls {
+			t.Fatal(tc.uri, err)
+		}
+	}
+	for _, uri := range []string{"impala://localhost?auth=NONE", "impala://localhost?auth=LDAP", "impala://user:unused@localhost", "impalas://localhost?sslmode=disable", "impala://localhost/database%3Bselect"} {
+		if _, err := connections.ParseURI(uri); err == nil {
+			t.Fatal("accepted invalid options")
+		}
+	}
+}

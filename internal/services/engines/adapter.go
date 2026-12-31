@@ -99,8 +99,9 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 		return nil, e
 	}
 	out := structureModel(t)
-	if s.kind == connections.Kyuubi {
-		out.Engine = "Apache Kyuubi"
+	if s.kind == connections.Kyuubi || s.kind == connections.Impala {
+		d, _ := connections.Describe(s.kind)
+		out.Engine = d.Label
 	}
 	if s.kind == connections.Kingbase {
 		out.Engine = "KingbaseES"

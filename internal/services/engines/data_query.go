@@ -153,6 +153,9 @@ func (s *Session) dataProjection(t contract.Table, units int) string {
 			switch canonicalDataType(f.DatabaseType) {
 			case "string", "varchar", "char", "binary":
 				cols[i] = fmt.Sprintf("substring(%s,1,%d)", c, units+1)
+				if s.kind == connections.Impala && canonicalDataType(f.DatabaseType) == "binary" {
+					cols[i] = fmt.Sprintf("CAST(substring(CAST(%s AS STRING),1,%d) AS BINARY)", c, units+1)
+				}
 			}
 		} else if s.kind == connections.Exasol || pgDataScalar(f.DatabaseType) {
 			cols[i] = c
@@ -239,7 +242,15 @@ func (s *Session) dataWhere(t contract.Table, r contract.PageRequest) (string, [
 		switch op {
 		case "=", "!=", "<", ">", "<=", ">=", "LIKE":
 			args = append(args, parameter(f.Value))
-			return quoteFor(s.kind, f.Column) + " " + op + " " + s.arg(len(args)), nil
+			placeholder := s.arg(len(args))
+			if s.kind == connections.Impala {
+				arg, err := impalaFilterArgument(cols[f.Column], f.Value, op)
+				if err != nil {
+					return "", err
+				}
+				placeholder = arg
+			}
+			return quoteFor(s.kind, f.Column) + " " + op + " " + placeholder, nil
 		case "IS NULL", "IS NOT NULL":
 			return quoteFor(s.kind, f.Column) + " " + op, nil
 		default:
@@ -323,6 +334,12 @@ func (s *Session) dataOrder(ctx context.Context, q queryer, t contract.Table, r 
 		identity = fmt.Sprint(oid)
 	}
 	var orders []dataOrder
+	if s.kind == connections.Impala && len(r.Sorts) == 0 {
+		r.Sorts = impalaDefaultSort(t)
+		if len(r.Sorts) == 0 {
+			return nil, false, "", contract.ErrUnsupported
+		}
+	}
 	if len(r.Sorts) > 16 {
 		return nil, false, "", connections.ErrInvalid
 	}

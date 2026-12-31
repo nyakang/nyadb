@@ -57,7 +57,7 @@ func (m *Manager) Connect(ctx context.Context, p connections.Profile, password s
 	if p.ID <= 0 || p.Database == "" {
 		return errors.New("profile and fixed database/file are required")
 	}
-	if p.Kind == connections.Kyuubi || p.Kind == connections.GaussDB || p.Kind == connections.Kingbase {
+	if p.Kind == connections.Impala || p.Kind == connections.Kyuubi || p.Kind == connections.GaussDB || p.Kind == connections.Kingbase {
 		var err error
 		p, err = connections.NormalizeProfile(p)
 		if err != nil {
@@ -110,6 +110,17 @@ func (m *Manager) Connect(ctx context.Context, p connections.Profile, password s
 	if e := db.PingContext(ctx); e != nil {
 		db.Close()
 		return redact(e, password)
+	}
+	if p.Kind == connections.Impala {
+		var version string
+		if err := db.QueryRowContext(ctx, "SELECT version()").Scan(&version); err != nil {
+			db.Close()
+			return redact(err, password)
+		}
+		if !strings.HasPrefix(strings.ToLower(version), "impalad version ") {
+			db.Close()
+			return fmt.Errorf("%w: expected an Impala daemon", contract.ErrUnsupported)
+		}
 	}
 	readOnly := false
 	if p.Kind == connections.GaussDB || p.Kind == connections.Kingbase {

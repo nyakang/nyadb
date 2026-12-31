@@ -71,7 +71,7 @@ type engineOptionsEnvelope struct {
 func encodeProfileOptions(p connections.Profile) (string, error) {
 	var value any
 	switch p.Kind {
-	case connections.NebulaGraph, connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.Exasol:
+	case connections.NebulaGraph, connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.Impala, connections.Exasol:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind}
 	case connections.ManticoreSearch:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Manticore: &p.ManticoreOptions}
@@ -187,7 +187,7 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 }
 func decodeEngineOptions(p *connections.Profile, raw string) error {
 	switch p.Kind {
-	case connections.NebulaGraph, connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.Exasol, "nebula", "postgres":
+	case connections.NebulaGraph, connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.Impala, connections.Exasol, "nebula", "postgres":
 		return decodeBasicOrAliasProfile(p, raw)
 	}
 	if p.Kind == connections.DynamoDB {

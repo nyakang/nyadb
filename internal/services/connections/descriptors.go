@@ -49,6 +49,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "Apache Ignite 3", "ignite3", "server", "ignite3", 10800, contract.Capabilities{Query: true, Metadata: true, Schemas: true, EditableTables: true, Count: true, Export: true, JSONL: true}}, true
 	case Hive:
 		return Descriptor{kind, "Apache Hive", "hive", "server", "hive", 10000, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
+	case Impala:
+		return Descriptor{kind, "Apache Impala", "impala", "server", "impala", 21050, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true}}, true
 	case Kyuubi:
 		return Descriptor{kind, "Apache Kyuubi", "kyuubi", "server", "spark", 10009, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true}}, true
 	case Spark:

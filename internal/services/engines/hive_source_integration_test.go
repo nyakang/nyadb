@@ -16,14 +16,27 @@ func TestKyuubiSparkSQLWorkbench(t *testing.T) {
 	if os.Getenv("NYADB_KYUUBI_IT") != "1" {
 		t.Skip("requires disposable Kyuubi with Spark SQL on loopback")
 	}
+	verifyHiveSourceWorkbench(t, "kyuubi://kyuubi@127.0.0.1?auth=NONE", "USING parquet", "Physical Plan")
+}
+
+func TestImpalaWorkbench(t *testing.T) {
+	if os.Getenv("NYADB_IMPALA_IT") != "1" {
+		t.Skip("requires disposable Impala daemon with a metastore on loopback")
+	}
+	verifyHiveSourceWorkbench(t, "impala://impala@127.0.0.1?auth=NOSASL", "STORED AS PARQUET", "Resource Reservation")
+}
+
+func verifyHiveSourceWorkbench(t *testing.T, endpoint, storage, planMarker string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	uri, err := connections.ParseURI("kyuubi://kyuubi@127.0.0.1?auth=NONE")
+	uri, err := connections.ParseURI(endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}
 	p := uri.Profile
 	p.ID = 1826
+	descriptor, _ := connections.Describe(p.Kind)
 	open := func() (*Session, contract.QueryLease) {
 		t.Helper()
 		raw, err := OpenSession(ctx, p, "")
@@ -49,10 +62,10 @@ func TestKyuubiSparkSQLWorkbench(t *testing.T) {
 		}
 		return r
 	}
-	db := fmt.Sprintf("nyaky%d", time.Now().UnixNano())
+	db := fmt.Sprintf("nyahs%d", time.Now().UnixNano())
 	run("default", "CREATE DATABASE "+db)
 	defer func() { run("default", "DROP DATABASE "+db+" CASCADE") }()
-	run(db, "CREATE TABLE items (id INT,label STRING) USING parquet")
+	run(db, "CREATE TABLE items (id INT,label STRING) "+storage)
 	run(db, "INSERT INTO items VALUES (1,'中文'),(2,NULL),(3,''),(4,repeat('a',1050))")
 	run(db, "CREATE VIEW summary AS SELECT id,label FROM items")
 	desc := run(db, "DESCRIBE items")
@@ -60,7 +73,7 @@ func TestKyuubiSparkSQLWorkbench(t *testing.T) {
 		t.Fatal("DESCRIBE", desc.Sets)
 	}
 	plan := run(db, "EXPLAIN SELECT label FROM items")
-	if len(plan.Sets) != 1 || len(plan.Sets[0].Rows) == 0 || !strings.Contains(plan.Sets[0].Rows[0][0].Text, "Physical Plan") {
+	if len(plan.Sets) != 1 || len(plan.Sets[0].Rows) == 0 || !strings.Contains(plan.Sets[0].Rows[0][0].Text, planMarker) {
 		t.Fatal("explain", plan.Sets)
 	}
 	result := run(db, "SELECT current_database(),current_user(),version()")
@@ -103,7 +116,7 @@ func TestKyuubiSparkSQLWorkbench(t *testing.T) {
 			t.Fatal("structure", meta, err)
 		}
 		info, err := r.TableInfo(ctx, p.ID, db, o.Name)
-		if err != nil || info.Engine != "Apache Kyuubi" || (info.Kind == "VIEW") != (o.Kind == "view") {
+		if err != nil || info.Engine != descriptor.Label || (info.Kind == "VIEW") != (o.Kind == "view") {
 			t.Fatal("inspector", info, err)
 		}
 		verifyHiveGrid(t, ctx, s, o)
@@ -125,6 +138,31 @@ func TestKyuubiSparkSQLWorkbench(t *testing.T) {
 		}
 	}
 	verifyThriftNulls(t, ctx, q, db)
+	if p.Kind == connections.Impala {
+		// Exercise the driver directly as QueryContext may receive a statement
+		// which returns no schema. The next real query must still succeed.
+		if rows, err := s.db.QueryContext(ctx, "USE default"); err == nil {
+			rows.Close()
+			t.Fatal("expected missing result metadata")
+		}
+		o := n.Object("table", "items")
+		first, err := r.AdvancedLoader(ctx, p.ID, db, o.Name, contract.DataOptions{Object: o, Limit: 2})
+		if err != nil || first.StableOrder || !first.LiveRead || !first.HasMore || len(first.Rows) != 2 || first.Rows[0][0].Text != "1" {
+			t.Fatal("default order", err)
+		}
+		low, err := s.Page(ctx, contract.PageRequest{Object: o, Limit: 1, Offset: 2})
+		if err != nil || len(low.Rows) != 1 || low.Rows[0][0].Text != "3" {
+			t.Fatal("default offset", err)
+		}
+		run(db, "CREATE TABLE typed (id INT,flag BOOLEAN,price DECIMAL(9,2),created DATE,payload BINARY) STORED AS PARQUET")
+		run(db, "INSERT INTO typed VALUES (1,true,12.30,DATE '2020-01-01',CAST(unhex('000fff') AS BINARY))")
+		for col, value := range map[string]string{"price": "12.30", "flag": "true", "created": "2020-01-01"} {
+			page, err := r.AdvancedLoader(ctx, p.ID, db, "typed", contract.DataOptions{Limit: 2, FilterColumn: col, FilterMode: "equal", FilterValue: value})
+			if err != nil || len(page.Rows) != 1 || string(page.Rows[0][4].Value.Bytes) != "\x00\x0f\xff" {
+				t.Fatal("typed filter", col, err)
+			}
+		}
+	}
 	if _, err := s.Browse(ctx, contract.NamespaceRef{ProfileID: p.ID + 1, Schema: db, Catalog: p.Database}); err == nil {
 		t.Fatal("foreign identity")
 	}
@@ -152,12 +190,24 @@ func TestKyuubiBinaryTLS(t *testing.T) {
 	if os.Getenv("NYADB_KYUUBI_TLS_IT") != "1" {
 		t.Skip("requires Kyuubi TLS with a trusted 127.0.0.1 certificate")
 	}
+	verifyHiveSourceTLS(t, "kyuubi")
+}
+
+func TestImpalaBinaryTLS(t *testing.T) {
+	if os.Getenv("NYADB_IMPALA_TLS_IT") != "1" {
+		t.Skip("requires Impala TLS with a trusted 127.0.0.1 certificate")
+	}
+	verifyHiveSourceTLS(t, "impala")
+}
+
+func verifyHiveSourceTLS(t *testing.T, product string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	for _, tc := range []struct{ uri, mode string }{
-		{"kyuubis://kyuubi@127.0.0.1/default", "verify-full"},
-		{"kyuubi://kyuubi@127.0.0.1/default?sslmode=require", "require"},
-		{"kyuubis://kyuubi@localhost/default", "verify-full"},
+		{product + "s://" + product + "@127.0.0.1/default", "verify-full"},
+		{product + "://" + product + "@127.0.0.1/default?sslmode=require", "require"},
+		{product + "s://" + product + "@localhost/default", "verify-full"},
 	} {
 		parsed, err := connections.ParseURI(tc.uri)
 		p := parsed.Profile

@@ -10,7 +10,7 @@ import (
 
 func TestBasicProfileStorageAndRestart(t *testing.T) {
 	ctx := context.Background()
-	for _, kind := range []connections.Kind{connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.NebulaGraph, connections.Exasol} {
+	for _, kind := range []connections.Kind{connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.Impala, connections.NebulaGraph, connections.Exasol} {
 		t.Run(string(kind), func(t *testing.T) {
 			store, path, db := openStore(t)
 			p, err := connections.Defaults(kind)

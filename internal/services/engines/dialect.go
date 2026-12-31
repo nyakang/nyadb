@@ -46,8 +46,8 @@ func strategyFor(kind connections.Kind) (dialectStrategy, error) {
 		return ignite3Dialect{igniteDialect{}}, nil
 	case connections.Hive:
 		return hiveDialect{}, nil
-	case connections.Kyuubi:
-		return kyuubiDialect{}, nil
+	case connections.Kyuubi, connections.Impala:
+		return hiveSourceDialect{kind: kind}, nil
 	case connections.Spark:
 		return sparkDialect{}, nil
 	case connections.Exasol:

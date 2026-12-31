@@ -94,7 +94,7 @@ func verifyThriftSession(t *testing.T, ctx context.Context, p connections.Profil
 
 func verifyThriftNulls(t *testing.T, ctx context.Context, q contract.QueryLease, schema string) {
 	t.Helper()
-	set, err := q.Execute(ctx, schema, "SELECT CAST(NULL AS INT) AS i,0 AS i,CAST(NULL AS BOOLEAN) AS b,false AS f,CAST(NULL AS STRING) AS s,'' AS blank,CAST(NULL AS DECIMAL(9,2)) AS d, CAST(23.43 AS DECIMAL(9,2)) AS price,CAST(NULL AS BINARY) AS bin,unhex('00FF') AS val")
+	set, err := q.Execute(ctx, schema, "SELECT CAST(NULL AS INT) AS i,0 AS i,CAST(NULL AS BOOLEAN) AS b,false AS f,CAST(NULL AS STRING) AS s,'' AS blank,CAST(NULL AS DECIMAL(9,2)) AS d, CAST(23.43 AS DECIMAL(9,2)) AS price,CAST(NULL AS BINARY) AS bin,CAST(unhex('00FF') AS BINARY) AS val")
 	if err != nil || len(set.Sets) != 1 || len(set.Sets[0].Rows) != 1 {
 		t.Fatal("nullable query", err)
 	}

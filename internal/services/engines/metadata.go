@@ -18,8 +18,8 @@ func (s *Session) Schemas(ctx context.Context) ([]string, error) {
 	return s.strategy.schemas(ctx, s.db)
 }
 func (s *Session) Objects(ctx context.Context, schema string) ([]contract.Object, error) {
-	if s.kind == connections.Kyuubi {
-		return s.kyuubiObjects(ctx, s.Namespace(schema))
+	if s.kind == connections.Kyuubi || s.kind == connections.Impala {
+		return s.hiveSourceObjects(ctx, s.Namespace(schema))
 	}
 	if s.kind.IsHiveServer2() {
 		ctx, done := s.requestContext(ctx)
@@ -159,6 +159,12 @@ func (s *Session) page(ctx context.Context, q queryer, r contract.PageRequest) (
 	}
 	sqlText := "SELECT " + s.dataProjection(t, 1<<20) + " FROM " + qualifiedFor(s.kind, r.Object) + " WHERE " + where
 	sorts := r.Sorts
+	if s.kind == connections.Impala && len(sorts) == 0 {
+		sorts = impalaDefaultSort(t)
+		if len(sorts) == 0 {
+			return p, contract.ErrUnsupported
+		}
+	}
 	if len(sorts) == 0 {
 		for _, k := range t.Key {
 			sorts = append(sorts, contract.Sort{Column: k})

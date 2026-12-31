@@ -30,7 +30,15 @@ func (hiveDialect) open(p connections.Profile, password string, _ func(context.C
 	q := u.Query()
 	q.Set("user", p.Username)
 	q.Set("password", password)
-	q.Set("auth", "NONE")
+	if p.Kind == connections.Impala {
+		if password != "" {
+			return nil, connections.ErrInvalid
+		}
+		u.Scheme = "impala"
+		q.Set("auth", "NOSASL")
+	} else {
+		q.Set("auth", "NONE")
+	}
 	if p.Kind == connections.Kyuubi {
 		// The first session can start a Spark SQL engine before returning.
 		q.Set("connect_timeout", "120")

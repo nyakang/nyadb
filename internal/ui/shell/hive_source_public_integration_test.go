@@ -19,6 +19,20 @@ func TestKyuubiPublicChooserSchemaQueryRecovery(t *testing.T) {
 	if os.Getenv("NYADB_KYUUBI_IT") != "1" {
 		t.Skip("requires a disposable loopback Kyuubi Spark SQL server")
 	}
+	verifyHiveSourceUI(t, connections.Kyuubi, "USING parquet", os.Getenv("NYADB_KYUUBI_EVIDENCE"))
+}
+
+func TestImpalaPublicChooserSchemaQueryRecovery(t *testing.T) {
+	if os.Getenv("NYADB_IMPALA_IT") != "1" {
+		t.Skip("requires an isolated loopback Impala cluster")
+	}
+	verifyHiveSourceUI(t, connections.Impala, "STORED AS PARQUET", os.Getenv("NYADB_IMPALA_EVIDENCE"))
+}
+
+func verifyHiveSourceUI(t *testing.T, kind connections.Kind, storage, dir string) {
+	t.Helper()
+	product, _ := connections.Describe(kind)
+	profileName := product.Label + " UI"
 	ctx := context.Background()
 	s, _, _, path := profileTestState(t)
 	s.SetConnectionWindowHost(func() {}, func() {})
@@ -35,7 +49,7 @@ func TestKyuubiPublicChooserSchemaQueryRecovery(t *testing.T) {
 			}
 			time.Sleep(40 * time.Millisecond)
 		}
-		t.Fatal("Kyuubi UI did not settle")
+		t.Fatal("Thrift UI did not settle")
 	}
 	click := func(label string) {
 		t.Helper()
@@ -47,16 +61,16 @@ func TestKyuubiPublicChooserSchemaQueryRecovery(t *testing.T) {
 	capture := func(stage string) {
 		t.Helper()
 		tt.Frame()
-		if dir := os.Getenv("NYADB_KYUUBI_EVIDENCE"); dir != "" {
-			writeDomainCapture(t, dir, "kyuubi-"+stage, tt)
+		if dir != "" {
+			writeDomainCapture(t, dir, string(kind)+"-"+stage, tt)
 		}
 	}
 	click("搜索连接类型")
-	tt.Type("Kyuubi")
-	click("选择 Apache Kyuubi")
+	tt.Type(string(kind))
+	click("选择 " + product.Label)
 	capture("chooser")
 	click("下一步")
-	if s.connectionEditor.Draft().Kind != connections.Kyuubi {
+	if s.connectionEditor.Draft().Kind != kind {
 		t.Fatal("wrong product")
 	}
 	input := func(label, value string) {
@@ -66,12 +80,12 @@ func TestKyuubiPublicChooserSchemaQueryRecovery(t *testing.T) {
 		tt.Type(value)
 		tt.Frame()
 	}
-	input("连接名称", "Kyuubi UI")
+	input("连接名称", profileName)
 	input("主机", "127.0.0.1")
-	input("用户名", "kyuubi")
+	input("用户名", string(kind))
 	click("测试连接")
 	wait(func() bool { return !s.connectionEditor.Testing() })
-	if s.connectionEditor.Error() != "" || !tt.HasText("Apache Kyuubi 连接测试成功（已关闭测试会话）") {
+	if s.connectionEditor.Error() != "" || !tt.HasText(product.Label+" 连接测试成功（已关闭测试会话）") {
 		t.Fatal("connection check", s.connectionEditor.Error())
 	}
 	capture("tested")
@@ -86,9 +100,9 @@ func TestKyuubiPublicChooserSchemaQueryRecovery(t *testing.T) {
 	defer db.Close()
 	s = NewWithProfiles(connections.NewService(localdb.NewProfileStore(db)))
 	defer s.CloseMySQLSessions()
-	s.selectProfileByName("Kyuubi UI")
+	s.selectProfileByName(profileName)
 	p, ok := s.currentProfile()
-	if !ok || p.Kind != connections.Kyuubi || p.Database != "default" || p.Port != 10009 || p.Username != "kyuubi" || p.TLSMode != "disable" {
+	if !ok || p.Kind != kind || p.Database != "default" || p.Port != product.DefaultPort || p.Username != string(kind) || p.TLSMode != "disable" {
 		t.Fatal("lost saved settings")
 	}
 	// A separate real fixture session owns setup and cleanup, even across UI disconnect.
@@ -113,7 +127,7 @@ func TestKyuubiPublicChooserSchemaQueryRecovery(t *testing.T) {
 	schema := fmt.Sprintf("nyaui%d", time.Now().UnixNano())
 	run("CREATE DATABASE " + schema)
 	defer run("DROP DATABASE " + schema + " CASCADE")
-	run("CREATE TABLE " + schema + ".items(id INT,label STRING) USING parquet")
+	run("CREATE TABLE " + schema + ".items(id INT,label STRING) " + storage)
 	run("INSERT INTO " + schema + ".items VALUES (1,'original')")
 	run("CREATE VIEW " + schema + ".summary AS SELECT * FROM " + schema + ".items")
 	var services ui.Services
@@ -127,7 +141,7 @@ func TestKyuubiPublicChooserSchemaQueryRecovery(t *testing.T) {
 	wait(func() bool { return s.sessions.Current().Pending == "" })
 	items := s.sessions.Current().Cache[schema]
 	if len(items) != 2 {
-		t.Fatal("missing Kyuubi objects", s.sessions.Current().Errors)
+		t.Fatal("missing objects", s.sessions.Current().Errors)
 	}
 	for _, item := range items {
 		s.submitNavigation(services, navigation.Node{Kind: "object", ProfileID: p.ID, Database: schema, Object: item.Name, Category: item.Kind})

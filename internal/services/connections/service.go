@@ -87,6 +87,8 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: Ignite3, Host: "localhost", Port: 10800, Database: "PUBLIC", Username: "ignite", TLSMode: "disable"}, nil
 	case Hive:
 		return Profile{Kind: Hive, Host: "localhost", Port: 10000, Database: "default", Username: "hive", TLSMode: "disable"}, nil
+	case Impala:
+		return Profile{Kind: Impala, Host: "localhost", Port: 21050, Database: "default", TLSMode: "disable"}, nil
 	case Kyuubi:
 		return Profile{Kind: Kyuubi, Host: "localhost", Port: 10009, Database: "default", TLSMode: "disable"}, nil
 	case Spark:

@@ -46,6 +46,7 @@ type dsnConfig struct {
 	port                                 int
 	connectTimeout                       time.Duration
 	fetchSize                            int64
+	impala                               bool
 	tlsEnabled, tlsSkipVerify            bool
 }
 
@@ -86,7 +87,7 @@ func parseDSN(raw string) (dsnConfig, error) {
 		}
 	}
 	q := u.Query()
-	cfg := dsnConfig{host: u.Hostname(), port: port, database: strings.Trim(u.Path, "/"), user: q.Get("user"), password: q.Get("password"), auth: q.Get("auth"), connectTimeout: 15 * time.Second, fetchSize: 1000}
+	cfg := dsnConfig{impala: u.Scheme == "impala", host: u.Hostname(), port: port, database: strings.Trim(u.Path, "/"), user: q.Get("user"), password: q.Get("password"), auth: q.Get("auth"), connectTimeout: 15 * time.Second, fetchSize: 1000}
 	if cfg.database == "" {
 		cfg.database = "default"
 	}
@@ -180,16 +181,16 @@ func (c *conn) Prepare(query string) (driver.Stmt, error) {
 func (s stmt) Close() error  { return nil }
 func (s stmt) NumInput() int { return strings.Count(s.query, "?") }
 func (s stmt) Exec(args []driver.Value) (driver.Result, error) {
-	return s.c.exec(context.Background(), substitute(s.query, args))
+	return s.c.exec(context.Background(), s.c.cfg.substitute(s.query, args))
 }
 func (s stmt) Query(args []driver.Value) (driver.Rows, error) {
-	return s.c.query(context.Background(), substitute(s.query, args))
+	return s.c.query(context.Background(), s.c.cfg.substitute(s.query, args))
 }
 func (c *conn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
-	return c.exec(ctx, substituteNamed(query, args))
+	return c.exec(ctx, c.cfg.substituteNamed(query, args))
 }
 func (c *conn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
-	return c.query(ctx, substituteNamed(query, args))
+	return c.query(ctx, c.cfg.substituteNamed(query, args))
 }
 func (c *conn) Ping(ctx context.Context) error { _, err := c.query(ctx, "SELECT 1"); return err }
 
@@ -216,8 +217,8 @@ func (c *conn) query(ctx context.Context, query string) (driver.Rows, error) {
 		cursor.Close()
 		return nil, err
 	}
-	desc := cursor.Description()
-	if err := cursor.Error(); err != nil {
+	desc, err := cursorDescription(cursor)
+	if err != nil {
 		cursor.Close()
 		return nil, err
 	}
@@ -268,6 +269,22 @@ func (c *conn) query(ctx context.Context, query string) (driver.Rows, error) {
 	cursor.Close()
 	return out, nil
 }
+
+// Impala can acknowledge an operation without a schema (for example USE).
+// Its status omits HasResultSet even for SELECT. gohive v1.8.1 dereferences
+// the optional schema unconditionally. Contain that failure at this call
+// boundary and let the caller close the cursor without resending the SQL.
+func cursorDescription(cursor *gohive.Cursor) (desc [][]string, err error) {
+	defer func() {
+		if recover() != nil {
+			desc = nil
+			err = errors.New("HiveServer2 returned missing or unsupported result metadata")
+		}
+	}()
+	desc = cursor.Description()
+	return desc, cursor.Error()
+}
+
 func nullableDestination(typ string) any {
 	switch typ {
 	case "BOOLEAN_TYPE":
@@ -305,14 +322,14 @@ func (r *rows) ColumnTypeDatabaseTypeName(i int) string {
 	return ""
 }
 
-func substitute(query string, args []driver.Value) string {
+func (cfg dsnConfig) substitute(query string, args []driver.Value) string {
 	named := make([]driver.NamedValue, len(args))
 	for i, a := range args {
 		named[i] = driver.NamedValue{Ordinal: i + 1, Value: a}
 	}
-	return substituteNamed(query, named)
+	return cfg.substituteNamed(query, named)
 }
-func substituteNamed(query string, args []driver.NamedValue) string {
+func (cfg dsnConfig) substituteNamed(query string, args []driver.NamedValue) string {
 	var b strings.Builder
 	i := 0
 	inName := false
@@ -321,7 +338,7 @@ func substituteNamed(query string, args []driver.NamedValue) string {
 			inName = !inName
 		}
 		if !inName && r == '?' && i < len(args) {
-			b.WriteString(literal(args[i].Value))
+			b.WriteString(cfg.literal(args[i].Value))
 			i++
 		} else {
 			b.WriteRune(r)
@@ -329,16 +346,22 @@ func substituteNamed(query string, args []driver.NamedValue) string {
 	}
 	return b.String()
 }
-func literal(v driver.Value) string {
+func (cfg dsnConfig) literal(v driver.Value) string {
 	if v == nil {
 		return "NULL"
 	}
 	switch x := v.(type) {
 	case string:
+		if cfg.impala {
+			return fmt.Sprintf("unhex('%X')", []byte(x))
+		}
 		// Hive and Spark both accept backslash escapes in SQL literals.
 		// Encode values separately from identifier and SQL syntax.
 		return fmt.Sprintf("decode(unhex('%X'),'UTF-8')", []byte(x))
 	case []byte:
+		if cfg.impala {
+			return fmt.Sprintf("CAST(unhex('%X') AS BINARY)", x)
+		}
 		return "X'" + fmt.Sprintf("%X", x) + "'"
 	case bool:
 		if x {

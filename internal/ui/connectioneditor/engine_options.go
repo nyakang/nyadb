@@ -987,7 +987,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 			return true
 		}
 		return false
-	case connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.NebulaGraph, connections.Exasol:
+	case connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.Impala, connections.NebulaGraph, connections.Exasol:
 		if tab != "SSL" {
 			return false
 		}

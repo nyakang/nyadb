@@ -10,21 +10,24 @@ import (
 	"github.com/nyakang/nyadb/internal/services/connections"
 )
 
-// Kyuubi with the Spark SQL engine exposes HiveServer2 Thrift. USE affects
+// Kyuubi (Spark SQL) and Impala expose HiveServer2 Thrift. USE affects
 // only the physical SQL document that requested the database change.
-type kyuubiDialect struct{ hiveDialect }
+type hiveSourceDialect struct {
+	hiveDialect
+	kind connections.Kind
+}
 
-func (d kyuubiDialect) setSchema(ctx context.Context, c *sql.Conn, schema string) error {
+func (d hiveSourceDialect) setSchema(ctx context.Context, c *sql.Conn, schema string) error {
 	if err := d.namespace(schema); err != nil {
 		return err
 	}
-	_, err := c.ExecContext(ctx, "USE "+quoteFor(connections.Kyuubi, schema))
+	_, err := c.ExecContext(ctx, "USE "+quoteFor(d.kind, schema))
 	return err
 }
 
 // Spark SHOW TABLES includes views. The third column marks temporary objects
 // which are private to the listing session and cannot identify shared tables.
-func (s *Session) kyuubiObjects(ctx context.Context, n contract.NamespaceRef) ([]contract.Object, error) {
+func (s *Session) hiveSourceObjects(ctx context.Context, n contract.NamespaceRef) ([]contract.Object, error) {
 	if err := s.check(n.Object("table", "_")); err != nil {
 		return nil, err
 	}
@@ -38,9 +41,15 @@ func (s *Session) kyuubiObjects(ctx context.Context, n contract.NamespaceRef) ([
 			return nil, err
 		}
 		for rows.Next() {
-			var db, name string
+			var name string
+			db := n.Schema
 			var temp bool
-			if err = rows.Scan(&db, &name, &temp); err != nil {
+			if s.kind == connections.Impala {
+				err = rows.Scan(&name)
+			} else {
+				err = rows.Scan(&db, &name, &temp)
+			}
+			if err != nil {
 				rows.Close()
 				return nil, err
 			}
@@ -68,7 +77,7 @@ func (s *Session) kyuubiObjects(ctx context.Context, n contract.NamespaceRef) ([
 	return result, nil
 }
 
-func (kyuubiDialect) structure(ctx context.Context, s *Session, q queryer, o contract.ObjectRef) (contract.Table, error) {
+func (hiveSourceDialect) structure(ctx context.Context, s *Session, q queryer, o contract.ObjectRef) (contract.Table, error) {
 	if !sqltext.ValidName(o.Name) || o.Kind != "table" && o.Kind != "view" {
 		return contract.Table{}, connections.ErrInvalid
 	}

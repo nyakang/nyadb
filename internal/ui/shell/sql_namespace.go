@@ -49,7 +49,7 @@ func (s *State) sqlNamespace(id int64, database string) contract.NamespaceRef {
 			return contract.NamespaceRef{ProfileID: id, Catalog: database}
 		case connections.Access:
 			return contract.NamespaceRef{ProfileID: id, Catalog: filepath.Base(p.Database)}
-		case connections.DB2, connections.IRIS, connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.Exasol, connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase, connections.SQLServer:
+		case connections.DB2, connections.IRIS, connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Kyuubi, connections.Impala, connections.Exasol, connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase, connections.SQLServer:
 			return contract.NamespaceRef{ProfileID: id, Catalog: p.Database, Schema: database}
 		}
 	}
