@@ -127,6 +127,7 @@ const (
 	VastbaseKeyFile
 	HighGoCAFile
 	GBase8cCAFile
+	DB2ServerCertificateFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }

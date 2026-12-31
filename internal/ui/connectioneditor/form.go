@@ -47,7 +47,7 @@ func connectionFormTextInput(c *ui.Context, target *string, name string, width f
 
 func (s *State) formTextInput(c *ui.Context, target *string, name string, width float32, disabled, secret bool) ui.Element {
 	field := connectionFormTextInput(c, target, name, width, disabled, secret)
-	if field.Changed() && (s.connectionDraft.Kind == connections.Etcd || s.connectionDraft.Kind == connections.InfluxDB || s.connectionDraft.Kind.SupportsSchemaAgentTLS()) {
+	if field.Changed() && (s.connectionDraft.Kind == connections.Etcd || s.connectionDraft.Kind == connections.InfluxDB || s.connectionDraft.Kind.SupportsSchemaAgentTLS() || s.connectionDraft.Kind == connections.DB2) {
 		s.cancelMySQLConnectionTest()
 		s.engineFileVersion++
 	}

@@ -8,20 +8,23 @@ import (
 	"unicode/utf8"
 )
 
-type DB2Options packageConnectionOptions
+type DB2Options struct {
+	packageConnectionOptions
+	CertificateFile string `json:"certificate_file,omitempty"`
+}
 
 func db2Config(p Profile) DB2ManagedConfig {
 	a := p.DB2Options
-	return DB2ManagedConfig{Host: p.Host, Port: int(p.Port), Database: p.Database, Username: p.Username, DriverVersion: a.DriverVersion, DriverSHA256: a.DriverSHA256, ConnectTimeoutSeconds: a.ConnectTimeoutSeconds, QueryTimeoutSeconds: a.QueryTimeoutSeconds}
+	return DB2ManagedConfig{TLSMode: p.TLSMode, CertificateFile: a.CertificateFile, Host: p.Host, Port: int(p.Port), Database: p.Database, Username: p.Username, DriverVersion: a.DriverVersion, DriverSHA256: a.DriverSHA256, ConnectTimeoutSeconds: a.ConnectTimeoutSeconds, QueryTimeoutSeconds: a.QueryTimeoutSeconds}
 }
 
 func normalizeDB2Profile(p Profile) (Profile, error) {
 	a := p.DB2Options
-	if p.Port == 0 || p.TLSMode != "" || p.MySQLAdvanced != (MySQLAdvanced{}) || a.Version != 1 || a.ConnectTimeoutSeconds < 1 || a.DriverDirectory != "" && (!filepath.IsAbs(a.DriverDirectory) || !validEngineText(a.DriverDirectory, 4096)) {
+	if p.Port == 0 || p.MySQLAdvanced != (MySQLAdvanced{}) || a.Version != 1 || a.ConnectTimeoutSeconds < 1 || a.DriverDirectory != "" && (!filepath.IsAbs(a.DriverDirectory) || !validEngineText(a.DriverDirectory, 4096)) {
 		return p, ErrInvalid
 	}
 	c, err := normalizeDB2Config(db2Config(p), true)
-	p.Database = c.Database
+	p.Database, p.TLSMode = c.Database, c.TLSMode
 	return p, err
 }
 
@@ -40,6 +43,17 @@ func parseDB2URI(u *url.URL) (URIImport, error) {
 	}
 	p, _ := Defaults(DB2)
 	p.Host, p.Database = u.Hostname(), strings.TrimPrefix(u.Path, "/")
+	if database, properties, ok := strings.Cut(p.Database, ":"); ok {
+		p.Database = database
+		switch strings.TrimSuffix(properties, ";") {
+		case "sslConnection=true", "sslConnection=true;sslClientHostnameValidation=BASIC":
+			p.TLSMode = "verify-full"
+		case "sslConnection=true;sslClientHostnameValidation=OFF":
+			p.TLSMode = "verify-ca"
+		default:
+			return URIImport{}, ErrURIOptions
+		}
+	}
 	p.Name = "IBM Db2 · " + p.Host
 	if raw := u.Port(); raw != "" {
 		n, err := strconv.ParseUint(raw, 10, 16)

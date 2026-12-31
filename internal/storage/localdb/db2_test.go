@@ -3,6 +3,7 @@ package localdb
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -13,6 +14,8 @@ func TestDB2PinnedOptionsRestartCloneAndRejectForeignOrSecretFields(t *testing.T
 	store, path, db := openStore(t)
 	p, _ := connections.Defaults(connections.DB2)
 	p.Name = "original DB2"
+	p.TLSMode = "verify-full"
+	p.DB2Options.CertificateFile = filepath.Join(t.TempDir(), "cert.pem")
 	p.Database = `NYADBIT`
 	p.Username = " original user "
 	p.DB2Options.DriverVersion = "original-0.4.8"
@@ -34,11 +37,11 @@ func TestDB2PinnedOptionsRestartCloneAndRejectForeignOrSecretFields(t *testing.T
 	defer reopened.Close()
 	store = NewProfileStore(reopened)
 	got, err := store.Get(context.Background(), saved.ID)
-	if err != nil || got.DB2Options != p.DB2Options || got.Database != p.Database || got.Username != p.Username {
+	if err != nil || got.TLSMode != p.TLSMode || got.DB2Options != p.DB2Options || got.Database != p.Database || got.Username != p.Username {
 		t.Fatal("restart changed original settings", err)
 	}
 	clone, err := connections.NewService(store).Duplicate(context.Background(), saved.ID, "clone")
-	if err != nil || clone.ID == saved.ID || clone.DB2Options != got.DB2Options {
+	if err != nil || clone.ID == saved.ID || clone.TLSMode != got.TLSMode || clone.DB2Options != got.DB2Options {
 		t.Fatal("clone changed driver pin", err)
 	}
 	valid, err := encodeProfileOptions(got)
@@ -58,5 +61,14 @@ func TestDB2PinnedOptionsRestartCloneAndRejectForeignOrSecretFields(t *testing.T
 	foreign, _ := connections.Defaults(connections.MySQL)
 	if err := decodeEngineOptions(&foreign, valid); err == nil {
 		t.Fatal("DB2 options migrated into another engine")
+	}
+}
+
+func TestDB2LegacyPlaintextProfile(t *testing.T) {
+	p, _ := connections.Defaults(connections.DB2)
+	p.Name, p.Database, p.TLSMode = "Legacy", "SAMPLE", ""
+	const legacy = `{"version":1,"kind":"db2","db2":{"version":1,"connect_timeout_seconds":45,"query_timeout_seconds":25}}`
+	if err := decodeEngineOptions(&p, legacy); err != nil || p.TLSMode != "disable" || p.DB2Options.CertificateFile != "" || p.DB2Options.ConnectTimeoutSeconds != 45 || p.DB2Options.QueryTimeoutSeconds != 25 {
+		t.Fatal("legacy Db2 transport or timeout changed", err)
 	}
 }

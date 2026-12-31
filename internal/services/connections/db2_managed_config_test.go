@@ -1,6 +1,7 @@
 package connections_test
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -49,7 +50,7 @@ func TestDB2URIDraftCannotOverrideDriverOrTransport(t *testing.T) {
 		if _, err = connections.DB2ProfileManagedConfig(p); err != nil {
 			t.Fatal(err)
 		}
-		for _, bad := range []string{"host/DB?sslConnection=true", "host/DB:sslConnection=true;", "host/DB?driver_directory=/tmp", "host/DB/extra", "host:/DB", "host:0/DB", "host/%00DB", "host/DB#fragment", "host/", "host/dbnamewaytoolong", "admin:%00@host/DB"} {
+		for _, bad := range []string{"host/DB?sslConnection=true", "host/DB:sslConnection=false;", "host/DB?driver_directory=/tmp", "host/DB/extra", "host:/DB", "host:0/DB", "host/%00DB", "host/DB#fragment", "host/", "host/dbnamewaytoolong", "admin:%00@host/DB"} {
 			if _, err := connections.ParseURI(prefix + bad); err == nil {
 				t.Fatal("invalid URI accepted")
 			}
@@ -67,6 +68,45 @@ func TestDB2URIDraftCannotOverrideDriverOrTransport(t *testing.T) {
 			if _, err := connections.NormalizeProfile(v); err == nil {
 				t.Fatal("unsafe profile accepted")
 			}
+		}
+	}
+}
+
+func TestDB2JCCServerVerification(t *testing.T) {
+	const base = "jdbc:db2://db:50001/sample:"
+	cert := filepath.Join(t.TempDir(), "server cert.pem")
+	for raw, mode := range map[string]string{
+		"sslConnection=true;": "verify-full",
+		"sslConnection=true;sslClientHostnameValidation=BASIC;": "verify-full",
+		"sslConnection=true;sslClientHostnameValidation=OFF;":   "verify-ca",
+	} {
+		u, err := connections.ParseURI(base + raw)
+		if err != nil || u.Profile.Database != "SAMPLE" || u.Profile.TLSMode != mode {
+			t.Fatal(raw, err)
+		}
+		p := u.Profile
+		p.DB2Options.CertificateFile = cert
+		p.DB2Options.DriverSHA256 = strings.Repeat("d", 64)
+		p.DB2Options.DriverVersion = "11.5.9.0"
+		c, err := connections.DB2ProfileManagedConfig(p)
+		if err != nil || c.CertificateFile != cert || c.TLSMode != mode || c.Port != 50001 {
+			t.Fatal("lost TLS options", err)
+		}
+		for _, path := range []string{"relative", cert + "\n", cert + ";user=x", cert + "}", cert + " "} {
+			bad := c
+			bad.CertificateFile = path
+			if _, err := connections.NormalizeDB2ManagedConfig(bad); err == nil {
+				t.Fatal("invalid property path", path)
+			}
+		}
+		c.TLSMode = "disable"
+		if _, err := connections.NormalizeDB2ManagedConfig(c); err == nil {
+			t.Fatal("unused certificate")
+		}
+	}
+	for _, raw := range []string{"", "sslConnection=true;;", "sslConnection=true;sslConnection=true;", "sslConnection=true;sslCertLocation=local;", "sslConnection=true;password=secret;", "sslConnection=true;sslClientHostnameValidation=bad;", "sslConnection=true%3Buser%3Dadmin;"} {
+		if _, err := connections.ParseURI(base + raw); err == nil {
+			t.Error("unexpected JCC property acceptance")
 		}
 	}
 }

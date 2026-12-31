@@ -52,7 +52,8 @@ func (p Provider) OpenManaged(ctx context.Context, id int64, config connections.
 		_ = lease.Close()
 		return nil, driverstore.ErrPackage
 	}
-	runtime, err := lease.Start(open, "db2", agentbridge.Options{})
+	// Avoid pooled retries for a rejected certificate or login.
+	runtime, err := lease.StartJDBCObserved(open, "db2", driverstore.JDBCSettings{Direct: true}, agentbridge.Options{}, nil)
 	if err != nil {
 		_ = lease.Close()
 		return nil, err
@@ -68,6 +69,17 @@ func (p Provider) OpenManaged(ctx context.Context, id int64, config connections.
 		host = "[" + host + "]"
 	}
 	params := map[string]any{"host": host, "port": c.Port, "database": c.Database, "username": c.Username, "password": password}
+	if c.TLSMode != "disable" {
+		validation := "BASIC"
+		if c.TLSMode == "verify-ca" {
+			validation = "OFF"
+		}
+		props := "sslConnection=true;sslClientHostnameValidation=" + validation + ";"
+		if c.CertificateFile != "" {
+			props += "sslCertLocation=" + c.CertificateFile + ";"
+		}
+		params["url_params"] = props
+	}
 	metadata, _, err := runtime.Client.OpenSession(open, params)
 	if err != nil {
 		return nil, err

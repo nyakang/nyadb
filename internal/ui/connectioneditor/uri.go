@@ -106,6 +106,13 @@ func (s *State) ImportURI(raw string) error {
 		}
 		if original.Kind == connections.DB2 && parsed.Profile.Kind == connections.DB2 {
 			s.connectionDraft.DB2Options = original.DB2Options
+			// The URI parser only accepts explicit encrypted JCC properties.
+			if parsed.Profile.TLSMode == "disable" {
+				s.connectionDraft.TLSMode = original.TLSMode
+			}
+			if original.Host != parsed.Profile.Host || original.Port != parsed.Profile.Port || s.connectionDraft.TLSMode == "disable" {
+				s.connectionDraft.DB2Options.CertificateFile = ""
+			}
 		}
 		if original.Kind == connections.Phoenix && parsed.Profile.Kind == connections.Phoenix {
 			a := original.PhoenixOptions

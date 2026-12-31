@@ -58,7 +58,7 @@ func Defaults(kind Kind) (Profile, error) {
 	case Access:
 		return Profile{Kind: Access, AccessOptions: AccessOptions{Version: 1, ConnectTimeoutSeconds: 30}}, nil
 	case DB2:
-		return Profile{Kind: DB2, Host: "localhost", Port: 50000, Username: "db2inst1", DB2Options: DB2Options{Version: 1, ConnectTimeoutSeconds: 30}}, nil
+		return Profile{Kind: DB2, Host: "localhost", Port: 50000, Username: "db2inst1", TLSMode: "disable", DB2Options: DB2Options{packageConnectionOptions: packageConnectionOptions{Version: 1, ConnectTimeoutSeconds: 30}}}, nil
 	case Xugu, YashanDB, Oscar, Vastbase, GBase8a, GBase8s, GBase8c, HighGo, UXDB, Cache, Vertica:
 		desc, _ := Describe(kind)
 		p := Profile{Kind: kind, Host: "localhost", Port: desc.DefaultPort, SchemaAgentOptions: SchemaAgentOptions{packageConnectionOptions: packageConnectionOptions{Version: 1, ConnectTimeoutSeconds: 30}}}

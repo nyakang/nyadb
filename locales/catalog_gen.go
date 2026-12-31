@@ -48038,14 +48038,64 @@ func (msgs Messages) IrisTarget() string {
 	return Catalog.Format(msgs.locale, "irisTarget", nil)
 }
 
-// Db2Plain says "Db2 LUW 当前仅支持未加密连接。"
+// Db2TLSIntro says "可在高级设置中配置 Db2 TLS。请使用服务器对应的端口。"
 // in the language the app shows.
-func Db2Plain() string { return In(i18n.Locale()).Db2Plain() }
+func Db2TLSIntro() string { return In(i18n.Locale()).Db2TLSIntro() }
 
-// Db2Plain says "Db2 LUW 当前仅支持未加密连接。"
+// Db2TLSIntro says "可在高级设置中配置 Db2 TLS。请使用服务器对应的端口。"
 // in the language of msgs.
-func (msgs Messages) Db2Plain() string {
-	return Catalog.Format(msgs.locale, "db2Plain", nil)
+func (msgs Messages) Db2TLSIntro() string {
+	return Catalog.Format(msgs.locale, "db2TLSIntro", nil)
+}
+
+// Db2TLSMode says "Db2 TLS 模式"
+// in the language the app shows.
+func Db2TLSMode() string { return In(i18n.Locale()).Db2TLSMode() }
+
+// Db2TLSMode says "Db2 TLS 模式"
+// in the language of msgs.
+func (msgs Messages) Db2TLSMode() string {
+	return Catalog.Format(msgs.locale, "db2TLSMode", nil)
+}
+
+// Db2ServerCertificate says "Db2 服务器证书"
+// in the language the app shows.
+func Db2ServerCertificate() string { return In(i18n.Locale()).Db2ServerCertificate() }
+
+// Db2ServerCertificate says "Db2 服务器证书"
+// in the language of msgs.
+func (msgs Messages) Db2ServerCertificate() string {
+	return Catalog.Format(msgs.locale, "db2ServerCertificate", nil)
+}
+
+// Db2ChooseServerCertificate says "选择 Db2 服务器证书"
+// in the language the app shows.
+func Db2ChooseServerCertificate() string { return In(i18n.Locale()).Db2ChooseServerCertificate() }
+
+// Db2ChooseServerCertificate says "选择 Db2 服务器证书"
+// in the language of msgs.
+func (msgs Messages) Db2ChooseServerCertificate() string {
+	return Catalog.Format(msgs.locale, "db2ChooseServerCertificate", nil)
+}
+
+// Db2InvalidServerCertificate says "请填写有效的 Db2 证书绝对路径或留空"
+// in the language the app shows.
+func Db2InvalidServerCertificate() string { return In(i18n.Locale()).Db2InvalidServerCertificate() }
+
+// Db2InvalidServerCertificate says "请填写有效的 Db2 证书绝对路径或留空"
+// in the language of msgs.
+func (msgs Messages) Db2InvalidServerCertificate() string {
+	return Catalog.Format(msgs.locale, "db2InvalidServerCertificate", nil)
+}
+
+// Db2CertCaption says "服务器证书"
+// in the language the app shows.
+func Db2CertCaption() string { return In(i18n.Locale()).Db2CertCaption() }
+
+// Db2CertCaption says "服务器证书"
+// in the language of msgs.
+func (msgs Messages) Db2CertCaption() string {
+	return Catalog.Format(msgs.locale, "db2CertCaption", nil)
 }
 
 // KylinPlain says "Kylin 当前仅支持未加密连接。选择模式不会切换 SQL 默认模式，请使用模式名限定表名。"

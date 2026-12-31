@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -20,7 +21,7 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	if os.Getenv("NYADB_DB2_IT") != "1" {
 		t.Skip("requires an isolated Db2 LUW fixture and verified agent package")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
 	secret, err := os.ReadFile(os.Getenv("NYADB_DB2_PASSWORD_FILE"))
 	if err != nil {
@@ -51,6 +52,39 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	}()
 	p := Provider{Store: store}
 	cfg := connections.DB2ManagedConfig{Host: "127.0.0.1", Database: "NYADBIT", Username: "db2inst1", DriverVersion: manifest.Version, DriverSHA256: digest, ConnectTimeoutSeconds: 100, QueryTimeoutSeconds: 15}
+	if mode := os.Getenv("NYADB_DB2_TLS"); mode != "" {
+		dir := os.Getenv("NYADB_DB2_TLS_DIR")
+		cfg.Port, cfg.TLSMode, cfg.CertificateFile = 50001, mode, filepath.Join(dir, "server.pem")
+		if mode == "verify-ca" {
+			cfg.Host = "localhost"
+		}
+		reject := func(bad connections.DB2ManagedConfig, reason string) {
+			t.Helper()
+			s, e := p.OpenManaged(ctx, 1, bad, password)
+			if e == nil {
+				s.Close()
+				t.Fatal("unexpected TLS success", reason)
+			}
+			var remote *agentbridge.RemoteError
+			if !errors.As(e, &remote) || strings.Contains(e.Error(), password) {
+				t.Fatal("expected safe JCC rejection", reason)
+			}
+			t.Log("rejected", reason)
+		}
+		for _, name := range []string{"missing.pem", "other.pem", ""} {
+			bad := cfg
+			bad.CertificateFile = ""
+			if name != "" {
+				bad.CertificateFile = filepath.Join(dir, name)
+			}
+			reject(bad, "untrusted server "+name)
+		}
+		if mode == "verify-full" {
+			bad := cfg
+			bad.Host = "localhost"
+			reject(bad, "wrong server name")
+		}
+	}
 	var remote *agentbridge.RemoteError
 	if wrong, e := p.OpenManaged(ctx, 1, cfg, password+"-invalid"); e == nil {
 		wrong.Close()

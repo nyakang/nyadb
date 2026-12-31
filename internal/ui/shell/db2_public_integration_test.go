@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -50,7 +51,20 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 			return store.Import(ctx, product, file)
 		},
 	})
+	mode := os.Getenv("NYADB_DB2_TLS")
+	certFile := ""
+	port := uint16(50000)
+	if mode != "" {
+		port = 50001
+		certFile = filepath.Join(os.Getenv("NYADB_DB2_TLS_DIR"), "server.pem")
+	} else {
+		mode = "disable"
+	}
 	s.SetEngineFilePicker(func(k EngineFile, row int, v uint64) {
+		if k == DB2ServerCertificateFile && certFile != "" {
+			s.SelectEngineFile(k, row, v, certFile)
+			return
+		}
 		if k != DB2DriverPackageFile {
 			t.Fatal("foreign picker")
 		}
@@ -109,8 +123,16 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	}
 	input("连接名称", "Db2 UI")
 	input("主机", "127.0.0.1")
+	if certFile != "" {
+		input("端口", "50001")
+	}
 	input("Db2 数据库", "nyadbit")
 	click("高级")
+	if certFile != "" {
+		click("Db2 TLS 模式")
+		click(mode)
+		click("选择 Db2 服务器证书")
+	}
 	input("Db2 连接超时（秒）", "100")
 	input("Db2 查询超时（秒）", "20")
 	capture("advanced")
@@ -137,7 +159,7 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	s.SetCredentialVault(vault)
 	s.selectProfileByName("Db2 UI")
 	p, ok := s.currentProfile()
-	if !ok || p.Database != "NYADBIT" || p.DB2Options.QueryTimeoutSeconds != 20 || p.DB2Options.DriverSHA256 != os.Getenv("NYADB_DB2_SHA256") {
+	if !ok || p.Port != port || p.TLSMode != mode || p.DB2Options.CertificateFile != certFile || p.Database != "NYADBIT" || p.DB2Options.QueryTimeoutSeconds != 20 || p.DB2Options.DriverSHA256 != os.Getenv("NYADB_DB2_SHA256") {
 		t.Fatal("lost saved settings")
 	}
 	// A separate real fixture session owns setup and cleanup, even across UI disconnect.
