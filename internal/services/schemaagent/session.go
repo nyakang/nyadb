@@ -123,6 +123,7 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 		return nil, err
 	}
 	s.queries, err = agentbridge.NewQueryPool(runtime.Client, params, agentbridge.QueryConfig{
+		Decoder:       s.decodeValue,
 		InitializeSQL: catalogSQL, ValidateInitialization: s.validateCatalog, MaxLeases: 3, MaxRows: 10000, TimeoutSeconds: s.timeout, Split: sqltext.SplitPortable, RetainUnsentSteps: true, SQLFiles: true,
 	})
 	if err != nil {
@@ -184,4 +185,13 @@ func (s *Session) read(ctx context.Context, method string, params map[string]str
 		return agentbridge.ErrProtocol
 	}
 	return nil
+}
+
+// The Xugu native agent labels SQL SMALLINT values as SHORT, including
+// integer literals. Preserve the native type in the column and receipt.
+func (s *Session) decodeValue(typ string, raw json.RawMessage) (contract.Cell, error) {
+	if s.desc.Kind == connections.Xugu && strings.EqualFold(typ, "SHORT") {
+		typ = "SMALLINT"
+	}
+	return agentbridge.DecodeStandardValue(typ, raw)
 }

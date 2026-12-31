@@ -57,7 +57,7 @@ func (s *Session) count(ctx context.Context, id int64, schema, name string) (int
 func gridKind(typ string) contract.CellKind {
 	base, _, _ := strings.Cut(typ, "(")
 	switch strings.ToUpper(base) {
-	case "INTEGER", "INT", "SMALLINT", "TINYINT", "BIGINT":
+	case "INTEGER", "INT", "SMALLINT", "SHORT", "TINYINT", "BIGINT":
 		return contract.Integer
 	case "CHAR", "VARCHAR", "VARCHAR2", "NCHAR", "NVARCHAR", "NVARCHAR2":
 		return contract.Text

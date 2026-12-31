@@ -235,7 +235,7 @@ func (s *Session) dataQuery(ctx context.Context, text string, limit int) (contra
 	if len(r.Result) > 8<<20 {
 		return empty, contract.ErrDataPage
 	}
-	q, err := agentbridge.DecodeQuery(r, nil)
+	q, err := agentbridge.DecodeQuery(r, s.decodeValue)
 	if err != nil {
 		return empty, err
 	}

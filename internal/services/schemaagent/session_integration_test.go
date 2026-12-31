@@ -113,6 +113,16 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if err != nil || len(r.Sets) != 2 || len(r.Sets[1].Rows) != 1 || r.Sets[1].Rows[0][1].Text != "你好" {
 		t.Fatal("script", err)
 	}
+	if kind == connections.Xugu {
+		short, err := q.Execute(ctx, schema, "SELECT 4273,CAST(NULL AS SMALLINT),CAST(1234567890123 AS BIGINT)")
+		if err != nil || len(short.Sets) != 1 || len(short.Sets[0].Rows) != 1 || len(short.Sets[0].Columns) != 3 {
+			t.Fatal("Xugu integer types", err)
+		}
+		set := short.Sets[0]
+		if set.Columns[0].DatabaseType != "SHORT" || set.Rows[0][0].Kind != contract.Integer || set.Rows[0][0].Text != "4273" || set.Rows[0][1].Kind != contract.Null || set.Rows[0][2].Text != "1234567890123" {
+			t.Fatal("Xugu integer projection")
+		}
+	}
 	failed, err := q.Execute(ctx, schema, "SELECT * FROM NYADB.NYA_MISSING; SELECT ID FROM NYADB.GRID_TEST")
 	if err == nil || len(failed.Steps) != 2 || failed.Steps[1].State != "not_started" {
 		t.Fatal("error boundary", err)
