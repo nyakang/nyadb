@@ -139,11 +139,15 @@ func (s *State) selectCAOnlyTLSFile(kind EngineFile, path string) bool {
 	var expected connections.Kind
 	var slot *string
 	switch kind {
-	case VastbaseCAFile:
-		if !vastbaseVerifiesServer(s.connectionDraft.TLSMode) {
+	case GBase8cCAFile, HighGoCAFile, VastbaseCAFile:
+		if !s.connectionDraft.Kind.SupportsSchemaAgentTLS() || !schemaAgentVerifiesServer(s.connectionDraft.TLSMode) {
 			return true
 		}
-		expected, slot = connections.Vastbase, &s.connectionDraft.SchemaAgentOptions.CAFile
+		_, picker := schemaAgentTLSProduct(s.connectionDraft.Kind)
+		if picker != kind {
+			return true
+		}
+		expected, slot = s.connectionDraft.Kind, &s.connectionDraft.SchemaAgentOptions.CAFile
 	case VastbaseCertificateFile:
 		expected, slot = connections.Vastbase, &s.connectionDraft.SchemaAgentOptions.ClientCertFile
 	case VastbaseKeyFile:

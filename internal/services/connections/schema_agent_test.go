@@ -54,7 +54,7 @@ func TestSchemaAgentURIAndPackageIsolation(t *testing.T) {
 			func(v *connections.Profile) { v.SchemaAgentOptions.DriverSHA256 = "" },
 			func(v *connections.Profile) { v.SchemaAgentOptions.DriverDirectory = "../driver" },
 			func(v *connections.Profile) { v.SchemaAgentOptions.QueryTimeoutSeconds = 3601 },
-			func(v *connections.Profile) { v.TLSMode = "prefer" },
+			func(v *connections.Profile) { v.TLSMode = "allow" },
 		} {
 			v := p
 			mutate(&v)
@@ -83,10 +83,24 @@ func TestGBase8sServerURI(t *testing.T) {
 	}
 }
 
-func TestVastbaseTLSOptions(t *testing.T) {
-	const address = "vastbase://user@server/db?"
+func TestSchemaAgentTLSOptions(t *testing.T) {
+	for _, kind := range []connections.Kind{connections.Vastbase, connections.HighGo, connections.GBase8c} {
+		t.Run(string(kind), func(t *testing.T) {
+			checkSchemaAgentTLS(t, kind)
+		})
+	}
+}
+
+func checkSchemaAgentTLS(t *testing.T, kind connections.Kind) {
+	address := string(kind) + "://user@server/db?"
 	ca := filepath.Join(t.TempDir(), "root ca.pem")
-	for _, mode := range []string{"disable", "require", "verify-ca", "verify-full"} {
+	modes := []string{"disable", "require", "verify-ca", "verify-full"}
+	if kind != connections.Vastbase {
+		modes = append(modes, "prefer")
+	} else if _, err := connections.ParseURI(address + "sslmode=prefer"); err == nil {
+		t.Error("Vastbase fallback")
+	}
+	for _, mode := range modes {
 		for _, prefix := range []string{"", "jdbc:"} {
 			u, err := connections.ParseURI(prefix + address + "sslmode=" + mode)
 			if err != nil || u.Profile.TLSMode != mode {
@@ -100,12 +114,12 @@ func TestVastbaseTLSOptions(t *testing.T) {
 			}
 		}
 	}
-	for _, raw := range []string{"", "sslmode=", "sslmode=%20", "sslmode=prefer", "sslmode=allow", "sslmode=disable&", "sslmode=%zz", "sslmode=require&sslmode=require", "sslmode=verify-ca&sslrootcert=/tmp/root", "sslmode=verify-full%26user=alt", "sslmode=disable&password=p", "ca_cert_path=file"} {
+	for _, raw := range []string{"", "sslmode=", "sslmode=%20", "sslmode=allow", "sslmode=disable&", "sslmode=%zz", "sslmode=require&sslmode=require", "sslmode=verify-ca&sslrootcert=/tmp/root", "sslmode=verify-full%26user=alt", "sslmode=disable&password=p", "ca_cert_path=file"} {
 		if _, err := connections.ParseURI(address + raw); err == nil {
 			t.Error("accepted query", raw)
 		}
 	}
-	p, _ := connections.Defaults(connections.Vastbase)
+	p, _ := connections.Defaults(kind)
 	p.Name, p.Database, p.TLSMode = "Test", "db", "verify-full"
 	for _, path := range []string{"relative.pem", ca + "\n", ca + "\x00", ca + strings.Repeat("a", 4096)} {
 		p.SchemaAgentOptions.CAFile = path
@@ -113,7 +127,7 @@ func TestVastbaseTLSOptions(t *testing.T) {
 			t.Error("accepted invalid path")
 		}
 	}
-	for _, kind := range []connections.Kind{connections.HighGo, connections.GBase8c, connections.Vertica} {
+	for _, kind := range []connections.Kind{connections.Xugu, connections.GBase8a, connections.Vertica} {
 		if _, err := connections.ParseURI(string(kind) + "://user@server/db?sslmode=require"); err == nil {
 			t.Error("accepted TLS URI", kind)
 		}

@@ -53,7 +53,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	address := string(kind) + "://" + url.User(login.Username).String() + "@127.0.0.1/" + login.Database
-	if mode := os.Getenv("NYADB_VASTBASE_TLS"); kind == connections.Vastbase && mode != "" {
+	if mode := os.Getenv(prefix + "_TLS"); kind.SupportsSchemaAgentTLS() && mode != "" {
 		address += "?sslmode=" + url.QueryEscape(mode)
 	}
 	uri, err := connections.ParseURI(address)
@@ -88,8 +88,8 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	a.DriverDirectory, a.DriverVersion, a.DriverSHA256 = root, pin.Version, pin.SHA256
 	a.ConnectTimeoutSeconds, a.QueryTimeoutSeconds = 180, 60
 	provider := Provider{}
-	if kind == connections.Vastbase {
-		if os.Getenv("NYADB_VASTBASE_MTLS") == "1" {
+	if kind.SupportsSchemaAgentTLS() {
+		if kind == connections.Vastbase && os.Getenv("NYADB_VASTBASE_MTLS") == "1" {
 			a.ClientCertFile = filepath.Join(dir, "nyadb.crt")
 			a.ClientKeyFile = filepath.Join(dir, "nyadb.key")
 		}
@@ -99,12 +99,12 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 			if p.TLSMode == "verify-ca" {
 				p.Host = "localhost" // Deliberately outside the server certificate SANs.
 			}
-			verifyVastbaseTLSFailures(t, ctx, p, dir, login.Password)
+			verifyServerTLSFailures(t, ctx, p, dir, login.Password)
 		case "disable":
-			if os.Getenv("NYADB_VASTBASE_PLAINTEXT_ONLY") == "1" {
+			if os.Getenv(prefix+"_PLAINTEXT_ONLY") == "1" {
 				secure := p
 				secure.TLSMode = "require"
-				rejectVastbaseLogin(t, ctx, secure, login.Password, "TLS unavailable")
+				rejectTLSLogin(t, ctx, secure, login.Password, "TLS unavailable")
 			}
 		}
 		if a.ClientCertFile != "" {
@@ -175,6 +175,16 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 		t.Fatal(err)
 	}
 	defer q.Release()
+	if kind == connections.HighGo {
+		expect := "off"
+		if p.TLSMode != "disable" && (p.TLSMode != "prefer" || os.Getenv(prefix+"_PLAINTEXT_ONLY") != "1") {
+			expect = "on"
+		}
+		result, e := q.Execute(ctx, schema, "SELECT CASE WHEN ssl THEN 'on' ELSE 'off' END FROM pg_catalog.pg_stat_ssl WHERE pid=pg_catalog.pg_backend_pid()")
+		if e != nil || len(result.Sets) != 1 || len(result.Sets[0].Rows) != 1 || result.Sets[0].Rows[0][0].Text != expect {
+			t.Fatal("wrong HighGo TLS state", e)
+		}
+	}
 	file, ok := q.(contract.QueryFileLease)
 	if !ok {
 		t.Fatal("file support")
@@ -346,10 +356,10 @@ func verifyVastbaseClientTLS(t *testing.T, ctx context.Context, p connections.Pr
 	t.Helper()
 	bad := p
 	bad.SchemaAgentOptions.ClientCertFile, bad.SchemaAgentOptions.ClientKeyFile = "", ""
-	rejectVastbaseLogin(t, ctx, bad, password, "missing client certificate")
+	rejectTLSLogin(t, ctx, bad, password, "missing client certificate")
 	bad = p
 	bad.SchemaAgentOptions.ClientCertFile = filepath.Join(dir, "untrusted.crt")
-	rejectVastbaseLogin(t, ctx, bad, password, "untrusted client certificate")
+	rejectTLSLogin(t, ctx, bad, password, "untrusted client certificate")
 	for _, file := range []string{"mismatch.key", "missing.key"} {
 		bad = p
 		bad.SchemaAgentOptions.ClientKeyFile = filepath.Join(dir, file)
@@ -365,7 +375,7 @@ func verifyVastbaseClientTLS(t *testing.T, ctx context.Context, p connections.Pr
 
 // The TLS fixture accepts only hostssl, with a private CA and an IP SAN
 // for 127.0.0.1. The plaintext control runs separately on its own fixture.
-func verifyVastbaseTLSFailures(t *testing.T, ctx context.Context, p connections.Profile, dir, password string) {
+func verifyServerTLSFailures(t *testing.T, ctx context.Context, p connections.Profile, dir, password string) {
 	t.Helper()
 	for _, file := range []string{"other.pem", "missing.pem", ""} {
 		bad := p
@@ -373,19 +383,19 @@ func verifyVastbaseTLSFailures(t *testing.T, ctx context.Context, p connections.
 		if file != "" {
 			bad.SchemaAgentOptions.CAFile = filepath.Join(dir, file)
 		}
-		rejectVastbaseLogin(t, ctx, bad, password, "untrusted or unavailable CA "+file)
+		rejectTLSLogin(t, ctx, bad, password, "untrusted or unavailable CA "+file)
 	}
 	if p.TLSMode == "verify-full" {
 		bad := p
 		bad.Host = "localhost"
-		rejectVastbaseLogin(t, ctx, bad, password, "wrong server name")
+		rejectTLSLogin(t, ctx, bad, password, "wrong server name")
 	}
 	p.TLSMode, p.SchemaAgentOptions.CAFile = "disable", ""
 	p.SchemaAgentOptions.ClientCertFile, p.SchemaAgentOptions.ClientKeyFile = "", ""
-	rejectVastbaseLogin(t, ctx, p, password, "plaintext on TLS-only server")
+	rejectTLSLogin(t, ctx, p, password, "plaintext on TLS-only server")
 }
 
-func rejectVastbaseLogin(t *testing.T, ctx context.Context, p connections.Profile, password, reason string) {
+func rejectTLSLogin(t *testing.T, ctx context.Context, p connections.Profile, password, reason string) {
 	t.Helper()
 	session, err := (Provider{}).Open(ctx, p, password)
 	if err == nil {

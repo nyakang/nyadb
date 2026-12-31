@@ -3,6 +3,7 @@ package connections
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -15,10 +16,26 @@ type SchemaAgentOptions struct {
 	ClientKeyFile  string `json:"client_key_file,omitempty"`
 }
 
-// ValidVastbaseTLSFile permits an optional absolute path, never file contents.
-func ValidVastbaseTLSFile(path string) bool {
+// ValidSchemaAgentTLSFile permits an optional absolute path, never file contents.
+func ValidSchemaAgentTLSFile(path string) bool {
 	return path == "" || filepath.IsAbs(path) && validEngineText(path, 4096)
 }
+
+// SchemaAgentTLSModes returns a fresh list with the legacy driver default
+// first. HighGo negotiates TLS when possible. GBase 8c defaults to plaintext.
+func (k Kind) SchemaAgentTLSModes() []string {
+	switch k {
+	case HighGo:
+		return []string{"prefer", "disable", "require", "verify-ca", "verify-full"}
+	case GBase8c:
+		return []string{"disable", "prefer", "require", "verify-ca", "verify-full"}
+	case Vastbase:
+		return []string{"disable", "require", "verify-ca", "verify-full"}
+	}
+	return nil
+}
+
+func (k Kind) SupportsSchemaAgentTLS() bool { return len(k.SchemaAgentTLSModes()) > 0 }
 
 func (k Kind) IsSchemaAgent() bool {
 	return k == Xugu || k == YashanDB || k == Oscar || k == Vastbase || k == GBase8s || k == GBase8a || k == GBase8c || k == HighGo || k == Cache || k == UXDB || k == Vertica
@@ -31,24 +48,20 @@ func normalizeSchemaAgent(p Profile) (Profile, error) {
 	if strings.ContainsAny(p.Host, ",") || strings.TrimSpace(p.Username) != p.Username || strings.Contains(p.Username, ";") || p.Port == 0 || p.MySQLAdvanced != (MySQLAdvanced{}) || a.Version != 1 || a.ConnectTimeoutSeconds < 1 || a.DriverDirectory != "" && (!filepath.IsAbs(a.DriverDirectory) || !validEngineText(a.DriverDirectory, 4096)) {
 		return p, ErrInvalid
 	}
-	if p.Kind == Vastbase {
+	if modes := p.Kind.SchemaAgentTLSModes(); len(modes) > 0 {
 		if p.TLSMode == "" {
-			p.TLSMode = "disable" // Profiles saved before TLS support.
+			p.TLSMode = modes[0]
 		}
-		switch p.TLSMode {
-		case "disable", "require":
-			if a.CAFile != "" {
-				return p, ErrInvalid
-			}
-		case "verify-ca", "verify-full":
-			if !ValidVastbaseTLSFile(a.CAFile) {
-				return p, ErrInvalid
-			}
-		default:
+		if !slices.Contains(modes, p.TLSMode) {
 			return p, ErrInvalid
 		}
-		if (a.ClientCertFile == "") != (a.ClientKeyFile == "") || p.TLSMode == "disable" && a.ClientCertFile != "" || !ValidVastbaseTLSFile(a.ClientCertFile) || !ValidVastbaseTLSFile(a.ClientKeyFile) {
+		if a.CAFile != "" && ((p.TLSMode != "verify-ca" && p.TLSMode != "verify-full") || !ValidSchemaAgentTLSFile(a.CAFile)) {
 			return p, ErrInvalid
+		}
+		if a.ClientCertFile != "" || a.ClientKeyFile != "" {
+			if p.Kind != Vastbase || p.TLSMode == "disable" || a.ClientCertFile == "" || a.ClientKeyFile == "" || !ValidSchemaAgentTLSFile(a.ClientCertFile) || !ValidSchemaAgentTLSFile(a.ClientKeyFile) {
+				return p, ErrInvalid
+			}
 		}
 	} else if p.TLSMode != "" || a.CAFile != "" || a.ClientCertFile != "" || a.ClientKeyFile != "" {
 		return p, ErrInvalid

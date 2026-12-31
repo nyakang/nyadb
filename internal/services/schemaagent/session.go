@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -181,6 +182,13 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 			params["client_cert_path"] = a.ClientCertFile
 			params["client_key_path"] = a.ClientKeyFile
 		}
+	} else if c.Kind == connections.HighGo || c.Kind == connections.GBase8c {
+		// JdbcAgentProfile appends these properties to the driver URL.
+		opts := url.Values{"sslmode": {c.TLSMode}}
+		if a.CAFile != "" {
+			opts.Set("sslrootcert", a.CAFile)
+		}
+		params["url_params"] = opts.Encode()
 	} else if c.Kind == connections.GBase8s {
 		params["gbase_server"] = "gbase8s"
 	}

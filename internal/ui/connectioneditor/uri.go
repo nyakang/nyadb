@@ -125,15 +125,15 @@ func (s *State) ImportURI(raw string) error {
 		}
 		if original.Kind.IsSchemaAgent() && original.Kind == parsed.Profile.Kind {
 			s.connectionDraft.SchemaAgentOptions = original.SchemaAgentOptions
-			if original.Kind == connections.Vastbase {
-				// sslmode is the only allowed Vastbase query parameter.
+			if original.Kind.SupportsSchemaAgentTLS() {
+				// sslmode is the only allowed TLS query parameter.
 				// An omitted mode must not downgrade a secure draft.
 				if !strings.Contains(raw, "?") {
 					s.connectionDraft.TLSMode = original.TLSMode
 				}
 				a := &s.connectionDraft.SchemaAgentOptions
 				changedServer := original.Host != parsed.Profile.Host || original.Port != parsed.Profile.Port
-				if !vastbaseVerifiesServer(s.connectionDraft.TLSMode) || changedServer {
+				if !schemaAgentVerifiesServer(s.connectionDraft.TLSMode) || changedServer {
 					a.CAFile = ""
 				}
 				if changedServer || original.Username != parsed.Profile.Username || original.TLSMode != s.connectionDraft.TLSMode || s.connectionDraft.TLSMode == "disable" {

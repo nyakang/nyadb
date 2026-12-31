@@ -19,9 +19,11 @@ func TestSchemaAgentPinIsolation(t *testing.T) {
 		p.SchemaAgentOptions.DriverSHA256 = strings.Repeat("e", 64)
 		p.SchemaAgentOptions.DriverDirectory = t.TempDir()
 		p.SchemaAgentOptions.QueryTimeoutSeconds = 33
-		if kind == connections.Vastbase {
+		if kind.SupportsSchemaAgentTLS() {
 			p.TLSMode = "verify-full"
 			p.SchemaAgentOptions.CAFile = filepath.Join(t.TempDir(), "root.pem")
+		}
+		if kind == connections.Vastbase {
 			p.SchemaAgentOptions.ClientCertFile = filepath.Join(t.TempDir(), "client.pem")
 			p.SchemaAgentOptions.ClientKeyFile = filepath.Join(t.TempDir(), "key.pem")
 		}
@@ -61,5 +63,16 @@ func TestVastbaseLegacyPlaintextProfile(t *testing.T) {
 	raw, err := encodeProfileOptions(p)
 	if err != nil || strings.Contains(raw, "ca_file") {
 		t.Fatal("unexpected CA", err)
+	}
+}
+
+func TestSchemaAgentLegacyJDBCTLSDefault(t *testing.T) {
+	for kind, mode := range map[connections.Kind]string{connections.HighGo: "prefer", connections.GBase8c: "disable"} {
+		p, _ := connections.Defaults(kind)
+		p.Name, p.Database, p.TLSMode = "Legacy", "db", ""
+		const legacy = `{"version":1,"kind":"PRODUCT","PRODUCT":{"version":1,"connect_timeout_seconds":30,"query_timeout_seconds":0}}`
+		if err := decodeEngineOptions(&p, strings.ReplaceAll(legacy, "PRODUCT", string(kind))); err != nil || p.TLSMode != mode {
+			t.Fatal(kind, err)
+		}
 	}
 }

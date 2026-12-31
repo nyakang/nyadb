@@ -47598,14 +47598,54 @@ func (msgs Messages) SchemaAgentHighGoName() string {
 	return Catalog.Format(msgs.locale, "schemaAgentHighGoName", nil)
 }
 
-// SchemaAgentHighGoPlain says "瀚高当前仅支持未加密连接。数据库名需与服务器返回的名称一致。"
+// SchemaAgentHighGoTLS says "可在高级设置中配置 TLS。数据库名需与瀚高服务器返回的名称一致。"
 // in the language the app shows.
-func SchemaAgentHighGoPlain() string { return In(i18n.Locale()).SchemaAgentHighGoPlain() }
+func SchemaAgentHighGoTLS() string { return In(i18n.Locale()).SchemaAgentHighGoTLS() }
 
-// SchemaAgentHighGoPlain says "瀚高当前仅支持未加密连接。数据库名需与服务器返回的名称一致。"
+// SchemaAgentHighGoTLS says "可在高级设置中配置 TLS。数据库名需与瀚高服务器返回的名称一致。"
 // in the language of msgs.
-func (msgs Messages) SchemaAgentHighGoPlain() string {
-	return Catalog.Format(msgs.locale, "schemaAgentHighGoPlain", nil)
+func (msgs Messages) SchemaAgentHighGoTLS() string {
+	return Catalog.Format(msgs.locale, "schemaAgentHighGoTLS", nil)
+}
+
+// HighgoTLSMode says "HighGo TLS 模式"
+// in the language the app shows.
+func HighgoTLSMode() string { return In(i18n.Locale()).HighgoTLSMode() }
+
+// HighgoTLSMode says "HighGo TLS 模式"
+// in the language of msgs.
+func (msgs Messages) HighgoTLSMode() string {
+	return Catalog.Format(msgs.locale, "highgoTLSMode", nil)
+}
+
+// SchemaAgentTLSPrefer says "prefer 优先使用 TLS，不校验服务器身份，可能回退到明文连接。"
+// in the language the app shows.
+func SchemaAgentTLSPrefer() string { return In(i18n.Locale()).SchemaAgentTLSPrefer() }
+
+// SchemaAgentTLSPrefer says "prefer 优先使用 TLS，不校验服务器身份，可能回退到明文连接。"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentTLSPrefer() string {
+	return Catalog.Format(msgs.locale, "schemaAgentTLSPrefer", nil)
+}
+
+// HighgoCAFile says "HighGo CA 证书"
+// in the language the app shows.
+func HighgoCAFile() string { return In(i18n.Locale()).HighgoCAFile() }
+
+// HighgoCAFile says "HighGo CA 证书"
+// in the language of msgs.
+func (msgs Messages) HighgoCAFile() string {
+	return Catalog.Format(msgs.locale, "highgoCAFile", nil)
+}
+
+// HighgoChooseCAFile says "选择 HighGo CA 证书"
+// in the language the app shows.
+func HighgoChooseCAFile() string { return In(i18n.Locale()).HighgoChooseCAFile() }
+
+// HighgoChooseCAFile says "选择 HighGo CA 证书"
+// in the language of msgs.
+func (msgs Messages) HighgoChooseCAFile() string {
+	return Catalog.Format(msgs.locale, "highgoChooseCAFile", nil)
 }
 
 // SchemaAgentVastbaseName says "海量 Vastbase"
@@ -47778,14 +47818,44 @@ func (msgs Messages) VastbaseTLSDisable() string {
 	return Catalog.Format(msgs.locale, "vastbaseTLSDisable", nil)
 }
 
-// SchemaAgentGBase8cPlain says "GBase 8c 支持 A、B、C 和 PG 模式。当前仅支持未加密连接。"
+// SchemaAgentGBase8cTLS says "GBase 8c 支持 A、B、C 和 PG 模式。可在高级设置中配置 TLS。"
 // in the language the app shows.
-func SchemaAgentGBase8cPlain() string { return In(i18n.Locale()).SchemaAgentGBase8cPlain() }
+func SchemaAgentGBase8cTLS() string { return In(i18n.Locale()).SchemaAgentGBase8cTLS() }
 
-// SchemaAgentGBase8cPlain says "GBase 8c 支持 A、B、C 和 PG 模式。当前仅支持未加密连接。"
+// SchemaAgentGBase8cTLS says "GBase 8c 支持 A、B、C 和 PG 模式。可在高级设置中配置 TLS。"
 // in the language of msgs.
-func (msgs Messages) SchemaAgentGBase8cPlain() string {
-	return Catalog.Format(msgs.locale, "schemaAgentGBase8cPlain", nil)
+func (msgs Messages) SchemaAgentGBase8cTLS() string {
+	return Catalog.Format(msgs.locale, "schemaAgentGBase8cTLS", nil)
+}
+
+// Gbase8cTLSMode says "GBase 8c TLS 模式"
+// in the language the app shows.
+func Gbase8cTLSMode() string { return In(i18n.Locale()).Gbase8cTLSMode() }
+
+// Gbase8cTLSMode says "GBase 8c TLS 模式"
+// in the language of msgs.
+func (msgs Messages) Gbase8cTLSMode() string {
+	return Catalog.Format(msgs.locale, "gbase8cTLSMode", nil)
+}
+
+// Gbase8cCAFile says "GBase 8c CA 证书"
+// in the language the app shows.
+func Gbase8cCAFile() string { return In(i18n.Locale()).Gbase8cCAFile() }
+
+// Gbase8cCAFile says "GBase 8c CA 证书"
+// in the language of msgs.
+func (msgs Messages) Gbase8cCAFile() string {
+	return Catalog.Format(msgs.locale, "gbase8cCAFile", nil)
+}
+
+// Gbase8cChooseCAFile says "选择 GBase 8c CA 证书"
+// in the language the app shows.
+func Gbase8cChooseCAFile() string { return In(i18n.Locale()).Gbase8cChooseCAFile() }
+
+// Gbase8cChooseCAFile says "选择 GBase 8c CA 证书"
+// in the language of msgs.
+func (msgs Messages) Gbase8cChooseCAFile() string {
+	return Catalog.Format(msgs.locale, "gbase8cChooseCAFile", nil)
 }
 
 // SchemaAgentOscarName says "神通 OSCAR"

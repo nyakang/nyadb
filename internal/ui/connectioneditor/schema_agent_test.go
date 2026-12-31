@@ -140,3 +140,34 @@ func TestVastbaseClientIdentityURI(t *testing.T) {
 		s.Close()
 	}
 }
+
+func TestHighGoTLSProfileIsolation(t *testing.T) {
+	s := New(Dependencies{})
+	defer s.Close()
+	if err := s.ImportURI("jdbc:highgo://user@host/db?sslmode=verify-full"); err != nil {
+		t.Fatal(err)
+	}
+	ca := filepath.Join(t.TempDir(), "root ca.pem")
+	v := s.EngineFileVersion()
+	s.SelectEngineFile(VastbaseCAFile, -1, v, ca)
+	s.SelectEngineFile(VastbaseCertificateFile, -1, v, ca)
+	if a := s.connectionDraft.SchemaAgentOptions; a.CAFile != "" || a.ClientCertFile != "" {
+		t.Fatal("foreign TLS file")
+	}
+	s.SelectEngineFile(HighGoCAFile, -1, v, ca)
+	s.BeginURIFromEditor()
+	if err := s.ImportURI("highgo://user@host/db2"); err != nil {
+		t.Fatal(err)
+	}
+	if p := s.connectionDraft; p.TLSMode != "verify-full" || p.SchemaAgentOptions.CAFile != ca {
+		t.Fatal("lost TLS policy")
+	}
+	s.BeginURIFromEditor()
+	if err := s.ImportURI("highgo://user@other/db"); err != nil {
+		t.Fatal(err)
+	}
+	s.SelectEngineFile(HighGoCAFile, -1, v, ca)
+	if p := s.connectionDraft; p.TLSMode != "verify-full" || p.SchemaAgentOptions.CAFile != "" {
+		t.Fatal("reused trust on another host")
+	}
+}

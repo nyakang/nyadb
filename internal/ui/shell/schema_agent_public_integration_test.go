@@ -102,13 +102,19 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		},
 	})
 	var tlsMode, caFile, certFile, keyFile string
-	if kind == connections.Vastbase {
-		tlsMode = os.Getenv("NYADB_VASTBASE_TLS")
-		if os.Getenv("NYADB_VASTBASE_MTLS") == "1" {
+	tlsProduct, caPicker := "Vastbase", VastbaseCAFile
+	if kind == connections.HighGo {
+		tlsProduct, caPicker = "HighGo", HighGoCAFile
+	} else if kind == connections.GBase8c {
+		tlsProduct, caPicker = "GBase 8c", GBase8cCAFile
+	}
+	if kind.SupportsSchemaAgentTLS() {
+		tlsMode = os.Getenv(prefix + "_TLS")
+		if kind == connections.Vastbase && os.Getenv("NYADB_VASTBASE_MTLS") == "1" {
 			certFile, keyFile = filepath.Join(dir, "nyadb.crt"), filepath.Join(dir, "nyadb.key")
 		}
 		if tlsMode == "" {
-			tlsMode = "disable"
+			tlsMode = kind.SchemaAgentTLSModes()[0]
 		}
 		if tlsMode == "verify-full" || tlsMode == "verify-ca" {
 			caFile = filepath.Join(dir, "ca.pem")
@@ -124,7 +130,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 			s.SelectEngineFile(k, row, v, selectedKey)
 			return
 		}
-		if k == VastbaseCAFile && caFile != "" {
+		if k == caPicker && caFile != "" {
 			s.SelectEngineFile(k, row, v, caFile)
 			return
 		}
@@ -216,11 +222,13 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	input("用户名", login.Username)
 
 	click("高级")
-	if kind == connections.Vastbase && tlsMode != "disable" {
-		click("Vastbase TLS 模式")
-		click(tlsMode)
+	if tlsMode != "" {
+		if s.connectionEditor.Draft().TLSMode != tlsMode {
+			click(tlsProduct + " TLS 模式")
+			click(tlsMode)
+		}
 		if caFile != "" {
-			click("选择 Vastbase CA 证书")
+			click("选择 " + tlsProduct + " CA 证书")
 		}
 		if certFile != "" {
 			click("选择 Vastbase 客户端证书")

@@ -26,12 +26,14 @@ func (s *State) editorSchemaAgentFields(c *ui.Context, labelWidth, fieldWidth fl
 	} else if p.Kind == connections.Vertica {
 		ui.Text(c, locales.Text("Vertica 当前仅支持未加密连接。编辑数据需要已启用的主键约束。")).Wrap()
 	} else if p.Kind == connections.HighGo {
-		ui.Text(c, locales.Text("瀚高当前仅支持未加密连接。数据库名需与服务器返回的名称一致。")).Wrap()
+		ui.Text(c, locales.Text("可在高级设置中配置 TLS。数据库名需与瀚高服务器返回的名称一致。")).Wrap()
+		schemaAgentTLSHint(c, p.TLSMode)
 	} else if p.Kind == connections.Vastbase {
 		ui.Text(c, locales.Text("Vastbase 支持 PG、A、B 和 MSSQL 模式。可在高级设置中配置 TLS。")).Wrap()
-		vastbaseTLSHint(c, p.TLSMode)
+		schemaAgentTLSHint(c, p.TLSMode)
 	} else if p.Kind == connections.GBase8c {
-		ui.Text(c, locales.Text("GBase 8c 支持 A、B、C 和 PG 模式。当前仅支持未加密连接。")).Wrap()
+		ui.Text(c, locales.Text("GBase 8c 支持 A、B、C 和 PG 模式。可在高级设置中配置 TLS。")).Wrap()
+		schemaAgentTLSHint(c, p.TLSMode)
 	} else if p.Kind == connections.Oscar {
 		ui.Text(c, locales.Text("神通当前仅支持未加密连接。数据库名需与服务器返回的名称一致。")).Wrap()
 	} else if p.Kind == connections.Xugu {
@@ -55,16 +57,30 @@ func (s *State) selectSchemaAgentDriver(d connections.ManagedDriver) {
 
 var schemaAgentTimeoutLabels = [2]string{"连接超时（秒）", "查询超时（秒）"}
 
-func vastbaseVerifiesServer(mode string) bool {
+func schemaAgentTLSProduct(kind connections.Kind) (string, EngineFile) {
+	switch kind {
+	case connections.Vastbase:
+		return "Vastbase", VastbaseCAFile
+	case connections.HighGo:
+		return "HighGo", HighGoCAFile
+	case connections.GBase8c:
+		return "GBase 8c", GBase8cCAFile
+	}
+	return "", -1
+}
+
+func schemaAgentVerifiesServer(mode string) bool {
 	return mode == "verify-ca" || mode == "verify-full"
 }
 
-func vastbaseTLSHint(c *ui.Context, mode string) {
+func schemaAgentTLSHint(c *ui.Context, mode string) {
 	switch mode {
 	case "verify-full":
 		ui.Text(c, locales.Text("verify-full 校验证书链和主机名。")).Wrap()
 	case "verify-ca":
 		ui.Text(c, locales.Text("verify-ca 仅校验证书链，不校验主机名。")).Wrap()
+	case "prefer":
+		ui.Text(c, locales.Text("prefer 优先使用 TLS，不校验服务器身份，可能回退到明文连接。")).Wrap()
 	case "require":
 		ui.Text(c, locales.Text("require 仅加密连接，不校验服务器身份。")).Wrap()
 	default:
@@ -77,28 +93,29 @@ func (s *State) schemaAgentOptions(c *ui.Context, width float32, tab string) boo
 		return false
 	}
 	theme.Form(c, connectionScaledFormWidth(c, width), func() {
-		if p := &s.connectionDraft; p.Kind == connections.Vastbase {
+		if p := &s.connectionDraft; p.Kind.SupportsSchemaAgentTLS() {
 			a := &p.SchemaAgentOptions
 			oldMode := p.TLSMode
+			product, picker := schemaAgentTLSProduct(p.Kind)
 			theme.Field(c, locales.Text("TLS 模式："), func() {
-				connectionFormSelect(c, &p.TLSMode, []string{"disable", "require", "verify-ca", "verify-full"}, "Vastbase TLS 模式", 180, false)
+				connectionFormSelect(c, &p.TLSMode, p.Kind.SchemaAgentTLSModes(), product+" TLS 模式", 180, false)
 			})
 			if oldMode != p.TLSMode {
 				s.cancelMySQLConnectionTest()
 				s.engineFileVersion++
-				if !vastbaseVerifiesServer(p.TLSMode) {
+				if !schemaAgentVerifiesServer(p.TLSMode) {
 					a.CAFile = ""
 				}
 				if p.TLSMode == "disable" {
 					a.ClientCertFile, a.ClientKeyFile = "", ""
 				}
 			}
-			vastbaseTLSHint(c, p.TLSMode)
+			schemaAgentTLSHint(c, p.TLSMode)
 			const fileWidth = connectionFormMaxWidth - connectionFormLabelWidth
-			if vastbaseVerifiesServer(p.TLSMode) {
-				s.nativeTLSFile(c, "CA 证书", "Vastbase CA 证书", &a.CAFile, VastbaseCAFile, fileWidth)
+			if schemaAgentVerifiesServer(p.TLSMode) {
+				s.nativeTLSFile(c, "CA 证书", product+" CA 证书", &a.CAFile, picker, fileWidth)
 			}
-			if p.TLSMode != "disable" {
+			if p.Kind == connections.Vastbase && p.TLSMode != "disable" {
 				s.nativeTLSFile(c, "客户端证书", "Vastbase 客户端证书", &a.ClientCertFile, VastbaseCertificateFile, fileWidth)
 				s.nativeTLSFile(c, "客户端密钥", "Vastbase 客户端密钥", &a.ClientKeyFile, VastbaseKeyFile, fileWidth)
 				ui.Text(c, locales.Text("如需双向 TLS，请同时选择 PEM 格式的客户端证书和私钥。")).Wrap()
@@ -119,14 +136,15 @@ func (s *State) validateSchemaAgentDraft(p connections.Profile) (connections.Pro
 		}
 		*v = n
 	}
+	if p.Kind.SupportsSchemaAgentTLS() && !connections.ValidSchemaAgentTLSFile(a.CAFile) {
+		product, _ := schemaAgentTLSProduct(p.Kind)
+		return p, fieldError(product+" CA 证书", "高级", "请填写 CA 证书的绝对路径或留空")
+	}
 	if p.Kind == connections.Vastbase {
-		if !connections.ValidVastbaseTLSFile(a.CAFile) {
-			return p, fieldError("Vastbase CA 证书", "高级", "请填写 CA 证书的绝对路径或留空")
-		}
-		if !connections.ValidVastbaseTLSFile(a.ClientCertFile) || a.ClientCertFile == "" && a.ClientKeyFile != "" {
+		if !connections.ValidSchemaAgentTLSFile(a.ClientCertFile) || a.ClientCertFile == "" && a.ClientKeyFile != "" {
 			return p, fieldError("Vastbase 客户端证书", "高级", "请填写客户端证书和密钥的绝对路径或同时留空")
 		}
-		if !connections.ValidVastbaseTLSFile(a.ClientKeyFile) || a.ClientKeyFile == "" && a.ClientCertFile != "" {
+		if !connections.ValidSchemaAgentTLSFile(a.ClientKeyFile) || a.ClientKeyFile == "" && a.ClientCertFile != "" {
 			return p, fieldError("Vastbase 客户端密钥", "高级", "请填写客户端证书和密钥的绝对路径或同时留空")
 		}
 	}

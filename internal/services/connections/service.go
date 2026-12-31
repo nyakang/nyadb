@@ -62,9 +62,12 @@ func Defaults(kind Kind) (Profile, error) {
 	case Xugu, YashanDB, Oscar, Vastbase, GBase8a, GBase8s, GBase8c, HighGo, UXDB, Cache, Vertica:
 		desc, _ := Describe(kind)
 		p := Profile{Kind: kind, Host: "localhost", Port: desc.DefaultPort, SchemaAgentOptions: SchemaAgentOptions{packageConnectionOptions: packageConnectionOptions{Version: 1, ConnectTimeoutSeconds: 30}}}
+		if modes := kind.SchemaAgentTLSModes(); len(modes) > 0 {
+			p.TLSMode = modes[0]
+		}
 		switch kind {
 		case Vastbase:
-			p.Username, p.TLSMode = "vastbase", "disable"
+			p.Username = "vastbase"
 		case Cache:
 			p.Username = "_SYSTEM"
 		case UXDB:

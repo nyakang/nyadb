@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -55,15 +56,11 @@ func parseJDBCServerURI(u *url.URL, kind Kind) (URIImport, error) {
 	p, _ := Defaults(kind)
 	if u.RawQuery != "" {
 		values, err := url.ParseQuery(u.RawQuery)
-		if kind != Vastbase || err != nil || strings.Contains(u.RawQuery, "&") || len(values["sslmode"]) != 1 {
+		mode := values.Get("sslmode")
+		if err != nil || strings.Contains(u.RawQuery, "&") || !slices.Contains(kind.SchemaAgentTLSModes(), mode) {
 			return URIImport{}, ErrURIOptions
 		}
-		switch mode := values.Get("sslmode"); mode {
-		case "disable", "require", "verify-ca", "verify-full":
-			p.TLSMode = mode
-		default:
-			return URIImport{}, ErrURIOptions
-		}
+		p.TLSMode = mode
 	}
 	d, _ := Describe(kind)
 	p.Host, p.Database = u.Hostname(), strings.TrimPrefix(u.Path, "/")

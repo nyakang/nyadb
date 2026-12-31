@@ -375,6 +375,12 @@ func Run() error {
 			if kind == shell.VastbaseKeyFile {
 				title = locales.Text("选择 Vastbase 客户端密钥")
 			}
+			if kind == shell.GBase8cCAFile {
+				title = locales.Text("选择 GBase 8c CA 证书")
+			}
+			if kind == shell.HighGoCAFile {
+				title = locales.Text("选择 HighGo CA 证书")
+			}
 			if kind == shell.VastbaseCAFile {
 				title = locales.Text("选择 Vastbase CA 证书")
 			}
