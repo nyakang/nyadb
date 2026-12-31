@@ -47268,6 +47268,136 @@ func (msgs Messages) Db2Target() string {
 	return Catalog.Format(msgs.locale, "db2Target", nil)
 }
 
+// DremioPlain says "Dremio 当前仅支持未加密直连。请仅在可信网络中使用。"
+// in the language the app shows.
+func DremioPlain() string { return In(i18n.Locale()).DremioPlain() }
+
+// DremioPlain says "Dremio 当前仅支持未加密直连。请仅在可信网络中使用。"
+// in the language of msgs.
+func (msgs Messages) DremioPlain() string {
+	return Catalog.Format(msgs.locale, "dremioPlain", nil)
+}
+
+// DremioDriverPackage says "Dremio 驱动包"
+// in the language the app shows.
+func DremioDriverPackage() string { return In(i18n.Locale()).DremioDriverPackage() }
+
+// DremioDriverPackage says "Dremio 驱动包"
+// in the language of msgs.
+func (msgs Messages) DremioDriverPackage() string {
+	return Catalog.Format(msgs.locale, "dremioDriverPackage", nil)
+}
+
+// DremioPackageMismatch says "驱动包与当前 Dremio 模式不匹配。"
+// in the language the app shows.
+func DremioPackageMismatch() string { return In(i18n.Locale()).DremioPackageMismatch() }
+
+// DremioPackageMismatch says "驱动包与当前 Dremio 模式不匹配。"
+// in the language of msgs.
+func (msgs Messages) DremioPackageMismatch() string {
+	return Catalog.Format(msgs.locale, "dremioPackageMismatch", nil)
+}
+
+// DremioPackageImport says "导入 Dremio 驱动包"
+// in the language the app shows.
+func DremioPackageImport() string { return In(i18n.Locale()).DremioPackageImport() }
+
+// DremioPackageImport says "导入 Dremio 驱动包"
+// in the language of msgs.
+func (msgs Messages) DremioPackageImport() string {
+	return Catalog.Format(msgs.locale, "dremioPackageImport", nil)
+}
+
+// DremioPackageRemove says "移除 Dremio 驱动包？"
+// in the language the app shows.
+func DremioPackageRemove() string { return In(i18n.Locale()).DremioPackageRemove() }
+
+// DremioPackageRemove says "移除 Dremio 驱动包？"
+// in the language of msgs.
+func (msgs Messages) DremioPackageRemove() string {
+	return Catalog.Format(msgs.locale, "dremioPackageRemove", nil)
+}
+
+// DremioConnectTimeout says "Dremio 连接超时（秒）"
+// in the language the app shows.
+func DremioConnectTimeout() string { return In(i18n.Locale()).DremioConnectTimeout() }
+
+// DremioConnectTimeout says "Dremio 连接超时（秒）"
+// in the language of msgs.
+func (msgs Messages) DremioConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "dremioConnectTimeout", nil)
+}
+
+// DremioQueryTimeout says "Dremio 查询超时（秒）"
+// in the language the app shows.
+func DremioQueryTimeout() string { return In(i18n.Locale()).DremioQueryTimeout() }
+
+// DremioQueryTimeout says "Dremio 查询超时（秒）"
+// in the language of msgs.
+func (msgs Messages) DremioQueryTimeout() string {
+	return Catalog.Format(msgs.locale, "dremioQueryTimeout", nil)
+}
+
+// DremioInvalidTimeouts says "请检查 Dremio 超时设置"
+// in the language the app shows.
+func DremioInvalidTimeouts() string { return In(i18n.Locale()).DremioInvalidTimeouts() }
+
+// DremioInvalidTimeouts says "请检查 Dremio 超时设置"
+// in the language of msgs.
+func (msgs Messages) DremioInvalidTimeouts() string {
+	return Catalog.Format(msgs.locale, "dremioInvalidTimeouts", nil)
+}
+
+// DremioSelectPackage says "请选择或导入已安装的 Dremio 驱动包"
+// in the language the app shows.
+func DremioSelectPackage() string { return In(i18n.Locale()).DremioSelectPackage() }
+
+// DremioSelectPackage says "请选择或导入已安装的 Dremio 驱动包"
+// in the language of msgs.
+func (msgs Messages) DremioSelectPackage() string {
+	return Catalog.Format(msgs.locale, "dremioSelectPackage", nil)
+}
+
+// DremioInvalidCredentials says "请检查 Dremio 凭据"
+// in the language the app shows.
+func DremioInvalidCredentials() string { return In(i18n.Locale()).DremioInvalidCredentials() }
+
+// DremioInvalidCredentials says "请检查 Dremio 凭据"
+// in the language of msgs.
+func (msgs Messages) DremioInvalidCredentials() string {
+	return Catalog.Format(msgs.locale, "dremioInvalidCredentials", nil)
+}
+
+// DremioInvalidTarget says "请检查 Dremio 主机和用户名"
+// in the language the app shows.
+func DremioInvalidTarget() string { return In(i18n.Locale()).DremioInvalidTarget() }
+
+// DremioInvalidTarget says "请检查 Dremio 主机和用户名"
+// in the language of msgs.
+func (msgs Messages) DremioInvalidTarget() string {
+	return Catalog.Format(msgs.locale, "dremioInvalidTarget", nil)
+}
+
+// DremioModeLabel says "连接模式："
+// in the language the app shows.
+func DremioModeLabel() string { return In(i18n.Locale()).DremioModeLabel() }
+
+// DremioModeLabel says "连接模式："
+// in the language of msgs.
+func (msgs Messages) DremioModeLabel() string {
+	return Catalog.Format(msgs.locale, "dremioModeLabel", nil)
+}
+
+// DremioMode says "Dremio 连接模式"
+// in the language the app shows.
+func DremioMode() string { return In(i18n.Locale()).DremioMode() }
+
+// DremioMode says "Dremio 连接模式"
+// in the language of msgs.
+func (msgs Messages) DremioMode() string {
+	return Catalog.Format(msgs.locale, "dremioMode", nil)
+}
+
 // IrisNamespaceLabel says "命名空间："
 // in the language the app shows.
 func IrisNamespaceLabel() string { return In(i18n.Locale()).IrisNamespaceLabel() }

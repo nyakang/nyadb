@@ -87,7 +87,7 @@ func TestDremioSessions(t *testing.T) {
 			}
 			name := fmt.Sprintf("nyadb_%d", time.Now().UnixNano())
 			target := quote(n.Schema) + "." + quote(name)
-			ddl := "CREATE TABLE " + target + " AS SELECT 1 AS id, CAST(NULL AS VARCHAR) AS label UNION ALL SELECT 2, CAST('ok' AS VARCHAR)"
+			ddl := "CREATE TABLE " + target + " AS SELECT id, label, CAST(1.20 AS DECIMAL(12,2)) AS price, CAST(3.5 AS DOUBLE) AS amount, TRUE AS active_flag, DATE '2024-01-02' AS created_on FROM (SELECT 1 AS id, CAST(NULL AS VARCHAR) AS label UNION ALL SELECT 2, CAST('ok' AS VARCHAR)) AS src"
 			created, err := q.Execute(ctx, n.Schema, ddl)
 			if err != nil || len(created.Steps) != 1 || created.Steps[0].State != "completed" {
 				t.Fatal("create", err)
@@ -104,8 +104,32 @@ func TestDremioSessions(t *testing.T) {
 			}
 			o := n.Object("table", name)
 			meta, err := s.TableMetadata(ctx, o)
-			if err != nil || meta.Object != o || meta.Editable || len(meta.Columns) != 2 || meta.Columns[0].Name != "id" || meta.Columns[1].Name != "label" || !meta.Columns[1].Nullable {
+			if err != nil || meta.Object != o || meta.Editable || len(meta.Columns) != 6 || meta.Columns[0].Name != "id" || meta.Columns[1].Name != "label" || !meta.Columns[1].Nullable {
 				t.Fatal("structure", err)
+			}
+			r := s.DataReads()
+			opt := contract.DataOptions{Object: o, Limit: 1, SortColumn: "id"}
+			page, err := r.AdvancedLoader(ctx, v.ID, n.Schema, name, opt)
+			if err != nil || page.Object != o || page.Editable == nil || *page.Editable || !page.HasMore || len(page.Rows) != 1 || !page.Rows[0][1].Null {
+				t.Fatal("first page", err)
+			}
+			for i, kind := range []contract.CellKind{contract.Integer, contract.Null, contract.Decimal, contract.Floating, contract.Boolean, contract.DateTime} {
+				if value := page.Rows[0][i].Value; value == nil || value.Kind != kind {
+					t.Fatal("grid type", i)
+				}
+			}
+			opt.Offset = 1
+			page, err = r.AdvancedLoader(ctx, v.ID, n.Schema, name, opt)
+			if err != nil || page.HasMore || len(page.Rows) != 1 || page.Rows[0][1].Text != "ok" {
+				t.Fatal("second page", err)
+			}
+			opt.Offset, opt.FilterColumn, opt.FilterMode, opt.FilterValue = 0, "label", "equal", "ok"
+			page, err = r.AdvancedLoader(ctx, v.ID, n.Schema, name, opt)
+			if err != nil || page.HasMore || len(page.Rows) != 1 || page.Rows[0][0].Text != "2" || strings.Contains(page.QuerySQL, "'ok'") {
+				t.Fatal("filter", err)
+			}
+			if count, err := r.Count(ctx, v.ID, n.Schema, name); err != nil || count != 2 {
+				t.Fatal("count", err)
 			}
 			result, err := other.Execute(ctx, "sys", `SELECT "version" FROM "version"`)
 			if err != nil || len(result.Sets[0].Rows) != 1 || !strings.Contains(result.Sets[0].Rows[0][0].Text, "26.0.5") {

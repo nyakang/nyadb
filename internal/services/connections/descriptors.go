@@ -21,7 +21,7 @@ func Describe(kind Kind) (Descriptor, bool) {
 	case DB2:
 		return Descriptor{kind, "IBM Db2", "db2", "server", "db2", 50000, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Objects: true, Count: true, EditableTables: true}}, true
 	case Dremio:
-		return Descriptor{kind, "Dremio", "dremio", "server", "dremio", 31010, contract.Capabilities{Query: true, Metadata: true, Schemas: true}}, true
+		return Descriptor{kind, "Dremio", "dremio", "server", "dremio", 31010, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true}}, true
 	case IRIS:
 		return Descriptor{kind, "InterSystems IRIS", "iris", "server", "iris", 1972, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Objects: true, Count: true, EditableTables: true}}, true
 	case Firebird:

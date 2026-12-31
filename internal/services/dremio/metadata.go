@@ -25,20 +25,9 @@ func (s *Session) Namespace(schema string) contract.NamespaceRef {
 }
 
 func (s *Session) read(ctx context.Context, sql string, columns int) ([][]contract.Cell, error) {
-	q := s.metadata
-	q.ops.Lock()
-	defer q.ops.Unlock()
-	child, done := q.request(ctx)
-	defer done()
-	if err := q.connect(child); err != nil {
-		return nil, err
-	}
-	set, _, err := q.run(child, sql)
+	set, err := s.generated(ctx, sql)
 	if err != nil {
 		return nil, err
-	}
-	if len(set.Truncation) > 0 {
-		return nil, jdbcplugin.ErrLimit
 	}
 	if len(set.Columns) != columns {
 		return nil, jdbcplugin.ErrProtocol
@@ -101,7 +90,14 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 }
 
 func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*contract.TableStructure, error) {
-	if !sqltext.ValidName(o.Name) || !utf8.ValidString(o.Name) || o.Kind != "table" && o.Kind != "view" {
+	if o.Kind != "table" && o.Kind != "view" {
+		return nil, connections.ErrInvalid
+	}
+	return s.structure(ctx, o)
+}
+
+func (s *Session) structure(ctx context.Context, o contract.ObjectRef) (*contract.TableStructure, error) {
+	if !sqltext.ValidName(o.Name) || !utf8.ValidString(o.Name) {
 		return nil, connections.ErrInvalid
 	}
 	objects, err := s.Browse(ctx, o.Namespace())
@@ -110,7 +106,8 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 	}
 	t := &contract.TableStructure{Object: o, Database: o.Schema, Name: o.Name, Engine: "Dremio"}
 	for _, obj := range objects {
-		if obj.Ref == o {
+		if obj.Ref == o || o.Kind == "" && obj.Name == o.Name {
+			t.Object = obj.Ref
 			t.Kind = obj.Kind
 			break
 		}
@@ -138,3 +135,22 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 }
 
 var _ contract.MetadataProvider = (*Session)(nil)
+
+func (s *Session) generated(ctx context.Context, sql string) (*contract.ResultSet, error) {
+	q := s.metadata
+	q.ops.Lock()
+	defer q.ops.Unlock()
+	child, done := q.request(ctx)
+	defer done()
+	if err := q.connect(child); err != nil {
+		return nil, err
+	}
+	set, _, err := q.run(child, sql)
+	if err != nil {
+		return nil, err
+	}
+	if len(set.Truncation) > 0 {
+		return nil, jdbcplugin.ErrLimit
+	}
+	return set, nil
+}

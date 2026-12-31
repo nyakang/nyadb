@@ -107,6 +107,14 @@ func (s *State) ImportURI(raw string) error {
 		if original.Kind == connections.DB2 && parsed.Profile.Kind == connections.DB2 {
 			s.connectionDraft.DB2Options = original.DB2Options
 		}
+		if original.Kind == connections.Dremio && parsed.Profile.Kind == connections.Dremio {
+			a := original.DremioOptions
+			if a.Mode != parsed.Profile.DremioOptions.Mode {
+				a.Mode = parsed.Profile.DremioOptions.Mode
+				a.DriverVersion, a.DriverSHA256 = "", ""
+			}
+			s.connectionDraft.DremioOptions = a
+		}
 		if original.Kind == connections.IRIS && parsed.Profile.Kind == connections.IRIS {
 			s.connectionDraft.IRISOptions = original.IRISOptions
 		}

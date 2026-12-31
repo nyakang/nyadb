@@ -115,6 +115,7 @@ const (
 	OracleCAFile
 	DynamoDBCAFile
 	DB2DriverPackageFile
+	DremioDriverPackageFile
 	IRISDriverPackageFile
 	AccessMainFile
 	AccessDriverPackageFile
@@ -143,6 +144,12 @@ func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path 
 	}
 	if kind == DB2DriverPackageFile {
 		if s.connectionDraft.Kind == connections.DB2 {
+			s.ImportDriverPackage(path)
+		}
+		return
+	}
+	if kind == DremioDriverPackageFile {
+		if s.connectionDraft.Kind == connections.Dremio {
 			s.ImportDriverPackage(path)
 		}
 		return
@@ -521,6 +528,12 @@ func (s *State) initEngineOptionsInputs() {
 		s.db2Numbers = [2]string{strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.QueryTimeoutSeconds)}
 		return
 	}
+	if s.connectionDraft.Kind == connections.Dremio {
+		a := s.connectionDraft.DremioOptions
+		s.dremioDriverChoice = a.DriverVersion
+		s.dremioNumbers = [2]string{strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.QueryTimeoutSeconds)}
+		return
+	}
 	if s.connectionDraft.Kind == connections.IRIS {
 		a := s.connectionDraft.IRISOptions
 		s.irisDriverChoice = a.DriverVersion
@@ -878,6 +891,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.accessOptions(c, width, tab)
 	case connections.DB2:
 		return s.db2Options(c, width, tab)
+	case connections.Dremio:
+		return s.dremioOptions(c, width, tab)
 	case connections.IRIS:
 		return s.irisOptions(c, width, tab)
 	case connections.Firebird:

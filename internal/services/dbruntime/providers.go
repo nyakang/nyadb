@@ -14,6 +14,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/databend"
 	"github.com/nyakang/nyadb/internal/services/db2"
 	"github.com/nyakang/nyadb/internal/services/doris"
+	"github.com/nyakang/nyadb/internal/services/dremio"
 	"github.com/nyakang/nyadb/internal/services/duckdb"
 	"github.com/nyakang/nyadb/internal/services/dynamodb"
 	"github.com/nyakang/nyadb/internal/services/easysearch"
@@ -64,6 +65,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Databend, databend.Provider{})
 	m.Register(connections.Access, access.Provider{})
 	m.Register(connections.DB2, db2.Provider{})
+	m.Register(connections.Dremio, dremio.Provider{})
 	m.Register(connections.IRIS, iris.Provider{})
 	m.Register(connections.Firebird, firebird.Provider{})
 	m.Register(connections.ZooKeeper, ProviderFunc(zookeeper.OpenSession))

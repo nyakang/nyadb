@@ -13,6 +13,9 @@ func (s *State) managedLoginFields(c *ui.Context, labelWidth, fieldWidth float32
 	ui.Row(c).Height(theme.RowHeight(c, 28)).Children(func() { connectionFormCheckbox(c, &s.connectionSavePassword, "保存凭据", s.credentialVault == nil) })
 	versions := []string{"未选择驱动包"}
 	for _, d := range s.driverWork.packages {
+		if s.connectionDraft.Kind == connections.Dremio && !s.matchesDremioDriver(d) {
+			continue
+		}
 		versions = append(versions, d.Version)
 	}
 	if *choice == "" {
