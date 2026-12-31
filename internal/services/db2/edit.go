@@ -132,7 +132,11 @@ func (s *Session) save(ctx context.Context, id int64, schema, name string, edits
 	if len(edits) == 0 || len(edits) > 500 {
 		return out, contract.ErrDataEditLimit
 	}
-	t, err := s.dataMetadata(ctx, id, schema, name)
+	o, err := s.dataObject(ctx, id, schema, name, contract.ObjectRef{})
+	if err != nil {
+		return out, err
+	}
+	t, err := s.tableColumns(ctx, o)
 	if err != nil {
 		return out, err
 	}

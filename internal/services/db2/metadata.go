@@ -119,7 +119,7 @@ func (s *Session) source(ctx context.Context, o contract.ObjectRef) (string, err
 	return source.Source, nil
 }
 
-func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*contract.TableStructure, error) {
+func (s *Session) tableColumns(ctx context.Context, o contract.ObjectRef) (*contract.TableStructure, error) {
 	if o.Namespace() != s.Namespace(o.Schema) || !sqltext.ValidName(o.Schema) || !sqltext.ValidName(o.Name) {
 		return nil, connections.ErrInvalid
 	}
@@ -158,12 +158,23 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 	}
 	if o.Kind == "view" {
 		t.Kind = "视图"
+	}
+	return t, nil
+}
+
+func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*contract.TableStructure, error) {
+	t, err := s.tableColumns(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	if o.Kind == "view" {
 		definition, err := s.source(ctx, o)
 		if err != nil {
 			return nil, err
 		}
 		t.Definition = definition
 	} else {
+		params := map[string]string{"schema": o.Schema, "table": o.Name}
 		if err := s.read(ctx, "get_table_ddl", params, &t.Definition); err != nil {
 			return nil, err
 		}
@@ -174,6 +185,10 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 		}
 		if err := s.read(ctx, "list_indexes", params, &indexes); err != nil {
 			return nil, err
+		}
+		seen := make(map[string]bool, len(t.Columns))
+		for _, col := range t.Columns {
+			seen[col.Name] = true
 		}
 		for _, index := range indexes {
 			if index.Unique == nil || index.Name == "" {
@@ -188,11 +203,26 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 			}
 			t.Indexes = append(t.Indexes, idx)
 		}
-		var err error
 		t.ForeignKeys, err = s.foreignKeys(ctx, o, seen)
 		if err != nil {
 			return nil, err
 		}
+	}
+	// INSTEAD OF triggers belong to views, so read both kinds of target.
+	set, err := s.dataQuery(ctx, `SELECT TRIGSCHEMA,TRIGNAME,TEXT FROM SYSCAT.TRIGGERS
+ WHERE TABSCHEMA=`+literal(o.Schema)+" AND TABNAME="+literal(o.Name)+" ORDER BY TRIGSCHEMA,TRIGNAME", 10000)
+	if err != nil {
+		return nil, err
+	}
+	if len(set.Columns) != 3 {
+		return nil, agentbridge.ErrProtocol
+	}
+	for _, r := range set.Rows {
+		if r[0].Kind != contract.Text || r[1].Kind != contract.Text || !sqltext.ValidName(r[0].Text) || !sqltext.ValidName(r[1].Text) ||
+			r[0].Truncated || r[1].Truncated || r[2].Truncated || (r[2].Kind != contract.Text && r[2].Kind != contract.Null) {
+			return nil, agentbridge.ErrProtocol
+		}
+		t.Definitions = append(t.Definitions, contract.Definition{Kind: "trigger", Name: ident(r[0].Text) + "." + ident(r[1].Text), SQL: r[2].Text})
 	}
 	return t, nil
 }

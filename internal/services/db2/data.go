@@ -136,7 +136,8 @@ func (s *Session) dataPage(ctx context.Context, id int64, schema, name string, o
 	if err != nil {
 		return nil, err
 	}
-	t, err := s.TableMetadata(ctx, o)
+	// Paging only needs columns. Avoid fetching DDL and trigger bodies on every read.
+	t, err := s.tableColumns(ctx, o)
 	if err != nil {
 		return nil, err
 	}

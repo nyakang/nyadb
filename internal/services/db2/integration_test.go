@@ -258,6 +258,7 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	created = append(created, "TABLE "+schema+".AUTO_IDS")
 	verifySequences(t, ctx, s, q, n)
 	verifyForeignKeys(t, ctx, s, q, n)
+	verifyTriggers(t, ctx, s, q, n)
 	testDB2Grid(t, ctx, s, q, n)
 	canceled, stop := context.WithCancel(ctx)
 	stop()

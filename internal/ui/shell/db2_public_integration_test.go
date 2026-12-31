@@ -192,6 +192,9 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	run("INSERT INTO " + schema + ".ITEMS VALUES (1,'original')")
 	run("CREATE VIEW " + schema + ".V_ITEMS AS SELECT * FROM " + schema + ".ITEMS")
 	defer run("DROP VIEW " + schema + ".V_ITEMS")
+	triggerSQL := "CREATE TRIGGER " + schema + ".APPLY_INSERT INSTEAD OF INSERT ON " + schema + ".V_ITEMS REFERENCING NEW AS N FOR EACH ROW INSERT INTO " + schema + ".ITEMS VALUES(N.ID,N.LABEL)"
+	run(triggerSQL)
+	defer run("DROP TRIGGER " + schema + ".APPLY_INSERT")
 	run("CREATE FUNCTION " + schema + ".CALC(A INTEGER) RETURNS INTEGER SPECIFIC " + schema + ".CALCI LANGUAGE SQL RETURN A+11")
 	defer run("DROP SPECIFIC FUNCTION " + schema + ".CALCI")
 	run("CREATE FUNCTION " + schema + ".CALC(A VARCHAR(40)) RETURNS VARCHAR(41) SPECIFIC " + schema + ".CALCT LANGUAGE SQL RETURN A || '文'")
@@ -335,6 +338,13 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 				t.Fatal("foreign key structure", d.Data().ForeignKeys)
 			}
 			capture("foreign-keys")
+		} else {
+			click("定义")
+			defs := d.Data().Definitions
+			if len(defs) != 1 || defs[0].SQL != triggerSQL || !tt.HasText("trigger · "+defs[0].Name) || !tt.HasText(triggerSQL) {
+				t.Fatal("missing view trigger", defs)
+			}
+			capture("trigger")
 		}
 	}
 	s.openQuery()
