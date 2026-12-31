@@ -72,5 +72,8 @@ func parseJDBCServerURI(u *url.URL, kind Kind) (URIImport, error) {
 	if err != nil || !utf8.ValidString(password) || strings.ContainsRune(password, 0) {
 		return URIImport{}, ErrURI
 	}
+	if (kind == Xugu || kind == YashanDB) && !ValidSchemaAgentPassword(kind, password) {
+		return URIImport{}, ErrURI
+	}
 	return URIImport{Profile: p, Password: password}, nil
 }

@@ -11,7 +11,7 @@ import (
 )
 
 func TestJDBCSettingsRejectNativeOverflowAndKeepLeaseAvailable(t *testing.T) {
-	for _, s := range []JDBCSettings{{}, {MaxConnections: 33, WaitTimeout: time.Second}, {MaxConnections: 8, MetadataReserve: 8, WaitTimeout: time.Second}, {MaxConnections: 8, MetadataReserve: -1, WaitTimeout: time.Second}, {MaxConnections: 8, WaitTimeout: 249 * time.Millisecond}, {MaxConnections: 8, WaitTimeout: 301 * time.Second}} {
+	for _, s := range []JDBCSettings{{}, {Direct: true, MaxConnections: 1}, {MaxConnections: 33, WaitTimeout: time.Second}, {MaxConnections: 8, MetadataReserve: 8, WaitTimeout: time.Second}, {MaxConnections: 8, MetadataReserve: -1, WaitTimeout: time.Second}, {MaxConnections: 8, WaitTimeout: 249 * time.Millisecond}, {MaxConnections: 8, WaitTimeout: 301 * time.Second}} {
 		if _, err := s.arguments(); !errors.Is(err, ErrPackage) {
 			t.Fatal("invalid native settings admitted")
 		}

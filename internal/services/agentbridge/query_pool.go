@@ -23,6 +23,9 @@ type QueryConfig struct {
 	MaxLeases, MaxRows, TimeoutSeconds int
 	Split                              func(string) ([]string, error)
 	Decoder                            ValueDecoder
+	// ValidateInitialization checks the live target before the document can
+	// dispatch any user SQL. A mismatch revokes this physical session.
+	ValidateInitialization func(contract.SQLResult) error
 	// ReturnAllResults is opt-in: common JDBC agents, including H2, reject
 	// that optional dispatch method. Split still preserves every statement.
 	ReturnAllResults bool
@@ -233,7 +236,11 @@ func (l *queryLease) connect(ctx context.Context) error {
 	l.mu.Unlock()
 	r, err := session.Call(ctx, "execute_query", map[string]any{"sql": l.pool.config.InitializeSQL, "schema": l.pool.config.DefaultSchema, "maxRows": 1, "timeoutSecs": l.pool.config.TimeoutSeconds})
 	if err == nil {
-		_, err = DecodeQuery(r, l.pool.config.Decoder)
+		var initial QuerySnapshot
+		initial, err = DecodeQuery(r, l.pool.config.Decoder)
+		if validate := l.pool.config.ValidateInitialization; err == nil && validate != nil {
+			err = validate(initial.SQL)
+		}
 	}
 	if err != nil {
 		l.mu.Lock()

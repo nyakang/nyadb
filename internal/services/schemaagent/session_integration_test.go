@@ -1,0 +1,191 @@
+package schemaagent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nyakang/nyadb/internal/db/contract"
+	"github.com/nyakang/nyadb/internal/db/sqltext"
+	"github.com/nyakang/nyadb/internal/services/agentbridge"
+	"github.com/nyakang/nyadb/internal/services/connections"
+	"github.com/nyakang/nyadb/internal/services/driverstore"
+)
+
+// Each fixture owns NYADB.GRID_TEST (ID primary key, LABEL, PRICE, ENABLED)
+// and GRID_VIEW (ID, LABEL). Row 1 contains 你好 and row 2 has a NULL label.
+func TestXuguSession(t *testing.T)     { verifySchemaAgent(t, connections.Xugu) }
+func TestYashanDBSession(t *testing.T) { verifySchemaAgent(t, connections.YashanDB) }
+
+func verifySchemaAgent(t *testing.T, kind connections.Kind) {
+	prefix := "NYADB_" + strings.ToUpper(string(kind))
+	if os.Getenv(prefix+"_IT") != "1" {
+		t.Skip("requires isolated " + string(kind))
+	}
+	dir := os.Getenv(prefix + "_FIXTURE")
+	var login struct{ Username, Password, Database string }
+	raw, err := os.ReadFile(filepath.Join(dir, "login.json"))
+	if err != nil || json.Unmarshal(raw, &login) != nil || login.Database == "" || login.Username == "" || login.Password == "" {
+		t.Fatal("fixture login")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	uri, err := connections.ParseURI(string(kind) + "://" + url.User(login.Username).String() + "@127.0.0.1/" + login.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := uri.Profile
+	p.ID = 84
+	root := t.TempDir()
+	store, err := driverstore.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	product, err := Product(kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin, err := store.Import(ctx, product, filepath.Join(dir, string(kind)+".zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &p.SchemaAgentOptions
+	a.DriverDirectory, a.DriverVersion, a.DriverSHA256 = root, pin.Version, pin.SHA256
+	a.ConnectTimeoutSeconds, a.QueryTimeoutSeconds = 180, 60
+	provider := Provider{}
+	opened, err := provider.Open(ctx, p, login.Password)
+	if err != nil {
+		t.Fatal("open", err)
+	}
+	defer opened.Close()
+	s := opened.(*Session)
+	if s.Catalog() != login.Database || s.Capabilities().EditableTables {
+		t.Fatal("catalog or capabilities")
+	}
+	ns, err := s.Namespaces(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema := "NYADB"
+	found := false
+	for _, n := range ns {
+		if strings.ContainsRune(n.Label, 0) {
+			t.Fatal("pseudo schema")
+		}
+		if n.Label == schema && n.Ref == s.Namespace(schema) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("schema identity")
+	}
+	o := s.Namespace(schema).Object("table", "GRID_TEST")
+	view := s.Namespace(schema).Object("view", "GRID_VIEW")
+	meta, err := s.TableMetadata(ctx, o)
+	if err != nil || meta.Object != o || len(meta.Columns) != 4 || meta.Columns[0].Key != "PRI" || len(meta.Indexes) == 0 || !meta.Indexes[0].Unique || !strings.Contains(meta.Definition, "CREATE TABLE") || meta.Editable {
+		t.Fatal("table structure", err)
+	}
+	m, err := s.TableMetadata(ctx, view)
+	if err != nil || m.Object != view || len(m.Columns) != 2 || !strings.Contains(m.Definition, "GRID_TEST") || m.Editable {
+		t.Fatal("view source", err)
+	}
+	wrong := o
+	wrong.Catalog = "elsewhere"
+	if _, err = s.TableMetadata(ctx, wrong); !errors.Is(err, connections.ErrInvalid) {
+		t.Fatal("foreign object")
+	}
+	q, err := s.ReserveQuery(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Release()
+	file, ok := q.(contract.QueryFileLease)
+	if !ok {
+		t.Fatal("file support")
+	}
+	r, err := file.ExecuteFile(ctx, schema, strings.NewReader("\ufeffSELECT COUNT(*) FROM NYADB.GRID_TEST; SELECT ID,LABEL FROM GRID_TEST WHERE ID=1;"))
+	if err != nil || len(r.Sets) != 2 || len(r.Sets[1].Rows) != 1 || r.Sets[1].Rows[0][1].Text != "你好" {
+		t.Fatal("script", err)
+	}
+	failed, err := q.Execute(ctx, schema, "SELECT * FROM NYADB.NYA_MISSING; SELECT ID FROM NYADB.GRID_TEST")
+	if err == nil || len(failed.Steps) != 2 || failed.Steps[1].State != "not_started" {
+		t.Fatal("error boundary", err)
+	}
+	if _, err = q.Execute(ctx, schema, "SELECT ID FROM NYADB.GRID_TEST"); err != nil {
+		t.Fatal("original session after error", err)
+	}
+	reads := s.DataReads()
+	opt := contract.DataOptions{Object: o, Limit: 1, SortColumn: "ID"}
+	page, err := reads.AdvancedLoader(ctx, p.ID, schema, o.Name, opt)
+	if err != nil || page.Editable == nil || *page.Editable || !page.HasMore || len(page.Rows) != 1 || page.Rows[0][1].Text != "你好" || page.Rows[0][2].Value.Kind != contract.Decimal || !page.StableOrder {
+		t.Fatal("first page", err)
+	}
+	opt.Offset = 1
+	page, err = reads.AdvancedLoader(ctx, p.ID, schema, o.Name, opt)
+	if err != nil || len(page.Rows) != 1 || page.Rows[0][0].Text != "2" || !page.Rows[0][1].Null || page.HasMore {
+		t.Fatal("offset", err)
+	}
+	opt.Object, opt.Offset, opt.FilterColumn, opt.FilterMode, opt.FilterValue = view, 0, "LABEL", "equal", "你好"
+	page, err = reads.AdvancedLoader(ctx, p.ID, schema, view.Name, opt)
+	if err != nil || len(page.Rows) != 1 || page.HasMore || page.Rows[0][0].Text != "1" || strings.Contains(page.QuerySQL, "你好") {
+		t.Fatal("filtered view", err)
+	}
+	opt.FilterValue = "a'b"
+	page, err = reads.AdvancedLoader(ctx, p.ID, schema, view.Name, opt)
+	if err != nil || len(page.Rows) != 0 {
+		t.Fatal("quoted filter", err)
+	}
+	if count, err := reads.Count(ctx, p.ID, schema, o.Name); err != nil || count != 2 {
+		t.Fatal("count", count, err)
+	}
+	// A new physical session must check its own catalog before dispatch.
+	mismatched := &Session{catalog: "NYADB_ABSENT"}
+	initSQL := "SELECT CURRENT_DATABASE"
+	if kind == connections.YashanDB {
+		initSQL = "SELECT SYS_CONTEXT('USERENV','DB_NAME') FROM DUAL"
+	}
+	pool, err := agentbridge.NewQueryPool(s.runtime.Client, map[string]any{"host": p.Host, "port": p.Port, "username": p.Username, "password": login.Password, "database": p.Database}, agentbridge.QueryConfig{InitializeSQL: initSQL, ValidateInitialization: mismatched.validateCatalog, MaxLeases: 1, MaxRows: 5, Split: sqltext.SplitPortable})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	other, err := pool.ReserveQuery(2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := other.Execute(ctx, schema, "SELECT ID FROM NYADB.GRID_TEST")
+	if !errors.Is(err, contract.ErrSQLSessionLost) || !errors.Is(err, connections.ErrInvalid) || len(result.Steps) != 0 {
+		t.Fatal("foreign catalog reached execution", err)
+	}
+	pool.Close()
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = q.Execute(ctx, schema, "SELECT ID FROM NYADB.GRID_TEST"); !errors.Is(err, contract.ErrRevoked) {
+		t.Fatal("lease survived close", err)
+	}
+	if _, err = s.Namespaces(ctx); !errors.Is(err, contract.ErrRevoked) {
+		t.Fatal("metadata survived close", err)
+	}
+	bad := p
+	bad.Database = "NYADB_ABSENT"
+	if other, err := provider.Open(ctx, bad, login.Password); err == nil {
+		other.Close()
+		t.Fatal("wrong database")
+	}
+	// Never send incorrect credentials for a real fixture account.
+	p.Username = "NYADB_ABSENT_USER"
+	invalid := "invalid-fixture-credential"
+	if other, err := provider.Open(ctx, p, invalid); err == nil {
+		other.Close()
+		t.Fatal("invalid login")
+	} else if strings.Contains(err.Error(), invalid) {
+		t.Fatal("credential disclosure")
+	}
+}

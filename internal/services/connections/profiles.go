@@ -16,6 +16,8 @@ const (
 	Databend        Kind = "databend"
 	Access          Kind = "access"
 	DB2             Kind = "db2"
+	Xugu            Kind = "xugu"
+	YashanDB        Kind = "yashandb"
 	Kylin           Kind = "kylin"
 	Phoenix         Kind = "phoenix"
 	Dremio          Kind = "dremio"
@@ -150,6 +152,7 @@ type Profile struct {
 	DatabendOptions        DatabendOptions
 	AccessOptions          AccessOptions
 	DB2Options             DB2Options
+	SchemaAgentOptions     SchemaAgentOptions
 	KylinOptions           KylinOptions
 	PhoenixOptions         PhoenixOptions
 	DremioOptions          DremioOptions

@@ -1,0 +1,187 @@
+// Package schemaagent binds Xugu and YashanDB to their separate DBX agents.
+// Both expose a single catalog with named schemas and the same grid syntax.
+package schemaagent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/nyakang/nyadb/internal/db/contract"
+	"github.com/nyakang/nyadb/internal/db/sqltext"
+	"github.com/nyakang/nyadb/internal/services/agentbridge"
+	"github.com/nyakang/nyadb/internal/services/connections"
+	"github.com/nyakang/nyadb/internal/services/driverstore"
+)
+
+const YashanMainClass = "com.dbx.agent.yashandb.YashandbAgent"
+
+func Product(kind connections.Kind) (driverstore.Product, error) {
+	switch kind {
+	case connections.Xugu:
+		return driverstore.Product{Key: string(kind), Runtime: "native"}, nil
+	case connections.YashanDB:
+		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: YashanMainClass}, nil
+	}
+	return driverstore.Product{}, connections.ErrInvalid
+}
+
+type Provider struct{ Store *driverstore.Store }
+
+type Session struct {
+	desc     connections.Descriptor
+	id       int64
+	catalog  string
+	timeout  int
+	runtime  *driverstore.Runtime
+	metadata *agentbridge.Session
+	queries  *agentbridge.QueryPool
+	closed   atomic.Bool
+	once     sync.Once
+	closeErr error
+}
+
+func (p Provider) Open(ctx context.Context, profile connections.Profile, password string) (contract.Session, error) {
+	c, err := connections.NormalizeProfile(profile)
+	a := c.SchemaAgentOptions
+	if err != nil || ctx == nil || c.ID <= 0 || a.DriverVersion == "" || password == "" || !connections.ValidSchemaAgentPassword(c.Kind, password) {
+		return nil, connections.ErrInvalid
+	}
+	product, err := Product(c.Kind)
+	if err != nil {
+		return nil, err
+	}
+	if p.Store == nil {
+		if a.DriverDirectory != "" {
+			p.Store, err = driverstore.New(a.DriverDirectory)
+		} else {
+			p.Store, err = driverstore.Default()
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	open, cancel := context.WithTimeout(ctx, time.Duration(a.ConnectTimeoutSeconds)*time.Second)
+	defer cancel()
+	lease, err := p.Store.Acquire(open, string(c.Kind), a.DriverVersion, a.DriverSHA256)
+	if err != nil {
+		return nil, err
+	}
+	m := lease.Manifest()
+	if m.Runtime != product.Runtime || m.MainClass != product.MainClass {
+		_ = lease.Close()
+		return nil, driverstore.ErrPackage
+	}
+	var opts agentbridge.Options
+	catalogSQL := "SELECT CURRENT_DATABASE"
+	if c.Kind == connections.YashanDB {
+		opts.ErrorCodes = agentbridge.YashanDBCodes
+		// list_databases returns the configured URL path even if it was ignored.
+		catalogSQL = "SELECT SYS_CONTEXT('USERENV','DB_NAME') FROM DUAL"
+	}
+	var runtime *driverstore.Runtime
+	if c.Kind == connections.YashanDB {
+		// The default Java pool retries failed authentication until the timeout.
+		// Use one direct login per session to avoid locking out the account.
+		runtime, err = lease.StartJDBCObserved(open, product.Key, driverstore.JDBCSettings{Direct: true}, opts, nil)
+	} else {
+		runtime, err = lease.Start(open, product.Key, opts)
+	}
+	if err != nil {
+		_ = lease.Close()
+		return nil, err
+	}
+	success := false
+	defer func() {
+		if !success {
+			_ = runtime.Close()
+		}
+	}()
+	host := c.Host
+	if c.Kind == connections.YashanDB && strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	params := map[string]any{"host": host, "port": c.Port, "database": c.Database, "username": c.Username, "password": password}
+	metadata, _, err := runtime.Client.OpenSession(open, params)
+	if err != nil {
+		return nil, err
+	}
+	s := &Session{id: c.ID, catalog: c.Database, timeout: a.QueryTimeoutSeconds, runtime: runtime, metadata: metadata}
+	s.desc, _ = connections.Describe(c.Kind)
+	set, err := s.dataQuery(open, catalogSQL, 1)
+	if err != nil {
+		return nil, err
+	}
+	if err = s.validateCatalog(contract.SQLResult{Sets: []contract.ResultSet{set}}); err != nil {
+		return nil, err
+	}
+	if _, err = s.Namespaces(open); err != nil {
+		return nil, err
+	}
+	s.queries, err = agentbridge.NewQueryPool(runtime.Client, params, agentbridge.QueryConfig{
+		InitializeSQL: catalogSQL, ValidateInitialization: s.validateCatalog, MaxLeases: 3, MaxRows: 10000, TimeoutSeconds: s.timeout, Split: sqltext.SplitPortable, RetainUnsentSteps: true, SQLFiles: true,
+	})
+	if err != nil {
+		return nil, err
+	}
+	success = true
+	return s, nil
+}
+
+func (s *Session) validateCatalog(r contract.SQLResult) error {
+	if r.Truncated || len(r.Sets) != 1 {
+		return agentbridge.ErrProtocol
+	}
+	set := r.Sets[0]
+	if len(set.Columns) != 1 || len(set.Rows) != 1 || len(set.Rows[0]) != 1 || set.Rows[0][0].Kind != contract.Text || set.Rows[0][0].Truncated || set.Rows[0][0].Text != s.catalog {
+		return connections.ErrInvalid
+	}
+	return nil
+}
+
+func (s *Session) ProfileID() int64   { return s.id }
+func (s *Session) Generation() uint64 { return 1 }
+func (s *Session) Catalog() string    { return s.catalog }
+func (s *Session) Alive() bool        { return !s.closed.Load() && s.metadata.Alive() }
+func (s *Session) Capabilities() contract.Capabilities {
+	return s.desc.Capabilities
+}
+func (s *Session) Namespace(schema string) contract.NamespaceRef {
+	return contract.NamespaceRef{ProfileID: s.id, Catalog: s.catalog, Schema: schema}
+}
+func (s *Session) ReserveQuery(id uint64) (contract.QueryLease, error) {
+	if !s.Alive() {
+		return nil, contract.ErrRevoked
+	}
+	return s.queries.ReserveQuery(id)
+}
+func (s *Session) Close() error {
+	s.once.Do(func() {
+		s.closed.Store(true)
+		s.queries.Close()
+		_, err := s.metadata.Close()
+		s.closeErr = errors.Join(err, s.runtime.Close())
+	})
+	return s.closeErr
+}
+
+var _ contract.Session = (*Session)(nil)
+var _ contract.QueryProvider = (*Session)(nil)
+
+func (s *Session) read(ctx context.Context, method string, params map[string]string, target any) error {
+	if !s.Alive() {
+		return contract.ErrRevoked
+	}
+	r, err := s.metadata.Call(ctx, method, params)
+	if err != nil {
+		return err
+	}
+	if !r.ExecutorAcknowledged || len(r.Result) > 8<<20 || string(r.Result) == "null" || json.Unmarshal(r.Result, target) != nil {
+		return agentbridge.ErrProtocol
+	}
+	return nil
+}

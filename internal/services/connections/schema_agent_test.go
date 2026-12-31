@@ -1,0 +1,60 @@
+package connections_test
+
+import (
+	"github.com/nyakang/nyadb/internal/services/connections"
+	"strings"
+	"testing"
+)
+
+func TestSchemaAgentURIAndPackageIsolation(t *testing.T) {
+	for _, test := range []struct {
+		prefix string
+		kind   connections.Kind
+		port   uint16
+		user   string
+	}{
+		{"xugu", connections.Xugu, 5138, ""}, {"jdbc:xugu", connections.Xugu, 5138, ""},
+		{"yasdb", connections.YashanDB, 1688, "sys"}, {"jdbc:yasdb", connections.YashanDB, 1688, "sys"}, {"yashandb", connections.YashanDB, 1688, "sys"},
+	} {
+		defaults, err := connections.Defaults(test.kind)
+		if err != nil || defaults.Port != test.port || defaults.Username != test.user {
+			t.Error("defaults", test.kind)
+		}
+		prefix := test.prefix + "://"
+		u, err := connections.ParseURI(prefix + "tester:a%40b@localhost/My_Db")
+		p := u.Profile
+		if err != nil || u.Password != "a@b" || p.Kind != test.kind || p.Port != test.port || p.Database != "My_Db" || p.Username != "tester" || p.SchemaAgentOptions.ConnectTimeoutSeconds != 30 {
+			t.Fatal("uri", test.prefix, err)
+		}
+		for _, suffix := range []string{"host/", "host/db?user=bad", "host/db;host=bad", "host/db%2Fname", "host/db%20", "host,other/db", "host:0/db"} {
+			if _, err := connections.ParseURI(prefix + "tester@" + suffix); err == nil {
+				t.Error("accepted", suffix)
+			}
+		}
+		p.SchemaAgentOptions.DriverVersion = "1.0"
+		p.SchemaAgentOptions.DriverSHA256 = strings.Repeat("a", 64)
+		if _, err := connections.NormalizeProfile(p); err != nil {
+			t.Fatal(err)
+		}
+		for _, mutate := range []func(*connections.Profile){
+			func(v *connections.Profile) { v.Kind = connections.Kylin },
+			func(v *connections.Profile) { v.Username = " user" },
+			func(v *connections.Profile) { v.Username = "user;IP=other" },
+			func(v *connections.Profile) { v.SchemaAgentOptions.DriverSHA256 = "" },
+			func(v *connections.Profile) { v.SchemaAgentOptions.DriverDirectory = "../driver" },
+			func(v *connections.Profile) { v.SchemaAgentOptions.QueryTimeoutSeconds = 3601 },
+			func(v *connections.Profile) { v.TLSMode = "require" },
+		} {
+			v := p
+			mutate(&v)
+			if _, err := connections.NormalizeProfile(v); err == nil {
+				t.Error("invalid profile")
+			}
+		}
+	}
+	for _, secret := range []string{"a%3BIP=other", "%20secret", "secret%20", "a%0Ab", "a%0Db"} {
+		if _, err := connections.ParseURI("xugu://tester:" + secret + "@localhost/Test"); err == nil {
+			t.Error("invalid native credential")
+		}
+	}
+}

@@ -34,11 +34,20 @@ func (l *Lease) StartObserved(ctx context.Context, profile string, options agent
 // JDBCSettings is adapter-owned native pool configuration. It cannot supply
 // executable paths, JVM arguments, SQL, or credentials.
 type JDBCSettings struct {
+	// Direct disables the agent's shared JDBC pool. Each logical session
+	// then owns its physical connection, including during authentication.
+	Direct                          bool
 	MaxConnections, MetadataReserve int
 	WaitTimeout                     time.Duration
 }
 
 func (s JDBCSettings) arguments() ([]string, error) {
+	if s.Direct {
+		if s != (JDBCSettings{Direct: true}) {
+			return nil, ErrPackage
+		}
+		return []string{"-Ddbx.agent.jdbc.pool.enabled=false"}, nil
+	}
 	if s.MaxConnections < 1 || s.MaxConnections > 32 || s.MetadataReserve < 0 || s.MetadataReserve >= s.MaxConnections || s.WaitTimeout < 250*time.Millisecond || s.WaitTimeout > 300*time.Second {
 		return nil, ErrPackage
 	}
