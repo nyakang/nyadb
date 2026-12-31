@@ -156,6 +156,11 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 	if err != nil {
 		return nil, err
 	}
+	if s.desc.Kind == connections.HighGo || s.desc.Kind == connections.GBase8c {
+		if err := s.pgTriggers(ctx, t); err != nil {
+			return nil, err
+		}
+	}
 	return t, nil
 }
 

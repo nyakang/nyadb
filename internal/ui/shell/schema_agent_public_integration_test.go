@@ -476,6 +476,14 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		// The constraint adds system triggers. Finish grid edits first.
 		run("ALTER TABLE " + target + " ADD CONSTRAINT fk_owner FOREIGN KEY(enabled) REFERENCES " + target + "(id) ON UPDATE CASCADE ON DELETE SET NULL")
 	}
+	pgTriggers := kind == connections.HighGo || kind == connections.GBase8c
+	if pgTriggers {
+		fn := target + "fn()"
+		run("CREATE FUNCTION " + fn + " RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$")
+		defer run("DROP FUNCTION " + fn)
+		run("CREATE TRIGGER update_label BEFORE UPDATE ON " + target + " FOR EACH ROW EXECUTE PROCEDURE " + fn)
+		defer run("DROP TRIGGER update_label ON " + target)
+	}
 	s.openMySQLStructure(services, schema, item.Name)
 	d := s.currentTab().object
 	if d == nil || d.Object() != item.Ref {
@@ -498,6 +506,14 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 			t.Fatal("foreign key structure", d.Data().ForeignKeys)
 		}
 		capture("foreign-keys")
+	}
+	if pgTriggers {
+		click("定义")
+		defs := d.Data().Definitions
+		if len(defs) != 1 || defs[0].Name != "update_label" || !strings.Contains(defs[0].SQL, "BEFORE UPDATE") || !tt.HasText("trigger · update_label") || !tt.HasText(defs[0].SQL) {
+			t.Fatal("trigger definitions", defs)
+		}
+		capture("trigger")
 	}
 	s.openQuery()
 	q := s.currentTab().query
