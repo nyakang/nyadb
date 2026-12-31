@@ -62,7 +62,7 @@ func (s *State) cancelDriverWork() {
 }
 
 func (s *State) startDriverWork(file string) {
-	if !s.active || s.uriOpen || s.connectionDraft.Kind != connections.PrestoSQL && s.connectionDraft.Kind != connections.H2 && s.connectionDraft.Kind != connections.Access && s.connectionDraft.Kind != connections.DB2 && s.connectionDraft.Kind != connections.Firebird && s.connectionDraft.Kind != connections.Databend && s.connectionDraft.Kind != connections.ZooKeeper && (s.connectionDraft.Kind != connections.Trino || s.connectionDraft.TrinoOptions.Mode != "jdbc") {
+	if !s.active || s.uriOpen || s.connectionDraft.Kind != connections.PrestoSQL && s.connectionDraft.Kind != connections.H2 && s.connectionDraft.Kind != connections.Access && s.connectionDraft.Kind != connections.IRIS && s.connectionDraft.Kind != connections.DB2 && s.connectionDraft.Kind != connections.Firebird && s.connectionDraft.Kind != connections.Databend && s.connectionDraft.Kind != connections.ZooKeeper && (s.connectionDraft.Kind != connections.Trino || s.connectionDraft.TrinoOptions.Mode != "jdbc") {
 		return
 	}
 	s.cancelDriverWork()
@@ -185,6 +185,8 @@ func (s *State) consumeDriverWork() {
 					s.selectAccessDriver(d)
 				} else if out.kind == connections.DB2 {
 					s.selectDB2Driver(d)
+				} else if out.kind == connections.IRIS {
+					s.selectIRISDriver(d)
 				} else if out.kind == connections.Firebird {
 					s.selectFirebirdDriver(d)
 				} else if out.kind == connections.Databend {
@@ -226,6 +228,9 @@ func (s *State) consumeDriverWork() {
 						}
 						if out.kind == connections.DB2 {
 							s.driverWork.message = "驱动包不包含 Db2 驱动。"
+						}
+						if out.kind == connections.IRIS {
+							s.driverWork.message = "驱动包不包含 IRIS 驱动。"
 						}
 						if out.kind == connections.Databend {
 							s.driverWork.message = "驱动包不包含 Databend 驱动。"
@@ -278,6 +283,10 @@ func (s *State) currentDriverSelection() (version, digest, directory, profile st
 	if s.connectionDraft.Kind == connections.DB2 {
 		a := s.connectionDraft.DB2Options
 		return a.DriverVersion, a.DriverSHA256, a.DriverDirectory, "db2"
+	}
+	if s.connectionDraft.Kind == connections.IRIS {
+		a := s.connectionDraft.IRISOptions
+		return a.DriverVersion, a.DriverSHA256, a.DriverDirectory, "iris"
 	}
 	if s.connectionDraft.Kind == connections.Firebird {
 		a := s.connectionDraft.FirebirdOptions

@@ -22,6 +22,7 @@ type engineOptionsEnvelope struct {
 	PrestoSQL       *connections.PrestoSQLOptions       `json:"prestosql,omitempty"`
 	Access          *connections.AccessOptions          `json:"access,omitempty"`
 	DB2             *connections.DB2Options             `json:"db2,omitempty"`
+	IRIS            *connections.IRISOptions            `json:"iris,omitempty"`
 	Firebird        *connections.FirebirdOptions        `json:"firebird,omitempty"`
 	Databend        *connections.DatabendOptions        `json:"databend,omitempty"`
 	ZooKeeper       *connections.ZooKeeperOptions       `json:"zookeeper,omitempty"`
@@ -80,6 +81,8 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Access: &p.AccessOptions}
 	case connections.DB2:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, DB2: &p.DB2Options}
+	case connections.IRIS:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, IRIS: &p.IRISOptions}
 	case connections.Firebird:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Firebird: &p.FirebirdOptions}
 	case connections.Databend:
@@ -219,6 +222,9 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 	}
 	if p.Kind == connections.DB2 {
 		return decodeDB2SavedOptions(p, raw)
+	}
+	if p.Kind == connections.IRIS {
+		return decodeIRISSavedOptions(p, raw)
 	}
 	if p.Kind == connections.Firebird {
 		return decodeFirebirdSavedOptions(p, raw)

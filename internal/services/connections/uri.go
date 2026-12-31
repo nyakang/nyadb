@@ -59,6 +59,9 @@ func ParseURI(raw string) (URIImport, error) {
 	if strings.HasPrefix(strings.ToLower(raw), "jdbc:db2://") {
 		raw = raw[len("jdbc:"):]
 	}
+	if strings.HasPrefix(strings.ToLower(raw), "jdbc:iris://") {
+		raw = raw[len("jdbc:"):]
+	}
 	jdbcDatabend := strings.HasPrefix(strings.ToLower(raw), "jdbc:databend://")
 	if jdbcDatabend {
 		raw = raw[len("jdbc:"):]
@@ -77,6 +80,8 @@ func ParseURI(raw string) (URIImport, error) {
 		return parseAccessURI(u)
 	case "db2":
 		return parseDB2URI(u)
+	case "iris":
+		return parseIRISURI(u)
 	case "firebird":
 		return parseFirebirdURI(u)
 	case "databend":

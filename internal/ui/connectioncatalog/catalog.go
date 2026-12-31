@@ -77,6 +77,7 @@ var databaseCatalog = []catalogEntry{
 	{"ZooKeeper", "ZooKeeper", "", "全部", "database", "#e96c25", connections.ZooKeeper},
 	{"Microsoft Access", "Microsoft Access", "", "全部", "database", "#a4373a", connections.Access},
 	{"IBM Db2", "IBM Db2", "", "全部", "database", "#0f62fe", connections.DB2},
+	{"InterSystems IRIS", "InterSystems IRIS", "", "全部", "database", "#335695", connections.IRIS},
 	{"Firebird", "Firebird", "", "全部", "database", "#e65924", connections.Firebird},
 	{"H2", "H2", "", "全部", "database", "#156aa3", connections.H2},
 	{"Apache Ignite", "Apache Ignite", "", "全部", "database", "#ff6600", connections.Ignite},
@@ -100,7 +101,7 @@ var databaseCatalog = []catalogEntry{
 	{"Nacos", "Nacos", "", "全部", "database", "#d02020", connections.Nacos},
 }
 
-var catalogEngines = []string{"Microsoft Access", "IBM Db2", "Firebird", "MySQL", "PostgreSQL", "Apache Cloudberry", "OpenTenBase", "SQL Server", "Oracle", "SQLite", "DuckDB", "ClickHouse", "Apache Doris", "SelectDB", "StarRocks", "PrestoSQL", "Trino", "Databend", "MariaDB", "TiDB", "TDSQL", "PolarDB", "GreatSQL", "Dolt", "OceanBase", "CockroachDB", "KWDB", "openGauss", "GaussDB", "KingbaseES", "达梦", "MongoDB", "Redis", "Elasticsearch", "Easysearch", "Apache Solr", "Apache Cassandra", "Apache CouchDB", "Meilisearch", "Qdrant", "ChromaDB", "Milvus", "Weaviate", "InfluxDB", "InfluxDB 3", "VictoriaMetrics", "Neo4j", "NebulaGraph", "Exasol", "etcd", "Consul", "ZooKeeper", "Snowflake", "H2", "Apache Ignite", "Apache Ignite 3", "Apache Hive", "Apache Spark SQL", "RQLite", "Turso", "QuestDB", "TDengine", "Apache IoTDB", "Apache HBase", "Manticore Search", "Amazon DynamoDB", "MQTT", "RabbitMQ", "Apache Kafka", "Apache RocketMQ", "Apache Pulsar", "Nacos"}
+var catalogEngines = []string{"Microsoft Access", "IBM Db2", "InterSystems IRIS", "Firebird", "MySQL", "PostgreSQL", "Apache Cloudberry", "OpenTenBase", "SQL Server", "Oracle", "SQLite", "DuckDB", "ClickHouse", "Apache Doris", "SelectDB", "StarRocks", "PrestoSQL", "Trino", "Databend", "MariaDB", "TiDB", "TDSQL", "PolarDB", "GreatSQL", "Dolt", "OceanBase", "CockroachDB", "KWDB", "openGauss", "GaussDB", "KingbaseES", "达梦", "MongoDB", "Redis", "Elasticsearch", "Easysearch", "Apache Solr", "Apache Cassandra", "Apache CouchDB", "Meilisearch", "Qdrant", "ChromaDB", "Milvus", "Weaviate", "InfluxDB", "InfluxDB 3", "VictoriaMetrics", "Neo4j", "NebulaGraph", "Exasol", "etcd", "Consul", "ZooKeeper", "Snowflake", "H2", "Apache Ignite", "Apache Ignite 3", "Apache Hive", "Apache Spark SQL", "RQLite", "Turso", "QuestDB", "TDengine", "Apache IoTDB", "Apache HBase", "Manticore Search", "Amazon DynamoDB", "MQTT", "RabbitMQ", "Apache Kafka", "Apache RocketMQ", "Apache Pulsar", "Nacos"}
 var catalogVendors = catalogTreeVendorOrder
 
 func catalogMatch(e catalogEntry, query string, engines, vendors map[string]bool) bool {

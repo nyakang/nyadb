@@ -98,7 +98,8 @@ func (s *Session) Generation() uint64 { return 1 }
 func (s *Session) Catalog() string    { return s.catalog }
 func (s *Session) Alive() bool        { return !s.closed.Load() && s.metadata.Alive() }
 func (s *Session) Capabilities() contract.Capabilities {
-	return contract.Capabilities{Query: true, Metadata: true, Schemas: true, Objects: true}
+	d, _ := connections.Describe(connections.IRIS)
+	return d.Capabilities
 }
 func (s *Session) Namespace(schema string) contract.NamespaceRef {
 	return contract.NamespaceRef{ProfileID: s.id, Catalog: s.catalog, Schema: schema}
@@ -146,4 +147,26 @@ func decodeValue(typ string, raw json.RawMessage) (contract.Cell, error) {
 		return v, nil
 	}
 	return agentbridge.DecodeStandardValue(typ, raw)
+}
+
+func (p Provider) Open(ctx context.Context, profile connections.Profile, password string) (contract.Session, error) {
+	c, err := connections.IRISProfileManagedConfig(profile)
+	if err != nil || ctx == nil || profile.ID <= 0 {
+		return nil, connections.ErrInvalid
+	}
+	if p.Store == nil {
+		if dir := profile.IRISOptions.DriverDirectory; dir != "" {
+			p.Store, err = driverstore.New(dir)
+		} else {
+			p.Store, err = driverstore.Default()
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	s, err := p.OpenManaged(ctx, profile.ID, c, password)
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
 }

@@ -16,6 +16,7 @@ const (
 	Databend        Kind = "databend"
 	Access          Kind = "access"
 	DB2             Kind = "db2"
+	IRIS            Kind = "iris"
 	Firebird        Kind = "firebird"
 	ZooKeeper       Kind = "zookeeper"
 	TDengine        Kind = "tdengine"
@@ -144,6 +145,7 @@ type Profile struct {
 	DatabendOptions        DatabendOptions
 	AccessOptions          AccessOptions
 	DB2Options             DB2Options
+	IRISOptions            IRISOptions
 	FirebirdOptions        FirebirdOptions
 	ZooKeeperOptions       ZooKeeperOptions
 	TDengineOptions        TDengineOptions

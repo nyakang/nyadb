@@ -59,6 +59,8 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: Access, AccessOptions: AccessOptions{Version: 1, ConnectTimeoutSeconds: 30}}, nil
 	case DB2:
 		return Profile{Kind: DB2, Host: "localhost", Port: 50000, Username: "db2inst1", DB2Options: DB2Options{Version: 1, ConnectTimeoutSeconds: 30}}, nil
+	case IRIS:
+		return Profile{Kind: IRIS, Host: "localhost", Port: 1972, Database: "USER", Username: "_SYSTEM", IRISOptions: IRISOptions{Version: 1, ConnectTimeoutSeconds: 30}}, nil
 	case Firebird:
 		return Profile{Kind: Firebird, Host: "localhost", Port: 3050, Username: "SYSDBA", FirebirdOptions: DefaultFirebirdOptions()}, nil
 	case Databend:

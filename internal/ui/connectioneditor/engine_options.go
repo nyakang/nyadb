@@ -115,6 +115,7 @@ const (
 	OracleCAFile
 	DynamoDBCAFile
 	DB2DriverPackageFile
+	IRISDriverPackageFile
 	AccessMainFile
 	AccessDriverPackageFile
 )
@@ -142,6 +143,12 @@ func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path 
 	}
 	if kind == DB2DriverPackageFile {
 		if s.connectionDraft.Kind == connections.DB2 {
+			s.ImportDriverPackage(path)
+		}
+		return
+	}
+	if kind == IRISDriverPackageFile {
+		if s.connectionDraft.Kind == connections.IRIS {
 			s.ImportDriverPackage(path)
 		}
 		return
@@ -514,6 +521,12 @@ func (s *State) initEngineOptionsInputs() {
 		s.db2Numbers = [2]string{strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.QueryTimeoutSeconds)}
 		return
 	}
+	if s.connectionDraft.Kind == connections.IRIS {
+		a := s.connectionDraft.IRISOptions
+		s.irisDriverChoice = a.DriverVersion
+		s.irisNumbers = [2]string{strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.QueryTimeoutSeconds)}
+		return
+	}
 	if s.connectionDraft.Kind == connections.Firebird {
 		s.initializeFirebirdInputs()
 		return
@@ -865,6 +878,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.accessOptions(c, width, tab)
 	case connections.DB2:
 		return s.db2Options(c, width, tab)
+	case connections.IRIS:
+		return s.irisOptions(c, width, tab)
 	case connections.Firebird:
 		return s.firebirdOptions(c, width, tab)
 	case connections.Databend:

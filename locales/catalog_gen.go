@@ -47268,6 +47268,26 @@ func (msgs Messages) Db2Target() string {
 	return Catalog.Format(msgs.locale, "db2Target", nil)
 }
 
+// IrisNamespaceLabel says "命名空间："
+// in the language the app shows.
+func IrisNamespaceLabel() string { return In(i18n.Locale()).IrisNamespaceLabel() }
+
+// IrisNamespaceLabel says "命名空间："
+// in the language of msgs.
+func (msgs Messages) IrisNamespaceLabel() string {
+	return Catalog.Format(msgs.locale, "irisNamespaceLabel", nil)
+}
+
+// IrisTarget says "IRIS 命名空间"
+// in the language the app shows.
+func IrisTarget() string { return In(i18n.Locale()).IrisTarget() }
+
+// IrisTarget says "IRIS 命名空间"
+// in the language of msgs.
+func (msgs Messages) IrisTarget() string {
+	return Catalog.Format(msgs.locale, "irisTarget", nil)
+}
+
 // Db2Plain says "Db2 LUW 当前仅支持未加密连接。"
 // in the language the app shows.
 func Db2Plain() string { return In(i18n.Locale()).Db2Plain() }
@@ -47276,6 +47296,16 @@ func Db2Plain() string { return In(i18n.Locale()).Db2Plain() }
 // in the language of msgs.
 func (msgs Messages) Db2Plain() string {
 	return Catalog.Format(msgs.locale, "db2Plain", nil)
+}
+
+// IrisPlain says "IRIS 当前仅支持未加密连接。选择模式不会切换 SQL 默认模式，请使用模式名限定表名。"
+// in the language the app shows.
+func IrisPlain() string { return In(i18n.Locale()).IrisPlain() }
+
+// IrisPlain says "IRIS 当前仅支持未加密连接。选择模式不会切换 SQL 默认模式，请使用模式名限定表名。"
+// in the language of msgs.
+func (msgs Messages) IrisPlain() string {
+	return Catalog.Format(msgs.locale, "irisPlain", nil)
 }
 
 // Db2DriverPackage says "Db2 驱动包"
@@ -47288,6 +47318,16 @@ func (msgs Messages) Db2DriverPackage() string {
 	return Catalog.Format(msgs.locale, "db2DriverPackage", nil)
 }
 
+// IrisDriverPackage says "IRIS 驱动包"
+// in the language the app shows.
+func IrisDriverPackage() string { return In(i18n.Locale()).IrisDriverPackage() }
+
+// IrisDriverPackage says "IRIS 驱动包"
+// in the language of msgs.
+func (msgs Messages) IrisDriverPackage() string {
+	return Catalog.Format(msgs.locale, "irisDriverPackage", nil)
+}
+
 // Db2PackageMismatch says "驱动包不包含 Db2 驱动。"
 // in the language the app shows.
 func Db2PackageMismatch() string { return In(i18n.Locale()).Db2PackageMismatch() }
@@ -47296,6 +47336,16 @@ func Db2PackageMismatch() string { return In(i18n.Locale()).Db2PackageMismatch()
 // in the language of msgs.
 func (msgs Messages) Db2PackageMismatch() string {
 	return Catalog.Format(msgs.locale, "db2PackageMismatch", nil)
+}
+
+// IrisPackageMismatch says "驱动包不包含 IRIS 驱动。"
+// in the language the app shows.
+func IrisPackageMismatch() string { return In(i18n.Locale()).IrisPackageMismatch() }
+
+// IrisPackageMismatch says "驱动包不包含 IRIS 驱动。"
+// in the language of msgs.
+func (msgs Messages) IrisPackageMismatch() string {
+	return Catalog.Format(msgs.locale, "irisPackageMismatch", nil)
 }
 
 // Db2PackageImport says "导入 Db2 驱动包"
@@ -47308,6 +47358,16 @@ func (msgs Messages) Db2PackageImport() string {
 	return Catalog.Format(msgs.locale, "db2PackageImport", nil)
 }
 
+// IrisPackageImport says "导入 IRIS 驱动包"
+// in the language the app shows.
+func IrisPackageImport() string { return In(i18n.Locale()).IrisPackageImport() }
+
+// IrisPackageImport says "导入 IRIS 驱动包"
+// in the language of msgs.
+func (msgs Messages) IrisPackageImport() string {
+	return Catalog.Format(msgs.locale, "irisPackageImport", nil)
+}
+
 // Db2PackageRemove says "移除 Db2 驱动包？"
 // in the language the app shows.
 func Db2PackageRemove() string { return In(i18n.Locale()).Db2PackageRemove() }
@@ -47316,6 +47376,16 @@ func Db2PackageRemove() string { return In(i18n.Locale()).Db2PackageRemove() }
 // in the language of msgs.
 func (msgs Messages) Db2PackageRemove() string {
 	return Catalog.Format(msgs.locale, "db2PackageRemove", nil)
+}
+
+// IrisPackageRemove says "移除 IRIS 驱动包？"
+// in the language the app shows.
+func IrisPackageRemove() string { return In(i18n.Locale()).IrisPackageRemove() }
+
+// IrisPackageRemove says "移除 IRIS 驱动包？"
+// in the language of msgs.
+func (msgs Messages) IrisPackageRemove() string {
+	return Catalog.Format(msgs.locale, "irisPackageRemove", nil)
 }
 
 // Db2ConnectTimeout says "Db2 连接超时（秒）"
@@ -47328,6 +47398,16 @@ func (msgs Messages) Db2ConnectTimeout() string {
 	return Catalog.Format(msgs.locale, "db2ConnectTimeout", nil)
 }
 
+// IrisConnectTimeout says "IRIS 连接超时（秒）"
+// in the language the app shows.
+func IrisConnectTimeout() string { return In(i18n.Locale()).IrisConnectTimeout() }
+
+// IrisConnectTimeout says "IRIS 连接超时（秒）"
+// in the language of msgs.
+func (msgs Messages) IrisConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "irisConnectTimeout", nil)
+}
+
 // Db2QueryTimeout says "Db2 查询超时（秒）"
 // in the language the app shows.
 func Db2QueryTimeout() string { return In(i18n.Locale()).Db2QueryTimeout() }
@@ -47336,6 +47416,16 @@ func Db2QueryTimeout() string { return In(i18n.Locale()).Db2QueryTimeout() }
 // in the language of msgs.
 func (msgs Messages) Db2QueryTimeout() string {
 	return Catalog.Format(msgs.locale, "db2QueryTimeout", nil)
+}
+
+// IrisQueryTimeout says "IRIS 查询超时（秒）"
+// in the language the app shows.
+func IrisQueryTimeout() string { return In(i18n.Locale()).IrisQueryTimeout() }
+
+// IrisQueryTimeout says "IRIS 查询超时（秒）"
+// in the language of msgs.
+func (msgs Messages) IrisQueryTimeout() string {
+	return Catalog.Format(msgs.locale, "irisQueryTimeout", nil)
 }
 
 // Db2InvalidTimeouts says "请检查 Db2 超时设置"
@@ -47348,6 +47438,16 @@ func (msgs Messages) Db2InvalidTimeouts() string {
 	return Catalog.Format(msgs.locale, "db2InvalidTimeouts", nil)
 }
 
+// IrisInvalidTimeouts says "请检查 IRIS 超时设置"
+// in the language the app shows.
+func IrisInvalidTimeouts() string { return In(i18n.Locale()).IrisInvalidTimeouts() }
+
+// IrisInvalidTimeouts says "请检查 IRIS 超时设置"
+// in the language of msgs.
+func (msgs Messages) IrisInvalidTimeouts() string {
+	return Catalog.Format(msgs.locale, "irisInvalidTimeouts", nil)
+}
+
 // Db2SelectPackage says "请选择或导入已安装的 Db2 驱动包"
 // in the language the app shows.
 func Db2SelectPackage() string { return In(i18n.Locale()).Db2SelectPackage() }
@@ -47356,6 +47456,16 @@ func Db2SelectPackage() string { return In(i18n.Locale()).Db2SelectPackage() }
 // in the language of msgs.
 func (msgs Messages) Db2SelectPackage() string {
 	return Catalog.Format(msgs.locale, "db2SelectPackage", nil)
+}
+
+// IrisSelectPackage says "请选择或导入已安装的 IRIS 驱动包"
+// in the language the app shows.
+func IrisSelectPackage() string { return In(i18n.Locale()).IrisSelectPackage() }
+
+// IrisSelectPackage says "请选择或导入已安装的 IRIS 驱动包"
+// in the language of msgs.
+func (msgs Messages) IrisSelectPackage() string {
+	return Catalog.Format(msgs.locale, "irisSelectPackage", nil)
 }
 
 // Db2InvalidCredentials says "请检查 Db2 凭据"
@@ -47368,6 +47478,16 @@ func (msgs Messages) Db2InvalidCredentials() string {
 	return Catalog.Format(msgs.locale, "db2InvalidCredentials", nil)
 }
 
+// IrisInvalidCredentials says "请检查 IRIS 凭据"
+// in the language the app shows.
+func IrisInvalidCredentials() string { return In(i18n.Locale()).IrisInvalidCredentials() }
+
+// IrisInvalidCredentials says "请检查 IRIS 凭据"
+// in the language of msgs.
+func (msgs Messages) IrisInvalidCredentials() string {
+	return Catalog.Format(msgs.locale, "irisInvalidCredentials", nil)
+}
+
 // Db2InvalidTarget says "请检查 Db2 主机、数据库名和用户名"
 // in the language the app shows.
 func Db2InvalidTarget() string { return In(i18n.Locale()).Db2InvalidTarget() }
@@ -47376,6 +47496,16 @@ func Db2InvalidTarget() string { return In(i18n.Locale()).Db2InvalidTarget() }
 // in the language of msgs.
 func (msgs Messages) Db2InvalidTarget() string {
 	return Catalog.Format(msgs.locale, "db2InvalidTarget", nil)
+}
+
+// IrisInvalidTarget says "请检查 IRIS 主机、命名空间和用户名"
+// in the language the app shows.
+func IrisInvalidTarget() string { return In(i18n.Locale()).IrisInvalidTarget() }
+
+// IrisInvalidTarget says "请检查 IRIS 主机、命名空间和用户名"
+// in the language of msgs.
+func (msgs Messages) IrisInvalidTarget() string {
+	return Catalog.Format(msgs.locale, "irisInvalidTarget", nil)
 }
 
 // FirebirdSQLTextEncoding says "Firebird 连接字符集无法无损表示 SQL；请修改字符或使用匹配的连接字符集"
