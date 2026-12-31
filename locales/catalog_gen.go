@@ -47548,6 +47548,16 @@ func (msgs Messages) SchemaAgentGBase8aPlain() string {
 	return Catalog.Format(msgs.locale, "schemaAgentGBase8aPlain", nil)
 }
 
+// SchemaAgentCachePlain says "Caché 当前仅支持未加密连接。请在 SQL 中写明架构名。"
+// in the language the app shows.
+func SchemaAgentCachePlain() string { return In(i18n.Locale()).SchemaAgentCachePlain() }
+
+// SchemaAgentCachePlain says "Caché 当前仅支持未加密连接。请在 SQL 中写明架构名。"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentCachePlain() string {
+	return Catalog.Format(msgs.locale, "schemaAgentCachePlain", nil)
+}
+
 // SchemaAgentVerticaPlain says "Vertica 当前仅支持未加密连接。编辑数据需要已启用的主键约束。"
 // in the language the app shows.
 func SchemaAgentVerticaPlain() string { return In(i18n.Locale()).SchemaAgentVerticaPlain() }

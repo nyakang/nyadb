@@ -60,6 +60,9 @@ func (s *Session) checkEditScope(ctx context.Context, t *contract.TableStructure
 	if key == "" {
 		return "", nil
 	}
+	if s.desc.Kind == connections.Cache {
+		return s.cacheEditScope(ctx, t, key, mutation)
+	}
 	sql := `SELECT t.TABLE_ID,c.COL_NAME,c.IS_SERIAL,c.IS_VIRTUAL,c.IS_HIDE,c.DELETED,c.ON_NULL,k.DEFINE
  FROM ALL_COLUMNS c JOIN ALL_TABLES t ON t.DB_ID=c.DB_ID AND t.TABLE_ID=c.TABLE_ID
  JOIN ALL_SCHEMAS s ON s.DB_ID=t.DB_ID AND s.SCHEMA_ID=t.SCHEMA_ID
@@ -87,8 +90,7 @@ func (s *Session) checkEditScope(ctx context.Context, t *contract.TableStructure
 	set, err := s.dataQuery(ctx, sql, 513)
 	if err != nil {
 		// A missing catalog privilege must not prevent an ordinary table read.
-		var remote *agentbridge.RemoteError
-		if errors.As(err, &remote) && remote.SessionDisposition == "keep" && ctx.Err() == nil {
+		if missingCatalogAccess(ctx, err) {
 			return "", nil
 		}
 		return "", err
@@ -142,6 +144,11 @@ func (s *Session) checkEditScope(ctx context.Context, t *contract.TableStructure
 		}
 	}
 	return scopeDigest(s.owner, t, set.Rows)
+}
+
+func missingCatalogAccess(ctx context.Context, err error) bool {
+	var remote *agentbridge.RemoteError
+	return errors.As(err, &remote) && remote.SessionDisposition == "keep" && ctx.Err() == nil
 }
 
 func scopeDigest(owner string, t *contract.TableStructure, rows [][]contract.Cell) (string, error) {

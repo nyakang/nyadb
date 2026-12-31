@@ -129,7 +129,15 @@ func (s *Session) page(ctx context.Context, id int64, schema, name string, opt c
 		dialect.TextLiteral = gbaseText
 		dialect.UnenforcedKeys = true
 	}
-	if s.desc.Kind == connections.GBase8s {
+	if s.desc.Kind == connections.Cache {
+		dialect.Paginate = func(body string, offset int64, limit int) string {
+			inner := fmt.Sprintf("SELECT TOP %d %s", offset+int64(limit), body)
+			if offset == 0 {
+				return inner
+			}
+			return fmt.Sprintf("SELECT * FROM (%s) WHERE %%VID > %d", inner, offset)
+		}
+	} else if s.desc.Kind == connections.GBase8s {
 		// SUBSTR('',1,n) returns NULL. Preserve empty text in row snapshots.
 		dialect.Preview = func(expr string) string {
 			return fmt.Sprintf("CASE WHEN OCTET_LENGTH(src.%[1]s)=0 THEN src.%[1]s ELSE SUBSTR(src.%[1]s,1,1025) END AS %[1]s", expr)

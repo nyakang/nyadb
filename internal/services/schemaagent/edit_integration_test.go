@@ -26,12 +26,12 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 		}
 	}
 	name := fmt.Sprintf("NYA%d", time.Now().UnixNano())
-	if s.mode != "" {
+	if s.mode != "" && s.desc.Kind != connections.Cache {
 		name = strings.ToLower(name)
 	}
 	table := n.Schema + "." + name
 	viewName := "GRID_VIEW"
-	if s.mode != "" {
+	if s.mode != "" && s.desc.Kind != connections.Cache {
 		viewName = "grid_view"
 	}
 	flagType, flag := "INTEGER", "1"
@@ -174,6 +174,9 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	}
 	if s.desc.Kind == connections.Xugu {
 		identity = "INTEGER IDENTITY(1,1) PRIMARY KEY"
+	}
+	if s.desc.Kind == connections.Cache {
+		identity = "INTEGER IDENTITY PRIMARY KEY"
 	}
 	readOnly := []string{"INTEGER"}
 	if s.desc.Kind == connections.Vertica {

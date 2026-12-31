@@ -21,6 +21,7 @@ import (
 )
 
 func TestVastbasePublicWorkbench(t *testing.T) { verifySchemaWorkbench(t, connections.Vastbase) }
+func TestCachePublicWorkbench(t *testing.T)    { verifySchemaWorkbench(t, connections.Cache) }
 func TestVerticaPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.Vertica) }
 func TestHighGoPublicWorkbench(t *testing.T)   { verifySchemaWorkbench(t, connections.HighGo) }
 func TestGBase8aPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.GBase8a) }

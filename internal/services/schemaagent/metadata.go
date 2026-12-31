@@ -151,6 +151,9 @@ func (s *Session) viewSource(ctx context.Context, o contract.ObjectRef) (string,
 		return source.Source, nil
 	}
 	sql := "SELECT TEXT FROM ALL_VIEWS WHERE OWNER=" + literal(o.Schema) + " AND VIEW_NAME=" + literal(o.Name)
+	if s.desc.Kind == connections.Cache {
+		sql = "SELECT VIEW_DEFINITION FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA=" + literal(o.Schema) + " AND TABLE_NAME=" + literal(o.Name)
+	}
 	if s.desc.Kind == connections.Vertica {
 		sql = "SELECT view_definition FROM v_catalog.views WHERE table_schema=" + literal(o.Schema) + " AND table_name=" + literal(o.Name)
 	}
@@ -225,6 +228,8 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 	}
 	if s.desc.Kind == connections.Vertica {
 		return t, s.verticaColumns(ctx, t)
+	} else if s.desc.Kind == connections.Cache {
+		return t, s.cacheColumns(ctx, t)
 	} else if s.desc.Kind == connections.GBase8s {
 		return t, s.gbase8sColumns(ctx, t)
 	}

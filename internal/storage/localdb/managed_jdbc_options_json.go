@@ -23,6 +23,8 @@ func decodeManagedJDBCOptions(p *connections.Profile, raw string) error {
 		p.SchemaAgentOptions = *value.Xugu
 	case p.Kind == connections.Vastbase && value.Vastbase != nil:
 		p.SchemaAgentOptions = *value.Vastbase
+	case p.Kind == connections.Cache && value.Cache != nil:
+		p.SchemaAgentOptions = *value.Cache
 	case p.Kind == connections.Vertica && value.Vertica != nil:
 		p.SchemaAgentOptions = *value.Vertica
 	case p.Kind == connections.HighGo && value.HighGo != nil:

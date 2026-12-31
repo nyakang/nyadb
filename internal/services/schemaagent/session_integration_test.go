@@ -21,6 +21,7 @@ import (
 // Each fixture owns NYADB.GRID_TEST (ID primary key, LABEL, PRICE, ENABLED)
 // and GRID_VIEW (ID, LABEL). Row 1 contains 你好 and row 2 has a NULL label.
 func TestVastbaseSession(t *testing.T) { verifySchemaAgent(t, connections.Vastbase) }
+func TestCacheSession(t *testing.T)    { verifySchemaAgent(t, connections.Cache) }
 func TestVerticaSession(t *testing.T)  { verifySchemaAgent(t, connections.Vertica) }
 func TestHighGoSession(t *testing.T)   { verifySchemaAgent(t, connections.HighGo) }
 func TestGBase8aSession(t *testing.T)  { verifySchemaAgent(t, connections.GBase8a) }
@@ -142,7 +143,12 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if !ok {
 		t.Fatal("file support")
 	}
-	r, err := file.ExecuteFile(ctx, schema, strings.NewReader(ident("\ufeffSELECT COUNT(*) FROM NYADB.GRID_TEST; SELECT ID,LABEL FROM GRID_TEST WHERE ID=1;")))
+	script := "\ufeffSELECT COUNT(*) FROM NYADB.GRID_TEST; SELECT ID,LABEL FROM GRID_TEST WHERE ID=1;"
+	if kind == connections.Cache {
+		// The Cache driver resolves unqualified names against SQLUser.
+		script = strings.Replace(script, "FROM GRID_TEST", "FROM NYADB.GRID_TEST", 1)
+	}
+	r, err := file.ExecuteFile(ctx, schema, strings.NewReader(ident(script)))
 	if err != nil || len(r.Sets) != 2 || len(r.Sets[1].Rows) != 1 || r.Sets[1].Rows[0][1].Text != "你好" {
 		t.Fatal("script", err)
 	}
@@ -241,6 +247,28 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if other, err := provider.Open(ctx, bad, login.Password); err == nil {
 		other.Close()
 		t.Fatal("wrong database")
+	}
+	if kind == connections.Cache {
+		// The reader has SELECT on the fixture table but no class dictionary access.
+		reader := p
+		raw, err = os.ReadFile(filepath.Join(dir, "reader.json"))
+		if err != nil || json.Unmarshal(raw, &login) != nil || login.Username == p.Username || login.Username == "" || login.Password == "" {
+			t.Fatal("reader login")
+		}
+		reader.Username = login.Username
+		other, e := provider.Open(ctx, reader, login.Password)
+		if e != nil {
+			t.Fatal("reader", e)
+		}
+		defer other.Close()
+		data := contract.ComposeData(other)
+		page, e := data.AdvancedLoader(ctx, reader.ID, schema, o.Name, contract.DataOptions{Limit: 2, Object: o})
+		if e != nil || len(page.Rows) != 2 || page.Editable == nil || *page.Editable || page.RowSnapshots[0] != nil {
+			t.Fatal("dictionary access unexpectedly required or editable", e)
+		}
+		if _, e = data.Saver(ctx, reader.ID, schema, o.Name, []contract.DataEdit{{Kind: "insert", Values: map[string]contract.DataValue{"ID": {Text: "9"}}}}); !errors.Is(e, contract.ErrDataReadOnly) {
+			t.Fatal("reader save", e)
+		}
 	}
 	if kind == connections.GBase8s {
 		// The second disposable database has the same owner and table but no transaction log.

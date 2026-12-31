@@ -23,6 +23,8 @@ func Product(kind connections.Kind) (driverstore.Product, error) {
 	switch kind {
 	case connections.Xugu, connections.Vastbase:
 		return driverstore.Product{Key: string(kind), Runtime: "native"}, nil
+	case connections.Cache:
+		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.cache.CacheAgent"}, nil
 	case connections.Vertica:
 		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.vertica.VerticaAgent"}, nil
 	case connections.HighGo:
@@ -119,6 +121,9 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 	if c.Kind == connections.GBase8s {
 		catalogSQL = `SELECT CASE WHEN TRIM(DBINFO('version','full')) LIKE 'GBase Server Version %' AND @@sql_mode='mysql' AND LENGTH('a\\b')=4 THEN TRIM(DBINFO('dbname')) END, TRIM(DBINFO('version','full')) FROM systables WHERE tabid=1`
 	}
+	if c.Kind == connections.Cache {
+		catalogSQL = cacheSessionSQL(c.Username)
+	}
 	if c.Kind == connections.Vertica {
 		// Vertica has SHOW STANDARD_CONFORMING_STRINGS but no current_setting.
 		// Verify literal semantics on the actual session, including the writer.
@@ -169,7 +174,7 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 	if err != nil {
 		return nil, err
 	}
-	if c.Kind == connections.Vastbase || c.Kind == connections.GBase8c || c.Kind == connections.HighGo || c.Kind == connections.Vertica || c.Kind == connections.GBase8s {
+	if c.Kind == connections.Vastbase || c.Kind == connections.GBase8c || c.Kind == connections.HighGo || c.Kind == connections.Cache || c.Kind == connections.Vertica || c.Kind == connections.GBase8s {
 		if len(set.Columns) != 2 || len(set.Rows) != 1 || set.Rows[0][1].Kind != contract.Text || set.Rows[0][1].Text == "" || set.Rows[0][1].Truncated {
 			return nil, agentbridge.ErrProtocol
 		}

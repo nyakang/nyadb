@@ -4670,6 +4670,7 @@
   "schemaAgentGBase8sPlain": "GBase 8s 当前仅支持未加密连接，服务名为 gbase8s。",
   "schemaAgentGBase8aName": "南大通用 GBase 8a",
   "schemaAgentGBase8aPlain": "GBase 8a 的 EXPRESS 表允许主键重复。数据表格只读，当前仅支持未加密连接。",
+  "schemaAgentCachePlain": "Caché 当前仅支持未加密连接。请在 SQL 中写明架构名。",
   "schemaAgentVerticaPlain": "Vertica 当前仅支持未加密连接。编辑数据需要已启用的主键约束。",
   "schemaAgentHighGoName": "瀚高 HighGo",
   "schemaAgentHighGoPlain": "瀚高当前仅支持未加密连接。数据库名需与服务器返回的名称一致。",

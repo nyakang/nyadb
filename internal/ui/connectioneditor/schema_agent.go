@@ -19,6 +19,8 @@ func (s *State) editorSchemaAgentFields(c *ui.Context, labelWidth, fieldWidth fl
 		ui.Text(c, locales.Text("GBase 8s 当前仅支持未加密连接，服务名为 gbase8s。")).Wrap()
 	} else if p.Kind == connections.GBase8a {
 		ui.Text(c, locales.Text("GBase 8a 的 EXPRESS 表允许主键重复。数据表格只读，当前仅支持未加密连接。")).Wrap()
+	} else if p.Kind == connections.Cache {
+		ui.Text(c, locales.Text("Caché 当前仅支持未加密连接。请在 SQL 中写明架构名。")).Wrap()
 	} else if p.Kind == connections.Vertica {
 		ui.Text(c, locales.Text("Vertica 当前仅支持未加密连接。编辑数据需要已启用的主键约束。")).Wrap()
 	} else if p.Kind == connections.HighGo {
