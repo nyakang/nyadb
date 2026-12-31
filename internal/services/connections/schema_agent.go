@@ -8,7 +8,14 @@ import (
 )
 
 // SchemaAgentOptions pins the product-specific native or Java package.
-type SchemaAgentOptions packageConnectionOptions
+type SchemaAgentOptions struct {
+	packageConnectionOptions
+	CAFile string `json:"ca_file,omitempty"`
+}
+
+func ValidVastbaseCAFile(path string) bool {
+	return path == "" || filepath.IsAbs(path) && validEngineText(path, 4096)
+}
 
 func (k Kind) IsSchemaAgent() bool {
 	return k == Xugu || k == YashanDB || k == Oscar || k == Vastbase || k == GBase8s || k == GBase8a || k == GBase8c || k == HighGo || k == Cache || k == UXDB || k == Vertica
@@ -18,7 +25,26 @@ var schemaAgentDatabase = regexp.MustCompile(`^[\p{L}\p{N}_][\p{L}\p{N}_$-]{0,12
 
 func normalizeSchemaAgent(p Profile) (Profile, error) {
 	a := p.SchemaAgentOptions
-	if strings.ContainsAny(p.Host, ",") || strings.TrimSpace(p.Username) != p.Username || strings.Contains(p.Username, ";") || p.Port == 0 || p.TLSMode != "" || p.MySQLAdvanced != (MySQLAdvanced{}) || a.Version != 1 || a.ConnectTimeoutSeconds < 1 || a.DriverDirectory != "" && (!filepath.IsAbs(a.DriverDirectory) || !validEngineText(a.DriverDirectory, 4096)) {
+	if strings.ContainsAny(p.Host, ",") || strings.TrimSpace(p.Username) != p.Username || strings.Contains(p.Username, ";") || p.Port == 0 || p.MySQLAdvanced != (MySQLAdvanced{}) || a.Version != 1 || a.ConnectTimeoutSeconds < 1 || a.DriverDirectory != "" && (!filepath.IsAbs(a.DriverDirectory) || !validEngineText(a.DriverDirectory, 4096)) {
+		return p, ErrInvalid
+	}
+	if p.Kind == Vastbase {
+		if p.TLSMode == "" {
+			p.TLSMode = "disable" // Profiles saved before TLS support.
+		}
+		switch p.TLSMode {
+		case "disable", "require":
+			if a.CAFile != "" {
+				return p, ErrInvalid
+			}
+		case "verify-ca", "verify-full":
+			if !ValidVastbaseCAFile(a.CAFile) {
+				return p, ErrInvalid
+			}
+		default:
+			return p, ErrInvalid
+		}
+	} else if p.TLSMode != "" || a.CAFile != "" {
 		return p, ErrInvalid
 	}
 	_, err := normalizeJDBCServer(managedJDBCServer{Host: p.Host, Port: int(p.Port), Database: p.Database, Username: p.Username, DriverVersion: a.DriverVersion, DriverSHA256: a.DriverSHA256, ConnectTimeoutSeconds: a.ConnectTimeoutSeconds, QueryTimeoutSeconds: a.QueryTimeoutSeconds}, int(p.Port), schemaAgentDatabase, true)

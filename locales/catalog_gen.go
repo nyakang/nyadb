@@ -47628,14 +47628,94 @@ func (msgs Messages) SchemaAgentGBase8cName() string {
 	return Catalog.Format(msgs.locale, "schemaAgentGBase8cName", nil)
 }
 
-// SchemaAgentVastbasePlain says "Vastbase 支持 PG、A、B 和 MSSQL 模式。当前仅支持未加密连接。"
+// SchemaAgentVastbaseTLS says "Vastbase 支持 PG、A、B 和 MSSQL 模式。可在高级设置中配置 TLS。"
 // in the language the app shows.
-func SchemaAgentVastbasePlain() string { return In(i18n.Locale()).SchemaAgentVastbasePlain() }
+func SchemaAgentVastbaseTLS() string { return In(i18n.Locale()).SchemaAgentVastbaseTLS() }
 
-// SchemaAgentVastbasePlain says "Vastbase 支持 PG、A、B 和 MSSQL 模式。当前仅支持未加密连接。"
+// SchemaAgentVastbaseTLS says "Vastbase 支持 PG、A、B 和 MSSQL 模式。可在高级设置中配置 TLS。"
 // in the language of msgs.
-func (msgs Messages) SchemaAgentVastbasePlain() string {
-	return Catalog.Format(msgs.locale, "schemaAgentVastbasePlain", nil)
+func (msgs Messages) SchemaAgentVastbaseTLS() string {
+	return Catalog.Format(msgs.locale, "schemaAgentVastbaseTLS", nil)
+}
+
+// VastbaseTLSMode says "Vastbase TLS 模式"
+// in the language the app shows.
+func VastbaseTLSMode() string { return In(i18n.Locale()).VastbaseTLSMode() }
+
+// VastbaseTLSMode says "Vastbase TLS 模式"
+// in the language of msgs.
+func (msgs Messages) VastbaseTLSMode() string {
+	return Catalog.Format(msgs.locale, "vastbaseTLSMode", nil)
+}
+
+// VastbaseCAFile says "Vastbase CA 证书"
+// in the language the app shows.
+func VastbaseCAFile() string { return In(i18n.Locale()).VastbaseCAFile() }
+
+// VastbaseCAFile says "Vastbase CA 证书"
+// in the language of msgs.
+func (msgs Messages) VastbaseCAFile() string {
+	return Catalog.Format(msgs.locale, "vastbaseCAFile", nil)
+}
+
+// VastbaseChooseCAFile says "选择 Vastbase CA 证书"
+// in the language the app shows.
+func VastbaseChooseCAFile() string { return In(i18n.Locale()).VastbaseChooseCAFile() }
+
+// VastbaseChooseCAFile says "选择 Vastbase CA 证书"
+// in the language of msgs.
+func (msgs Messages) VastbaseChooseCAFile() string {
+	return Catalog.Format(msgs.locale, "vastbaseChooseCAFile", nil)
+}
+
+// VastbaseCAPath says "请填写 CA 证书的绝对路径或留空"
+// in the language the app shows.
+func VastbaseCAPath() string { return In(i18n.Locale()).VastbaseCAPath() }
+
+// VastbaseCAPath says "请填写 CA 证书的绝对路径或留空"
+// in the language of msgs.
+func (msgs Messages) VastbaseCAPath() string {
+	return Catalog.Format(msgs.locale, "vastbaseCAPath", nil)
+}
+
+// VastbaseTLSVerifyFull says "verify-full 校验证书链和主机名。"
+// in the language the app shows.
+func VastbaseTLSVerifyFull() string { return In(i18n.Locale()).VastbaseTLSVerifyFull() }
+
+// VastbaseTLSVerifyFull says "verify-full 校验证书链和主机名。"
+// in the language of msgs.
+func (msgs Messages) VastbaseTLSVerifyFull() string {
+	return Catalog.Format(msgs.locale, "vastbaseTLSVerifyFull", nil)
+}
+
+// VastbaseTLSVerifyCA says "verify-ca 仅校验证书链，不校验主机名。"
+// in the language the app shows.
+func VastbaseTLSVerifyCA() string { return In(i18n.Locale()).VastbaseTLSVerifyCA() }
+
+// VastbaseTLSVerifyCA says "verify-ca 仅校验证书链，不校验主机名。"
+// in the language of msgs.
+func (msgs Messages) VastbaseTLSVerifyCA() string {
+	return Catalog.Format(msgs.locale, "vastbaseTLSVerifyCA", nil)
+}
+
+// VastbaseTLSRequire says "require 仅加密连接，不校验服务器身份。"
+// in the language the app shows.
+func VastbaseTLSRequire() string { return In(i18n.Locale()).VastbaseTLSRequire() }
+
+// VastbaseTLSRequire says "require 仅加密连接，不校验服务器身份。"
+// in the language of msgs.
+func (msgs Messages) VastbaseTLSRequire() string {
+	return Catalog.Format(msgs.locale, "vastbaseTLSRequire", nil)
+}
+
+// VastbaseTLSDisable says "disable 使用未加密连接。"
+// in the language the app shows.
+func VastbaseTLSDisable() string { return In(i18n.Locale()).VastbaseTLSDisable() }
+
+// VastbaseTLSDisable says "disable 使用未加密连接。"
+// in the language of msgs.
+func (msgs Messages) VastbaseTLSDisable() string {
+	return Catalog.Format(msgs.locale, "vastbaseTLSDisable", nil)
 }
 
 // SchemaAgentGBase8cPlain says "GBase 8c 支持 A、B、C 和 PG 模式。当前仅支持未加密连接。"

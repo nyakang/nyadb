@@ -2,6 +2,7 @@ package localdb
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -18,12 +19,16 @@ func TestSchemaAgentPinIsolation(t *testing.T) {
 		p.SchemaAgentOptions.DriverSHA256 = strings.Repeat("e", 64)
 		p.SchemaAgentOptions.DriverDirectory = t.TempDir()
 		p.SchemaAgentOptions.QueryTimeoutSeconds = 33
+		if kind == connections.Vastbase {
+			p.TLSMode = "verify-full"
+			p.SchemaAgentOptions.CAFile = filepath.Join(t.TempDir(), "root.pem")
+		}
 		saved, err := store.Create(context.Background(), p)
 		if err != nil {
 			t.Fatal(err)
 		}
 		copy, err := connections.NewService(store).Duplicate(context.Background(), saved.ID, p.Name+" copy")
-		if err != nil || copy.ID == saved.ID || copy.SchemaAgentOptions != p.SchemaAgentOptions || copy.Database != p.Database || copy.Kind != kind {
+		if err != nil || copy.ID == saved.ID || copy.SchemaAgentOptions != p.SchemaAgentOptions || copy.Database != p.Database || copy.Kind != kind || copy.TLSMode != p.TLSMode {
 			t.Fatal("lost pin on clone", err)
 		}
 		raw, err := encodeProfileOptions(copy)
@@ -41,5 +46,18 @@ func TestSchemaAgentPinIsolation(t *testing.T) {
 				t.Error("accepted foreign or malformed envelope", kind)
 			}
 		}
+	}
+}
+
+func TestVastbaseLegacyPlaintextProfile(t *testing.T) {
+	p, _ := connections.Defaults(connections.Vastbase)
+	p.Name, p.Database, p.TLSMode = "Legacy", "db", ""
+	const legacy = `{"version":1,"kind":"vastbase","vastbase":{"version":1,"connect_timeout_seconds":30,"query_timeout_seconds":0}}`
+	if err := decodeEngineOptions(&p, legacy); err != nil || p.TLSMode != "disable" || p.SchemaAgentOptions.CAFile != "" {
+		t.Fatal("legacy TLS mode", err)
+	}
+	raw, err := encodeProfileOptions(p)
+	if err != nil || strings.Contains(raw, "ca_file") {
+		t.Fatal("unexpected CA", err)
 	}
 }

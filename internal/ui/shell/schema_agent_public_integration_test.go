@@ -101,7 +101,21 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 			return store.Import(ctx, product, file)
 		},
 	})
+	var tlsMode, caFile string
+	if kind == connections.Vastbase {
+		tlsMode = os.Getenv("NYADB_VASTBASE_TLS")
+		if tlsMode == "" {
+			tlsMode = "disable"
+		}
+		if tlsMode == "verify-full" || tlsMode == "verify-ca" {
+			caFile = filepath.Join(dir, "ca.pem")
+		}
+	}
 	s.SetEngineFilePicker(func(k EngineFile, row int, v uint64) {
+		if k == VastbaseCAFile && caFile != "" {
+			s.SelectEngineFile(k, row, v, caFile)
+			return
+		}
 		if k != SchemaAgentDriverPackageFile {
 			t.Fatal("foreign picker")
 		}
@@ -190,6 +204,13 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	input("用户名", login.Username)
 
 	click("高级")
+	if kind == connections.Vastbase && tlsMode != "disable" {
+		click("Vastbase TLS 模式")
+		click(tlsMode)
+		if caFile != "" {
+			click("选择 Vastbase CA 证书")
+		}
+	}
 	input("连接超时（秒）", "100")
 	input("查询超时（秒）", "60")
 	capture("advanced")
@@ -218,6 +239,10 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	p, ok := s.currentProfile()
 	if !ok || p.Port != login.Port || p.Username != login.Username || p.Database != login.Database || p.SchemaAgentOptions.QueryTimeoutSeconds != 60 || p.SchemaAgentOptions.DriverSHA256 != digest {
 		t.Fatal("lost saved settings")
+	}
+
+	if p.TLSMode != tlsMode || p.SchemaAgentOptions.CAFile != caFile {
+		t.Fatal("lost saved TLS settings")
 	}
 
 	var run func(string) contract.SQLResult

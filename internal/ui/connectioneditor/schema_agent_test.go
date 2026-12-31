@@ -1,6 +1,7 @@
 package connectioneditor
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -60,5 +61,47 @@ func TestSchemaAgentURIKeepsOnlyMatchingDriver(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestVastbaseTLSURIAndPicker(t *testing.T) {
+	s := New(Dependencies{})
+	defer s.Close()
+	if err := s.OpenNew(connections.Vastbase, ""); err != nil {
+		t.Fatal(err)
+	}
+	ca := filepath.Join(t.TempDir(), "ca.pem")
+	pick := func() { s.SelectEngineFile(VastbaseCAFile, -1, s.EngineFileVersion(), ca) }
+	pick()
+	if s.connectionDraft.SchemaAgentOptions.CAFile != "" {
+		t.Fatal("accepted CA for disabled TLS")
+	}
+	apply := func(uri, mode, file string) {
+		t.Helper()
+		s.BeginURIFromEditor()
+		if err := s.ImportURI("jdbc:vastbase://user@" + uri); err != nil {
+			t.Fatal(err)
+		}
+		if s.connectionDraft.TLSMode != mode || s.connectionDraft.SchemaAgentOptions.CAFile != file {
+			t.Fatal("wrong TLS settings after URI", uri)
+		}
+	}
+	apply("host/db?sslmode=verify-full", "verify-full", "")
+	pick()
+	apply("host/next", "verify-full", ca)
+	apply("host/db?sslmode=verify-ca", "verify-ca", ca)
+	stale := s.EngineFileVersion()
+	apply("host:6000/db", "verify-ca", "")
+	s.SelectEngineFile(VastbaseCAFile, -1, stale, ca)
+	if s.connectionDraft.SchemaAgentOptions.CAFile != "" {
+		t.Fatal("accepted stale CA")
+	}
+	pick()
+	apply("other:6000/db", "verify-ca", "")
+	pick()
+	apply("other:6000/db?sslmode=require", "require", "")
+	pick()
+	if s.connectionDraft.SchemaAgentOptions.CAFile != "" {
+		t.Fatal("accepted CA without verification")
 	}
 }

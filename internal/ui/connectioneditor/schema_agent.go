@@ -28,7 +28,8 @@ func (s *State) editorSchemaAgentFields(c *ui.Context, labelWidth, fieldWidth fl
 	} else if p.Kind == connections.HighGo {
 		ui.Text(c, locales.Text("瀚高当前仅支持未加密连接。数据库名需与服务器返回的名称一致。")).Wrap()
 	} else if p.Kind == connections.Vastbase {
-		ui.Text(c, locales.Text("Vastbase 支持 PG、A、B 和 MSSQL 模式。当前仅支持未加密连接。")).Wrap()
+		ui.Text(c, locales.Text("Vastbase 支持 PG、A、B 和 MSSQL 模式。可在高级设置中配置 TLS。")).Wrap()
+		vastbaseTLSHint(c, p.TLSMode)
 	} else if p.Kind == connections.GBase8c {
 		ui.Text(c, locales.Text("GBase 8c 支持 A、B、C 和 PG 模式。当前仅支持未加密连接。")).Wrap()
 	} else if p.Kind == connections.Oscar {
@@ -54,11 +55,45 @@ func (s *State) selectSchemaAgentDriver(d connections.ManagedDriver) {
 
 var schemaAgentTimeoutLabels = [2]string{"连接超时（秒）", "查询超时（秒）"}
 
+func vastbaseVerifiesServer(mode string) bool {
+	return mode == "verify-ca" || mode == "verify-full"
+}
+
+func vastbaseTLSHint(c *ui.Context, mode string) {
+	switch mode {
+	case "verify-full":
+		ui.Text(c, locales.Text("verify-full 校验证书链和主机名。")).Wrap()
+	case "verify-ca":
+		ui.Text(c, locales.Text("verify-ca 仅校验证书链，不校验主机名。")).Wrap()
+	case "require":
+		ui.Text(c, locales.Text("require 仅加密连接，不校验服务器身份。")).Wrap()
+	default:
+		ui.Text(c, locales.Text("disable 使用未加密连接。")).Wrap()
+	}
+}
+
 func (s *State) schemaAgentOptions(c *ui.Context, width float32, tab string) bool {
 	if tab != "高级" {
 		return false
 	}
 	theme.Form(c, connectionScaledFormWidth(c, width), func() {
+		if p := &s.connectionDraft; p.Kind == connections.Vastbase {
+			oldMode := p.TLSMode
+			theme.Field(c, locales.Text("TLS 模式："), func() {
+				connectionFormSelect(c, &p.TLSMode, []string{"disable", "require", "verify-ca", "verify-full"}, "Vastbase TLS 模式", 180, false)
+			})
+			if oldMode != p.TLSMode {
+				s.cancelMySQLConnectionTest()
+				s.engineFileVersion++
+				if !vastbaseVerifiesServer(p.TLSMode) {
+					p.SchemaAgentOptions.CAFile = ""
+				}
+			}
+			vastbaseTLSHint(c, p.TLSMode)
+			if vastbaseVerifiesServer(p.TLSMode) {
+				s.nativeTLSFile(c, "CA 证书", "Vastbase CA 证书", &p.SchemaAgentOptions.CAFile, VastbaseCAFile, connectionFormMaxWidth-connectionFormLabelWidth)
+			}
+		}
 		for i, label := range schemaAgentTimeoutLabels {
 			s.editorInputRow(c, label, label, &s.schemaAgentNumbers[i], connectionFormLabelWidth, 120)
 		}
@@ -73,6 +108,9 @@ func (s *State) validateSchemaAgentDraft(p connections.Profile) (connections.Pro
 			return p, fieldError(schemaAgentTimeoutLabels[i], "高级", "请检查连接和查询超时设置")
 		}
 		*v = n
+	}
+	if p.Kind == connections.Vastbase && !connections.ValidVastbaseCAFile(a.CAFile) {
+		return p, fieldError("Vastbase CA 证书", "高级", "请填写 CA 证书的绝对路径或留空")
 	}
 	if a.DriverVersion == "" || a.DriverSHA256 == "" {
 		return p, fieldError("数据库驱动包", "常规", "请选择或导入匹配的数据库驱动包")

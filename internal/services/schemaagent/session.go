@@ -163,7 +163,10 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 	}
 	params := map[string]any{"host": host, "port": c.Port, "database": c.Database, "username": c.Username, "password": password}
 	if c.Kind == connections.Vastbase {
-		params["url_params"] = "sslmode=disable"
+		params["url_params"] = "sslmode=" + c.TLSMode
+		if a.CAFile != "" {
+			params["ca_cert_path"] = a.CAFile
+		}
 	} else if c.Kind == connections.GBase8s {
 		params["gbase_server"] = "gbase8s"
 	}

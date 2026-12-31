@@ -1,9 +1,11 @@
 package connections_test
 
 import (
-	"github.com/nyakang/nyadb/internal/services/connections"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/nyakang/nyadb/internal/services/connections"
 )
 
 func TestSchemaAgentURIAndPackageIsolation(t *testing.T) {
@@ -52,7 +54,7 @@ func TestSchemaAgentURIAndPackageIsolation(t *testing.T) {
 			func(v *connections.Profile) { v.SchemaAgentOptions.DriverSHA256 = "" },
 			func(v *connections.Profile) { v.SchemaAgentOptions.DriverDirectory = "../driver" },
 			func(v *connections.Profile) { v.SchemaAgentOptions.QueryTimeoutSeconds = 3601 },
-			func(v *connections.Profile) { v.TLSMode = "require" },
+			func(v *connections.Profile) { v.TLSMode = "prefer" },
 		} {
 			v := p
 			mutate(&v)
@@ -77,6 +79,52 @@ func TestGBase8sServerURI(t *testing.T) {
 	for _, extra := range []string{"GBASEDBTSERVER=other", "GBASEDBTSERVER=gbase8s;DB_LOCALE=en_US", "USER=other", ""} {
 		if _, err := connections.ParseURI(base + extra); err == nil {
 			t.Error("accepted", extra)
+		}
+	}
+}
+
+func TestVastbaseTLSOptions(t *testing.T) {
+	const address = "vastbase://user@server/db?"
+	ca := filepath.Join(t.TempDir(), "root ca.pem")
+	for _, mode := range []string{"disable", "require", "verify-ca", "verify-full"} {
+		for _, prefix := range []string{"", "jdbc:"} {
+			u, err := connections.ParseURI(prefix + address + "sslmode=" + mode)
+			if err != nil || u.Profile.TLSMode != mode {
+				t.Fatal(mode, err)
+			}
+			p := u.Profile
+			p.SchemaAgentOptions.CAFile = ca
+			_, err = connections.NormalizeProfile(p)
+			if (err == nil) != (mode == "verify-ca" || mode == "verify-full") {
+				t.Error("unexpected CA handling", mode)
+			}
+		}
+	}
+	for _, raw := range []string{"", "sslmode=", "sslmode=%20", "sslmode=prefer", "sslmode=allow", "sslmode=disable&", "sslmode=%zz", "sslmode=require&sslmode=require", "sslmode=verify-ca&sslrootcert=/tmp/root", "sslmode=verify-full%26user=alt", "sslmode=disable&password=p", "ca_cert_path=file"} {
+		if _, err := connections.ParseURI(address + raw); err == nil {
+			t.Error("accepted query", raw)
+		}
+	}
+	p, _ := connections.Defaults(connections.Vastbase)
+	p.Name, p.Database, p.TLSMode = "Test", "db", "verify-full"
+	for _, path := range []string{"relative.pem", ca + "\n", ca + "\x00", ca + strings.Repeat("a", 4096)} {
+		p.SchemaAgentOptions.CAFile = path
+		if _, err := connections.NormalizeProfile(p); err == nil {
+			t.Error("accepted invalid path")
+		}
+	}
+	for _, kind := range []connections.Kind{connections.HighGo, connections.GBase8c, connections.Vertica} {
+		if _, err := connections.ParseURI(string(kind) + "://user@server/db?sslmode=require"); err == nil {
+			t.Error("accepted TLS URI", kind)
+		}
+		p, _ := connections.Defaults(kind)
+		p.Name, p.Database, p.TLSMode = "Test", "db", "require"
+		if _, err := connections.NormalizeProfile(p); err == nil {
+			t.Error("accepted TLS", kind)
+		}
+		p.TLSMode, p.SchemaAgentOptions.CAFile = "", ca
+		if _, err := connections.NormalizeProfile(p); err == nil {
+			t.Error("accepted CA", kind)
 		}
 	}
 }

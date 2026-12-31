@@ -49,10 +49,22 @@ func normalizeJDBCServer(c managedJDBCServer, port int, databaseName *regexp.Reg
 
 func parseJDBCServerURI(u *url.URL, kind Kind) (URIImport, error) {
 	// Never import an executable package path or silently ignore JDBC properties.
-	if u.RawQuery != "" || u.ForceQuery || strings.HasSuffix(u.Host, ":") || strings.Count(u.Host, ":") > 1 && !strings.HasPrefix(u.Host, "[") {
+	if u.ForceQuery || strings.HasSuffix(u.Host, ":") || strings.Count(u.Host, ":") > 1 && !strings.HasPrefix(u.Host, "[") {
 		return URIImport{}, ErrURIOptions
 	}
 	p, _ := Defaults(kind)
+	if u.RawQuery != "" {
+		values, err := url.ParseQuery(u.RawQuery)
+		if kind != Vastbase || err != nil || strings.Contains(u.RawQuery, "&") || len(values["sslmode"]) != 1 {
+			return URIImport{}, ErrURIOptions
+		}
+		switch mode := values.Get("sslmode"); mode {
+		case "disable", "require", "verify-ca", "verify-full":
+			p.TLSMode = mode
+		default:
+			return URIImport{}, ErrURIOptions
+		}
+	}
 	d, _ := Describe(kind)
 	p.Host, p.Database = u.Hostname(), strings.TrimPrefix(u.Path, "/")
 	p.Name = d.Label + " · " + p.Host

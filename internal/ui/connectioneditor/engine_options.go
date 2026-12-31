@@ -122,6 +122,7 @@ const (
 	AccessDriverPackageFile
 	KylinDriverPackageFile
 	SchemaAgentDriverPackageFile
+	VastbaseCAFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }

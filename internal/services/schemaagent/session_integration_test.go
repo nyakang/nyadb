@@ -52,7 +52,11 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	uri, err := connections.ParseURI(string(kind) + "://" + url.User(login.Username).String() + "@127.0.0.1/" + login.Database)
+	address := string(kind) + "://" + url.User(login.Username).String() + "@127.0.0.1/" + login.Database
+	if mode := os.Getenv("NYADB_VASTBASE_TLS"); kind == connections.Vastbase && mode != "" {
+		address += "?sslmode=" + url.QueryEscape(mode)
+	}
+	uri, err := connections.ParseURI(address)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,6 +88,22 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	a.DriverDirectory, a.DriverVersion, a.DriverSHA256 = root, pin.Version, pin.SHA256
 	a.ConnectTimeoutSeconds, a.QueryTimeoutSeconds = 180, 60
 	provider := Provider{}
+	if kind == connections.Vastbase {
+		switch p.TLSMode {
+		case "verify-ca", "verify-full":
+			a.CAFile = filepath.Join(dir, "ca.pem")
+			if p.TLSMode == "verify-ca" {
+				p.Host = "localhost" // Deliberately outside the server certificate SANs.
+			}
+			verifyVastbaseTLSFailures(t, ctx, p, dir, login.Password)
+		case "disable":
+			if os.Getenv("NYADB_VASTBASE_PLAINTEXT_ONLY") == "1" {
+				secure := p
+				secure.TLSMode = "require"
+				rejectVastbaseLogin(t, ctx, secure, login.Password, "TLS unavailable")
+			}
+		}
+	}
 	opened, err := provider.Open(ctx, p, login.Password)
 	if err != nil {
 		t.Fatal("open", err)
@@ -228,7 +248,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	rejectInitialization := func(mismatched *Session) {
 		t.Helper()
 		initSQL := s.catalogSQL
-		pool, err := agentbridge.NewQueryPool(s.runtime.Client, map[string]any{"host": p.Host, "port": p.Port, "username": p.Username, "password": login.Password, "database": p.Database}, agentbridge.QueryConfig{InitializeSQL: initSQL, ValidateInitialization: mismatched.validateCatalog, Decoder: s.decodeValue, MaxLeases: 1, MaxRows: 5, Split: sqltext.SplitPortable})
+		pool, err := agentbridge.NewQueryPool(s.runtime.Client, s.editParams, agentbridge.QueryConfig{InitializeSQL: initSQL, ValidateInitialization: mismatched.validateCatalog, Decoder: s.decodeValue, MaxLeases: 1, MaxRows: 5, Split: sqltext.SplitPortable})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -313,4 +333,38 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	} else if strings.Contains(err.Error(), invalid) {
 		t.Fatal("credential disclosure")
 	}
+}
+
+// The TLS fixture accepts only hostssl, with a private CA and an IP SAN
+// for 127.0.0.1. The plaintext control runs separately on its own fixture.
+func verifyVastbaseTLSFailures(t *testing.T, ctx context.Context, p connections.Profile, dir, password string) {
+	t.Helper()
+	for _, file := range []string{"other.pem", "missing.pem", ""} {
+		bad := p
+		bad.SchemaAgentOptions.CAFile = ""
+		if file != "" {
+			bad.SchemaAgentOptions.CAFile = filepath.Join(dir, file)
+		}
+		rejectVastbaseLogin(t, ctx, bad, password, "untrusted or unavailable CA "+file)
+	}
+	if p.TLSMode == "verify-full" {
+		bad := p
+		bad.Host = "localhost"
+		rejectVastbaseLogin(t, ctx, bad, password, "wrong server name")
+	}
+	p.TLSMode, p.SchemaAgentOptions.CAFile = "disable", ""
+	rejectVastbaseLogin(t, ctx, p, password, "plaintext on TLS-only server")
+}
+
+func rejectVastbaseLogin(t *testing.T, ctx context.Context, p connections.Profile, password, reason string) {
+	t.Helper()
+	session, err := (Provider{}).Open(ctx, p, password)
+	if err == nil {
+		session.Close()
+		t.Fatal("unexpected login", reason)
+	}
+	if errors.Is(err, connections.ErrInvalid) || strings.Contains(err.Error(), password) || ctx.Err() != nil {
+		t.Fatal("invalid fixture, timeout or credential disclosure", reason)
+	}
+	t.Log("rejected", reason)
 }
