@@ -7,8 +7,12 @@ import (
 	"unicode/utf8"
 )
 
-// SchemaAgentOptions pins the profile's own native Xugu or Java YashanDB package.
+// SchemaAgentOptions pins the product-specific native or Java package.
 type SchemaAgentOptions packageConnectionOptions
+
+func (k Kind) IsSchemaAgent() bool {
+	return k == Xugu || k == YashanDB || k == Oscar
+}
 
 var schemaAgentDatabase = regexp.MustCompile(`^[\p{L}\p{N}_][\p{L}\p{N}_$-]{0,127}$`)
 
@@ -30,7 +34,7 @@ func ValidSchemaAgentPassword(kind Kind, v string) bool {
 	switch kind {
 	case Xugu:
 		return strings.TrimSpace(v) == v && !strings.ContainsAny(v, ";\r\n")
-	case YashanDB:
+	case YashanDB, Oscar:
 		return true
 	}
 	return false

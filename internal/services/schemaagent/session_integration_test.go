@@ -20,6 +20,7 @@ import (
 
 // Each fixture owns NYADB.GRID_TEST (ID primary key, LABEL, PRICE, ENABLED)
 // and GRID_VIEW (ID, LABEL). Row 1 contains 你好 and row 2 has a NULL label.
+func TestOscarSession(t *testing.T)    { verifySchemaAgent(t, connections.Oscar) }
 func TestXuguSession(t *testing.T)     { verifySchemaAgent(t, connections.Xugu) }
 func TestYashanDBSession(t *testing.T) { verifySchemaAgent(t, connections.YashanDB) }
 
@@ -154,14 +155,14 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if count, err := reads.Count(ctx, p.ID, schema, o.Name); err != nil || count != 2 {
 		t.Fatal("count", count, err)
 	}
+	if kind == connections.Oscar {
+		verifyOscarMetadata(t, ctx, s, q, s.Namespace(schema))
+	}
 	verifyEdits(t, ctx, s, q, s.Namespace(schema))
 	// A new physical session must check its own catalog before dispatch.
 	mismatched := &Session{catalog: "NYADB_ABSENT"}
-	initSQL := "SELECT CURRENT_DATABASE"
-	if kind == connections.YashanDB {
-		initSQL = "SELECT SYS_CONTEXT('USERENV','DB_NAME') FROM DUAL"
-	}
-	pool, err := agentbridge.NewQueryPool(s.runtime.Client, map[string]any{"host": p.Host, "port": p.Port, "username": p.Username, "password": login.Password, "database": p.Database}, agentbridge.QueryConfig{InitializeSQL: initSQL, ValidateInitialization: mismatched.validateCatalog, MaxLeases: 1, MaxRows: 5, Split: sqltext.SplitPortable})
+	initSQL := s.catalogSQL
+	pool, err := agentbridge.NewQueryPool(s.runtime.Client, map[string]any{"host": p.Host, "port": p.Port, "username": p.Username, "password": login.Password, "database": p.Database}, agentbridge.QueryConfig{InitializeSQL: initSQL, ValidateInitialization: mismatched.validateCatalog, Decoder: s.decodeValue, MaxLeases: 1, MaxRows: 5, Split: sqltext.SplitPortable})
 	if err != nil {
 		t.Fatal(err)
 	}

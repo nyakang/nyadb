@@ -1,5 +1,5 @@
-// Package schemaagent binds Xugu and YashanDB to their separate DBX agents.
-// Both expose a single catalog with named schemas and the same grid syntax.
+// Package schemaagent binds Xugu, YashanDB and OSCAR to their DBX agents.
+// They expose a single catalog with named schemas and the same grid syntax.
 package schemaagent
 
 import (
@@ -24,6 +24,8 @@ func Product(kind connections.Kind) (driverstore.Product, error) {
 	switch kind {
 	case connections.Xugu:
 		return driverstore.Product{Key: string(kind), Runtime: "native"}, nil
+	case connections.Oscar:
+		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.oscar.OscarAgent"}, nil
 	case connections.YashanDB:
 		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: YashanMainClass}, nil
 	}
@@ -89,7 +91,7 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 		catalogSQL = "SELECT SYS_CONTEXT('USERENV','DB_NAME') FROM DUAL"
 	}
 	var runtime *driverstore.Runtime
-	if c.Kind == connections.YashanDB {
+	if product.Runtime == "java" {
 		// The default Java pool retries failed authentication until the timeout.
 		// Use one direct login per session to avoid locking out the account.
 		runtime, err = lease.StartJDBCObserved(open, product.Key, driverstore.JDBCSettings{Direct: true}, opts, nil)
@@ -107,7 +109,7 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 		}
 	}()
 	host := c.Host
-	if c.Kind == connections.YashanDB && strings.Contains(host, ":") {
+	if product.Runtime == "java" && strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
 	params := map[string]any{"host": host, "port": c.Port, "database": c.Database, "username": c.Username, "password": password}
@@ -202,6 +204,10 @@ func (s *Session) read(ctx context.Context, method string, params map[string]str
 func (s *Session) decodeValue(typ string, raw json.RawMessage) (contract.Cell, error) {
 	if s.desc.Kind == connections.Xugu && strings.EqualFold(typ, "SHORT") {
 		typ = "SMALLINT"
+	}
+	// OSCAR JDBC uses its NAME type for CURRENT_DATABASE and CURRENT_SCHEMA.
+	if s.desc.Kind == connections.Oscar && strings.EqualFold(typ, "name") {
+		typ = "VARCHAR"
 	}
 	return agentbridge.DecodeStandardValue(typ, raw)
 }

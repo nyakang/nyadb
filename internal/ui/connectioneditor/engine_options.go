@@ -164,7 +164,7 @@ func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path 
 		return
 	}
 	if kind == SchemaAgentDriverPackageFile {
-		if isSchemaAgent(s.connectionDraft.Kind) {
+		if s.connectionDraft.Kind.IsSchemaAgent() {
 			s.ImportDriverPackage(path)
 		}
 		return
@@ -561,7 +561,7 @@ func (s *State) initEngineOptionsInputs() {
 		s.dremioNumbers = [2]string{strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.QueryTimeoutSeconds)}
 		return
 	}
-	if isSchemaAgent(s.connectionDraft.Kind) {
+	if s.connectionDraft.Kind.IsSchemaAgent() {
 		a := s.connectionDraft.SchemaAgentOptions
 		s.schemaAgentDriverChoice = a.DriverVersion
 		s.schemaAgentNumbers = [2]string{strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.QueryTimeoutSeconds)}
@@ -934,7 +934,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.phoenixOptions(c, width, tab)
 	case connections.Dremio:
 		return s.dremioOptions(c, width, tab)
-	case connections.Xugu, connections.YashanDB:
+	case connections.Xugu, connections.YashanDB, connections.Oscar:
 		return s.schemaAgentOptions(c, width, tab)
 	case connections.Kylin:
 		return s.kylinOptions(c, width, tab)

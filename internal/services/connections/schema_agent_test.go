@@ -13,6 +13,7 @@ func TestSchemaAgentURIAndPackageIsolation(t *testing.T) {
 		port   uint16
 		user   string
 	}{
+		{"oscar", connections.Oscar, 2003, "SYSDBA"}, {"jdbc:oscar", connections.Oscar, 2003, "SYSDBA"},
 		{"xugu", connections.Xugu, 5138, ""}, {"jdbc:xugu", connections.Xugu, 5138, ""},
 		{"yasdb", connections.YashanDB, 1688, "sys"}, {"jdbc:yasdb", connections.YashanDB, 1688, "sys"}, {"yashandb", connections.YashanDB, 1688, "sys"},
 	} {

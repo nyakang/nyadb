@@ -62,6 +62,10 @@ func (s *Session) editValue(c contract.StructureColumn, v contract.DataValue) (s
 			break
 		}
 		if int64(len(v.Text)) <= *c.CharacterMaxLength {
+			if s.desc.Kind == connections.Oscar {
+				// Without a type, RAWTOHEX interprets the literal as hexadecimal input.
+				return "CAST(" + literal(v.Text) + " AS VARCHAR(1024))", nil
+			}
 			return literal(v.Text), nil
 		}
 	}

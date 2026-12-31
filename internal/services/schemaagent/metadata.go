@@ -110,7 +110,7 @@ func (s *Session) dataObject(ctx context.Context, id int64, schema, name string,
 }
 
 func (s *Session) viewSource(ctx context.Context, o contract.ObjectRef) (string, error) {
-	if s.desc.Kind == connections.Xugu {
+	if s.desc.Kind == connections.Xugu || s.desc.Kind == connections.Oscar {
 		var source struct{ Name, Schema, Source string }
 		if err := s.read(ctx, "get_object_source", map[string]string{"schema": o.Schema, "name": o.Name, "object_type": "VIEW"}, &source); err != nil {
 			return "", err
@@ -130,8 +130,16 @@ func (s *Session) viewSource(ctx context.Context, o contract.ObjectRef) (string,
 	return set.Rows[0][0].Text, nil
 }
 
+func (s *Session) tableParams(o contract.ObjectRef) map[string]string {
+	schema, table := o.Schema, o.Name
+	if s.desc.Kind == connections.Oscar {
+		schema, table = oscarPattern.Replace(schema), oscarPattern.Replace(table)
+	}
+	return map[string]string{"schema": schema, "table": table}
+}
+
 func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.TableStructure, error) {
-	params := map[string]string{"schema": o.Schema, "table": o.Name}
+	params := s.tableParams(o)
 	var columns []struct {
 		Name, Comment, Extra string
 		Type                 string  `json:"data_type"`
@@ -164,6 +172,11 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 	if o.Kind == "view" {
 		t.Kind = "视图"
 	}
+	if s.desc.Kind == connections.Oscar {
+		if err := s.oscarColumns(ctx, t); err != nil {
+			return nil, err
+		}
+	}
 	if s.desc.Kind == connections.YashanDB {
 		// JDBC getColumns treats '_' and '%' as wildcards. Check the exact
 		// relation and order before associating any metadata with this object.
@@ -189,13 +202,19 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 
 func (s *Session) tableDetails(ctx context.Context, t *contract.TableStructure) error {
 	o := t.Object
-	params := map[string]string{"schema": o.Schema, "table": o.Name}
+	params := s.tableParams(o)
 	seen := map[string]bool{}
 	for _, c := range t.Columns {
 		seen[c.Name] = true
 	}
 	if err := s.read(ctx, "get_table_ddl", params, &t.Definition); err != nil {
 		return err
+	}
+	if s.desc.Kind == connections.Oscar {
+		// DBX builds display DDL with the JDBC search patterns as identifiers.
+		pattern := quote(params["schema"]) + "." + quote(params["table"])
+		target := quote(o.Schema) + "." + quote(o.Name)
+		t.Definition = strings.ReplaceAll(t.Definition, pattern, target)
 	}
 	var indexes []struct {
 		Name    string

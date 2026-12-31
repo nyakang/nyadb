@@ -12,6 +12,7 @@ func TestSchemaAgentURIKeepsOnlyMatchingDriver(t *testing.T) {
 		kind               connections.Kind
 		port, user, prefix string
 	}{
+		{connections.Oscar, "2003", "SYSDBA", "jdbc:oscar"},
 		{connections.Xugu, "5138", "", "jdbc:xugu"}, {connections.YashanDB, "1688", "sys", "jdbc:yasdb"},
 	} {
 		t.Run(string(test.kind), func(t *testing.T) {

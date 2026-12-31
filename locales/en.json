@@ -4666,6 +4666,8 @@
   "dremioInvalidTarget": "Check the Dremio host and username",
   "dremioModeLabel": "Connection mode:",
   "dremioMode": "Dremio connection mode",
+  "schemaAgentOscarName": "OSCAR",
+  "schemaAgentOscarPlain": "OSCAR supports unencrypted connections only. Match the database name returned by the server.",
   "schemaAgentXuguName": "XuguDB",
   "schemaAgentYashanName": "YashanDB",
   "schemaAgentDatabase": "Target database name",

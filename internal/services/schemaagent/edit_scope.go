@@ -23,6 +23,9 @@ func (s *Session) editScope(ctx context.Context, t *contract.TableStructure) (st
 	}
 	key := ""
 	for _, c := range t.Columns {
+		if s.desc.Kind == connections.Oscar && c.Default != nil {
+			return "", nil
+		}
 		if !ordinaryName.MatchString(c.Name) || c.Generated || c.Extra != "" {
 			return "", nil
 		}
@@ -60,7 +63,9 @@ func (s *Session) editScope(ctx context.Context, t *contract.TableStructure) (st
  WHERE t.DB_ID=CURRENT_DB_ID AND t.IS_SYS=FALSE AND t.TEMP_TYPE=0
  AND k.CONS_TYPE='P' AND k.ENABLE=TRUE AND k.VALID=TRUE
  AND s.SCHEMA_NAME=` + literal(t.Object.Schema) + " AND t.TABLE_NAME=" + literal(t.Name) + " ORDER BY c.COL_NO"
-	if s.desc.Kind == connections.YashanDB {
+	if s.desc.Kind == connections.Oscar {
+		sql = oscarKeySQL(t.Object)
+	} else if s.desc.Kind == connections.YashanDB {
 		sql = `SELECT a.OBJECT_ID,c.COLUMN_NAME,c.IDENTITY_COLUMN,c.USER_GENERATED,c.HIDDEN_COLUMN,c.VIRTUAL_COLUMN,c.DEFAULT_ON_NULL,c.CHAR_USED,k.COLUMN_NAME
  FROM ALL_TAB_COLS c JOIN ALL_OBJECTS a ON a.OWNER=c.OWNER AND a.OBJECT_NAME=c.TABLE_NAME AND a.OBJECT_TYPE='TABLE'
  JOIN ALL_CONSTRAINTS p ON p.OWNER=c.OWNER AND p.TABLE_NAME=c.TABLE_NAME
@@ -76,6 +81,12 @@ func (s *Session) editScope(ctx context.Context, t *contract.TableStructure) (st
 			return "", nil
 		}
 		return "", err
+	}
+	if s.desc.Kind == connections.Oscar {
+		if len(set.Rows) != 1 || len(set.Columns) != 2 || set.Rows[0][0].Kind != contract.Integer || set.Rows[0][1].Text != key {
+			return "", nil
+		}
+		return scopeDigest(s.owner, t, set.Rows)
 	}
 	if len(set.Rows) != len(t.Columns) {
 		return "", nil
@@ -100,7 +111,11 @@ func (s *Session) editScope(ctx context.Context, t *contract.TableStructure) (st
 			}
 		}
 	}
-	raw, err := json.Marshal([]any{s.owner, t.Object, t.Columns, set.Rows})
+	return scopeDigest(s.owner, t, set.Rows)
+}
+
+func scopeDigest(owner string, t *contract.TableStructure, rows [][]contract.Cell) (string, error) {
+	raw, err := json.Marshal([]any{owner, t.Object, t.Columns, rows})
 	if err != nil {
 		return "", err
 	}

@@ -10,16 +10,14 @@ import (
 	"github.com/nyakang/nyadb/locales"
 )
 
-func isSchemaAgent(k connections.Kind) bool {
-	return k == connections.Xugu || k == connections.YashanDB
-}
-
 func (s *State) editorSchemaAgentFields(c *ui.Context, labelWidth, fieldWidth float32) {
 	p := &s.connectionDraft
 	a := &p.SchemaAgentOptions
 	s.editorInputRow(c, "数据库：", "目标数据库名", &p.Database, labelWidth, fieldWidth)
 	s.managedLoginFields(c, labelWidth, fieldWidth, &s.schemaAgentDriverChoice, &a.DriverVersion, &a.DriverSHA256, "数据库驱动包", SchemaAgentDriverPackageFile, s.selectSchemaAgentDriver)
-	if p.Kind == connections.Xugu {
+	if p.Kind == connections.Oscar {
+		ui.Text(c, locales.Text("神通当前仅支持未加密连接。数据库名需与服务器返回的名称一致。")).Wrap()
+	} else if p.Kind == connections.Xugu {
 		ui.Text(c, locales.Text("虚谷当前仅支持未加密连接。数据库名需与服务器返回的名称一致。")).Wrap()
 	} else {
 		ui.Text(c, locales.Text("崖山当前仅支持未加密连接。选择模式不会切换 SQL 默认模式，请使用模式名限定表名。")).Wrap()
@@ -28,7 +26,7 @@ func (s *State) editorSchemaAgentFields(c *ui.Context, labelWidth, fieldWidth fl
 
 func (s *State) selectSchemaAgentDriver(d connections.ManagedDriver) {
 	kind := s.connectionDraft.Kind
-	if !isSchemaAgent(kind) || d.Key != string(kind) || !d.Supports(string(kind)) || d.JDBCClass != "" {
+	if !kind.IsSchemaAgent() || d.Key != string(kind) || !d.Supports(string(kind)) || d.JDBCClass != "" {
 		s.driverWork.message = "驱动包与所选数据库不匹配。"
 		return
 	}

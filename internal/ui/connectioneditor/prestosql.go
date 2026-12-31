@@ -210,7 +210,7 @@ func (s *State) prestoSQLRemoveModal(c *ui.Context) {
 			if original.Key == "dremio" {
 				title = "移除 Dremio 驱动包？"
 			}
-			if isSchemaAgent(connections.Kind(original.Key)) {
+			if connections.Kind(original.Key).IsSchemaAgent() {
 				title = "移除所选驱动包？"
 			}
 			if original.Key == "kylin" {
@@ -240,7 +240,7 @@ func (s *State) prestoSQLRemoveModal(c *ui.Context) {
 }
 func (s *State) removePrestoSQLDriver(d connections.ManagedDriver) {
 	kind := s.connectionDraft.Kind
-	if !s.active || (kind != connections.PrestoSQL && kind != connections.Firebird && kind != connections.Access && kind != connections.Phoenix && kind != connections.Dremio && kind != connections.IRIS && kind != connections.Xugu && kind != connections.YashanDB && kind != connections.Kylin && kind != connections.DB2) || d.Key != string(kind) || s.driverPackages.Remove == nil {
+	if !s.active || (kind != connections.PrestoSQL && kind != connections.Firebird && kind != connections.Access && kind != connections.Phoenix && kind != connections.Dremio && kind != connections.IRIS && !kind.IsSchemaAgent() && kind != connections.Kylin && kind != connections.DB2) || d.Key != string(kind) || s.driverPackages.Remove == nil {
 		return
 	}
 	s.cancelDriverWork()
@@ -308,7 +308,7 @@ func (s *State) consumePrestoSQLDriverRemoval(out driverWorkResult) {
 		s.driverWork.message = "驱动包已移除。"
 		return
 	}
-	if isSchemaAgent(out.kind) {
+	if out.kind.IsSchemaAgent() {
 		a := &s.connectionDraft.SchemaAgentOptions
 		if a.DriverVersion == d.Version && a.DriverSHA256 == d.SHA256 {
 			a.DriverVersion, a.DriverSHA256 = "", ""

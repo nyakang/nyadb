@@ -20,6 +20,7 @@ import (
 	"github.com/nyakang/nyadb/internal/ui/navigation"
 )
 
+func TestOscarPublicWorkbench(t *testing.T)    { verifySchemaWorkbench(t, connections.Oscar) }
 func TestXuguPublicWorkbench(t *testing.T)     { verifySchemaWorkbench(t, connections.Xugu) }
 func TestYashanDBPublicWorkbench(t *testing.T) { verifySchemaWorkbench(t, connections.YashanDB) }
 

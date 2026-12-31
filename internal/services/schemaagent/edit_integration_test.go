@@ -65,6 +65,9 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	after := load()
 	external := "原始 'a';test "
 	invalidText := ""
+	if s.desc.Kind == connections.Oscar {
+		invalidText = "bad\x00text"
+	}
 	if s.desc.Kind == connections.Xugu {
 		external = strings.TrimSuffix(external, " ")
 		invalidText = "trailing "
@@ -77,6 +80,15 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	changed := load()
 	if len(changed.Rows) != 1 || changed.Rows[0][1].Value.Text != "Edited" || changed.Rows[0][2].Value.Text != "-2.43" {
 		t.Fatal("update/delete")
+	}
+	if s.desc.Kind == connections.Oscar {
+		for _, v := range []string{"", "中文 'a'  ", "Edited"} {
+			save(contract.DataEdit{Kind: "update", Original: changed.RowSnapshots[0], Values: map[string]contract.DataValue{"LABEL": {Text: v}}})
+			changed = load()
+			if len(changed.Rows) != 1 || changed.Rows[0][1].Null || changed.Rows[0][1].Value.Text != v {
+				t.Fatal("OSCAR VARCHAR round trip")
+			}
+		}
 	}
 	for _, bad := range []map[string]contract.DataValue{
 		{"LABEL": {Text: invalidText}}, {"ID": {Text: "9"}}, {"PRICE": {Text: "3.456"}}, {"LABEL": {Text: strings.Repeat("字", 121)}},
@@ -103,7 +115,7 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	if s.desc.Kind == connections.Xugu && (!dup.CommitUncertain || !errors.Is(err, contract.ErrDataCommitUncertain)) {
 		t.Fatal("missing Xugu rollback receipt treated as proof")
 	}
-	if s.desc.Kind == connections.YashanDB && (dup.CommitUncertain || dup.Applied != 0) {
+	if s.desc.Kind != connections.Xugu && (dup.CommitUncertain || dup.Applied != 0) {
 		t.Fatal("acknowledged JDBC rollback lost")
 	}
 	if _, err := r.Saver(ctx, n.ProfileID, n.Schema, "GRID_VIEW", []contract.DataEdit{insert}); !errors.Is(err, contract.ErrDataReadOnly) {
@@ -111,6 +123,9 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	}
 
 	identity := "INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY"
+	if s.desc.Kind == connections.Oscar {
+		identity = "SERIAL PRIMARY KEY"
+	}
 	if s.desc.Kind == connections.Xugu {
 		identity = "INTEGER IDENTITY(1,1) PRIMARY KEY"
 	}

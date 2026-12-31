@@ -47508,6 +47508,26 @@ func (msgs Messages) DremioMode() string {
 	return Catalog.Format(msgs.locale, "dremioMode", nil)
 }
 
+// SchemaAgentOscarName says "神通 OSCAR"
+// in the language the app shows.
+func SchemaAgentOscarName() string { return In(i18n.Locale()).SchemaAgentOscarName() }
+
+// SchemaAgentOscarName says "神通 OSCAR"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentOscarName() string {
+	return Catalog.Format(msgs.locale, "schemaAgentOscarName", nil)
+}
+
+// SchemaAgentOscarPlain says "神通当前仅支持未加密连接。数据库名需与服务器返回的名称一致。"
+// in the language the app shows.
+func SchemaAgentOscarPlain() string { return In(i18n.Locale()).SchemaAgentOscarPlain() }
+
+// SchemaAgentOscarPlain says "神通当前仅支持未加密连接。数据库名需与服务器返回的名称一致。"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentOscarPlain() string {
+	return Catalog.Format(msgs.locale, "schemaAgentOscarPlain", nil)
+}
+
 // SchemaAgentXuguName says "虚谷 XuguDB"
 // in the language the app shows.
 func SchemaAgentXuguName() string { return In(i18n.Locale()).SchemaAgentXuguName() }

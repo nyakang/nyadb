@@ -68,7 +68,7 @@ func ParseURI(raw string) (URIImport, error) {
 	if strings.HasPrefix(strings.ToLower(raw), "jdbc:arrow-flight-sql://") {
 		raw = "arrow-flight-sql://" + raw[len("jdbc:arrow-flight-sql://"):]
 	}
-	if strings.HasPrefix(strings.ToLower(raw), "jdbc:xugu://") || strings.HasPrefix(strings.ToLower(raw), "jdbc:yasdb://") || strings.HasPrefix(strings.ToLower(raw), "jdbc:iris://") || strings.HasPrefix(strings.ToLower(raw), "jdbc:kylin://") {
+	if strings.HasPrefix(strings.ToLower(raw), "jdbc:xugu://") || strings.HasPrefix(strings.ToLower(raw), "jdbc:oscar://") || strings.HasPrefix(strings.ToLower(raw), "jdbc:yasdb://") || strings.HasPrefix(strings.ToLower(raw), "jdbc:iris://") || strings.HasPrefix(strings.ToLower(raw), "jdbc:kylin://") {
 		raw = raw[len("jdbc:"):]
 	}
 	jdbcDatabend := strings.HasPrefix(strings.ToLower(raw), "jdbc:databend://")
@@ -93,6 +93,8 @@ func ParseURI(raw string) (URIImport, error) {
 		return parseDremioURI(u)
 	case "iris":
 		return parseJDBCServerURI(u, IRIS)
+	case "oscar":
+		return parseJDBCServerURI(u, Oscar)
 	case "xugu":
 		return parseJDBCServerURI(u, Xugu)
 	case "yasdb", "yashandb":

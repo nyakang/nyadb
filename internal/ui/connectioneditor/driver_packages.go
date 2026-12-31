@@ -62,7 +62,7 @@ func (s *State) cancelDriverWork() {
 }
 
 func (s *State) startDriverWork(file string) {
-	if !s.active || s.uriOpen || s.connectionDraft.Kind != connections.PrestoSQL && s.connectionDraft.Kind != connections.H2 && s.connectionDraft.Kind != connections.Access && s.connectionDraft.Kind != connections.Phoenix && s.connectionDraft.Kind != connections.Dremio && s.connectionDraft.Kind != connections.IRIS && s.connectionDraft.Kind != connections.Xugu && s.connectionDraft.Kind != connections.YashanDB && s.connectionDraft.Kind != connections.Kylin && s.connectionDraft.Kind != connections.DB2 && s.connectionDraft.Kind != connections.Firebird && s.connectionDraft.Kind != connections.Databend && s.connectionDraft.Kind != connections.ZooKeeper && (s.connectionDraft.Kind != connections.Trino || s.connectionDraft.TrinoOptions.Mode != "jdbc") {
+	if !s.active || s.uriOpen || s.connectionDraft.Kind != connections.PrestoSQL && s.connectionDraft.Kind != connections.H2 && s.connectionDraft.Kind != connections.Access && s.connectionDraft.Kind != connections.Phoenix && s.connectionDraft.Kind != connections.Dremio && s.connectionDraft.Kind != connections.IRIS && !s.connectionDraft.Kind.IsSchemaAgent() && s.connectionDraft.Kind != connections.Kylin && s.connectionDraft.Kind != connections.DB2 && s.connectionDraft.Kind != connections.Firebird && s.connectionDraft.Kind != connections.Databend && s.connectionDraft.Kind != connections.ZooKeeper && (s.connectionDraft.Kind != connections.Trino || s.connectionDraft.TrinoOptions.Mode != "jdbc") {
 		return
 	}
 	s.cancelDriverWork()
@@ -189,7 +189,7 @@ func (s *State) consumeDriverWork() {
 					s.selectPhoenixDriver(d)
 				} else if out.kind == connections.Dremio {
 					s.selectDremioDriver(d)
-				} else if isSchemaAgent(out.kind) {
+				} else if out.kind.IsSchemaAgent() {
 					s.selectSchemaAgentDriver(d)
 				} else if out.kind == connections.Kylin {
 					s.selectKylinDriver(d)
@@ -246,7 +246,7 @@ func (s *State) consumeDriverWork() {
 						if out.kind == connections.Kylin {
 							s.driverWork.message = "驱动包不包含 Kylin 驱动。"
 						}
-						if isSchemaAgent(out.kind) {
+						if out.kind.IsSchemaAgent() {
 							s.driverWork.message = "驱动包与所选数据库不匹配。"
 						}
 						if out.kind == connections.IRIS {
@@ -312,7 +312,7 @@ func (s *State) currentDriverSelection() (version, digest, directory, profile st
 		a := s.connectionDraft.DremioOptions
 		return a.DriverVersion, a.DriverSHA256, a.DriverDirectory, "dremio"
 	}
-	if isSchemaAgent(s.connectionDraft.Kind) {
+	if s.connectionDraft.Kind.IsSchemaAgent() {
 		a := s.connectionDraft.SchemaAgentOptions
 		return a.DriverVersion, a.DriverSHA256, a.DriverDirectory, string(s.connectionDraft.Kind)
 	}

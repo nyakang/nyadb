@@ -72,6 +72,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Dremio, dremio.Provider{})
 	m.Register(connections.IRIS, iris.Provider{})
 	m.Register(connections.Xugu, schemaagent.Provider{})
+	m.Register(connections.Oscar, schemaagent.Provider{})
 	m.Register(connections.YashanDB, schemaagent.Provider{})
 	m.Register(connections.Kylin, kylin.Provider{})
 	m.Register(connections.Firebird, firebird.Provider{})

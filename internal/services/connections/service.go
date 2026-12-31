@@ -59,10 +59,12 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: Access, AccessOptions: AccessOptions{Version: 1, ConnectTimeoutSeconds: 30}}, nil
 	case DB2:
 		return Profile{Kind: DB2, Host: "localhost", Port: 50000, Username: "db2inst1", DB2Options: DB2Options{Version: 1, ConnectTimeoutSeconds: 30}}, nil
-	case Xugu, YashanDB:
+	case Xugu, YashanDB, Oscar:
 		desc, _ := Describe(kind)
 		p := Profile{Kind: kind, Host: "localhost", Port: desc.DefaultPort, SchemaAgentOptions: SchemaAgentOptions{Version: 1, ConnectTimeoutSeconds: 30}}
-		if kind == YashanDB {
+		if kind == Oscar {
+			p.Username = "SYSDBA"
+		} else if kind == YashanDB {
 			p.Username = "sys"
 		}
 		return p, nil

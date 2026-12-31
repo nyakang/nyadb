@@ -11,7 +11,7 @@ import (
 func TestSchemaAgentPinIsolation(t *testing.T) {
 	store, _, db := openStore(t)
 	defer db.Close()
-	for _, kind := range []connections.Kind{connections.Xugu, connections.YashanDB} {
+	for _, kind := range []connections.Kind{connections.Xugu, connections.YashanDB, connections.Oscar} {
 		p, _ := connections.Defaults(kind)
 		p.Name, p.Database, p.Username = string(kind), "Mixed_Case", "tester"
 		p.SchemaAgentOptions.DriverVersion = "1.2.3"
