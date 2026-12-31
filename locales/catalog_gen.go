@@ -47528,21 +47528,21 @@ func (msgs Messages) SchemaAgentGBase8cName() string {
 	return Catalog.Format(msgs.locale, "schemaAgentGBase8cName", nil)
 }
 
-// SchemaAgentVastbasePlain says "Vastbase 支持 PG、A、B 和 MSSQL 模式。当前仅支持未加密连接，数据表格只读。"
+// SchemaAgentVastbasePlain says "Vastbase 支持 PG、A、B 和 MSSQL 模式。当前仅支持未加密连接。"
 // in the language the app shows.
 func SchemaAgentVastbasePlain() string { return In(i18n.Locale()).SchemaAgentVastbasePlain() }
 
-// SchemaAgentVastbasePlain says "Vastbase 支持 PG、A、B 和 MSSQL 模式。当前仅支持未加密连接，数据表格只读。"
+// SchemaAgentVastbasePlain says "Vastbase 支持 PG、A、B 和 MSSQL 模式。当前仅支持未加密连接。"
 // in the language of msgs.
 func (msgs Messages) SchemaAgentVastbasePlain() string {
 	return Catalog.Format(msgs.locale, "schemaAgentVastbasePlain", nil)
 }
 
-// SchemaAgentGBase8cPlain says "GBase 8c 支持 A、B、C 和 PG 模式。当前仅支持未加密连接，数据表格只读。"
+// SchemaAgentGBase8cPlain says "GBase 8c 支持 A、B、C 和 PG 模式。当前仅支持未加密连接。"
 // in the language the app shows.
 func SchemaAgentGBase8cPlain() string { return In(i18n.Locale()).SchemaAgentGBase8cPlain() }
 
-// SchemaAgentGBase8cPlain says "GBase 8c 支持 A、B、C 和 PG 模式。当前仅支持未加密连接，数据表格只读。"
+// SchemaAgentGBase8cPlain says "GBase 8c 支持 A、B、C 和 PG 模式。当前仅支持未加密连接。"
 // in the language of msgs.
 func (msgs Messages) SchemaAgentGBase8cPlain() string {
 	return Catalog.Format(msgs.locale, "schemaAgentGBase8cPlain", nil)

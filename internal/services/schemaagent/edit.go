@@ -65,6 +65,14 @@ func (s *Session) editValue(c contract.StructureColumn, v contract.DataValue) (s
 			break
 		}
 		if int64(len(v.Text)) <= *c.CharacterMaxLength {
+			if s.mode != "" {
+				// A mode maps the empty string to NULL. Keep text out of
+				// the dollar-quoted block and the mode-specific SQL lexer.
+				if v.Text == "" && s.mode == "A" {
+					return "", connections.ErrInvalid
+				}
+				return pgEncodedText(v.Text), nil
+			}
 			if s.desc.Kind == connections.Oscar {
 				// Without a type, RAWTOHEX interprets the literal as hexadecimal input.
 				return "CAST(" + literal(v.Text) + " AS VARCHAR(1024))", nil
@@ -80,7 +88,7 @@ func (s *Session) save(ctx context.Context, id int64, schema, name string, edits
 	if len(edits) == 0 || len(edits) > 500 {
 		return out, contract.ErrDataEditLimit
 	}
-	if id != s.id || !ordinaryName.MatchString(schema) || !ordinaryName.MatchString(name) {
+	if id != s.id || !s.editName(schema) || !s.editName(name) {
 		return out, connections.ErrInvalid
 	}
 	s.editMu.Lock()
@@ -98,7 +106,7 @@ func (s *Session) save(ctx context.Context, id int64, schema, name string, edits
 	defer tx.Close()
 	// Validate the exact catalog and current object on the captured physical
 	// writer. Its lifetime ends here even when the transaction is uncertain.
-	writer := &Session{id: s.id, catalog: s.catalog, owner: s.owner, desc: s.desc, metadata: tx, timeout: s.timeout}
+	writer := &Session{id: s.id, catalog: s.catalog, owner: s.owner, mode: s.mode, desc: s.desc, metadata: tx, timeout: s.timeout}
 	set, err := writer.dataQuery(open, s.catalogSQL, 1)
 	if err != nil {
 		return out, err
@@ -114,15 +122,22 @@ func (s *Session) save(ctx context.Context, id int64, schema, name string, edits
 	for i, c := range t.Columns {
 		t.Columns[i].ValueKind = gridKind(c.DataType)
 	}
-	scope, err := writer.editScope(ctx, t)
+	var dialect agentbridge.GridMutation
+	scope, err := writer.checkEditScope(ctx, t, &dialect)
 	if err != nil {
 		return out, err
 	}
 	if scope == "" {
 		return out, contract.ErrDataReadOnly
 	}
-	dialect := agentbridge.GridMutation{Ident: quote, Target: func(o contract.ObjectRef) string { return quote(o.Schema) + "." + quote(o.Name) }, Value: s.editValue,
-		CompareText: func(col, val string) string { return "RAWTOHEX(" + col + ")=RAWTOHEX(" + val + ")" }}
+	dialect.Ident, dialect.Value = quote, s.editValue
+	dialect.Target = func(o contract.ObjectRef) string { return quote(o.Schema) + "." + quote(o.Name) }
+	dialect.CompareText = func(col, val string) string { return "RAWTOHEX(" + col + ")=RAWTOHEX(" + val + ")" }
+	if s.mode != "" {
+		dialect.CompareText = func(col, val string) string {
+			return "pg_catalog.convert_to(" + col + ",'UTF8')=pg_catalog.convert_to(" + val + ",'UTF8')"
+		}
+	}
 	var statements []string
 	budget := 0
 	for _, edit := range edits {
@@ -139,18 +154,22 @@ func (s *Session) save(ctx context.Context, id int64, schema, name string, edits
 	if !s.Alive() {
 		return out, contract.ErrRevoked
 	}
-	if s.desc.Kind == connections.Xugu {
-		return s.xuguBatch(ctx, tx, edits, statements)
+	if s.desc.Kind == connections.Xugu || s.desc.Kind == connections.Vastbase {
+		return s.nativeBatch(ctx, tx, edits, statements)
 	}
 	return agentbridge.ExecuteGridTransaction(ctx, tx, edits, statements, s.timeout, s.Alive)
 }
 
-// Xugu has execute_transaction but no manual transaction RPC. The agent
+// Xugu and Vastbase have execute_transaction but no manual transaction RPC. The agent
 // returns only a total after commit. Guard each mutation in the database so
 // a stale row rolls back earlier changes before the next statement runs.
-func (s *Session) xuguBatch(ctx context.Context, tx *agentbridge.Session, edits []contract.DataEdit, statements []string) (*contract.DataEditResult, error) {
+func (s *Session) nativeBatch(ctx context.Context, tx *agentbridge.Session, edits []contract.DataEdit, statements []string) (*contract.DataEditResult, error) {
 	out := &contract.DataEditResult{RefreshRequired: true}
 	for i, stmt := range statements {
+		if s.desc.Kind == connections.Vastbase {
+			statements[i] = "DO $nya$ DECLARE affected bigint; BEGIN " + stmt + "; GET DIAGNOSTICS affected = ROW_COUNT; IF affected <> 1 THEN RAISE EXCEPTION USING ERRCODE = 'N9001'; END IF; END; $nya$"
+			continue
+		}
 		statements[i] = "BEGIN " + stmt + "; IF SQL%ROWCOUNT <> 1 THEN ROLLBACK; RAISE_APPLICATION_ERROR(-20961,'NyaDB row conflict'); END IF; END;"
 	}
 	if s.timeout > 0 {
@@ -165,8 +184,10 @@ func (s *Session) xuguBatch(ctx context.Context, tx *agentbridge.Session, edits 
 	if !receipt.Dispatched || remote != nil && remote.OperationOutcome == "not_started" {
 		return out, err
 	}
-	if receipt.ExecutorAcknowledged && remote != nil && remote.Category == "sql" && remote.VendorCode != nil && *remote.VendorCode == 20961 {
-		return out, contract.ErrDataConflict
+	if receipt.ExecutorAcknowledged && remote != nil && remote.Category == "sql" {
+		if s.desc.Kind == connections.Xugu && remote.VendorCode != nil && *remote.VendorCode == 20961 || s.desc.Kind == connections.Vastbase && remote.SQLState == "N9001" {
+			return out, contract.ErrDataConflict
+		}
 	}
 	q, decodeErr := agentbridge.DecodeQuery(receipt, nil)
 	if decodeErr != nil || len(q.SQL.Sets) != 1 || q.SQL.Truncated || len(q.SQL.Sets[0].Columns) != 0 || len(q.SQL.Sets[0].Rows) != 0 {

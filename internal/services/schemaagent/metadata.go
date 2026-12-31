@@ -212,7 +212,7 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 		// GBase 8c B mode reports a nullable PK through JDBC even though
 		// pg_attribute has attnotnull. Recheck the exact table and column
 		// order, since JDBC uses patterns and Vastbase B omits resolved_schema.
-		sql := `SELECT a.attname::text, CASE WHEN a.attnotnull THEN 1 ELSE 0 END
+		sql := `SELECT a.attname::text, CASE WHEN a.attnotnull THEN 1 ELSE 0 END, a.atttypid::int, a.atttypmod
  FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid=a.attrelid
  JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
  WHERE a.attnum>0 AND NOT a.attisdropped AND n.nspname=` + pgText(o.Schema) + " AND c.relname=" + pgText(o.Name) + " ORDER BY a.attnum"
@@ -220,14 +220,15 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 		if err != nil {
 			return nil, err
 		}
-		if len(set.Columns) != 2 || len(set.Rows) != len(columns) {
+		if len(set.Columns) != 4 || len(set.Rows) != len(columns) {
 			return nil, agentbridge.ErrProtocol
 		}
 		for i, r := range set.Rows {
-			if r[0].Text != columns[i].Name || r[1].Kind != contract.Integer || r[1].Text != "0" && r[1].Text != "1" {
+			if !s.pgColumnMatches(r[0].Text, columns[i].Name) || r[2].Kind != contract.Integer || r[3].Kind != contract.Integer || r[1].Kind != contract.Integer || r[1].Text != "0" && r[1].Text != "1" {
 				return nil, agentbridge.ErrProtocol
 			}
 			t.Columns[i].Nullable = r[1].Text == "0"
+			pgColumn(&t.Columns[i], r[2].Text, r[3].Text)
 		}
 	}
 	if s.desc.Kind == connections.YashanDB {

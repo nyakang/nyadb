@@ -23,9 +23,9 @@ func Describe(kind Kind) (Descriptor, bool) {
 	case Xugu:
 		return Descriptor{kind, "虚谷 XuguDB", "xugu", "server", "xugu", 5138, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
 	case Vastbase:
-		return Descriptor{kind, "海量 Vastbase", "vastbase", "server", "vastbase", 5432, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true}}, true
+		return Descriptor{kind, "海量 Vastbase", "vastbase", "server", "vastbase", 5432, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
 	case GBase8c:
-		return Descriptor{kind, "南大通用 GBase 8c", "gbase8c", "server", "gbase8c", 5432, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true}}, true
+		return Descriptor{kind, "南大通用 GBase 8c", "gbase8c", "server", "gbase8c", 5432, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
 	case Oscar:
 		return Descriptor{kind, "神通 OSCAR", "oscar", "server", "oscar", 2003, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
 	case YashanDB:

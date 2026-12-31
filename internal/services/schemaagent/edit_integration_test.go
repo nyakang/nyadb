@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nyakang/nyadb/internal/db/contract"
+	"github.com/nyakang/nyadb/internal/services/agentbridge"
 	"github.com/nyakang/nyadb/internal/services/connections"
 )
 
@@ -25,12 +26,22 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 		}
 	}
 	name := fmt.Sprintf("NYA%d", time.Now().UnixNano())
+	if s.mode != "" {
+		name = strings.ToLower(name)
+	}
 	table := n.Schema + "." + name
+	viewName := "GRID_VIEW"
+	if s.mode != "" {
+		viewName = "grid_view"
+	}
 	flagType, flag := "INTEGER", "1"
 	if s.desc.Kind == connections.Xugu {
 		flagType, flag = "BOOLEAN", "true"
 	}
 	ddl := "CREATE TABLE " + table + " (ID INTEGER PRIMARY KEY,LABEL VARCHAR(120),PRICE DECIMAL(12,2),ENABLED " + flagType + ")"
+	if s.mode != "" {
+		ddl = "CREATE TABLE " + table + ` ("ID" INTEGER PRIMARY KEY,"LABEL" VARCHAR(120),"PRICE" DECIMAL(12,2),"ENABLED" INTEGER)`
+	}
 	run(ddl)
 	defer run("DROP TABLE " + table)
 	load := func() *contract.DataPage {
@@ -57,7 +68,7 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	}
 	update := contract.DataEdit{Kind: "update", Original: first.RowSnapshots[0], Values: map[string]contract.DataValue{"LABEL": {Text: "Edited"}, "PRICE": {Text: "-2.43"}}}
 	remove := contract.DataEdit{Kind: "delete", Original: first.RowSnapshots[1]}
-	run("UPDATE " + table + " SET LABEL='原始 ''a'';test ' WHERE ID=1")
+	run("UPDATE " + table + " SET \"LABEL\"='原始 ''a'';test ' WHERE \"ID\"=1")
 	result, err := r.Saver(ctx, n.ProfileID, n.Schema, name, []contract.DataEdit{remove, update})
 	if !errors.Is(err, contract.ErrDataConflict) || result.Applied != 0 || result.CommitConfirmed || result.CommitUncertain || result.NativeJSON == "" {
 		t.Fatal("stale rollback", err)
@@ -65,7 +76,7 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	after := load()
 	external := "原始 'a';test "
 	invalidText := ""
-	if s.desc.Kind == connections.Oscar {
+	if s.desc.Kind == connections.Oscar || s.mode != "" && s.mode != "A" {
 		invalidText = "bad\x00text"
 	}
 	if s.desc.Kind == connections.Xugu {
@@ -81,12 +92,19 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	if len(changed.Rows) != 1 || changed.Rows[0][1].Value.Text != "Edited" || changed.Rows[0][2].Value.Text != "-2.43" {
 		t.Fatal("update/delete")
 	}
-	if s.desc.Kind == connections.Oscar {
-		for _, v := range []string{"", "中文 'a'  ", "Edited"} {
+	if s.desc.Kind == connections.Oscar || s.mode != "" {
+		texts := []string{"中文 'a'  ", "Edited"}
+		if s.mode != "" {
+			texts = append([]string{`$nya$ \'分号; `}, texts...)
+		}
+		if s.mode != "A" {
+			texts = append([]string{""}, texts...)
+		}
+		for _, v := range texts {
 			save(contract.DataEdit{Kind: "update", Original: changed.RowSnapshots[0], Values: map[string]contract.DataValue{"LABEL": {Text: v}}})
 			changed = load()
 			if len(changed.Rows) != 1 || changed.Rows[0][1].Null || changed.Rows[0][1].Value.Text != v {
-				t.Fatal("OSCAR VARCHAR round trip")
+				t.Fatal("VARCHAR round trip")
 			}
 		}
 	}
@@ -97,8 +115,29 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 			t.Fatal("invalid change accepted")
 		}
 	}
+	// Capture the actual writer predicate before DDL and execute it against
+	// the replacement. This covers a swap after validation but before DML.
+	var pending string
+	if s.mode != "" {
+		meta := &contract.TableStructure{Object: n.Object("table", name), Name: name, Database: n.Schema, Columns: changed.ColumnMetadata}
+		d := agentbridge.GridMutation{Ident: quote, Target: func(o contract.ObjectRef) string { return quote(o.Schema) + "." + quote(o.Name) }, Value: s.editValue, CompareText: func(c, v string) string { return c + "=" + v }}
+		scope, e := s.checkEditScope(ctx, meta, &d)
+		if e != nil || scope == "" || d.Guard == "" {
+			t.Fatal("missing writer predicate", e)
+		}
+		pending, e = d.Statement(meta, scope, second)
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
 	run("DROP TABLE " + table)
 	run(ddl)
+	if pending != "" {
+		run(pending)
+		if len(load().Rows) != 0 {
+			t.Fatal("prevalidated insert reached replacement table")
+		}
+	}
 	save(contract.DataEdit{Kind: "insert", Values: map[string]contract.DataValue{"ID": {Text: "1"}, "LABEL": {Text: "Edited"}, "PRICE": {Text: "-2.43"}, "ENABLED": {Text: flag}}})
 	if _, err := r.Saver(ctx, n.ProfileID, n.Schema, name, []contract.DataEdit{{Kind: "delete", Original: changed.RowSnapshots[0]}}); err == nil {
 		t.Fatal("stale snapshot deleted recreated row")
@@ -112,18 +151,19 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	if err == nil || dup.CommitConfirmed || dup.NativeJSON == "" || len(load().Rows) != 1 {
 		t.Fatal("duplicate key left partial data", err)
 	}
-	if s.desc.Kind == connections.Xugu && (!dup.CommitUncertain || !errors.Is(err, contract.ErrDataCommitUncertain)) {
-		t.Fatal("missing Xugu rollback receipt treated as proof")
+	native := s.desc.Kind == connections.Xugu || s.desc.Kind == connections.Vastbase
+	if native && (!dup.CommitUncertain || !errors.Is(err, contract.ErrDataCommitUncertain)) {
+		t.Fatal("missing native rollback receipt treated as proof")
 	}
-	if s.desc.Kind != connections.Xugu && (dup.CommitUncertain || dup.Applied != 0) {
+	if !native && (dup.CommitUncertain || dup.Applied != 0) {
 		t.Fatal("acknowledged JDBC rollback lost")
 	}
-	if _, err := r.Saver(ctx, n.ProfileID, n.Schema, "GRID_VIEW", []contract.DataEdit{insert}); !errors.Is(err, contract.ErrDataReadOnly) {
+	if _, err := r.Saver(ctx, n.ProfileID, n.Schema, viewName, []contract.DataEdit{insert}); !errors.Is(err, contract.ErrDataReadOnly) {
 		t.Fatal("view write", err)
 	}
 
 	identity := "INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY"
-	if s.desc.Kind == connections.Oscar {
+	if s.desc.Kind == connections.Oscar || s.mode != "" {
 		identity = "SERIAL PRIMARY KEY"
 	}
 	if s.desc.Kind == connections.Xugu {

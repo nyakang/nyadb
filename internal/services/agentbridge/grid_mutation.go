@@ -14,6 +14,9 @@ type GridMutation struct {
 	Target      func(contract.ObjectRef) string
 	Value       func(contract.StructureColumn, contract.DataValue) (string, error)
 	CompareText func(column, value string) string
+	// Guard is an optional adapter-generated condition that must still hold
+	// at statement execution, including for inserts.
+	Guard string
 }
 
 // Statement preserves the complete original row predicate for updates and deletes.
@@ -66,6 +69,12 @@ func (d GridMutation) Statement(t *contract.TableStructure, scope string, e cont
 		return "", ErrRequest
 	}
 	table := d.Target(t.Object)
+	if d.Guard != "" {
+		if e.Kind == "insert" {
+			return "INSERT INTO " + table + " (" + strings.Join(names, ",") + ") SELECT " + strings.Join(values, ",") + " WHERE " + d.Guard, nil
+		}
+		conditions = append(conditions, d.Guard)
+	}
 	switch e.Kind {
 	case "insert":
 		return "INSERT INTO " + table + " (" + strings.Join(names, ",") + ") VALUES (" + strings.Join(values, ",") + ")", nil

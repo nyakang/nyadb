@@ -18,15 +18,19 @@ var ordinaryName = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 // The column RPC alone cannot establish table incarnation, virtual columns
 // or whether the primary constraint is enabled. Recheck on the writer too.
 func (s *Session) editScope(ctx context.Context, t *contract.TableStructure) (string, error) {
-	if !s.desc.Capabilities.EditableTables || t.Object.Kind != "table" || !ordinaryName.MatchString(t.Object.Schema) || !ordinaryName.MatchString(t.Name) {
+	return s.checkEditScope(ctx, t, nil)
+}
+
+func (s *Session) checkEditScope(ctx context.Context, t *contract.TableStructure, mutation *agentbridge.GridMutation) (string, error) {
+	if !s.desc.Capabilities.EditableTables || t.Object.Kind != "table" || !s.editName(t.Object.Schema) || !s.editName(t.Name) {
 		return "", nil
 	}
 	key := ""
 	for _, c := range t.Columns {
-		if s.desc.Kind == connections.Oscar && c.Default != nil {
+		if (s.desc.Kind == connections.Oscar || s.mode != "") && c.Default != nil {
 			return "", nil
 		}
-		if !ordinaryName.MatchString(c.Name) || c.Generated || c.Extra != "" {
+		if !s.editName(c.Name) || c.Generated || c.Extra != "" {
 			return "", nil
 		}
 		if c.Key == "PRI" {
@@ -63,7 +67,9 @@ func (s *Session) editScope(ctx context.Context, t *contract.TableStructure) (st
  WHERE t.DB_ID=CURRENT_DB_ID AND t.IS_SYS=FALSE AND t.TEMP_TYPE=0
  AND k.CONS_TYPE='P' AND k.ENABLE=TRUE AND k.VALID=TRUE
  AND s.SCHEMA_NAME=` + literal(t.Object.Schema) + " AND t.TABLE_NAME=" + literal(t.Name) + " ORDER BY c.COL_NO"
-	if s.desc.Kind == connections.Oscar {
+	if s.mode != "" {
+		sql = pgKeySQL(t.Object)
+	} else if s.desc.Kind == connections.Oscar {
 		sql = oscarKeySQL(t.Object)
 	} else if s.desc.Kind == connections.YashanDB {
 		sql = `SELECT a.OBJECT_ID,c.COLUMN_NAME,c.IDENTITY_COLUMN,c.USER_GENERATED,c.HIDDEN_COLUMN,c.VIRTUAL_COLUMN,c.DEFAULT_ON_NULL,c.CHAR_USED,k.COLUMN_NAME
@@ -81,6 +87,19 @@ func (s *Session) editScope(ctx context.Context, t *contract.TableStructure) (st
 			return "", nil
 		}
 		return "", err
+	}
+	if s.mode != "" {
+		if len(set.Rows) != 1 || len(set.Columns) != 3 || set.Rows[0][0].Kind != contract.Integer || !s.pgColumnMatches(set.Rows[0][1].Text, key) || set.Rows[0][2].Kind != contract.Integer {
+			return "", nil
+		}
+		if mutation != nil {
+			guard, err := pgWriteGuard(sql, set.Rows[0][0].Text, set.Rows[0][2].Text)
+			if err != nil {
+				return "", agentbridge.ErrProtocol
+			}
+			mutation.Guard = guard
+		}
+		return scopeDigest(s.owner, t, set.Rows)
 	}
 	if s.desc.Kind == connections.Oscar {
 		if len(set.Rows) != 1 || len(set.Columns) != 2 || set.Rows[0][0].Kind != contract.Integer || set.Rows[0][1].Text != key {

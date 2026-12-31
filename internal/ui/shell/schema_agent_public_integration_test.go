@@ -44,8 +44,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	schema := strings.ToUpper(login.Username)
 	name := fmt.Sprintf("NYAUI%d", time.Now().UnixNano())
 	idColumn, labelColumn := "ID", "LABEL"
-	readOnly := kind == connections.Vastbase || kind == connections.GBase8c
-	if readOnly {
+	if kind == connections.Vastbase || kind == connections.GBase8c {
 		schema, name = strings.ToLower(schema), strings.ToLower(name)
 		idColumn, labelColumn = "id", "label"
 	}
@@ -259,18 +258,18 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	}
 	wait(func() bool { return !grid.Busy() })
 	page := grid.Page()
-	if page == nil || page.Editable == nil || *page.Editable == readOnly || len(page.Rows) != 2 || len(page.Columns) != 4 || page.Columns[0] != idColumn {
+	if page == nil || page.Editable == nil || !*page.Editable || len(page.Rows) != 2 || len(page.Columns) != 4 || page.Columns[0] != idColumn {
 		t.Fatal("table and edit permissions", grid.Error())
 	}
 	capture("grid")
-	if !readOnly {
-		if page.RowSnapshots[0] == nil || contract.DataColumnEditAllowed(page, "ID", "update") {
+	{
+		if page.RowSnapshots[0] == nil || contract.DataColumnEditAllowed(page, idColumn, "update") {
 			t.Fatal("key policy")
 		}
 		click("批量编辑")
 		edit := func(text string) {
 			t.Helper()
-			s.dataWorkspace.EditCell(services, grid, 0, "LABEL", contract.Cell{Kind: contract.Text, Text: text})
+			s.dataWorkspace.EditCell(services, grid, 0, labelColumn, contract.Cell{Kind: contract.Text, Text: text})
 			tt.Frame()
 			if !grid.HasDraft() {
 				t.Fatal("missing draft")
@@ -281,7 +280,9 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 			click("保存数据更改")
 			wait(func() bool { return !grid.Busy() })
 		}
-		label := func() string { return run("SELECT LABEL FROM " + target + " WHERE ID=1").Sets[0].Rows[0][0].Text }
+		label := func() string {
+			return run("SELECT " + labelColumn + " FROM " + target + " WHERE " + idColumn + "=1").Sets[0].Rows[0][0].Text
+		}
 		edit("保存 'A'")
 		save()
 		if grid.HasDraft() || grid.Page() == nil || grid.Page().Rows[0][1].Value.Text != "保存 'A'" || label() != "保存 'A'" {
@@ -289,7 +290,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		}
 		capture("edited")
 		edit("stale")
-		run("UPDATE " + target + " SET LABEL='外部更新' WHERE ID=1")
+		run("UPDATE " + target + " SET " + labelColumn + "='外部更新' WHERE " + idColumn + "=1")
 		save()
 		if !grid.HasDraft() || label() != "外部更新" || !tt.HasText("记录已被修改或删除，请重新加载后再保存") {
 			t.Fatal("stale draft or external change lost", grid.Error())

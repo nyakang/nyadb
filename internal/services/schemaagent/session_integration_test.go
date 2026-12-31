@@ -75,14 +75,13 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	defer opened.Close()
 	s := opened.(*Session)
 	lower := kind == connections.Vastbase || kind == connections.GBase8c
-	editable := !lower
 	ident := func(name string) string {
 		if lower {
 			return strings.ToLower(name)
 		}
 		return name
 	}
-	if s.Catalog() != login.Database || s.Capabilities().EditableTables != editable {
+	if s.Catalog() != login.Database || !s.Capabilities().EditableTables {
 		t.Fatal("catalog or capabilities")
 	}
 	ns, err := s.Namespaces(ctx)
@@ -150,7 +149,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	reads := s.DataReads()
 	opt := contract.DataOptions{Object: o, Limit: 1, SortColumn: ident("ID")}
 	page, err := reads.AdvancedLoader(ctx, p.ID, schema, o.Name, opt)
-	if err != nil || page.Editable == nil || *page.Editable != editable || !page.HasMore || len(page.Rows) != 1 || page.Rows[0][1].Text != "你好" || page.Rows[0][2].Value.Kind != contract.Decimal || !page.StableOrder {
+	if err != nil || page.Editable == nil || !*page.Editable || !page.HasMore || len(page.Rows) != 1 || page.Rows[0][1].Text != "你好" || page.Rows[0][2].Value.Kind != contract.Decimal || !page.StableOrder {
 		t.Fatal("first page", err)
 	}
 	opt.Offset = 1
@@ -184,28 +183,29 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if kind == connections.Oscar {
 		verifyOscarMetadata(t, ctx, s, q, s.Namespace(schema))
 	}
-	if editable {
-		verifyEdits(t, ctx, s, q, s.Namespace(schema))
-	} else if contract.ComposeData(s).Saver != nil {
-		t.Fatal("read-only session advertised saver")
-	}
+	verifyEdits(t, ctx, s, q, s.Namespace(schema))
 	// A new physical session must check its own catalog before dispatch.
-	mismatched := &Session{catalog: "NYADB_ABSENT", mode: s.mode}
-	initSQL := s.catalogSQL
-	pool, err := agentbridge.NewQueryPool(s.runtime.Client, map[string]any{"host": p.Host, "port": p.Port, "username": p.Username, "password": login.Password, "database": p.Database}, agentbridge.QueryConfig{InitializeSQL: initSQL, ValidateInitialization: mismatched.validateCatalog, Decoder: s.decodeValue, MaxLeases: 1, MaxRows: 5, Split: sqltext.SplitPortable})
-	if err != nil {
-		t.Fatal(err)
+	rejectInitialization := func(mismatched *Session) {
+		t.Helper()
+		initSQL := s.catalogSQL
+		pool, err := agentbridge.NewQueryPool(s.runtime.Client, map[string]any{"host": p.Host, "port": p.Port, "username": p.Username, "password": login.Password, "database": p.Database}, agentbridge.QueryConfig{InitializeSQL: initSQL, ValidateInitialization: mismatched.validateCatalog, Decoder: s.decodeValue, MaxLeases: 1, MaxRows: 5, Split: sqltext.SplitPortable})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pool.Close()
+		other, err := pool.ReserveQuery(2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := other.Execute(ctx, schema, ident("SELECT ID FROM NYADB.GRID_TEST"))
+		if !errors.Is(err, contract.ErrSQLSessionLost) || !errors.Is(err, connections.ErrInvalid) || len(result.Steps) != 0 {
+			t.Fatal("foreign catalog or mode reached execution", err)
+		}
 	}
-	defer pool.Close()
-	other, err := pool.ReserveQuery(2)
-	if err != nil {
-		t.Fatal(err)
+	rejectInitialization(&Session{catalog: "NYADB_ABSENT", mode: s.mode})
+	if lower {
+		rejectInitialization(&Session{catalog: s.catalog, mode: "wrong_mode"})
 	}
-	result, err := other.Execute(ctx, schema, ident("SELECT ID FROM NYADB.GRID_TEST"))
-	if !errors.Is(err, contract.ErrSQLSessionLost) || !errors.Is(err, connections.ErrInvalid) || len(result.Steps) != 0 {
-		t.Fatal("foreign catalog reached execution", err)
-	}
-	pool.Close()
 	if err = s.Close(); err != nil {
 		t.Fatal(err)
 	}

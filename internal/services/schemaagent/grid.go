@@ -38,9 +38,13 @@ func (s *Session) tableInfo(ctx context.Context, id int64, schema, name string) 
 // enabled. Avoid placing such values inside SQL string literals.
 func pgText(value string) string {
 	if strings.Contains(value, `\`) {
-		return "pg_catalog.convert_from(pg_catalog.decode('" + hex.EncodeToString([]byte(value)) + "','hex'),'UTF8')"
+		return pgEncodedText(value)
 	}
 	return literal(value)
+}
+
+func pgEncodedText(value string) string {
+	return "pg_catalog.convert_from(pg_catalog.decode('" + hex.EncodeToString([]byte(value)) + "','hex'),'UTF8')"
 }
 
 func quote(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
