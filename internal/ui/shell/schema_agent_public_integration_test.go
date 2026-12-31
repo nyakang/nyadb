@@ -20,6 +20,8 @@ import (
 	"github.com/nyakang/nyadb/internal/ui/navigation"
 )
 
+func TestVastbasePublicWorkbench(t *testing.T) { verifySchemaWorkbench(t, connections.Vastbase) }
+func TestGBase8cPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.GBase8c) }
 func TestOscarPublicWorkbench(t *testing.T)    { verifySchemaWorkbench(t, connections.Oscar) }
 func TestXuguPublicWorkbench(t *testing.T)     { verifySchemaWorkbench(t, connections.Xugu) }
 func TestYashanDBPublicWorkbench(t *testing.T) { verifySchemaWorkbench(t, connections.YashanDB) }
@@ -31,13 +33,22 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	if os.Getenv(prefix+"_IT") != "1" {
 		t.Skip("requires isolated " + key + " with a private writable login schema")
 	}
-	var login struct{ Username, Password, Database string }
+	var login struct {
+		Username, Password, Database string
+		Port                         uint16
+	}
 	data, err := os.ReadFile(filepath.Join(dir, "uilogin.json"))
 	if err != nil || json.Unmarshal(data, &login) != nil || login.Username == "" || login.Password == "" || login.Database == "" {
 		t.Fatal("fixture login")
 	}
 	schema := strings.ToUpper(login.Username)
 	name := fmt.Sprintf("NYAUI%d", time.Now().UnixNano())
+	idColumn, labelColumn := "ID", "LABEL"
+	readOnly := kind == connections.Vastbase || kind == connections.GBase8c
+	if readOnly {
+		schema, name = strings.ToLower(schema), strings.ToLower(name)
+		idColumn, labelColumn = "id", "label"
+	}
 	target := schema + "." + name
 	desc, _ := connections.Describe(kind)
 	title := key + " UI"
@@ -148,6 +159,15 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	}
 	input("连接名称", title)
 	input("主机", "127.0.0.1")
+	if s.connectionEditor.Draft().Port != desc.DefaultPort {
+		t.Fatal("default port")
+	}
+	if login.Port == 0 {
+		login.Port = desc.DefaultPort
+	}
+	if login.Port != desc.DefaultPort {
+		input("端口", fmt.Sprint(login.Port))
+	}
 	input("目标数据库名", login.Database)
 	input("用户名", login.Username)
 
@@ -178,7 +198,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	s.SetCredentialVault(vault)
 	s.selectProfileByName(title)
 	p, ok := s.currentProfile()
-	if !ok || p.Port != desc.DefaultPort || p.Username != login.Username || p.Database != login.Database || p.SchemaAgentOptions.QueryTimeoutSeconds != 60 || p.SchemaAgentOptions.DriverSHA256 != digest {
+	if !ok || p.Port != login.Port || p.Username != login.Username || p.Database != login.Database || p.SchemaAgentOptions.QueryTimeoutSeconds != 60 || p.SchemaAgentOptions.DriverSHA256 != digest {
 		t.Fatal("lost saved settings")
 	}
 
@@ -208,7 +228,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	if kind == connections.Xugu {
 		flagType, flag = "BOOLEAN", "TRUE"
 	}
-	run("CREATE TABLE " + target + " (ID INTEGER PRIMARY KEY,LABEL VARCHAR(120), PRICE DECIMAL(12,2), ENABLED " + flagType + ")")
+	run("CREATE TABLE " + target + " (" + idColumn + " INTEGER PRIMARY KEY," + labelColumn + " VARCHAR(120), price DECIMAL(12,2), enabled " + flagType + ")")
 	defer run("DROP TABLE " + target)
 	run("INSERT INTO " + target + " VALUES (1,'你好',12.34," + flag + ")")
 	run("INSERT INTO " + target + " VALUES (2,NULL,NULL,NULL)")
@@ -239,44 +259,46 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	}
 	wait(func() bool { return !grid.Busy() })
 	page := grid.Page()
-	if page == nil || page.Editable == nil || !*page.Editable || len(page.Rows) != 2 || len(page.Columns) != 4 || page.Columns[0] != "ID" {
-		t.Fatal("editable table", grid.Error())
+	if page == nil || page.Editable == nil || *page.Editable == readOnly || len(page.Rows) != 2 || len(page.Columns) != 4 || page.Columns[0] != idColumn {
+		t.Fatal("table and edit permissions", grid.Error())
 	}
 	capture("grid")
-	if page.RowSnapshots[0] == nil || contract.DataColumnEditAllowed(page, "ID", "update") {
-		t.Fatal("key policy")
-	}
-	click("批量编辑")
-	edit := func(text string) {
-		t.Helper()
-		s.dataWorkspace.EditCell(services, grid, 0, "LABEL", contract.Cell{Kind: contract.Text, Text: text})
-		tt.Frame()
-		if !grid.HasDraft() {
-			t.Fatal("missing draft")
+	if !readOnly {
+		if page.RowSnapshots[0] == nil || contract.DataColumnEditAllowed(page, "ID", "update") {
+			t.Fatal("key policy")
 		}
-	}
-	save := func() {
-		t.Helper()
-		click("保存数据更改")
-		wait(func() bool { return !grid.Busy() })
-	}
-	label := func() string { return run("SELECT LABEL FROM " + target + " WHERE ID=1").Sets[0].Rows[0][0].Text }
-	edit("保存 'A'")
-	save()
-	if grid.HasDraft() || grid.Page() == nil || grid.Page().Rows[0][1].Value.Text != "保存 'A'" || label() != "保存 'A'" {
-		t.Fatal("save and refresh", grid.Error())
-	}
-	capture("edited")
-	edit("stale")
-	run("UPDATE " + target + " SET LABEL='外部更新' WHERE ID=1")
-	save()
-	if !grid.HasDraft() || label() != "外部更新" || !tt.HasText("记录已被修改或删除，请重新加载后再保存") {
-		t.Fatal("stale draft or external change lost", grid.Error())
-	}
-	capture("conflict")
-	click("取消数据更改")
-	if grid.HasDraft() {
-		t.Fatal("discard after conflict")
+		click("批量编辑")
+		edit := func(text string) {
+			t.Helper()
+			s.dataWorkspace.EditCell(services, grid, 0, "LABEL", contract.Cell{Kind: contract.Text, Text: text})
+			tt.Frame()
+			if !grid.HasDraft() {
+				t.Fatal("missing draft")
+			}
+		}
+		save := func() {
+			t.Helper()
+			click("保存数据更改")
+			wait(func() bool { return !grid.Busy() })
+		}
+		label := func() string { return run("SELECT LABEL FROM " + target + " WHERE ID=1").Sets[0].Rows[0][0].Text }
+		edit("保存 'A'")
+		save()
+		if grid.HasDraft() || grid.Page() == nil || grid.Page().Rows[0][1].Value.Text != "保存 'A'" || label() != "保存 'A'" {
+			t.Fatal("save and refresh", grid.Error())
+		}
+		capture("edited")
+		edit("stale")
+		run("UPDATE " + target + " SET LABEL='外部更新' WHERE ID=1")
+		save()
+		if !grid.HasDraft() || label() != "外部更新" || !tt.HasText("记录已被修改或删除，请重新加载后再保存") {
+			t.Fatal("stale draft or external change lost", grid.Error())
+		}
+		capture("conflict")
+		click("取消数据更改")
+		if grid.HasDraft() {
+			t.Fatal("discard after conflict")
+		}
 	}
 	s.openMySQLStructure(services, schema, item.Name)
 	d := s.currentTab().object
@@ -284,7 +306,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		t.Fatal("wrong structure")
 	}
 	wait(func() bool { return !d.Loading() })
-	if d.Data() == nil || len(d.Data().Columns) != 4 || d.Data().Columns[1].Name != "LABEL" {
+	if d.Data() == nil || len(d.Data().Columns) != 4 || d.Data().Columns[1].Name != labelColumn {
 		t.Fatal("structure", d.Error())
 	}
 	capture("structure")
@@ -294,14 +316,14 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		t.Fatal("wrong query schema")
 	}
 	wait(func() bool { return !q.Preparing() })
-	q.Editor.Buffer.Set("SELECT ID,LABEL FROM " + target + " WHERE ID=1")
+	q.Editor.Buffer.Set("SELECT " + idColumn + "," + labelColumn + " FROM " + target + " WHERE " + idColumn + "=1")
 	click("运行当前或选中 SQL")
 	wait(func() bool { return !q.Loading() })
 	if q.Result() == nil || len(q.Result().Sets) != 1 || len(q.Result().Sets[0].Rows) != 1 || q.Result().Sets[0].Rows[0][0].Text != "1" {
 		t.Fatal("qualified SQL", q.Error())
 	}
 	capture("query")
-	verifyManagedSQLFile(t, s, tt, wait, "SELECT COUNT(*) FROM "+target+"; SELECT 4273 FROM "+target+" WHERE ID=1;")
+	verifyManagedSQLFile(t, s, tt, wait, "SELECT COUNT(*) FROM "+target+"; SELECT 4273 FROM "+target+" WHERE "+idColumn+"=1;")
 	capture("file")
 	receipt := q.Result().NativeJSON
 	generation := s.runtime.Generation(p.ID)

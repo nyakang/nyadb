@@ -1,4 +1,4 @@
-// Package schemaagent binds Xugu, YashanDB and OSCAR to their DBX agents.
+// Package schemaagent binds schema-aware products to their DBX agents.
 // They expose a single catalog with named schemas and the same grid syntax.
 package schemaagent
 
@@ -22,8 +22,10 @@ const YashanMainClass = "com.dbx.agent.yashandb.YashandbAgent"
 
 func Product(kind connections.Kind) (driverstore.Product, error) {
 	switch kind {
-	case connections.Xugu:
+	case connections.Xugu, connections.Vastbase:
 		return driverstore.Product{Key: string(kind), Runtime: "native"}, nil
+	case connections.GBase8c:
+		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.gbase8c.Gbase8cAgent"}, nil
 	case connections.Oscar:
 		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.oscar.OscarAgent"}, nil
 	case connections.YashanDB:
@@ -37,6 +39,7 @@ type Provider struct{ Store *driverstore.Store }
 type Session struct {
 	owner          string
 	catalogSQL     string
+	mode           string
 	connectTimeout time.Duration
 	editMu         sync.Mutex
 	editParams     map[string]any
@@ -90,6 +93,18 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 		// list_databases returns the configured URL path even if it was ignored.
 		catalogSQL = "SELECT SYS_CONTEXT('USERENV','DB_NAME') FROM DUAL"
 	}
+	split := sqltext.SplitPortable
+	if c.Kind == connections.Vastbase || c.Kind == connections.GBase8c {
+		// Only allow modes whose quoting and grid semantics were verified. Each
+		// physical session must validate its own settings before any user SQL.
+		// Vastbase reports a generic PostgreSQL version from version().
+		productMode := "pg_catalog.vb_version() LIKE '%Vastbase%' AND pg_catalog.current_setting('sql_compatibility') IN ('PG','A','B','MSSQL')"
+		if c.Kind == connections.GBase8c {
+			productMode = "pg_catalog.version() LIKE '%GBase8c%' AND pg_catalog.current_setting('sql_compatibility') IN ('A','B','C','PG')"
+		}
+		catalogSQL = "SELECT CASE WHEN " + productMode + " AND pg_catalog.current_setting('standard_conforming_strings')='on' THEN pg_catalog.current_database()::text END, pg_catalog.current_setting('sql_compatibility')"
+		split = sqltext.SplitOpenGauss
+	}
 	var runtime *driverstore.Runtime
 	if product.Runtime == "java" {
 		// The default Java pool retries failed authentication until the timeout.
@@ -113,6 +128,9 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 		host = "[" + host + "]"
 	}
 	params := map[string]any{"host": host, "port": c.Port, "database": c.Database, "username": c.Username, "password": password}
+	if c.Kind == connections.Vastbase {
+		params["url_params"] = "sslmode=disable"
+	}
 	metadata, _, err := runtime.Client.OpenSession(open, params)
 	if err != nil {
 		return nil, err
@@ -125,6 +143,12 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 	if err != nil {
 		return nil, err
 	}
+	if c.Kind == connections.Vastbase || c.Kind == connections.GBase8c {
+		if len(set.Columns) != 2 || len(set.Rows) != 1 || set.Rows[0][1].Kind != contract.Text || set.Rows[0][1].Text == "" || set.Rows[0][1].Truncated {
+			return nil, agentbridge.ErrProtocol
+		}
+		s.mode = set.Rows[0][1].Text
+	}
 	if err = s.validateCatalog(contract.SQLResult{Sets: []contract.ResultSet{set}}); err != nil {
 		return nil, err
 	}
@@ -133,7 +157,7 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 	}
 	s.queries, err = agentbridge.NewQueryPool(runtime.Client, params, agentbridge.QueryConfig{
 		Decoder:       s.decodeValue,
-		InitializeSQL: catalogSQL, ValidateInitialization: s.validateCatalog, MaxLeases: 3, MaxRows: 10000, TimeoutSeconds: s.timeout, Split: sqltext.SplitPortable, RetainUnsentSteps: true, SQLFiles: true,
+		InitializeSQL: catalogSQL, ValidateInitialization: s.validateCatalog, MaxLeases: 3, MaxRows: 10000, TimeoutSeconds: s.timeout, Split: split, RetainUnsentSteps: true, SQLFiles: true,
 	})
 	if err != nil {
 		return nil, err
@@ -147,7 +171,17 @@ func (s *Session) validateCatalog(r contract.SQLResult) error {
 		return agentbridge.ErrProtocol
 	}
 	set := r.Sets[0]
-	if len(set.Columns) != 1 || len(set.Rows) != 1 || len(set.Rows[0]) != 1 || set.Rows[0][0].Kind != contract.Text || set.Rows[0][0].Truncated || set.Rows[0][0].Text != s.catalog {
+	width := 1
+	if s.mode != "" {
+		width = 2
+	}
+	if len(set.Columns) != width || len(set.Rows) != 1 || len(set.Rows[0]) != width {
+		return agentbridge.ErrProtocol
+	}
+	if s.mode != "" && (set.Rows[0][1].Kind != contract.Text || set.Rows[0][1].Truncated || set.Rows[0][1].Text != s.mode) {
+		return connections.ErrInvalid
+	}
+	if set.Rows[0][0].Kind != contract.Text || set.Rows[0][0].Truncated || set.Rows[0][0].Text != s.catalog {
 		return connections.ErrInvalid
 	}
 	return nil
@@ -185,7 +219,7 @@ func (s *Session) Close() error {
 var _ contract.Session = (*Session)(nil)
 var _ contract.QueryProvider = (*Session)(nil)
 
-func (s *Session) read(ctx context.Context, method string, params map[string]string, target any) error {
+func (s *Session) read(ctx context.Context, method string, params any, target any) error {
 	if !s.Alive() {
 		return contract.ErrRevoked
 	}
@@ -205,8 +239,8 @@ func (s *Session) decodeValue(typ string, raw json.RawMessage) (contract.Cell, e
 	if s.desc.Kind == connections.Xugu && strings.EqualFold(typ, "SHORT") {
 		typ = "SMALLINT"
 	}
-	// OSCAR JDBC uses its NAME type for CURRENT_DATABASE and CURRENT_SCHEMA.
-	if s.desc.Kind == connections.Oscar && strings.EqualFold(typ, "name") {
+	// These drivers report the NAME type for CURRENT_DATABASE and CURRENT_SCHEMA.
+	if (s.desc.Kind == connections.Oscar || s.desc.Kind == connections.GBase8c || s.desc.Kind == connections.Vastbase) && strings.EqualFold(typ, "name") {
 		typ = "VARCHAR"
 	}
 	return agentbridge.DecodeStandardValue(typ, raw)

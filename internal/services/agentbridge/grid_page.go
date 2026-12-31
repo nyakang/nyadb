@@ -10,7 +10,7 @@ import (
 	"github.com/nyakang/nyadb/internal/db/contract"
 )
 
-func dataWhere(ident func(string) string, cols map[string]contract.CellKind, opt contract.DataOptions, mask bool) (string, error) {
+func (dialect GridDialect) dataWhere(cols map[string]contract.CellKind, opt contract.DataOptions, mask bool) (string, error) {
 	expr, err := contract.EffectiveDataExpression(opt)
 	if err != nil {
 		return "", err
@@ -20,7 +20,7 @@ func dataWhere(ident func(string) string, cols map[string]contract.CellKind, opt
 		if !ok || len(f.Value) > 4096 || !utf8.ValidString(f.Value) || strings.ContainsRune(f.Value, 0) {
 			return "", ErrRequest
 		}
-		col := ident(f.Column)
+		col := dialect.Ident(f.Column)
 		if f.Mode == "is_null" {
 			return col + " IS NULL", nil
 		}
@@ -34,6 +34,9 @@ func dataWhere(ident func(string) string, cols map[string]contract.CellKind, opt
 		v := "'" + strings.ReplaceAll(f.Value, "'", "''") + "'"
 		switch kind {
 		case contract.Text:
+			if dialect.TextLiteral != nil {
+				v = dialect.TextLiteral(f.Value)
+			}
 		case contract.Integer:
 			n, err := strconv.ParseInt(f.Value, 10, 64)
 			if err != nil {
@@ -55,6 +58,7 @@ func dataWhere(ident func(string) string, cols map[string]contract.CellKind, opt
 type GridDialect struct {
 	AllowUnqualified bool
 	Ident            func(string) string
+	TextLiteral      func(string) string
 	Kind             func(string) contract.CellKind
 	Preview          func(string) string
 	Paginate         func(string, int64, int) string
@@ -146,7 +150,7 @@ func (dialect GridDialect) LoadGrid(ctx context.Context, t *contract.TableStruct
 	}
 	page.StableOrder = len(keys) > 0
 	stmt := func(mask bool) (string, error) {
-		where, err := dataWhere(ident, cols, opt, mask)
+		where, err := dialect.dataWhere(cols, opt, mask)
 		if err != nil {
 			return "", err
 		}

@@ -20,6 +20,8 @@ import (
 
 // Each fixture owns NYADB.GRID_TEST (ID primary key, LABEL, PRICE, ENABLED)
 // and GRID_VIEW (ID, LABEL). Row 1 contains 你好 and row 2 has a NULL label.
+func TestVastbaseSession(t *testing.T) { verifySchemaAgent(t, connections.Vastbase) }
+func TestGBase8cSession(t *testing.T)  { verifySchemaAgent(t, connections.GBase8c) }
 func TestOscarSession(t *testing.T)    { verifySchemaAgent(t, connections.Oscar) }
 func TestXuguSession(t *testing.T)     { verifySchemaAgent(t, connections.Xugu) }
 func TestYashanDBSession(t *testing.T) { verifySchemaAgent(t, connections.YashanDB) }
@@ -30,7 +32,10 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 		t.Skip("requires isolated " + string(kind))
 	}
 	dir := os.Getenv(prefix + "_FIXTURE")
-	var login struct{ Username, Password, Database string }
+	var login struct {
+		Username, Password, Database string
+		Port                         uint16
+	}
 	raw, err := os.ReadFile(filepath.Join(dir, "login.json"))
 	if err != nil || json.Unmarshal(raw, &login) != nil || login.Database == "" || login.Username == "" || login.Password == "" {
 		t.Fatal("fixture login")
@@ -42,6 +47,9 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 		t.Fatal(err)
 	}
 	p := uri.Profile
+	if login.Port != 0 {
+		p.Port = login.Port
+	}
 	p.ID = 84
 	root := t.TempDir()
 	store, err := driverstore.New(root)
@@ -66,14 +74,22 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	}
 	defer opened.Close()
 	s := opened.(*Session)
-	if s.Catalog() != login.Database || !s.Capabilities().EditableTables {
+	lower := kind == connections.Vastbase || kind == connections.GBase8c
+	editable := !lower
+	ident := func(name string) string {
+		if lower {
+			return strings.ToLower(name)
+		}
+		return name
+	}
+	if s.Catalog() != login.Database || s.Capabilities().EditableTables != editable {
 		t.Fatal("catalog or capabilities")
 	}
 	ns, err := s.Namespaces(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	schema := "NYADB"
+	schema := ident("NYADB")
 	found := false
 	for _, n := range ns {
 		if strings.ContainsRune(n.Label, 0) {
@@ -86,14 +102,14 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if !found {
 		t.Fatal("schema identity")
 	}
-	o := s.Namespace(schema).Object("table", "GRID_TEST")
-	view := s.Namespace(schema).Object("view", "GRID_VIEW")
+	o := s.Namespace(schema).Object("table", ident("GRID_TEST"))
+	view := s.Namespace(schema).Object("view", ident("GRID_VIEW"))
 	meta, err := s.TableMetadata(ctx, o)
-	if err != nil || meta.Object != o || len(meta.Columns) != 4 || meta.Columns[0].Key != "PRI" || len(meta.Indexes) == 0 || !meta.Indexes[0].Unique || !strings.Contains(meta.Definition, "CREATE TABLE") || meta.Editable {
+	if err != nil || meta.Object != o || len(meta.Columns) != 4 || meta.Columns[0].Key != "PRI" || meta.Columns[0].Nullable || !meta.Columns[1].Nullable || len(meta.Indexes) == 0 || !meta.Indexes[0].Unique || !strings.Contains(meta.Definition, "CREATE TABLE") || meta.Editable {
 		t.Fatal("table structure", err)
 	}
 	m, err := s.TableMetadata(ctx, view)
-	if err != nil || m.Object != view || len(m.Columns) != 2 || !strings.Contains(m.Definition, "GRID_TEST") || m.Editable {
+	if err != nil || m.Object != view || len(m.Columns) != 2 || !strings.Contains(m.Definition, o.Name) || m.Editable {
 		t.Fatal("view source", err)
 	}
 	wrong := o
@@ -110,7 +126,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if !ok {
 		t.Fatal("file support")
 	}
-	r, err := file.ExecuteFile(ctx, schema, strings.NewReader("\ufeffSELECT COUNT(*) FROM NYADB.GRID_TEST; SELECT ID,LABEL FROM GRID_TEST WHERE ID=1;"))
+	r, err := file.ExecuteFile(ctx, schema, strings.NewReader(ident("\ufeffSELECT COUNT(*) FROM NYADB.GRID_TEST; SELECT ID,LABEL FROM GRID_TEST WHERE ID=1;")))
 	if err != nil || len(r.Sets) != 2 || len(r.Sets[1].Rows) != 1 || r.Sets[1].Rows[0][1].Text != "你好" {
 		t.Fatal("script", err)
 	}
@@ -124,17 +140,17 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 			t.Fatal("Xugu integer projection")
 		}
 	}
-	failed, err := q.Execute(ctx, schema, "SELECT * FROM NYADB.NYA_MISSING; SELECT ID FROM NYADB.GRID_TEST")
+	failed, err := q.Execute(ctx, schema, ident("SELECT * FROM NYADB.NYA_MISSING; SELECT ID FROM NYADB.GRID_TEST"))
 	if err == nil || len(failed.Steps) != 2 || failed.Steps[1].State != "not_started" {
 		t.Fatal("error boundary", err)
 	}
-	if _, err = q.Execute(ctx, schema, "SELECT ID FROM NYADB.GRID_TEST"); err != nil {
+	if _, err = q.Execute(ctx, schema, ident("SELECT ID FROM NYADB.GRID_TEST")); err != nil {
 		t.Fatal("original session after error", err)
 	}
 	reads := s.DataReads()
-	opt := contract.DataOptions{Object: o, Limit: 1, SortColumn: "ID"}
+	opt := contract.DataOptions{Object: o, Limit: 1, SortColumn: ident("ID")}
 	page, err := reads.AdvancedLoader(ctx, p.ID, schema, o.Name, opt)
-	if err != nil || page.Editable == nil || !*page.Editable || !page.HasMore || len(page.Rows) != 1 || page.Rows[0][1].Text != "你好" || page.Rows[0][2].Value.Kind != contract.Decimal || !page.StableOrder {
+	if err != nil || page.Editable == nil || *page.Editable != editable || !page.HasMore || len(page.Rows) != 1 || page.Rows[0][1].Text != "你好" || page.Rows[0][2].Value.Kind != contract.Decimal || !page.StableOrder {
 		t.Fatal("first page", err)
 	}
 	opt.Offset = 1
@@ -142,7 +158,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if err != nil || len(page.Rows) != 1 || page.Rows[0][0].Text != "2" || !page.Rows[0][1].Null || page.HasMore {
 		t.Fatal("offset", err)
 	}
-	opt.Object, opt.Offset, opt.FilterColumn, opt.FilterMode, opt.FilterValue = view, 0, "LABEL", "equal", "你好"
+	opt.Object, opt.Offset, opt.FilterColumn, opt.FilterMode, opt.FilterValue = view, 0, ident("LABEL"), "equal", "你好"
 	page, err = reads.AdvancedLoader(ctx, p.ID, schema, view.Name, opt)
 	if err != nil || len(page.Rows) != 1 || page.HasMore || page.Rows[0][0].Text != "1" || page.Editable == nil || *page.Editable || strings.Contains(page.QuerySQL, "你好") {
 		t.Fatal("filtered view", err)
@@ -152,15 +168,29 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if err != nil || len(page.Rows) != 0 {
 		t.Fatal("quoted filter", err)
 	}
+	if lower {
+		if mode := os.Getenv(prefix + "_MODE"); mode != "" && s.mode != mode {
+			t.Fatal("unexpected compatibility mode", s.mode)
+		}
+		opt.FilterValue = `path\'a`
+		page, err = reads.AdvancedLoader(ctx, p.ID, schema, view.Name, opt)
+		if err != nil || len(page.Rows) != 0 || strings.Contains(page.QuerySQL, opt.FilterValue) {
+			t.Fatal("backslash filter", err)
+		}
+	}
 	if count, err := reads.Count(ctx, p.ID, schema, o.Name); err != nil || count != 2 {
 		t.Fatal("count", count, err)
 	}
 	if kind == connections.Oscar {
 		verifyOscarMetadata(t, ctx, s, q, s.Namespace(schema))
 	}
-	verifyEdits(t, ctx, s, q, s.Namespace(schema))
+	if editable {
+		verifyEdits(t, ctx, s, q, s.Namespace(schema))
+	} else if contract.ComposeData(s).Saver != nil {
+		t.Fatal("read-only session advertised saver")
+	}
 	// A new physical session must check its own catalog before dispatch.
-	mismatched := &Session{catalog: "NYADB_ABSENT"}
+	mismatched := &Session{catalog: "NYADB_ABSENT", mode: s.mode}
 	initSQL := s.catalogSQL
 	pool, err := agentbridge.NewQueryPool(s.runtime.Client, map[string]any{"host": p.Host, "port": p.Port, "username": p.Username, "password": login.Password, "database": p.Database}, agentbridge.QueryConfig{InitializeSQL: initSQL, ValidateInitialization: mismatched.validateCatalog, Decoder: s.decodeValue, MaxLeases: 1, MaxRows: 5, Split: sqltext.SplitPortable})
 	if err != nil {
@@ -171,7 +201,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := other.Execute(ctx, schema, "SELECT ID FROM NYADB.GRID_TEST")
+	result, err := other.Execute(ctx, schema, ident("SELECT ID FROM NYADB.GRID_TEST"))
 	if !errors.Is(err, contract.ErrSQLSessionLost) || !errors.Is(err, connections.ErrInvalid) || len(result.Steps) != 0 {
 		t.Fatal("foreign catalog reached execution", err)
 	}
@@ -179,7 +209,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if err = s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = q.Execute(ctx, schema, "SELECT ID FROM NYADB.GRID_TEST"); !errors.Is(err, contract.ErrRevoked) {
+	if _, err = q.Execute(ctx, schema, ident("SELECT ID FROM NYADB.GRID_TEST")); !errors.Is(err, contract.ErrRevoked) {
 		t.Fatal("lease survived close", err)
 	}
 	if _, err = s.Namespaces(ctx); !errors.Is(err, contract.ErrRevoked) {

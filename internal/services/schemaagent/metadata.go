@@ -12,12 +12,25 @@ import (
 
 func (s *Session) Namespaces(ctx context.Context) ([]contract.Namespace, error) {
 	var names []string
-	if err := s.read(ctx, "list_schemas", map[string]string{}, &names); err != nil {
+	params := map[string]bool{}
+	// Vastbase B mode parses the DBX agent's ESCAPE clause as an
+	// unterminated string. Read the unfiltered list and filter locally.
+	mysqlMode := s.desc.Kind == connections.Vastbase && s.mode == "B"
+	if mysqlMode {
+		params["show_system_schemas"] = true
+	}
+	if err := s.read(ctx, "list_schemas", params, &names); err != nil {
 		return nil, err
 	}
 	out := make([]contract.Namespace, 0, len(names))
 	seen := map[string]bool{}
 	for _, name := range names {
+		if mysqlMode {
+			upper := strings.ToUpper(name)
+			if upper == "INFORMATION_SCHEMA" || strings.HasPrefix(upper, "SYS_") || strings.HasPrefix(upper, "XLOG_") {
+				continue
+			}
+		}
 		// These DBX groups refer to database-wide objects, never SQL schemas.
 		if s.desc.Kind == connections.Xugu && (name == "\x00DBX_XUGU_PUBLIC_SYNONYMS" || name == "\x00DBX_XUGU_SCHEDULER_JOBS") {
 			continue
@@ -38,13 +51,23 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 	var items []struct {
 		Name, Schema, Comment string
 		Type                  string `json:"object_type"`
+		TableType             string `json:"table_type"`
 	}
-	if err := s.read(ctx, "list_objects", map[string]string{"schema": n.Schema}, &items); err != nil {
+	method := "list_objects"
+	if s.desc.Kind == connections.Vastbase {
+		// The package lookup in list_objects requires gs_namespace, which
+		// is absent in G100 A mode. list_tables scopes relations by schema.
+		method = "list_tables"
+	}
+	if err := s.read(ctx, method, map[string]string{"schema": n.Schema}, &items); err != nil {
 		return nil, err
 	}
 	out := make([]contract.DBObject, 0, len(items))
 	seen := map[contract.ObjectRef]bool{}
 	for _, item := range items {
+		if method == "list_tables" {
+			item.Schema, item.Type = n.Schema, item.TableType
+		}
 		if item.Schema != n.Schema || !sqltext.ValidName(item.Name) {
 			return nil, agentbridge.ErrProtocol
 		}
@@ -110,7 +133,7 @@ func (s *Session) dataObject(ctx context.Context, id int64, schema, name string,
 }
 
 func (s *Session) viewSource(ctx context.Context, o contract.ObjectRef) (string, error) {
-	if s.desc.Kind == connections.Xugu || s.desc.Kind == connections.Oscar {
+	if s.desc.Kind == connections.Xugu || s.desc.Kind == connections.Oscar || s.desc.Kind == connections.Vastbase {
 		var source struct{ Name, Schema, Source string }
 		if err := s.read(ctx, "get_object_source", map[string]string{"schema": o.Schema, "name": o.Name, "object_type": "VIEW"}, &source); err != nil {
 			return "", err
@@ -120,7 +143,11 @@ func (s *Session) viewSource(ctx context.Context, o contract.ObjectRef) (string,
 		}
 		return source.Source, nil
 	}
-	set, err := s.dataQuery(ctx, "SELECT TEXT FROM ALL_VIEWS WHERE OWNER="+literal(o.Schema)+" AND VIEW_NAME="+literal(o.Name), 1)
+	sql := "SELECT TEXT FROM ALL_VIEWS WHERE OWNER=" + literal(o.Schema) + " AND VIEW_NAME=" + literal(o.Name)
+	if s.desc.Kind == connections.GBase8c {
+		sql = "SELECT pg_catalog.pg_get_viewdef(c.oid,true) FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='v' AND n.nspname=" + pgText(o.Schema) + " AND c.relname=" + pgText(o.Name)
+	}
+	set, err := s.dataQuery(ctx, sql, 1)
 	if err != nil {
 		return "", err
 	}
@@ -142,6 +169,7 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 	params := s.tableParams(o)
 	var columns []struct {
 		Name, Comment, Extra string
+		ResolvedSchema       string  `json:"resolved_schema"`
 		Type                 string  `json:"data_type"`
 		Default              *string `json:"column_default"`
 		Nullable             *bool   `json:"is_nullable"`
@@ -159,6 +187,9 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 	t := &contract.TableStructure{Object: o, Database: o.Schema, Name: o.Name, Engine: s.desc.Label, Kind: "表"}
 	seen := map[string]bool{}
 	for i, c := range columns {
+		if s.desc.Kind == connections.Vastbase && c.ResolvedSchema != "" && c.ResolvedSchema != o.Schema {
+			return nil, agentbridge.ErrProtocol
+		}
 		if !sqltext.ValidName(c.Name) || seen[c.Name] || c.Nullable == nil || c.Primary == nil || c.Type == "" {
 			return nil, agentbridge.ErrProtocol
 		}
@@ -175,6 +206,28 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 	if s.desc.Kind == connections.Oscar {
 		if err := s.oscarColumns(ctx, t); err != nil {
 			return nil, err
+		}
+	}
+	if s.desc.Kind == connections.GBase8c || s.desc.Kind == connections.Vastbase {
+		// GBase 8c B mode reports a nullable PK through JDBC even though
+		// pg_attribute has attnotnull. Recheck the exact table and column
+		// order, since JDBC uses patterns and Vastbase B omits resolved_schema.
+		sql := `SELECT a.attname::text, CASE WHEN a.attnotnull THEN 1 ELSE 0 END
+ FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid=a.attrelid
+ JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+ WHERE a.attnum>0 AND NOT a.attisdropped AND n.nspname=` + pgText(o.Schema) + " AND c.relname=" + pgText(o.Name) + " ORDER BY a.attnum"
+		set, err := s.dataQuery(ctx, sql, len(columns))
+		if err != nil {
+			return nil, err
+		}
+		if len(set.Columns) != 2 || len(set.Rows) != len(columns) {
+			return nil, agentbridge.ErrProtocol
+		}
+		for i, r := range set.Rows {
+			if r[0].Text != columns[i].Name || r[1].Kind != contract.Integer || r[1].Text != "0" && r[1].Text != "1" {
+				return nil, agentbridge.ErrProtocol
+			}
+			t.Columns[i].Nullable = r[1].Text == "0"
 		}
 	}
 	if s.desc.Kind == connections.YashanDB {

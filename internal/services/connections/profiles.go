@@ -17,6 +17,8 @@ const (
 	Access          Kind = "access"
 	DB2             Kind = "db2"
 	Xugu            Kind = "xugu"
+	Vastbase        Kind = "vastbase"
+	GBase8c         Kind = "gbase8c"
 	Oscar           Kind = "oscar"
 	YashanDB        Kind = "yashandb"
 	Kylin           Kind = "kylin"

@@ -18,7 +18,7 @@ var ordinaryName = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 // The column RPC alone cannot establish table incarnation, virtual columns
 // or whether the primary constraint is enabled. Recheck on the writer too.
 func (s *Session) editScope(ctx context.Context, t *contract.TableStructure) (string, error) {
-	if t.Object.Kind != "table" || !ordinaryName.MatchString(t.Object.Schema) || !ordinaryName.MatchString(t.Name) {
+	if !s.desc.Capabilities.EditableTables || t.Object.Kind != "table" || !ordinaryName.MatchString(t.Object.Schema) || !ordinaryName.MatchString(t.Name) {
 		return "", nil
 	}
 	key := ""

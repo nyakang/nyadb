@@ -15,7 +15,11 @@ func (s *State) editorSchemaAgentFields(c *ui.Context, labelWidth, fieldWidth fl
 	a := &p.SchemaAgentOptions
 	s.editorInputRow(c, "数据库：", "目标数据库名", &p.Database, labelWidth, fieldWidth)
 	s.managedLoginFields(c, labelWidth, fieldWidth, &s.schemaAgentDriverChoice, &a.DriverVersion, &a.DriverSHA256, "数据库驱动包", SchemaAgentDriverPackageFile, s.selectSchemaAgentDriver)
-	if p.Kind == connections.Oscar {
+	if p.Kind == connections.Vastbase {
+		ui.Text(c, locales.Text("Vastbase 支持 PG、A、B 和 MSSQL 模式。当前仅支持未加密连接，数据表格只读。")).Wrap()
+	} else if p.Kind == connections.GBase8c {
+		ui.Text(c, locales.Text("GBase 8c 支持 A、B、C 和 PG 模式。当前仅支持未加密连接，数据表格只读。")).Wrap()
+	} else if p.Kind == connections.Oscar {
 		ui.Text(c, locales.Text("神通当前仅支持未加密连接。数据库名需与服务器返回的名称一致。")).Wrap()
 	} else if p.Kind == connections.Xugu {
 		ui.Text(c, locales.Text("虚谷当前仅支持未加密连接。数据库名需与服务器返回的名称一致。")).Wrap()

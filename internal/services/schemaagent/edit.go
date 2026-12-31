@@ -16,6 +16,9 @@ import (
 )
 
 func (s *Session) DataEdits() contract.DataEdits {
+	if !s.desc.Capabilities.EditableTables {
+		return contract.DataEdits{}
+	}
 	return contract.DataEdits{NativeReceipts: true, Saver: s.save}
 }
 

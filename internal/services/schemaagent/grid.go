@@ -2,6 +2,7 @@ package schemaagent
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"strconv"
 	"strings"
@@ -33,6 +34,15 @@ func (s *Session) tableInfo(ctx context.Context, id int64, schema, name string) 
 	return &contract.TableInfo{Database: schema, Name: name, Engine: t.Engine, Kind: t.Kind}, nil
 }
 
+// Vastbase B mode interprets backslashes even with standard_conforming_strings
+// enabled. Avoid placing such values inside SQL string literals.
+func pgText(value string) string {
+	if strings.Contains(value, `\`) {
+		return "pg_catalog.convert_from(pg_catalog.decode('" + hex.EncodeToString([]byte(value)) + "','hex'),'UTF8')"
+	}
+	return literal(value)
+}
+
 func quote(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
 
 func (s *Session) count(ctx context.Context, id int64, schema, name string) (int64, error) {
@@ -57,9 +67,9 @@ func (s *Session) count(ctx context.Context, id int64, schema, name string) (int
 func gridKind(typ string) contract.CellKind {
 	base, _, _ := strings.Cut(typ, "(")
 	switch strings.ToUpper(base) {
-	case "INTEGER", "INT", "SMALLINT", "SHORT", "TINYINT", "BIGINT":
+	case "INT2", "INT4", "INT8", "INTEGER", "INT", "SMALLINT", "SHORT", "TINYINT", "BIGINT":
 		return contract.Integer
-	case "CHAR", "VARCHAR", "VARCHAR2", "NCHAR", "NVARCHAR", "NVARCHAR2":
+	case "CHARACTER VARYING", "CHAR", "VARCHAR", "VARCHAR2", "NCHAR", "NVARCHAR", "NVARCHAR2":
 		return contract.Text
 	case "DECIMAL", "NUMERIC", "NUMBER":
 		return contract.Decimal
@@ -98,6 +108,9 @@ func (s *Session) page(ctx context.Context, id int64, schema, name string, opt c
 		Paginate: func(body string, offset int64, limit int) string {
 			return fmt.Sprintf("SELECT %s LIMIT %d OFFSET %d", body, limit, offset)
 		},
+	}
+	if s.mode != "" {
+		dialect.TextLiteral = pgText
 	}
 	return dialect.LoadGrid(ctx, t, opt, started)
 }
