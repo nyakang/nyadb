@@ -84,7 +84,7 @@ func (s *Session) dataPage(ctx context.Context, id int64, schema, name string, o
 	if err != nil {
 		return nil, err
 	}
-	t, err := s.structure(ctx, o)
+	t, err := s.columns(ctx, o)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (s *Session) dataPage(ctx context.Context, id int64, schema, name string, o
 		}
 	}
 	dialect := agentbridge.GridDialect{
-		Ident: func(name string) string { return name }, Kind: gridKind, Query: s.dataQuery,
+		Ident: func(name string) string { return name }, Kind: gridKind, Query: s.dataQuery, EditScope: s.editScope,
 		Preview: func(expr string) string { return "SUBSTRING(src." + expr + ",1,1025) AS " + expr },
 		Paginate: func(body string, offset int64, limit int) string {
 			inner := fmt.Sprintf("SELECT TOP %d %s", offset+int64(limit), body)

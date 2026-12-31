@@ -82,7 +82,7 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 	return s.structure(ctx, o)
 }
 
-func (s *Session) structure(ctx context.Context, o contract.ObjectRef) (*contract.TableStructure, error) {
+func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.TableStructure, error) {
 	params := map[string]string{"schema": o.Schema, "table": o.Name}
 	var columns []struct {
 		Name, Comment, Extra string
@@ -115,6 +115,16 @@ func (s *Session) structure(ctx context.Context, o contract.ObjectRef) (*contrac
 	}
 	if o.Kind == "view" {
 		t.Kind = "视图"
+	}
+	return t, nil
+}
+
+func (s *Session) structure(ctx context.Context, o contract.ObjectRef) (*contract.TableStructure, error) {
+	t, err := s.columns(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	if o.Kind == "view" {
 		// ConfiguredJdbcAgent has no get_object_source implementation for IRIS.
 		set, err := s.dataQuery(ctx, "SELECT VIEW_DEFINITION FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA="+literal(o.Schema)+" AND TABLE_NAME="+literal(o.Name), 1)
 		if err != nil {
@@ -125,6 +135,14 @@ func (s *Session) structure(ctx context.Context, o contract.ObjectRef) (*contrac
 		}
 		t.Definition = set.Rows[0][0].Text
 	} else {
+		if _, err := s.editScope(ctx, t); err != nil {
+			return nil, err
+		}
+		params := map[string]string{"schema": o.Schema, "table": o.Name}
+		seen := map[string]bool{}
+		for _, c := range t.Columns {
+			seen[c.Name] = true
+		}
 		if err := s.read(ctx, "get_table_ddl", params, &t.Definition); err != nil {
 			return nil, err
 		}

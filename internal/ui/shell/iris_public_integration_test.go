@@ -191,10 +191,49 @@ func TestIRISPublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 		}
 		wait(func() bool { return !grid.Busy() })
 		page := grid.Page()
-		if page == nil || page.Editable == nil || *page.Editable || len(page.Rows) != 1 || page.Rows[0][1].Value.Text != "original" {
+		if page == nil || page.Editable == nil || *page.Editable != (item.Ref.Kind == "table") || len(page.Rows) != 1 || page.Rows[0][1].Value.Text != "original" {
 			t.Fatal("grid", grid.Error())
 		}
 		capture(item.Ref.Kind + "-grid")
+		if item.Ref.Kind == "table" {
+			if page.RowSnapshots[0] == nil || contract.DataColumnEditAllowed(page, "RecordKey", "update") {
+				t.Fatal("key policy")
+			}
+			click("批量编辑")
+			edit := func(value string) {
+				t.Helper()
+				s.dataWorkspace.EditCell(services, grid, 0, "LABEL", contract.Cell{Kind: contract.Text, Text: value})
+				tt.Frame()
+				if !grid.HasDraft() {
+					t.Fatal("missing draft")
+				}
+			}
+			save := func() {
+				t.Helper()
+				click("保存数据更改")
+				wait(func() bool { return !grid.Busy() })
+			}
+			readLabel := func() string {
+				return run("SELECT LABEL FROM " + schema + ".ITEMS WHERE RecordKey=1").Sets[0].Rows[0][0].Text
+			}
+			edit("保存 'IRIS'")
+			save()
+			if grid.HasDraft() || grid.Page() == nil || grid.Page().Rows[0][1].Value.Text != "保存 'IRIS'" || readLabel() != "保存 'IRIS'" {
+				t.Fatal("save and refresh", grid.Error())
+			}
+			capture("edited")
+			edit("stale")
+			run("UPDATE " + schema + ".ITEMS SET LABEL='original' WHERE RecordKey=1")
+			save()
+			if !grid.HasDraft() || readLabel() != "original" || !tt.HasText("记录已被修改或删除，请重新加载后再保存") {
+				t.Fatal("stale draft or external change lost")
+			}
+			capture("conflict")
+			click("取消数据更改")
+			if grid.HasDraft() {
+				t.Fatal("discard after rollback")
+			}
+		}
 		s.openMySQLStructure(services, schema, item.Name)
 		d := s.currentTab().object
 		if d == nil || d.Object() != item.Ref || item.Ref.Catalog != p.Database || item.Ref.Schema != schema {

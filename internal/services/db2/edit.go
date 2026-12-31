@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -117,62 +116,15 @@ func typedLiteral(c contract.StructureColumn, v contract.DataValue) (string, err
 }
 
 func editSQL(t *contract.TableStructure, scope string, e contract.DataEdit) (string, error) {
-	if e.GraphEndpoints != nil || e.Kind != "insert" && e.Kind != "update" && e.Kind != "delete" || e.Kind == "insert" && e.Original != nil || e.Kind == "delete" && len(e.Values) != 0 {
+	dialect := agentbridge.GridMutation{Ident: ident, Target: qualified, Value: typedLiteral,
+		// Normal Db2 VARCHAR comparisons pad trailing blanks.
+		CompareText: func(col, val string) string { return "HEX(" + col + ")=HEX(" + val + ")" },
+	}
+	sql, err := dialect.Statement(t, scope, e)
+	if err == agentbridge.ErrRequest {
 		return "", connections.ErrInvalid
 	}
-	var names, values, changes, conditions []string
-	if e.Kind != "insert" {
-		if e.Original == nil || scope == "" || !reflect.DeepEqual(agentbridge.OriginalGridRow(t, scope, e.Original.Original), e.Original) {
-			return "", connections.ErrInvalid
-		}
-		for i, c := range t.Columns {
-			v := e.Original.Original[i]
-			col := ident(c.Name)
-			if v.Kind == contract.Null {
-				conditions = append(conditions, col+" IS NULL")
-				continue
-			}
-			val, err := typedLiteral(c, contract.DataValue{Kind: v.Kind, Text: v.Text})
-			if err != nil {
-				return "", err
-			}
-			// Normal Db2 VARCHAR comparisons pad trailing blanks.
-			if c.ValueKind == contract.Text {
-				conditions = append(conditions, "HEX("+col+")=HEX("+val+")")
-			} else {
-				conditions = append(conditions, col+"="+val)
-			}
-		}
-	}
-	for _, c := range t.Columns {
-		v, ok := e.Values[c.Name]
-		if !ok {
-			continue
-		}
-		if e.Kind == "update" && c.Key == "PRI" {
-			return "", contract.ErrDataReadOnly
-		}
-		value, err := typedLiteral(c, v)
-		if err != nil {
-			return "", err
-		}
-		col := ident(c.Name)
-		names = append(names, col)
-		values = append(values, value)
-		changes = append(changes, col+"="+value)
-	}
-	if len(names) != len(e.Values) || len(names) == 0 && e.Kind != "delete" {
-		return "", connections.ErrInvalid
-	}
-	table := qualified(t.Object)
-	switch e.Kind {
-	case "insert":
-		return "INSERT INTO " + table + " (" + strings.Join(names, ",") + ") VALUES (" + strings.Join(values, ",") + ")", nil
-	case "update":
-		return "UPDATE " + table + " SET " + strings.Join(changes, ",") + " WHERE " + strings.Join(conditions, " AND "), nil
-	default:
-		return "DELETE FROM " + table + " WHERE " + strings.Join(conditions, " AND "), nil
-	}
+	return sql, err
 }
 
 func (s *Session) save(ctx context.Context, id int64, schema, name string, edits []contract.DataEdit) (out *contract.DataEditResult, err error) {

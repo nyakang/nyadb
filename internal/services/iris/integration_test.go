@@ -198,6 +198,8 @@ func TestIRISManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	if _, err = s.Browse(ctx, contract.NamespaceRef{ProfileID: 99, Catalog: n.Catalog, Schema: n.Schema}); !errors.Is(err, connections.ErrInvalid) {
 		t.Fatal("foreign profile", err)
 	}
+	run(q, "CREATE TABLE "+schema+".AutoItems (MyKey INTEGER IDENTITY PRIMARY KEY,Label VARCHAR(40))")
+	created = append(created, "TABLE "+schema+".AutoItems")
 	testIRISGrid(t, ctx, s, q, n)
 	canceled, stop := context.WithCancel(ctx)
 	stop()
@@ -227,7 +229,7 @@ func TestIRISManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 func testIRISGrid(t *testing.T, ctx context.Context, s *Session, q contract.QueryLease, n contract.NamespaceRef) {
 	t.Helper()
 	r := contract.ComposeData(s)
-	if r.AdvancedLoader == nil || r.Count == nil || r.Saver != nil {
+	if r.AdvancedLoader == nil || r.Count == nil || r.Saver == nil {
 		t.Fatal("grid capabilities")
 	}
 	for _, values := range []string{"(0,NULL,0,NULL)", "(2,'O''Reilly',NULL,0.01)"} {
@@ -242,7 +244,7 @@ func testIRISGrid(t *testing.T, ctx context.Context, s *Session, q contract.Quer
 	load := func(opt contract.DataOptions) *contract.DataPage {
 		t.Helper()
 		p, err := r.AdvancedLoader(ctx, n.ProfileID, n.Schema, opt.Object.Name, opt)
-		if err != nil || p.Object != opt.Object || p.Editable == nil || *p.Editable || !p.LiveRead {
+		if err != nil || p.Object != opt.Object || p.Editable == nil || *p.Editable != (opt.Object == o) || !p.LiveRead {
 			t.Fatal("load", err)
 		}
 		return p
@@ -271,5 +273,58 @@ func testIRISGrid(t *testing.T, ctx context.Context, s *Session, q contract.Quer
 		if _, err := r.AdvancedLoader(ctx, n.ProfileID, n.Schema, o.Name, opt); err == nil {
 			t.Fatal("invalid page accepted")
 		}
+	}
+
+	auto := load(contract.DataOptions{Object: n.Object("table", "AutoItems"), Limit: 1})
+	if len(auto.ColumnMetadata) != 2 || !auto.ColumnMetadata[0].Generated {
+		t.Fatal("identity metadata missing", auto.ColumnMetadata)
+	}
+	if first.RowSnapshots[0] == nil || contract.DataColumnEditAllowed(first, "RecordKey", "update") {
+		t.Fatal("missing original key")
+	}
+	save := func(edits ...contract.DataEdit) {
+		t.Helper()
+		result, err := r.Saver(ctx, n.ProfileID, n.Schema, "Records", edits)
+		if err != nil || !result.CommitConfirmed || result.Applied != len(edits) || !result.RefreshRequired || result.NativeJSON == "" {
+			t.Fatal("batch save", err, result)
+		}
+	}
+	update := contract.DataEdit{Kind: "update", Original: first.RowSnapshots[0], Values: map[string]contract.DataValue{"Label": {Text: "中'文;abc"}, "Enabled": {Text: "0"}, "Price": {Text: "-22.43"}}}
+	insert := contract.DataEdit{Kind: "insert", Values: map[string]contract.DataValue{"RecordKey": {Text: "8"}, "Label": {Text: "new"}, "Price": {Kind: contract.Null, Null: true}}}
+	save(update, insert)
+	all := contract.DataOptions{Object: o, Limit: 5}
+	changed := load(all)
+	if len(changed.Rows) != 4 || changed.Rows[0][1].Value.Text != "中'文;abc" || changed.Rows[0][2].Value.Text != "0" || changed.Rows[0][3].Value.Text != "-22.43" || !changed.Rows[3][3].Null {
+		t.Fatal("saved values", changed.Rows)
+	}
+	remove := contract.DataEdit{Kind: "delete", Original: changed.RowSnapshots[3]}
+	update.Original = changed.RowSnapshots[0]
+	update.Values = map[string]contract.DataValue{"Label": {Kind: contract.Null, Null: true}}
+	if _, err := q.Execute(ctx, n.Schema, "UPDATE "+n.Schema+".Records SET Label='中''文;ABC' WHERE RecordKey=-7"); err != nil {
+		t.Fatal(err)
+	}
+	result, err := r.Saver(ctx, n.ProfileID, n.Schema, "Records", []contract.DataEdit{remove, update})
+	if !errors.Is(err, contract.ErrDataConflict) || result.Applied != 0 || result.CommitConfirmed || result.CommitUncertain {
+		t.Fatal("stale rollback", err, result)
+	}
+	restored := load(all)
+	if len(restored.Rows) != 4 || restored.Rows[0][1].Value.Text != "中'文;ABC" {
+		t.Fatal("rollback or external change lost", restored.Rows)
+	}
+	update.Original = restored.RowSnapshots[0]
+	save(update, remove)
+	final := load(all)
+	if len(final.Rows) != 3 || !final.Rows[0][1].Null {
+		t.Fatal("null/delete", final.Rows)
+	}
+	for _, bad := range []map[string]contract.DataValue{
+		{"RecordKey": {Text: "1"}}, {"Enabled": {Text: "2"}}, {"Price": {Text: "3.456"}}, {"Label": {Text: strings.Repeat("字", 81)}},
+	} {
+		if _, err := r.Saver(ctx, n.ProfileID, n.Schema, "Records", []contract.DataEdit{{Kind: "update", Original: final.RowSnapshots[0], Values: bad}}); err == nil {
+			t.Fatal("invalid edit accepted")
+		}
+	}
+	if _, err := r.Saver(ctx, n.ProfileID, n.Schema, "AutoItems", []contract.DataEdit{insert}); !errors.Is(err, contract.ErrDataReadOnly) {
+		t.Fatal("identity allowed", err)
 	}
 }
