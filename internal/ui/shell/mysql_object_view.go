@@ -191,10 +191,6 @@ func (s *State) openMySQLData(services ui.Services, database, table string) {
 		return
 	}
 	kind := s.objectKindFor(w.ProfileID, database, table)
-	if w.Kind == connections.DB2 {
-		s.openMySQLStructure(services, database, table)
-		return
-	}
 	if w.Kind == connections.Qdrant {
 		if objectworkspace.NativeDefinitionKind(kind) {
 			s.openMySQLStructure(services, database, table)

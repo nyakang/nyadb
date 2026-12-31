@@ -182,6 +182,17 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	}
 	for _, item := range items {
 		s.submitNavigation(services, navigation.Node{Kind: "object", ProfileID: p.ID, Database: schema, Object: item.Name, Category: item.Kind})
+		grid := s.currentTab().data
+		if grid == nil || grid.Object() != item.Ref {
+			t.Fatal("wrong grid", item.Ref)
+		}
+		wait(func() bool { return !grid.Busy() })
+		page := grid.Page()
+		if page == nil || page.Editable == nil || *page.Editable || len(page.Rows) != 1 || page.Rows[0][1].Value.Text != "original" {
+			t.Fatal("grid", grid.Error())
+		}
+		capture(item.Ref.Kind + "-grid")
+		s.openMySQLStructure(services, schema, item.Name)
 		d := s.currentTab().object
 		if d == nil || d.Object() != item.Ref || item.Ref.Catalog != p.Database || item.Ref.Schema != schema {
 			t.Fatal("lost qualified structure", item.Ref)

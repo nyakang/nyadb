@@ -24,6 +24,7 @@ type Provider struct{ Store *driverstore.Store }
 type Session struct {
 	id       int64
 	catalog  string
+	timeout  int
 	runtime  *driverstore.Runtime
 	metadata *agentbridge.Session
 	queries  *agentbridge.QueryPool
@@ -68,7 +69,7 @@ func (p Provider) OpenManaged(ctx context.Context, id int64, config connections.
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{id: id, catalog: c.Database, runtime: runtime, metadata: metadata}
+	s := &Session{id: id, catalog: c.Database, timeout: c.QueryTimeoutSeconds, runtime: runtime, metadata: metadata}
 	var databases []struct{ Name string }
 	if err = s.read(open, "list_databases", map[string]string{}, &databases); err != nil {
 		return nil, err
@@ -93,7 +94,8 @@ func (s *Session) Generation() uint64 { return 1 }
 func (s *Session) Catalog() string    { return s.catalog }
 func (s *Session) Alive() bool        { return !s.closed.Load() && s.metadata.Alive() }
 func (s *Session) Capabilities() contract.Capabilities {
-	return contract.Capabilities{Query: true, Metadata: true, Schemas: true, Objects: true}
+	d, _ := connections.Describe(connections.DB2)
+	return d.Capabilities
 }
 func (s *Session) Namespace(schema string) contract.NamespaceRef {
 	return contract.NamespaceRef{ProfileID: s.id, Catalog: s.catalog, Schema: schema}

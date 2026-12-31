@@ -20,7 +20,7 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	if os.Getenv("NYADB_DB2_IT") != "1" {
 		t.Skip("requires an isolated Db2 LUW fixture and verified agent package")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
 	defer cancel()
 	secret, err := os.ReadFile(os.Getenv("NYADB_DB2_PASSWORD_FILE"))
 	if err != nil {
@@ -50,7 +50,7 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 		}
 	}()
 	p := Provider{Store: store}
-	cfg := connections.DB2ManagedConfig{Host: "127.0.0.1", Database: "NYADBIT", Username: "db2inst1", DriverVersion: manifest.Version, DriverSHA256: digest, QueryTimeoutSeconds: 15}
+	cfg := connections.DB2ManagedConfig{Host: "127.0.0.1", Database: "NYADBIT", Username: "db2inst1", DriverVersion: manifest.Version, DriverSHA256: digest, ConnectTimeoutSeconds: 100, QueryTimeoutSeconds: 15}
 	var remote *agentbridge.RemoteError
 	if wrong, e := p.OpenManaged(ctx, 1, cfg, password+"-invalid"); e == nil {
 		wrong.Close()
@@ -110,7 +110,7 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	// Cleanup gets a new handle even if the original session was revoked.
 	var created []string
 	defer func() {
-		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), time.Minute)
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cleanupCancel()
 		cleanup, err := p.OpenManaged(cleanupCtx, 1, cfg, password)
 		if err != nil {
@@ -187,6 +187,11 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	if _, err = s.Browse(ctx, contract.NamespaceRef{ProfileID: 99, Catalog: n.Catalog, Schema: n.Schema}); !errors.Is(err, connections.ErrInvalid) {
 		t.Fatal("foreign profile", err)
 	}
+	run(q, "CREATE TABLE LONG_TEXT (ID INTEGER NOT NULL PRIMARY KEY, LABEL VARCHAR(5000))")
+	created = append(created, "TABLE "+schema+".LONG_TEXT")
+	prefix := strings.Repeat("文", 1025)
+	run(q, "INSERT INTO LONG_TEXT VALUES (1,'"+prefix+"b'),(2,'"+prefix+"a')")
+	testDB2Grid(t, ctx, s, q, n)
 	canceled, stop := context.WithCancel(ctx)
 	stop()
 	if _, err = q.Execute(canceled, "", "DELETE FROM ITEMS"); !errors.Is(err, context.Canceled) {
@@ -209,5 +214,73 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	defer fresh.Release()
 	if scalar(fresh, "SELECT LABEL FROM "+schema+".ITEMS") != "saved" {
 		t.Fatal("recovery lost committed data or replayed SQL")
+	}
+}
+
+func testDB2Grid(t *testing.T, ctx context.Context, s *Session, q contract.QueryLease, n contract.NamespaceRef) {
+	t.Helper()
+	runtime := contract.ComposeData(s)
+	if runtime.Saver != nil || runtime.Count == nil || runtime.AdvancedLoader == nil {
+		t.Fatal("grid contract")
+	}
+	if _, err := q.Execute(ctx, "", "INSERT INTO ITEMS VALUES (2,'O''Reilly',NULL),(3,NULL,19.50)"); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if _, err := q.Execute(ctx, "", "DELETE FROM ITEMS WHERE ID IN (2,3)"); err != nil {
+			t.Error(err)
+		}
+	}()
+	count, err := runtime.Count(ctx, n.ProfileID, n.Schema, "ITEMS")
+	if err != nil || count != 3 {
+		t.Fatal("count", count, err)
+	}
+	o := n.Object("table", "ITEMS")
+	read := func(opt contract.DataOptions) *contract.DataPage {
+		t.Helper()
+		page, err := runtime.AdvancedLoader(ctx, n.ProfileID, n.Schema, opt.Object.Name, opt)
+		if err != nil {
+			t.Fatal("grid load", err)
+		}
+		if page.Object != opt.Object || !page.LiveRead || page.Editable == nil || *page.Editable {
+			t.Fatal("wrong grid target")
+		}
+		return page
+	}
+	page := read(contract.DataOptions{Object: o, Limit: 1})
+	if !page.HasMore || !page.StableOrder || len(page.Rows) != 1 || page.Rows[0][0].Value.Text != "1" || page.Rows[0][2].Value.Kind != contract.Decimal || page.Rows[0][2].Value.Text != "12.34" {
+		t.Fatal("first page", page.Rows)
+	}
+	page = read(contract.DataOptions{Object: o, Limit: 2, Offset: 1})
+	if page.HasMore || len(page.Rows) != 2 || page.Rows[0][2].Value.Kind != contract.Null || page.Rows[1][1].Value.Kind != contract.Null {
+		t.Fatal("offset/null", page.Rows)
+	}
+	page = read(contract.DataOptions{Object: o, Limit: 3, FilterColumn: "LABEL", FilterMode: "equal", FilterValue: "O'Reilly"})
+	if len(page.Rows) != 1 || page.Rows[0][0].Value.Text != "2" || strings.Contains(page.QuerySQL, "Reilly") {
+		t.Fatal("quoted filter")
+	}
+	page = read(contract.DataOptions{Object: n.Object("view", "V_ITEMS"), Limit: 3, FilterColumn: "ID", FilterMode: "greater", FilterValue: "1", SortColumn: "ID", SortDescending: true})
+	if len(page.Rows) != 2 || page.Rows[0][0].Value.Text != "3" {
+		t.Fatal("view order", page.Rows)
+	}
+	page = read(contract.DataOptions{Object: n.Object("table", "LONG_TEXT"), Limit: 1, SortColumn: "LABEL"})
+	if len(page.Rows) != 1 || page.Rows[0][0].Value.Text != "2" || !page.Rows[0][1].Truncated || !page.Rows[0][1].Value.Truncated || page.Rows[0][1].Value.Text != strings.Repeat("文", 1024) {
+		t.Fatal("truncated preview or full value ordering")
+	}
+	foreignProfile, foreignCatalog := o, o
+	foreignProfile.ProfileID++
+	foreignCatalog.Catalog = "OTHER"
+	for _, invalid := range []contract.DataOptions{
+		{Object: foreignProfile, Limit: 1},
+		{Object: foreignCatalog, Limit: 1},
+		{Object: n.Object("view", "ITEMS"), Limit: 1},
+		{Object: o, Limit: 1, SortColumn: "ID DESC"},
+		{Object: o, Limit: 1, FilterMode: "equal", FilterColumn: "ID", FilterValue: "1 OR 1=1"},
+		{Object: o, Limit: 1, UseKeyset: true},
+		{Object: o, Limit: contract.DataMaxPageSize + 1},
+	} {
+		if _, err := runtime.AdvancedLoader(ctx, n.ProfileID, n.Schema, "ITEMS", invalid); err == nil {
+			t.Fatal("invalid request accepted")
+		}
 	}
 }
