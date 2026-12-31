@@ -399,11 +399,14 @@ const (
 )
 
 type SequenceInfo struct {
-	Unavailable                       SequenceAttributes
-	DefinitionFromServer              bool
-	DataType                          string
-	Start, Increment, Min, Max, Cache int64
-	Cycle                             bool
+	// Canonical decimal overrides for settings outside the signed 64-bit range.
+	// Empty strings leave the corresponding int64 fields authoritative.
+	WideStart, WideIncrement, WideMin, WideMax, WideCache string
+	Unavailable                                           SequenceAttributes
+	DefinitionFromServer                                  bool
+	DataType                                              string
+	Start, Increment, Min, Max, Cache                     int64
+	Cycle                                                 bool
 }
 
 type TableStructure struct {

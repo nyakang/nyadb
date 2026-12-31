@@ -75,7 +75,11 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 	if err != nil {
 		return nil, err
 	}
-	return append(tables, programs...), nil
+	sequences, err := s.pgSequences(ctx, n)
+	if err != nil {
+		return nil, err
+	}
+	return append(append(tables, programs...), sequences...), nil
 }
 
 // Keep table reads and writer preflight independent of routine lookups.

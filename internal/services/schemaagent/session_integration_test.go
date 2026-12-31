@@ -214,6 +214,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	}
 	if kind == connections.HighGo || kind == connections.Vastbase || kind == connections.GBase8c {
 		verifyPGRoutines(t, ctx, s, q, s.Namespace(schema))
+		verifyPGSequences(t, ctx, s, q, s.Namespace(schema))
 	}
 	if kind == connections.Oscar {
 		verifyOscarMetadata(t, ctx, s, q, s.Namespace(schema))

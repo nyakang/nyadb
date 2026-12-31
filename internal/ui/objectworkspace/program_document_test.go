@@ -98,3 +98,17 @@ func TestQualifiedProgramRejectsForeignRefreshAndClonesSequenceSettings(t *testi
 		t.Fatal("close retained mutable data or lost cleanup identity")
 	}
 }
+
+func TestWideSequencePropertiesPreserveDecimalValues(t *testing.T) {
+	seq := contract.SequenceInfo{DataType: "int16", WideStart: "9223372036854775817", WideIncrement: "-9223372036854775809", WideMin: "-10000000000000000000000", WideMax: "10000000000000000000000", Cache: 3, Cycle: true}
+	obj := contract.DBObject{Kind: "序列", Name: "big", Sequence: &seq}
+	d := newProgram(91, "app", obj)
+	seq.WideMax = "1"
+	fields := map[string]string{}
+	for _, row := range programProperties(d.Data()) {
+		fields[row.label] = row.value
+	}
+	if fields["序列起点"] != "9223372036854775817" || fields["序列步长"] != "-9223372036854775809" || fields["序列最小值"] != "-10000000000000000000000" || fields["序列最大值"] != "10000000000000000000000" || fields["序列缓存"] != "3" || fields["序列循环"] != "CYCLE" {
+		t.Fatal("wide sequence properties", fields)
+	}
+}

@@ -262,6 +262,14 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		run(r.Create)
 		defer run(r.Drop)
 	}
+	if len(routines) != 0 {
+		run("CREATE SEQUENCE " + target + "seq INCREMENT BY -3 MINVALUE -299 MAXVALUE 87 START WITH 77 CACHE 5 CYCLE")
+		defer run("DROP SEQUENCE " + target + "seq")
+		if kind != connections.HighGo {
+			run("CREATE LARGE SEQUENCE " + target + "wide INCREMENT BY 7 MINVALUE 1 MAXVALUE 10000000000000000000000 START WITH 9223372036854775817 CACHE 3 CYCLE")
+			defer run("DROP LARGE SEQUENCE " + target + "wide")
+		}
+	}
 	var services ui.Services
 	tt = ui.NewTester(func(c *ui.Context) { services = c.Services(); s.View(c) }, 1400, 950)
 	click("连接所选数据库")
@@ -287,10 +295,13 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		t.Fatal("missing fixture table", s.sessions.Current().Errors)
 	}
 	if len(routines) != 0 {
+		if !s.toolbarActionAvailable("函数") || !s.toolbarActionAvailable("其它") {
+			t.Fatal("metadata toolbar unavailable")
+		}
 		nodes := map[string]navigation.Node{}
 		for _, key := range s.navigation.Children(navigation.DatabaseNode(p.ID, schema).Key()) {
 			category := navigation.Parse(key).Category
-			if category != "函数" && category != "存储过程" {
+			if category != "函数" && category != "存储过程" && category != "序列" {
 				continue
 			}
 			s.navigation.Tree.Open.Add(key)
@@ -312,6 +323,28 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 				t.Fatal("routine document", entry.Name)
 			}
 			capture(fmt.Sprintf("program-%d-%s", i+1, entry.Kind))
+		}
+		checkSequence := func(suffix, start, maxValue string) {
+			t.Helper()
+			node, ok := nodes[name+suffix]
+			if !ok || node.Category != "序列" {
+				t.Fatal("missing sequence node", suffix)
+			}
+			s.submitNavigation(services, node)
+			tt.Frame()
+			tab := s.currentTab()
+			if tab == nil || tab.kind != tabProgram || tab.object == nil || tab.object.Object() != ns.Object("sequence", name+suffix) || tab.object.ProgramData().Sequence == nil || !tt.HasText(start) || !tt.HasText(maxValue) {
+				t.Fatal("sequence document", suffix)
+			}
+			capture("sequence-" + suffix)
+			current := run("SELECT CASE WHEN is_called THEN 'advanced' ELSE last_value::text END FROM " + target + suffix)
+			if current.Sets[0].Rows[0][0].Text != start {
+				t.Fatal("sequence advanced", suffix)
+			}
+		}
+		checkSequence("seq", "77", "87")
+		if kind != connections.HighGo {
+			checkSequence("wide", "9223372036854775817", "10000000000000000000000")
 		}
 		// Opening the procedure must never execute its DELETE.
 		r := run("SELECT COUNT(*) FROM " + target)

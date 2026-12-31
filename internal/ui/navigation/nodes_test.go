@@ -83,10 +83,7 @@ func TestPostgreSQLCategoriesKeepOverloadsAndOtherEnginesUnchanged(t *testing.T)
 				Objects:        func(int64, string) (iter.Seq[Object], bool) { return slices.Values(objects), true },
 			})
 			want := []string{"表", "视图", "查询"}
-			if kind == connections.HighGo || kind == connections.Vastbase || kind == connections.GBase8c {
-				want = []string{"表", "视图", "函数", "存储过程", "查询"}
-			}
-			if kind == connections.PostgreSQL {
+			if kind == connections.PostgreSQL || kind == connections.HighGo || kind == connections.Vastbase || kind == connections.GBase8c {
 				want = []string{"表", "视图", "函数", "存储过程", "序列", "查询"}
 			}
 			children := s.Children(DatabaseNode(91, "app").Key())

@@ -87,17 +87,23 @@ func programProperties(obj contract.DBObject) []struct{ label, value string } {
 		{"创建时间", obj.CreatedAt}, {"修改时间", obj.ModifiedAt}, {"注释", obj.Comment},
 	}
 	if seq := obj.Sequence; seq != nil {
+		number := func(v int64, wide string) string {
+			if wide != "" {
+				return wide
+			}
+			return strconv.FormatInt(v, 10)
+		}
 		fields = append(fields, []struct{ label, value string }{
-			{"序列类型", seq.DataType}, {"序列起点", strconv.FormatInt(seq.Start, 10)},
-			{"序列步长", strconv.FormatInt(seq.Increment, 10)},
+			{"序列类型", seq.DataType}, {"序列起点", number(seq.Start, seq.WideStart)},
+			{"序列步长", number(seq.Increment, seq.WideIncrement)},
 		}...)
 		for _, setting := range []struct {
 			flag         contract.SequenceAttributes
 			label, value string
 		}{
-			{contract.SequenceMinimum, "序列最小值", strconv.FormatInt(seq.Min, 10)},
-			{contract.SequenceMaximum, "序列最大值", strconv.FormatInt(seq.Max, 10)},
-			{contract.SequenceCache, "序列缓存", strconv.FormatInt(seq.Cache, 10)},
+			{contract.SequenceMinimum, "序列最小值", number(seq.Min, seq.WideMin)},
+			{contract.SequenceMaximum, "序列最大值", number(seq.Max, seq.WideMax)},
+			{contract.SequenceCache, "序列缓存", number(seq.Cache, seq.WideCache)},
 		} {
 			if seq.Unavailable&setting.flag == 0 {
 				fields = append(fields, struct{ label, value string }{setting.label, setting.value})
