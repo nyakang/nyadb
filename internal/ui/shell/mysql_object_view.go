@@ -104,7 +104,7 @@ func (s *State) openMySQLObject(services ui.Services, database, name, kind strin
 		s.openTasks(services, s.sessions.Current().ProfileID, database)
 		return
 	}
-	if objectworkspace.NativeDefinitionKind(kind) || s.sessions.Current().Kind == connections.IRIS && (kind == "表" || kind == "视图") {
+	if objectworkspace.NativeDefinitionKind(kind) {
 		s.openMySQLStructure(services, database, name)
 		return
 	}

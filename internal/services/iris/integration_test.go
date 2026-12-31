@@ -198,6 +198,7 @@ func TestIRISManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	if _, err = s.Browse(ctx, contract.NamespaceRef{ProfileID: 99, Catalog: n.Catalog, Schema: n.Schema}); !errors.Is(err, connections.ErrInvalid) {
 		t.Fatal("foreign profile", err)
 	}
+	testIRISGrid(t, ctx, s, q, n)
 	canceled, stop := context.WithCancel(ctx)
 	stop()
 	if _, err = q.Execute(canceled, "", "DELETE FROM "+table); !errors.Is(err, context.Canceled) {
@@ -218,7 +219,57 @@ func TestIRISManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	defer recovered.Close()
 	fresh := reserve(recovered, 3)
 	defer fresh.Release()
-	if scalar(fresh, "SELECT Label FROM "+table+" WHERE Enabled IS NULL") != "saved" {
+	if scalar(fresh, "SELECT Label FROM "+table+" WHERE RecordKey=-7 AND Enabled IS NULL") != "saved" {
 		t.Fatal("recovery lost committed data or replayed SQL")
+	}
+}
+
+func testIRISGrid(t *testing.T, ctx context.Context, s *Session, q contract.QueryLease, n contract.NamespaceRef) {
+	t.Helper()
+	r := contract.ComposeData(s)
+	if r.AdvancedLoader == nil || r.Count == nil || r.Saver != nil {
+		t.Fatal("grid capabilities")
+	}
+	for _, values := range []string{"(0,NULL,0,NULL)", "(2,'O''Reilly',NULL,0.01)"} {
+		if _, err := q.Execute(ctx, n.Schema, "INSERT INTO "+n.Schema+".Records (RecordKey,Label,Enabled,Price) VALUES "+values); err != nil {
+			t.Fatal("add grid rows", err)
+		}
+	}
+	if count, err := r.Count(ctx, n.ProfileID, n.Schema, "Records"); err != nil || count != 3 {
+		t.Fatal("count", count, err)
+	}
+	o := n.Object("table", "Records")
+	load := func(opt contract.DataOptions) *contract.DataPage {
+		t.Helper()
+		p, err := r.AdvancedLoader(ctx, n.ProfileID, n.Schema, opt.Object.Name, opt)
+		if err != nil || p.Object != opt.Object || p.Editable == nil || *p.Editable || !p.LiveRead {
+			t.Fatal("load", err)
+		}
+		return p
+	}
+	first := load(contract.DataOptions{Object: o, Limit: 2})
+	if !first.StableOrder || !first.HasMore || len(first.Rows) != 2 || first.Rows[0][0].Value.Text != "-7" || first.Rows[0][2].Value.Text != "1" || !first.Rows[1][1].Null || first.Rows[1][2].Value.Text != "0" {
+		t.Fatal("first page", first.Rows)
+	}
+	next := load(contract.DataOptions{Object: o, Limit: 2, Offset: 2})
+	if next.HasMore || len(next.Rows) != 1 || next.Rows[0][0].Value.Text != "2" || next.Rows[0][3].Value.Text != "0.01" || !next.Rows[0][2].Null {
+		t.Fatal("offset", next.Rows)
+	}
+	sorted := load(contract.DataOptions{Object: o, Limit: 2, SortColumn: "RecordKey", SortDescending: true, FilterColumn: "RecordKey", FilterMode: "greater", FilterValue: "-1"})
+	if len(sorted.Rows) != 2 || sorted.Rows[0][0].Value.Text != "2" || sorted.Rows[1][0].Value.Text != "0" {
+		t.Fatal("sort", sorted.Rows)
+	}
+	view := load(contract.DataOptions{Object: n.Object("view", "Summary"), Limit: 2, FilterColumn: "Label", FilterMode: "equal", FilterValue: "O'Reilly"})
+	if len(view.Rows) != 1 || view.Rows[0][0].Value.Text != "2" || strings.Contains(view.QuerySQL, "Reilly") {
+		t.Fatal("view", view.Rows)
+	}
+	for _, opt := range []contract.DataOptions{
+		{Object: n.Object("view", "Records"), Limit: 1},
+		{Object: o, Limit: 1, FilterColumn: "RecordKey", FilterMode: "equal", FilterValue: "1 OR 1=1"},
+		{Object: o, Limit: 1, SortColumn: "bogus"},
+	} {
+		if _, err := r.AdvancedLoader(ctx, n.ProfileID, n.Schema, o.Name, opt); err == nil {
+			t.Fatal("invalid page accepted")
+		}
 	}
 }
