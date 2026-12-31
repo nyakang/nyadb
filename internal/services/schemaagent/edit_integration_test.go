@@ -42,6 +42,9 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	if s.mode != "" {
 		ddl = "CREATE TABLE " + table + ` ("ID" INTEGER PRIMARY KEY,"LABEL" VARCHAR(120),"PRICE" DECIMAL(12,2),"ENABLED" INTEGER)`
 	}
+	if s.desc.Kind == connections.Vertica {
+		ddl = strings.Replace(ddl, "PRIMARY KEY", "PRIMARY KEY ENABLED", 1)
+	}
 	run(ddl)
 	defer run("DROP TABLE " + table)
 	load := func() *contract.DataPage {
@@ -169,7 +172,12 @@ func verifyEdits(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	if s.desc.Kind == connections.Xugu {
 		identity = "INTEGER IDENTITY(1,1) PRIMARY KEY"
 	}
-	for _, column := range []string{"INTEGER", identity} {
+	readOnly := []string{"INTEGER"}
+	if s.desc.Kind == connections.Vertica {
+		identity = "IDENTITY PRIMARY KEY ENABLED"
+		readOnly = append(readOnly, "INTEGER PRIMARY KEY DISABLED")
+	}
+	for _, column := range append(readOnly, identity) {
 		run("DROP TABLE " + table)
 		run("CREATE TABLE " + table + " (ID " + column + ",LABEL VARCHAR(120))")
 		page, err := r.AdvancedLoader(ctx, n.ProfileID, n.Schema, name, contract.DataOptions{Object: n.Object("table", name), Limit: 5})

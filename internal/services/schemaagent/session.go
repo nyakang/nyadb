@@ -24,6 +24,8 @@ func Product(kind connections.Kind) (driverstore.Product, error) {
 	switch kind {
 	case connections.Xugu, connections.Vastbase:
 		return driverstore.Product{Key: string(kind), Runtime: "native"}, nil
+	case connections.Vertica:
+		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.vertica.VerticaAgent"}, nil
 	case connections.HighGo:
 		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.highgo.HighgoAgent"}, nil
 	case connections.GBase8a:
@@ -113,6 +115,11 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 		catalogSQL = "SELECT CASE WHEN " + productMode + " AND pg_catalog.current_setting('standard_conforming_strings')='on' THEN pg_catalog.current_database()::text END, pg_catalog.current_setting('sql_compatibility')"
 		split = sqltext.SplitOpenGauss
 	}
+	if c.Kind == connections.Vertica {
+		// Vertica has SHOW STANDARD_CONFORMING_STRINGS but no current_setting.
+		// Verify literal semantics on the actual session, including the writer.
+		catalogSQL = `SELECT CASE WHEN VERSION() LIKE 'Vertica Analytic Database %' AND LENGTH('a\\b')=4 THEN CURRENT_DATABASE() END, VERSION()`
+	}
 	if c.Kind == connections.HighGo {
 		// version() reports upstream PostgreSQL. Check the actual kernel on
 		// each physical connection and bind the writer to the same release.
@@ -156,7 +163,7 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 	if err != nil {
 		return nil, err
 	}
-	if c.Kind == connections.Vastbase || c.Kind == connections.GBase8c || c.Kind == connections.HighGo {
+	if c.Kind == connections.Vastbase || c.Kind == connections.GBase8c || c.Kind == connections.HighGo || c.Kind == connections.Vertica {
 		if len(set.Columns) != 2 || len(set.Rows) != 1 || set.Rows[0][1].Kind != contract.Text || set.Rows[0][1].Text == "" || set.Rows[0][1].Truncated {
 			return nil, agentbridge.ErrProtocol
 		}

@@ -47528,6 +47528,16 @@ func (msgs Messages) SchemaAgentGBase8aPlain() string {
 	return Catalog.Format(msgs.locale, "schemaAgentGBase8aPlain", nil)
 }
 
+// SchemaAgentVerticaPlain says "Vertica 当前仅支持未加密连接。编辑数据需要已启用的主键约束。"
+// in the language the app shows.
+func SchemaAgentVerticaPlain() string { return In(i18n.Locale()).SchemaAgentVerticaPlain() }
+
+// SchemaAgentVerticaPlain says "Vertica 当前仅支持未加密连接。编辑数据需要已启用的主键约束。"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentVerticaPlain() string {
+	return Catalog.Format(msgs.locale, "schemaAgentVerticaPlain", nil)
+}
+
 // SchemaAgentHighGoName says "瀚高 HighGo"
 // in the language the app shows.
 func SchemaAgentHighGoName() string { return In(i18n.Locale()).SchemaAgentHighGoName() }

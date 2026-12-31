@@ -14,6 +14,7 @@ func TestSchemaAgentURIAndPackageIsolation(t *testing.T) {
 		user   string
 	}{
 		{"vastbase", connections.Vastbase, 5432, "vastbase"}, {"jdbc:vastbase", connections.Vastbase, 5432, "vastbase"},
+		{"vertica", connections.Vertica, 5433, "dbadmin"}, {"jdbc:vertica", connections.Vertica, 5433, "dbadmin"},
 		{"highgo", connections.HighGo, 5866, "highgo"}, {"jdbc:highgo", connections.HighGo, 5866, "highgo"},
 		{"jdbc:gbase", connections.GBase8a, 5258, "gbasedbt"}, {"gbase8a", connections.GBase8a, 5258, "gbasedbt"}, {"jdbc:gbase8a", connections.GBase8a, 5258, "gbasedbt"},
 		{"gbase8c", connections.GBase8c, 5432, "gbase"}, {"jdbc:gbase8c", connections.GBase8c, 5432, "gbase"},

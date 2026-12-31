@@ -21,6 +21,7 @@ import (
 // Each fixture owns NYADB.GRID_TEST (ID primary key, LABEL, PRICE, ENABLED)
 // and GRID_VIEW (ID, LABEL). Row 1 contains 你好 and row 2 has a NULL label.
 func TestVastbaseSession(t *testing.T) { verifySchemaAgent(t, connections.Vastbase) }
+func TestVerticaSession(t *testing.T)  { verifySchemaAgent(t, connections.Vertica) }
 func TestHighGoSession(t *testing.T)   { verifySchemaAgent(t, connections.HighGo) }
 func TestGBase8aSession(t *testing.T)  { verifySchemaAgent(t, connections.GBase8a) }
 func TestGBase8cSession(t *testing.T)  { verifySchemaAgent(t, connections.GBase8c) }
@@ -77,7 +78,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	defer opened.Close()
 	s := opened.(*Session)
 	readOnly := kind == connections.GBase8a
-	lower := readOnly || kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.HighGo
+	lower := readOnly || kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.HighGo || kind == connections.Vertica
 	ident := func(name string) string {
 		if lower {
 			return strings.ToLower(name)
@@ -107,7 +108,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	o := s.Namespace(schema).Object("table", ident("GRID_TEST"))
 	view := s.Namespace(schema).Object("view", ident("GRID_VIEW"))
 	meta, err := s.TableMetadata(ctx, o)
-	if err != nil || meta.Object != o || len(meta.Columns) != 4 || meta.Columns[0].Key != "PRI" || meta.Columns[0].Nullable || !meta.Columns[1].Nullable || len(meta.Indexes) == 0 || !meta.Indexes[0].Unique || !strings.Contains(meta.Definition, "CREATE TABLE") || meta.Editable {
+	if err != nil || meta.Object != o || len(meta.Columns) != 4 || meta.Columns[0].Key != "PRI" || meta.Columns[0].Nullable || !meta.Columns[1].Nullable || kind != connections.Vertica && (len(meta.Indexes) == 0 || !meta.Indexes[0].Unique) || kind == connections.Vertica && !strings.Contains(meta.Definition, "ENABLED") || !strings.Contains(meta.Definition, "CREATE TABLE") || meta.Editable {
 		t.Fatal("table structure", err)
 	}
 	m, err := s.TableMetadata(ctx, view)

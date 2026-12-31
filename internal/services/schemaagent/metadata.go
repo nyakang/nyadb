@@ -148,6 +148,9 @@ func (s *Session) viewSource(ctx context.Context, o contract.ObjectRef) (string,
 		return source.Source, nil
 	}
 	sql := "SELECT TEXT FROM ALL_VIEWS WHERE OWNER=" + literal(o.Schema) + " AND VIEW_NAME=" + literal(o.Name)
+	if s.desc.Kind == connections.Vertica {
+		sql = "SELECT view_definition FROM v_catalog.views WHERE table_schema=" + literal(o.Schema) + " AND table_name=" + literal(o.Name)
+	}
 	if s.desc.Kind == connections.GBase8c || s.desc.Kind == connections.HighGo {
 		sql = "SELECT pg_catalog.pg_get_viewdef(c.oid,true) FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='v' AND n.nspname=" + pgText(o.Schema) + " AND c.relname=" + pgText(o.Name)
 	}
@@ -217,6 +220,9 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 			return nil, err
 		}
 	}
+	if s.desc.Kind == connections.Vertica {
+		return t, s.verticaColumns(ctx, t)
+	}
 	if s.mode != "" {
 		// GBase 8c B mode reports a nullable PK through JDBC even though
 		// pg_attribute has attnotnull. Recheck the exact table and column
@@ -265,6 +271,9 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 
 func (s *Session) tableDetails(ctx context.Context, t *contract.TableStructure) error {
 	o := t.Object
+	if s.desc.Kind == connections.Vertica {
+		return s.verticaDefinition(ctx, t)
+	}
 	params := s.tableParams(o)
 	seen := map[string]bool{}
 	for _, c := range t.Columns {

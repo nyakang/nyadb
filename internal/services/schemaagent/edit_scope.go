@@ -67,7 +67,9 @@ func (s *Session) checkEditScope(ctx context.Context, t *contract.TableStructure
  WHERE t.DB_ID=CURRENT_DB_ID AND t.IS_SYS=FALSE AND t.TEMP_TYPE=0
  AND k.CONS_TYPE='P' AND k.ENABLE=TRUE AND k.VALID=TRUE
  AND s.SCHEMA_NAME=` + literal(t.Object.Schema) + " AND t.TABLE_NAME=" + literal(t.Name) + " ORDER BY c.COL_NO"
-	if s.mode != "" {
+	if s.desc.Kind == connections.Vertica {
+		sql = verticaKeySQL(t.Object)
+	} else if s.mode != "" {
 		sql = pgKeySQL(t.Object)
 	} else if s.desc.Kind == connections.Oscar {
 		sql = oscarKeySQL(t.Object)
@@ -93,7 +95,11 @@ func (s *Session) checkEditScope(ctx context.Context, t *contract.TableStructure
 			return "", nil
 		}
 		if mutation != nil {
-			guard, err := pgWriteGuard(sql, set.Rows[0][0].Text, set.Rows[0][2].Text)
+			writeGuard := pgWriteGuard
+			if s.desc.Kind == connections.Vertica {
+				writeGuard = verticaWriteGuard
+			}
+			guard, err := writeGuard(sql, set.Rows[0][0].Text, set.Rows[0][2].Text)
 			if err != nil {
 				return "", agentbridge.ErrProtocol
 			}

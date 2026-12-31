@@ -65,6 +65,9 @@ func (s *Session) editValue(c contract.StructureColumn, v contract.DataValue) (s
 			break
 		}
 		if int64(len(v.Text)) <= *c.CharacterMaxLength {
+			if s.desc.Kind == connections.Vertica {
+				return literal(v.Text), nil
+			}
 			if s.mode != "" {
 				// A mode maps the empty string to NULL. Keep text out of
 				// the dollar-quoted block and the mode-specific SQL lexer.
@@ -133,7 +136,9 @@ func (s *Session) save(ctx context.Context, id int64, schema, name string, edits
 	dialect.Ident, dialect.Value = quote, s.editValue
 	dialect.Target = func(o contract.ObjectRef) string { return quote(o.Schema) + "." + quote(o.Name) }
 	dialect.CompareText = func(col, val string) string { return "RAWTOHEX(" + col + ")=RAWTOHEX(" + val + ")" }
-	if s.mode != "" {
+	if s.desc.Kind == connections.Vertica {
+		dialect.CompareText = verticaCompare
+	} else if s.mode != "" {
 		dialect.CompareText = func(col, val string) string {
 			return "pg_catalog.convert_to(" + col + ",'UTF8')=pg_catalog.convert_to(" + val + ",'UTF8')"
 		}

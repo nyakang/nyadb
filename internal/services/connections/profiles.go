@@ -18,6 +18,7 @@ const (
 	DB2             Kind = "db2"
 	Xugu            Kind = "xugu"
 	Vastbase        Kind = "vastbase"
+	Vertica         Kind = "vertica"
 	HighGo          Kind = "highgo"
 	GBase8a         Kind = "gbase8a"
 	GBase8c         Kind = "gbase8c"

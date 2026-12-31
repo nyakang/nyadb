@@ -4668,6 +4668,7 @@
   "dremioMode": "Dremio connection mode",
   "schemaAgentGBase8aName": "GBase 8a",
   "schemaAgentGBase8aPlain": "GBase 8a EXPRESS tables can contain duplicate primary keys. Grids are read-only. Only unencrypted connections are supported.",
+  "schemaAgentVerticaPlain": "Vertica supports unencrypted connections only. Grid edits require an enabled primary key.",
   "schemaAgentHighGoName": "HighGo",
   "schemaAgentHighGoPlain": "HighGo supports unencrypted connections only. Match the database name returned by the server.",
   "schemaAgentVastbaseName": "Vastbase",

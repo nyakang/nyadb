@@ -21,6 +21,7 @@ import (
 )
 
 func TestVastbasePublicWorkbench(t *testing.T) { verifySchemaWorkbench(t, connections.Vastbase) }
+func TestVerticaPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.Vertica) }
 func TestHighGoPublicWorkbench(t *testing.T)   { verifySchemaWorkbench(t, connections.HighGo) }
 func TestGBase8aPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.GBase8a) }
 func TestGBase8cPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.GBase8c) }
@@ -47,7 +48,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	name := fmt.Sprintf("NYAUI%d", time.Now().UnixNano())
 	idColumn, labelColumn := "ID", "LABEL"
 	readOnly := kind == connections.GBase8a
-	if readOnly || kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.HighGo {
+	if readOnly || kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.HighGo || kind == connections.Vertica {
 		schema, name = strings.ToLower(schema), strings.ToLower(name)
 		idColumn, labelColumn = "id", "label"
 	}
@@ -230,7 +231,11 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	if kind == connections.Xugu {
 		flagType, flag = "BOOLEAN", "TRUE"
 	}
-	run("CREATE TABLE " + target + " (" + idColumn + " INTEGER PRIMARY KEY," + labelColumn + " VARCHAR(120), price DECIMAL(12,2), enabled " + flagType + ")")
+	primary := "INTEGER PRIMARY KEY"
+	if kind == connections.Vertica {
+		primary += " ENABLED"
+	}
+	run("CREATE TABLE " + target + " (" + idColumn + " " + primary + "," + labelColumn + " VARCHAR(120), price DECIMAL(12,2), enabled " + flagType + ")")
 	defer run("DROP TABLE " + target)
 	run("INSERT INTO " + target + " VALUES (1,'你好',12.34," + flag + ")")
 	run("INSERT INTO " + target + " VALUES (2,NULL,NULL,NULL)")

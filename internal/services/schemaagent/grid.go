@@ -119,7 +119,7 @@ func (s *Session) page(ctx context.Context, id int64, schema, name string, opt c
 		dialect.TextLiteral = gbaseText
 		dialect.UnenforcedKeys = true
 	}
-	if s.mode != "" {
+	if s.mode != "" && s.desc.Kind != connections.Vertica {
 		dialect.TextLiteral = pgText
 	}
 	return dialect.LoadGrid(ctx, t, opt, started)
