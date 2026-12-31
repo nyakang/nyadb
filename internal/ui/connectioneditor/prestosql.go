@@ -198,6 +198,9 @@ func (s *State) prestoSQLRemoveModal(c *ui.Context) {
 		}
 		ui.Column(c).Width(480).MaxWidthPercent(95).Gap(10).Children(func() {
 			title := "移除 PrestoSQL 驱动包？"
+			if original.Key == "access" {
+				title = "移除 Access 驱动包？"
+			}
 			if original.Key == "db2" {
 				title = "移除 Db2 驱动包？"
 			}
@@ -222,7 +225,7 @@ func (s *State) prestoSQLRemoveModal(c *ui.Context) {
 }
 func (s *State) removePrestoSQLDriver(d connections.ManagedDriver) {
 	kind := s.connectionDraft.Kind
-	if !s.active || (kind != connections.PrestoSQL && kind != connections.Firebird && kind != connections.DB2) || d.Key != string(kind) || s.driverPackages.Remove == nil {
+	if !s.active || (kind != connections.PrestoSQL && kind != connections.Firebird && kind != connections.Access && kind != connections.DB2) || d.Key != string(kind) || s.driverPackages.Remove == nil {
 		return
 	}
 	s.cancelDriverWork()
@@ -254,6 +257,15 @@ func (s *State) consumePrestoSQLDriverRemoval(out driverWorkResult) {
 	s.driverWork.packages = slices.DeleteFunc(s.driverWork.packages, func(p connections.ManagedDriver) bool {
 		return p.Version == d.Version && p.SHA256 == d.SHA256 && p.Directory == d.Directory
 	})
+	if out.kind == connections.Access {
+		a := &s.connectionDraft.AccessOptions
+		if a.DriverVersion == d.Version && a.DriverSHA256 == d.SHA256 {
+			a.DriverVersion, a.DriverSHA256 = "", ""
+			s.accessDriverChoice = "未选择驱动包"
+		}
+		s.driverWork.message = "驱动包已移除。"
+		return
+	}
 	if out.kind == connections.DB2 {
 		a := &s.connectionDraft.DB2Options
 		if a.DriverVersion == d.Version && a.DriverSHA256 == d.SHA256 {

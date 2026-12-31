@@ -18,6 +18,9 @@ type AccessManagedConfig struct {
 var accessVersion = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
 
 func NormalizeAccessManagedConfig(c AccessManagedConfig) (AccessManagedConfig, error) {
+	return normalizeAccessConfig(c, false)
+}
+func normalizeAccessConfig(c AccessManagedConfig, draft bool) (AccessManagedConfig, error) {
 	if c.ConnectTimeoutSeconds == 0 {
 		c.ConnectTimeoutSeconds = 30
 	}
@@ -32,6 +35,9 @@ func NormalizeAccessManagedConfig(c AccessManagedConfig) (AccessManagedConfig, e
 	case ".mdb", ".accdb":
 	default:
 		return c, ErrInvalid
+	}
+	if draft && c.DriverVersion == "" && c.DriverSHA256 == "" {
+		return c, nil
 	}
 	if !accessVersion.MatchString(c.DriverVersion) || len(c.DriverSHA256) != 64 || strings.ToLower(c.DriverSHA256) != c.DriverSHA256 {
 		return c, ErrInvalid

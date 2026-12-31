@@ -53,6 +53,9 @@ func ParseURI(raw string) (URIImport, error) {
 	if strings.HasPrefix(strings.ToLower(raw), "jdbc:firebirdsql://") {
 		raw = "firebird://" + raw[len("jdbc:firebirdsql://"):]
 	}
+	if strings.HasPrefix(strings.ToLower(raw), "jdbc:ucanaccess://") {
+		raw = "access://" + raw[len("jdbc:ucanaccess://"):]
+	}
 	if strings.HasPrefix(strings.ToLower(raw), "jdbc:db2://") {
 		raw = raw[len("jdbc:"):]
 	}
@@ -70,6 +73,8 @@ func ParseURI(raw string) (URIImport, error) {
 		return parseManticoreURI(u)
 	case "prestosql":
 		return ParsePrestoSQLURI(raw)
+	case "access":
+		return parseAccessURI(u)
 	case "db2":
 		return parseDB2URI(u)
 	case "firebird":

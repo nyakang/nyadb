@@ -31,3 +31,13 @@ func (d ManagedDriver) Supports(profile string) bool {
 	}
 	return false
 }
+
+// packageConnectionOptions is shared by file and server profiles that pin a driver package.
+type packageConnectionOptions struct {
+	Version               int    `json:"version"`
+	DriverVersion         string `json:"driver_version,omitempty"`
+	DriverSHA256          string `json:"driver_sha256,omitempty"`
+	DriverDirectory       string `json:"driver_directory,omitempty"`
+	ConnectTimeoutSeconds int    `json:"connect_timeout_seconds"`
+	QueryTimeoutSeconds   int    `json:"query_timeout_seconds"`
+}

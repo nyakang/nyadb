@@ -101,6 +101,9 @@ func (s *State) ImportURI(raw string) error {
 			s.connectionDraft.PrestoSQLOptions.DriverSHA256 = original.PrestoSQLOptions.DriverSHA256
 			s.connectionDraft.PrestoSQLOptions.DriverDirectory = original.PrestoSQLOptions.DriverDirectory
 		}
+		if original.Kind == connections.Access && parsed.Profile.Kind == connections.Access {
+			s.connectionDraft.AccessOptions = original.AccessOptions
+		}
 		if original.Kind == connections.DB2 && parsed.Profile.Kind == connections.DB2 {
 			s.connectionDraft.DB2Options = original.DB2Options
 		}

@@ -62,7 +62,7 @@ func (s *State) cancelDriverWork() {
 }
 
 func (s *State) startDriverWork(file string) {
-	if !s.active || s.uriOpen || s.connectionDraft.Kind != connections.PrestoSQL && s.connectionDraft.Kind != connections.H2 && s.connectionDraft.Kind != connections.DB2 && s.connectionDraft.Kind != connections.Firebird && s.connectionDraft.Kind != connections.Databend && s.connectionDraft.Kind != connections.ZooKeeper && (s.connectionDraft.Kind != connections.Trino || s.connectionDraft.TrinoOptions.Mode != "jdbc") {
+	if !s.active || s.uriOpen || s.connectionDraft.Kind != connections.PrestoSQL && s.connectionDraft.Kind != connections.H2 && s.connectionDraft.Kind != connections.Access && s.connectionDraft.Kind != connections.DB2 && s.connectionDraft.Kind != connections.Firebird && s.connectionDraft.Kind != connections.Databend && s.connectionDraft.Kind != connections.ZooKeeper && (s.connectionDraft.Kind != connections.Trino || s.connectionDraft.TrinoOptions.Mode != "jdbc") {
 		return
 	}
 	s.cancelDriverWork()
@@ -181,6 +181,8 @@ func (s *State) consumeDriverWork() {
 			if out.profile == selectedProfile {
 				if out.kind == connections.PrestoSQL {
 					s.selectPrestoSQLDriver(d)
+				} else if out.kind == connections.Access {
+					s.selectAccessDriver(d)
 				} else if out.kind == connections.DB2 {
 					s.selectDB2Driver(d)
 				} else if out.kind == connections.Firebird {
@@ -218,6 +220,9 @@ func (s *State) consumeDriverWork() {
 						}
 						if out.kind == connections.Firebird {
 							s.driverWork.message = "驱动包不包含 Firebird 驱动。"
+						}
+						if out.kind == connections.Access {
+							s.driverWork.message = "驱动包不包含 Access 驱动。"
 						}
 						if out.kind == connections.DB2 {
 							s.driverWork.message = "驱动包不包含 Db2 驱动。"
@@ -265,6 +270,10 @@ func (s *State) currentDriverSelection() (version, digest, directory, profile st
 	if s.connectionDraft.Kind == connections.PrestoSQL {
 		a := s.connectionDraft.PrestoSQLOptions
 		return a.DriverVersion, a.DriverSHA256, a.DriverDirectory, "prestosql"
+	}
+	if s.connectionDraft.Kind == connections.Access {
+		a := s.connectionDraft.AccessOptions
+		return a.DriverVersion, a.DriverSHA256, a.DriverDirectory, "access"
 	}
 	if s.connectionDraft.Kind == connections.DB2 {
 		a := s.connectionDraft.DB2Options

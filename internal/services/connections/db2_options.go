@@ -8,14 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-type DB2Options struct {
-	Version               int    `json:"version"`
-	DriverVersion         string `json:"driver_version,omitempty"`
-	DriverSHA256          string `json:"driver_sha256,omitempty"`
-	DriverDirectory       string `json:"driver_directory,omitempty"`
-	ConnectTimeoutSeconds int    `json:"connect_timeout_seconds"`
-	QueryTimeoutSeconds   int    `json:"query_timeout_seconds"`
-}
+type DB2Options packageConnectionOptions
 
 func db2Config(p Profile) DB2ManagedConfig {
 	a := p.DB2Options

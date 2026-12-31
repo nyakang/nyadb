@@ -144,7 +144,8 @@ func (s *Session) Namespace(database string) contract.NamespaceRef {
 }
 func (s *Session) Alive() bool { return !s.closed.Load() && s.metadata.Alive() }
 func (s *Session) Capabilities() contract.Capabilities {
-	return contract.Capabilities{Query: true, Metadata: true, Objects: true}
+	desc, _ := connections.Describe(connections.Access)
+	return desc.Capabilities
 }
 func (s *Session) Close() error {
 	s.once.Do(func() {
@@ -243,3 +244,25 @@ func splitSQL(source string) ([]string, error) {
 
 var _ contract.Session = (*Session)(nil)
 var _ contract.QueryProvider = (*Session)(nil)
+
+func (p Provider) Open(ctx context.Context, profile connections.Profile, password string) (contract.Session, error) {
+	c, err := connections.AccessProfileManagedConfig(profile)
+	if err != nil || ctx == nil || profile.ID <= 0 {
+		return nil, connections.ErrInvalid
+	}
+	if p.Store == nil {
+		if dir := profile.AccessOptions.DriverDirectory; dir != "" {
+			p.Store, err = driverstore.New(dir)
+		} else {
+			p.Store, err = driverstore.Default()
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	s, err := p.OpenManaged(ctx, profile.ID, c, password)
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
+}

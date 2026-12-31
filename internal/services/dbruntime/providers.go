@@ -3,6 +3,7 @@ package dbruntime
 import (
 	"context"
 	"github.com/nyakang/nyadb/internal/db/contract"
+	"github.com/nyakang/nyadb/internal/services/access"
 	"github.com/nyakang/nyadb/internal/services/cassandra"
 	"github.com/nyakang/nyadb/internal/services/chromadb"
 	clickhousesvc "github.com/nyakang/nyadb/internal/services/clickhouse"
@@ -60,6 +61,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.ManticoreSearch, ProviderFunc(manticore.OpenSession))
 	m.Register(connections.PrestoSQL, prestosql.Provider{})
 	m.Register(connections.Databend, databend.Provider{})
+	m.Register(connections.Access, access.Provider{})
 	m.Register(connections.DB2, db2.Provider{})
 	m.Register(connections.Firebird, firebird.Provider{})
 	m.Register(connections.ZooKeeper, ProviderFunc(zookeeper.OpenSession))

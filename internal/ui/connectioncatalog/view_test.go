@@ -124,7 +124,7 @@ func TestProviderSidebarShowsDescriptiveCategoryLabels(t *testing.T) {
 	if !tt.HasText("连接筛选") || !tt.HasText("供应商筛选") {
 		t.Fatal("sidebar category headings are not present")
 	}
-	for attempt := 0; attempt < 12; attempt++ {
+	for attempt := 0; attempt < len(catalogEngines)+len(catalogVendors); attempt++ {
 		r, visible := tt.Find("筛选供应商 华为")
 		if visible && r.H > 0 && r.Y >= 0 && r.Y+r.H < 566 {
 			break

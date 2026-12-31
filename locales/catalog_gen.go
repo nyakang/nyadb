@@ -47138,6 +47138,126 @@ func (msgs Messages) StructureNoForeignKeys() string {
 	return Catalog.Format(msgs.locale, "structureNoForeignKeys", nil)
 }
 
+// AccessFileHint says "请选择已有的 .mdb 或 .accdb 文件。用户名和密码可选。"
+// in the language the app shows.
+func AccessFileHint() string { return In(i18n.Locale()).AccessFileHint() }
+
+// AccessFileHint says "请选择已有的 .mdb 或 .accdb 文件。用户名和密码可选。"
+// in the language of msgs.
+func (msgs Messages) AccessFileHint() string {
+	return Catalog.Format(msgs.locale, "accessFileHint", nil)
+}
+
+// AccessDriverPackage says "Access 驱动包"
+// in the language the app shows.
+func AccessDriverPackage() string { return In(i18n.Locale()).AccessDriverPackage() }
+
+// AccessDriverPackage says "Access 驱动包"
+// in the language of msgs.
+func (msgs Messages) AccessDriverPackage() string {
+	return Catalog.Format(msgs.locale, "accessDriverPackage", nil)
+}
+
+// AccessPackageMismatch says "驱动包不包含 Access 驱动。"
+// in the language the app shows.
+func AccessPackageMismatch() string { return In(i18n.Locale()).AccessPackageMismatch() }
+
+// AccessPackageMismatch says "驱动包不包含 Access 驱动。"
+// in the language of msgs.
+func (msgs Messages) AccessPackageMismatch() string {
+	return Catalog.Format(msgs.locale, "accessPackageMismatch", nil)
+}
+
+// AccessPackageImport says "导入 Access 驱动包"
+// in the language the app shows.
+func AccessPackageImport() string { return In(i18n.Locale()).AccessPackageImport() }
+
+// AccessPackageImport says "导入 Access 驱动包"
+// in the language of msgs.
+func (msgs Messages) AccessPackageImport() string {
+	return Catalog.Format(msgs.locale, "accessPackageImport", nil)
+}
+
+// AccessPackageRemove says "移除 Access 驱动包？"
+// in the language the app shows.
+func AccessPackageRemove() string { return In(i18n.Locale()).AccessPackageRemove() }
+
+// AccessPackageRemove says "移除 Access 驱动包？"
+// in the language of msgs.
+func (msgs Messages) AccessPackageRemove() string {
+	return Catalog.Format(msgs.locale, "accessPackageRemove", nil)
+}
+
+// AccessConnectTimeout says "Access 连接超时（秒）"
+// in the language the app shows.
+func AccessConnectTimeout() string { return In(i18n.Locale()).AccessConnectTimeout() }
+
+// AccessConnectTimeout says "Access 连接超时（秒）"
+// in the language of msgs.
+func (msgs Messages) AccessConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "accessConnectTimeout", nil)
+}
+
+// AccessQueryTimeout says "Access 查询超时（秒）"
+// in the language the app shows.
+func AccessQueryTimeout() string { return In(i18n.Locale()).AccessQueryTimeout() }
+
+// AccessQueryTimeout says "Access 查询超时（秒）"
+// in the language of msgs.
+func (msgs Messages) AccessQueryTimeout() string {
+	return Catalog.Format(msgs.locale, "accessQueryTimeout", nil)
+}
+
+// AccessInvalidTimeouts says "请检查 Access 超时设置"
+// in the language the app shows.
+func AccessInvalidTimeouts() string { return In(i18n.Locale()).AccessInvalidTimeouts() }
+
+// AccessInvalidTimeouts says "请检查 Access 超时设置"
+// in the language of msgs.
+func (msgs Messages) AccessInvalidTimeouts() string {
+	return Catalog.Format(msgs.locale, "accessInvalidTimeouts", nil)
+}
+
+// AccessSelectPackage says "请选择或导入已安装的 Access 驱动包"
+// in the language the app shows.
+func AccessSelectPackage() string { return In(i18n.Locale()).AccessSelectPackage() }
+
+// AccessSelectPackage says "请选择或导入已安装的 Access 驱动包"
+// in the language of msgs.
+func (msgs Messages) AccessSelectPackage() string {
+	return Catalog.Format(msgs.locale, "accessSelectPackage", nil)
+}
+
+// AccessInvalidCredentials says "请检查 Access 凭据"
+// in the language the app shows.
+func AccessInvalidCredentials() string { return In(i18n.Locale()).AccessInvalidCredentials() }
+
+// AccessInvalidCredentials says "请检查 Access 凭据"
+// in the language of msgs.
+func (msgs Messages) AccessInvalidCredentials() string {
+	return Catalog.Format(msgs.locale, "accessInvalidCredentials", nil)
+}
+
+// AccessInvalidTarget says "请检查 Access 文件路径和用户名"
+// in the language the app shows.
+func AccessInvalidTarget() string { return In(i18n.Locale()).AccessInvalidTarget() }
+
+// AccessInvalidTarget says "请检查 Access 文件路径和用户名"
+// in the language of msgs.
+func (msgs Messages) AccessInvalidTarget() string {
+	return Catalog.Format(msgs.locale, "accessInvalidTarget", nil)
+}
+
+// AccessChooseFile says "选择现有 Access 数据库文件"
+// in the language the app shows.
+func AccessChooseFile() string { return In(i18n.Locale()).AccessChooseFile() }
+
+// AccessChooseFile says "选择现有 Access 数据库文件"
+// in the language of msgs.
+func (msgs Messages) AccessChooseFile() string {
+	return Catalog.Format(msgs.locale, "accessChooseFile", nil)
+}
+
 // Db2Target says "Db2 数据库"
 // in the language the app shows.
 func Db2Target() string { return In(i18n.Locale()).Db2Target() }

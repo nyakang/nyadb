@@ -14,6 +14,7 @@ const (
 	ManticoreSearch Kind = "manticoresearch"
 	PrestoSQL       Kind = "prestosql"
 	Databend        Kind = "databend"
+	Access          Kind = "access"
 	DB2             Kind = "db2"
 	Firebird        Kind = "firebird"
 	ZooKeeper       Kind = "zookeeper"
@@ -141,6 +142,7 @@ type Profile struct {
 	ManticoreOptions       ManticoreOptions
 	PrestoSQLOptions       PrestoSQLOptions
 	DatabendOptions        DatabendOptions
+	AccessOptions          AccessOptions
 	DB2Options             DB2Options
 	FirebirdOptions        FirebirdOptions
 	ZooKeeperOptions       ZooKeeperOptions
