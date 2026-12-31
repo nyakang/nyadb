@@ -11,7 +11,7 @@ import (
 type SchemaAgentOptions packageConnectionOptions
 
 func (k Kind) IsSchemaAgent() bool {
-	return k == Xugu || k == YashanDB || k == Oscar || k == Vastbase || k == GBase8c
+	return k == Xugu || k == YashanDB || k == Oscar || k == Vastbase || k == GBase8c || k == HighGo
 }
 
 var schemaAgentDatabase = regexp.MustCompile(`^[\p{L}\p{N}_][\p{L}\p{N}_$-]{0,127}$`)
@@ -34,7 +34,7 @@ func ValidSchemaAgentPassword(kind Kind, v string) bool {
 	switch kind {
 	case Xugu:
 		return strings.TrimSpace(v) == v && !strings.ContainsAny(v, ";\r\n")
-	case YashanDB, Oscar, Vastbase, GBase8c:
+	case YashanDB, Oscar, Vastbase, GBase8c, HighGo:
 		return true
 	}
 	return false

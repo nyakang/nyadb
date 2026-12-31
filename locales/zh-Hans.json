@@ -4666,6 +4666,8 @@
   "dremioInvalidTarget": "请检查 Dremio 主机和用户名",
   "dremioModeLabel": "连接模式：",
   "dremioMode": "Dremio 连接模式",
+  "schemaAgentHighGoName": "瀚高 HighGo",
+  "schemaAgentHighGoPlain": "瀚高当前仅支持未加密连接。数据库名需与服务器返回的名称一致。",
   "schemaAgentVastbaseName": "海量 Vastbase",
   "schemaAgentGBase8cName": "南大通用 GBase 8c",
   "schemaAgentVastbasePlain": "Vastbase 支持 PG、A、B 和 MSSQL 模式。当前仅支持未加密连接。",

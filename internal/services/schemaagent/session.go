@@ -24,6 +24,8 @@ func Product(kind connections.Kind) (driverstore.Product, error) {
 	switch kind {
 	case connections.Xugu, connections.Vastbase:
 		return driverstore.Product{Key: string(kind), Runtime: "native"}, nil
+	case connections.HighGo:
+		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.highgo.HighgoAgent"}, nil
 	case connections.GBase8c:
 		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.gbase8c.Gbase8cAgent"}, nil
 	case connections.Oscar:
@@ -105,6 +107,11 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 		catalogSQL = "SELECT CASE WHEN " + productMode + " AND pg_catalog.current_setting('standard_conforming_strings')='on' THEN pg_catalog.current_database()::text END, pg_catalog.current_setting('sql_compatibility')"
 		split = sqltext.SplitOpenGauss
 	}
+	if c.Kind == connections.HighGo {
+		// version() reports upstream PostgreSQL. Check the actual kernel on
+		// each physical connection and bind the writer to the same release.
+		catalogSQL = "SELECT CASE WHEN pg_catalog.kernel_version() LIKE 'HighGo Database %' AND pg_catalog.current_setting('standard_conforming_strings')='on' THEN pg_catalog.current_database()::text END, pg_catalog.kernel_version()::text"
+	}
 	var runtime *driverstore.Runtime
 	if product.Runtime == "java" {
 		// The default Java pool retries failed authentication until the timeout.
@@ -143,7 +150,7 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 	if err != nil {
 		return nil, err
 	}
-	if c.Kind == connections.Vastbase || c.Kind == connections.GBase8c {
+	if c.Kind == connections.Vastbase || c.Kind == connections.GBase8c || c.Kind == connections.HighGo {
 		if len(set.Columns) != 2 || len(set.Rows) != 1 || set.Rows[0][1].Kind != contract.Text || set.Rows[0][1].Text == "" || set.Rows[0][1].Truncated {
 			return nil, agentbridge.ErrProtocol
 		}
@@ -240,7 +247,7 @@ func (s *Session) decodeValue(typ string, raw json.RawMessage) (contract.Cell, e
 		typ = "SMALLINT"
 	}
 	// These drivers report the NAME type for CURRENT_DATABASE and CURRENT_SCHEMA.
-	if (s.desc.Kind == connections.Oscar || s.desc.Kind == connections.GBase8c || s.desc.Kind == connections.Vastbase) && strings.EqualFold(typ, "name") {
+	if (s.desc.Kind == connections.Oscar || s.desc.Kind == connections.GBase8c || s.desc.Kind == connections.Vastbase || s.desc.Kind == connections.HighGo) && strings.EqualFold(typ, "name") {
 		typ = "VARCHAR"
 	}
 	return agentbridge.DecodeStandardValue(typ, raw)

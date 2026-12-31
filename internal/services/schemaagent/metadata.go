@@ -144,7 +144,7 @@ func (s *Session) viewSource(ctx context.Context, o contract.ObjectRef) (string,
 		return source.Source, nil
 	}
 	sql := "SELECT TEXT FROM ALL_VIEWS WHERE OWNER=" + literal(o.Schema) + " AND VIEW_NAME=" + literal(o.Name)
-	if s.desc.Kind == connections.GBase8c {
+	if s.desc.Kind == connections.GBase8c || s.desc.Kind == connections.HighGo {
 		sql = "SELECT pg_catalog.pg_get_viewdef(c.oid,true) FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='v' AND n.nspname=" + pgText(o.Schema) + " AND c.relname=" + pgText(o.Name)
 	}
 	set, err := s.dataQuery(ctx, sql, 1)
@@ -208,7 +208,7 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 			return nil, err
 		}
 	}
-	if s.desc.Kind == connections.GBase8c || s.desc.Kind == connections.Vastbase {
+	if s.mode != "" {
 		// GBase 8c B mode reports a nullable PK through JDBC even though
 		// pg_attribute has attnotnull. Recheck the exact table and column
 		// order, since JDBC uses patterns and Vastbase B omits resolved_schema.

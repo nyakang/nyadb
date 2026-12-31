@@ -4666,6 +4666,8 @@
   "dremioInvalidTarget": "Check the Dremio host and username",
   "dremioModeLabel": "Connection mode:",
   "dremioMode": "Dremio connection mode",
+  "schemaAgentHighGoName": "HighGo",
+  "schemaAgentHighGoPlain": "HighGo supports unencrypted connections only. Match the database name returned by the server.",
   "schemaAgentVastbaseName": "Vastbase",
   "schemaAgentGBase8cName": "GBase 8c",
   "schemaAgentVastbasePlain": "Vastbase supports PG, A, B and MSSQL modes over unencrypted connections.",

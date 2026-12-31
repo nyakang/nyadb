@@ -21,6 +21,7 @@ import (
 // Each fixture owns NYADB.GRID_TEST (ID primary key, LABEL, PRICE, ENABLED)
 // and GRID_VIEW (ID, LABEL). Row 1 contains 你好 and row 2 has a NULL label.
 func TestVastbaseSession(t *testing.T) { verifySchemaAgent(t, connections.Vastbase) }
+func TestHighGoSession(t *testing.T)   { verifySchemaAgent(t, connections.HighGo) }
 func TestGBase8cSession(t *testing.T)  { verifySchemaAgent(t, connections.GBase8c) }
 func TestOscarSession(t *testing.T)    { verifySchemaAgent(t, connections.Oscar) }
 func TestXuguSession(t *testing.T)     { verifySchemaAgent(t, connections.Xugu) }
@@ -74,7 +75,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	}
 	defer opened.Close()
 	s := opened.(*Session)
-	lower := kind == connections.Vastbase || kind == connections.GBase8c
+	lower := kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.HighGo
 	ident := func(name string) string {
 		if lower {
 			return strings.ToLower(name)

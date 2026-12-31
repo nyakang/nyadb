@@ -263,7 +263,7 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		return normalizeAccessProfile(p)
 	case DB2:
 		return normalizeDB2Profile(p)
-	case Xugu, YashanDB, Oscar, Vastbase, GBase8c:
+	case Xugu, YashanDB, Oscar, Vastbase, GBase8c, HighGo:
 		return normalizeSchemaAgent(p)
 	case Kylin:
 		return normalizeKylinProfile(p)

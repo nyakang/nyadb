@@ -21,6 +21,7 @@ import (
 )
 
 func TestVastbasePublicWorkbench(t *testing.T) { verifySchemaWorkbench(t, connections.Vastbase) }
+func TestHighGoPublicWorkbench(t *testing.T)   { verifySchemaWorkbench(t, connections.HighGo) }
 func TestGBase8cPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.GBase8c) }
 func TestOscarPublicWorkbench(t *testing.T)    { verifySchemaWorkbench(t, connections.Oscar) }
 func TestXuguPublicWorkbench(t *testing.T)     { verifySchemaWorkbench(t, connections.Xugu) }
@@ -44,7 +45,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	schema := strings.ToUpper(login.Username)
 	name := fmt.Sprintf("NYAUI%d", time.Now().UnixNano())
 	idColumn, labelColumn := "ID", "LABEL"
-	if kind == connections.Vastbase || kind == connections.GBase8c {
+	if kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.HighGo {
 		schema, name = strings.ToLower(schema), strings.ToLower(name)
 		idColumn, labelColumn = "id", "label"
 	}

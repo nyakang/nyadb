@@ -47508,6 +47508,26 @@ func (msgs Messages) DremioMode() string {
 	return Catalog.Format(msgs.locale, "dremioMode", nil)
 }
 
+// SchemaAgentHighGoName says "瀚高 HighGo"
+// in the language the app shows.
+func SchemaAgentHighGoName() string { return In(i18n.Locale()).SchemaAgentHighGoName() }
+
+// SchemaAgentHighGoName says "瀚高 HighGo"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentHighGoName() string {
+	return Catalog.Format(msgs.locale, "schemaAgentHighGoName", nil)
+}
+
+// SchemaAgentHighGoPlain says "瀚高当前仅支持未加密连接。数据库名需与服务器返回的名称一致。"
+// in the language the app shows.
+func SchemaAgentHighGoPlain() string { return In(i18n.Locale()).SchemaAgentHighGoPlain() }
+
+// SchemaAgentHighGoPlain says "瀚高当前仅支持未加密连接。数据库名需与服务器返回的名称一致。"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentHighGoPlain() string {
+	return Catalog.Format(msgs.locale, "schemaAgentHighGoPlain", nil)
+}
+
 // SchemaAgentVastbaseName says "海量 Vastbase"
 // in the language the app shows.
 func SchemaAgentVastbaseName() string { return In(i18n.Locale()).SchemaAgentVastbaseName() }
