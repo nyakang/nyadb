@@ -167,6 +167,14 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	run("INSERT INTO " + schema + ".ITEMS VALUES (1,'original')")
 	run("CREATE VIEW " + schema + ".V_ITEMS AS SELECT * FROM " + schema + ".ITEMS")
 	defer run("DROP VIEW " + schema + ".V_ITEMS")
+	run("CREATE FUNCTION " + schema + ".CALC(A INTEGER) RETURNS INTEGER SPECIFIC " + schema + ".CALCI LANGUAGE SQL RETURN A+11")
+	defer run("DROP SPECIFIC FUNCTION " + schema + ".CALCI")
+	run("CREATE FUNCTION " + schema + ".CALC(A VARCHAR(40)) RETURNS VARCHAR(41) SPECIFIC " + schema + ".CALCT LANGUAGE SQL RETURN A || '文'")
+	defer run("DROP SPECIFIC FUNCTION " + schema + ".CALCT")
+	run("CREATE PROCEDURE " + schema + ".PURGE() SPECIFIC " + schema + ".ALLROWS LANGUAGE SQL DELETE FROM " + schema + ".ITEMS")
+	defer run("DROP SPECIFIC PROCEDURE " + schema + ".ALLROWS")
+	run("CREATE PROCEDURE " + schema + ".PURGE(IN K INTEGER) SPECIFIC " + schema + ".ONEROW LANGUAGE SQL DELETE FROM " + schema + ".ITEMS WHERE ID=K")
+	defer run("DROP SPECIFIC PROCEDURE " + schema + ".ONEROW")
 	var services ui.Services
 	tt = ui.NewTester(func(c *ui.Context) { services = c.Services(); s.View(c) }, 1400, 950)
 	click("连接所选数据库")
@@ -177,10 +185,46 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	s.openMySQLDatabase(services, schema, true)
 	wait(func() bool { return s.sessions.Current().Pending == "" })
 	items := s.sessions.Current().Cache[schema]
-	if len(items) != 2 {
+	if len(items) != 6 || !s.toolbarActionAvailable("函数") || !s.toolbarActionAvailable("其它") {
 		t.Fatal("missing Db2 objects", s.sessions.Current().Errors)
 	}
+	ns := contract.NamespaceRef{ProfileID: p.ID, Catalog: p.Database, Schema: schema}
+	programs := map[contract.ObjectRef]string{
+		ns.Object("function", `"CALC" SPECIFIC "CALCI"`):     "RETURN A+11",
+		ns.Object("function", `"CALC" SPECIFIC "CALCT"`):     "RETURN A || '文'",
+		ns.Object("procedure", `"PURGE" SPECIFIC "ALLROWS"`): "ALLROWS LANGUAGE SQL DELETE FROM",
+		ns.Object("procedure", `"PURGE" SPECIFIC "ONEROW"`):  "WHERE ID=K",
+	}
+	for _, key := range s.navigation.Children(navigation.DatabaseNode(p.ID, schema).Key()) {
+		category := navigation.Parse(key).Category
+		if category != "函数" && category != "存储过程" {
+			continue
+		}
+		s.navigation.Tree.Open.Add(key)
+		for _, child := range s.navigation.Children(key) {
+			node := navigation.Parse(child)
+			s.submitNavigation(services, node)
+			tt.Frame()
+			tab := s.currentTab()
+			if tab == nil || tab.kind != tabProgram || tab.object == nil {
+				t.Fatal("Db2 program not opened")
+			}
+			ref := tab.object.Object()
+			fragment, ok := programs[ref]
+			if !ok || ref.Name != node.Object || !strings.Contains(tab.object.ProgramData().Definition, fragment) {
+				t.Fatal("wrong Db2 program", node.Object)
+			}
+			delete(programs, ref)
+			capture(fmt.Sprintf("program-%s-%d", ref.Kind, len(programs)))
+		}
+	}
+	if len(programs) != 0 || run("SELECT COUNT(*) FROM " + schema + ".ITEMS").Sets[0].Rows[0][0].Text != "1" {
+		t.Fatal("missing Db2 overload or procedure executed")
+	}
 	for _, item := range items {
+		if item.Ref.Kind == "function" || item.Ref.Kind == "procedure" {
+			continue
+		}
 		s.submitNavigation(services, navigation.Node{Kind: "object", ProfileID: p.ID, Database: schema, Object: item.Name, Category: item.Kind})
 		grid := s.currentTab().data
 		if grid == nil || grid.Object() != item.Ref {

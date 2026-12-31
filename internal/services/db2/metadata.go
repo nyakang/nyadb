@@ -32,16 +32,16 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 		return nil, connections.ErrInvalid
 	}
 	var items []struct {
-		Name, Schema, Comment string
-		Type                  string `json:"object_type"`
+		Name, Comment string
+		Type          string `json:"table_type"`
 	}
-	if err := s.read(ctx, "list_objects", map[string]string{"schema": n.Schema}, &items); err != nil {
+	if err := s.read(ctx, "list_tables", map[string]string{"schema": n.Schema}, &items); err != nil {
 		return nil, err
 	}
 	out := make([]contract.DBObject, 0, len(items))
-	seen := map[contract.ObjectRef]int{}
+	seen := map[contract.ObjectRef]bool{}
 	for _, item := range items {
-		if item.Schema != n.Schema || !sqltext.ValidName(item.Name) {
+		if !sqltext.ValidName(item.Name) {
 			return nil, agentbridge.ErrProtocol
 		}
 		var label string
@@ -50,33 +50,56 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 			label = "表"
 		case "VIEW":
 			label = "视图"
-		case "PROCEDURE":
-			label = "存储过程"
 		default:
 			return nil, contract.ErrUnsupported
 		}
 		ref := n.Object(strings.ToLower(item.Type), item.Name)
-		if i, ok := seen[ref]; ok {
-			if ref.Kind != "procedure" {
-				return nil, agentbridge.ErrProtocol
-			}
-			out[i].Status = "unsupported_overload"
-			continue
+		if seen[ref] {
+			return nil, agentbridge.ErrProtocol
 		}
-		seen[ref] = len(out)
+		seen[ref] = true
 		out = append(out, contract.DBObject{Ref: ref, Name: item.Name, Kind: label, Engine: "Db2", Comment: item.Comment})
 	}
-	for i, item := range out {
-		if item.Ref.Kind == "procedure" && item.Status == "" {
-			definition, err := s.source(ctx, item.Ref)
-			if err != nil {
-				return nil, err
+	// DBX get_object_source returns the first routine under a name, regardless
+	// of kind or overload. SPECIFICNAME identifies each standalone routine
+	// even when another overload is added or dropped.
+	sql := `SELECT ROUTINETYPE, ROUTINENAME, SPECIFICNAME, TEXT
+ FROM SYSCAT.ROUTINES
+ WHERE ROUTINEMODULENAME IS NULL AND ROUTINETYPE IN ('P','F')
+ AND ROUTINESCHEMA=` + literal(n.Schema) + " ORDER BY ROUTINETYPE,ROUTINENAME,SPECIFICNAME"
+	set, err := s.dataQuery(ctx, sql, 10000)
+	if err != nil {
+		return nil, err
+	}
+	if len(set.Columns) != 4 {
+		return nil, agentbridge.ErrProtocol
+	}
+	for _, r := range set.Rows {
+		for _, v := range r[:3] {
+			if v.Kind != contract.Text || v.Truncated || !sqltext.ValidName(v.Text) {
+				return nil, agentbridge.ErrProtocol
 			}
-			out[i].Definition = definition
 		}
+		if r[3].Truncated || r[3].Kind != contract.Text && r[3].Kind != contract.Null {
+			return nil, agentbridge.ErrProtocol
+		}
+		kind, label := "procedure", "存储过程"
+		if r[0].Text == "F" {
+			kind, label = "function", "函数"
+		} else if r[0].Text != "P" {
+			return nil, agentbridge.ErrProtocol
+		}
+		name := ident(r[1].Text) + " SPECIFIC " + ident(r[2].Text)
+		ref := n.Object(kind, name)
+		if seen[ref] {
+			return nil, agentbridge.ErrProtocol
+		}
+		seen[ref] = true
+		out = append(out, contract.DBObject{Ref: ref, Name: name, Kind: label, Engine: "Db2", Definition: r[3].Text})
 	}
 	return out, nil
 }
+
 func (s *Session) source(ctx context.Context, o contract.ObjectRef) (string, error) {
 	var source struct {
 		Name, Schema, Source string

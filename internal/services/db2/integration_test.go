@@ -140,8 +140,14 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	run(q, "COMMENT ON COLUMN ITEMS.LABEL IS 'item caption'")
 	run(q, "CREATE VIEW V_ITEMS AS SELECT ID, LABEL FROM ITEMS")
 	created = append(created, "VIEW "+schema+".V_ITEMS")
-	run(q, "CREATE PROCEDURE GET_COUNT(OUT N INTEGER) LANGUAGE SQL READS SQL DATA SELECT COUNT(*) INTO N FROM "+schema+".ITEMS")
-	created = append(created, "PROCEDURE "+schema+".GET_COUNT")
+	run(q, "CREATE PROCEDURE GET_COUNT(OUT N INTEGER) SPECIFIC COUNT_ALL LANGUAGE SQL READS SQL DATA SELECT COUNT(*) INTO N FROM "+schema+".ITEMS")
+	created = append(created, "SPECIFIC PROCEDURE "+schema+".COUNT_ALL")
+	run(q, "CREATE PROCEDURE GET_COUNT(IN K INTEGER, OUT N INTEGER) SPECIFIC COUNT_ONE LANGUAGE SQL READS SQL DATA SELECT COUNT(*) INTO N FROM "+schema+".ITEMS WHERE ID=K")
+	created = append(created, "SPECIFIC PROCEDURE "+schema+".COUNT_ONE")
+	run(q, "CREATE FUNCTION PLUS_ONE(A INTEGER) RETURNS INTEGER SPECIFIC PLUS_INT LANGUAGE SQL RETURN A+1")
+	created = append(created, "SPECIFIC FUNCTION "+schema+".PLUS_INT")
+	run(q, "CREATE FUNCTION PLUS_ONE(A VARCHAR(40)) RETURNS VARCHAR(41) SPECIFIC PLUS_TXT LANGUAGE SQL RETURN A || '一'")
+	created = append(created, "SPECIFIC FUNCTION "+schema+".PLUS_TXT")
 	r := run(q, "INSERT INTO ITEMS VALUES(1,'semi;colon',12.34); SELECT ID,LABEL,PRICE FROM ITEMS")
 	if len(r.Steps) != 2 || len(r.Sets) == 0 {
 		t.Fatal("lost statement results")
@@ -170,18 +176,28 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	if !found {
 		t.Fatal("missing namespace")
 	}
+	programs := map[contract.ObjectRef]string{
+		n.Object("procedure", `"GET_COUNT" SPECIFIC "COUNT_ALL"`): "SPECIFIC COUNT_ALL",
+		n.Object("procedure", `"GET_COUNT" SPECIFIC "COUNT_ONE"`): "WHERE ID=K",
+		n.Object("function", `"PLUS_ONE" SPECIFIC "PLUS_INT"`):    "RETURN A+1",
+		n.Object("function", `"PLUS_ONE" SPECIFIC "PLUS_TXT"`):    "RETURN A || '一'",
+	}
 	items, err := s.Browse(ctx, n)
-	if err != nil || len(items) != 3 {
+	if err != nil || len(items) != 2+len(programs) {
 		t.Fatal("browse", items, err)
 	}
 	for _, item := range items {
 		if item.Ref.Namespace() != n {
 			t.Fatal("lost namespace")
 		}
-		if item.Ref.Kind == "procedure" {
-			if !strings.Contains(item.Definition, "GET_COUNT") {
-				t.Fatal("missing procedure source")
+		if fragment, ok := programs[item.Ref]; ok {
+			if !strings.Contains(item.Definition, fragment) {
+				t.Fatal("wrong routine definition", item.Name)
 			}
+			if _, err := s.TableMetadata(ctx, item.Ref); !errors.Is(err, contract.ErrUnsupported) {
+				t.Fatal("routine accepted as a table")
+			}
+			delete(programs, item.Ref)
 			continue
 		}
 		meta, err := s.TableMetadata(ctx, item.Ref)
@@ -191,6 +207,9 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 		if item.Ref.Kind == "table" && (len(meta.Columns) != 3 || meta.Columns[0].Nullable || meta.Columns[0].Key != "PRI" || meta.Columns[1].Comment != "item caption" || meta.Columns[1].Default == nil || len(meta.Indexes) == 0 || !meta.Indexes[0].Unique) {
 			t.Fatalf("table information: %+v", meta)
 		}
+	}
+	if len(programs) != 0 {
+		t.Fatal("missing Db2 routines")
 	}
 	if _, err = s.Browse(ctx, contract.NamespaceRef{ProfileID: 99, Catalog: n.Catalog, Schema: n.Schema}); !errors.Is(err, connections.ErrInvalid) {
 		t.Fatal("foreign profile", err)
