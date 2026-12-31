@@ -105,3 +105,38 @@ func TestVastbaseTLSURIAndPicker(t *testing.T) {
 		t.Fatal("accepted CA without verification")
 	}
 }
+
+func TestVastbaseClientIdentityURI(t *testing.T) {
+	dir := t.TempDir()
+	cert, key := filepath.Join(dir, "client.crt"), filepath.Join(dir, "client.key")
+	for _, tc := range []struct {
+		uri  string
+		keep bool
+	}{
+		{"user@host/next", true},
+		{"user@host/next?sslmode=verify-full", true},
+		{"user@other/next", false},
+		{"other@host/next", false},
+		{"user@host:6000/next", false},
+		{"user@host/next?sslmode=require", false},
+		{"user@host/next?sslmode=disable", false},
+	} {
+		s := New(Dependencies{})
+		if err := s.ImportURI("vastbase://user@host/db?sslmode=verify-full"); err != nil {
+			t.Fatal(err)
+		}
+		v := s.EngineFileVersion()
+		s.SelectEngineFile(VastbaseCertificateFile, -1, v, cert)
+		s.SelectEngineFile(VastbaseKeyFile, -1, v, key)
+		s.BeginURIFromEditor()
+		if err := s.ImportURI("vastbase://" + tc.uri); err != nil {
+			t.Fatal(err)
+		}
+		s.SelectEngineFile(VastbaseKeyFile, -1, v, "stale.key")
+		a := s.connectionDraft.SchemaAgentOptions
+		if tc.keep && (a.ClientCertFile != cert || a.ClientKeyFile != key) || !tc.keep && (a.ClientCertFile != "" || a.ClientKeyFile != "") {
+			t.Fatal(tc.uri)
+		}
+		s.Close()
+	}
+}

@@ -10,10 +10,13 @@ import (
 // SchemaAgentOptions pins the product-specific native or Java package.
 type SchemaAgentOptions struct {
 	packageConnectionOptions
-	CAFile string `json:"ca_file,omitempty"`
+	CAFile         string `json:"ca_file,omitempty"`
+	ClientCertFile string `json:"client_cert_file,omitempty"`
+	ClientKeyFile  string `json:"client_key_file,omitempty"`
 }
 
-func ValidVastbaseCAFile(path string) bool {
+// ValidVastbaseTLSFile permits an optional absolute path, never file contents.
+func ValidVastbaseTLSFile(path string) bool {
 	return path == "" || filepath.IsAbs(path) && validEngineText(path, 4096)
 }
 
@@ -38,13 +41,16 @@ func normalizeSchemaAgent(p Profile) (Profile, error) {
 				return p, ErrInvalid
 			}
 		case "verify-ca", "verify-full":
-			if !ValidVastbaseCAFile(a.CAFile) {
+			if !ValidVastbaseTLSFile(a.CAFile) {
 				return p, ErrInvalid
 			}
 		default:
 			return p, ErrInvalid
 		}
-	} else if p.TLSMode != "" || a.CAFile != "" {
+		if (a.ClientCertFile == "") != (a.ClientKeyFile == "") || p.TLSMode == "disable" && a.ClientCertFile != "" || !ValidVastbaseTLSFile(a.ClientCertFile) || !ValidVastbaseTLSFile(a.ClientKeyFile) {
+			return p, ErrInvalid
+		}
+	} else if p.TLSMode != "" || a.CAFile != "" || a.ClientCertFile != "" || a.ClientKeyFile != "" {
 		return p, ErrInvalid
 	}
 	_, err := normalizeJDBCServer(managedJDBCServer{Host: p.Host, Port: int(p.Port), Database: p.Database, Username: p.Username, DriverVersion: a.DriverVersion, DriverSHA256: a.DriverSHA256, ConnectTimeoutSeconds: a.ConnectTimeoutSeconds, QueryTimeoutSeconds: a.QueryTimeoutSeconds}, int(p.Port), schemaAgentDatabase, true)

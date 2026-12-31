@@ -3,6 +3,7 @@ package schemaagent
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -66,11 +67,20 @@ type Session struct {
 	closeErr       error
 }
 
+var errVastbaseClientPair = errors.New("cannot load matching Vastbase client certificate and private key")
+
 func (p Provider) Open(ctx context.Context, profile connections.Profile, password string) (contract.Session, error) {
 	c, err := connections.NormalizeProfile(profile)
 	a := c.SchemaAgentOptions
 	if err != nil || ctx == nil || c.ID <= 0 || a.DriverVersion == "" || password == "" || !connections.ValidSchemaAgentPassword(c.Kind, password) {
 		return nil, connections.ErrInvalid
+	}
+	if c.Kind == connections.Vastbase && a.ClientCertFile != "" {
+		// The native driver can ignore missing files or emit a non-protocol
+		// diagnostic for a mismatched pair. Reject both before connecting.
+		if _, err := tls.LoadX509KeyPair(a.ClientCertFile, a.ClientKeyFile); err != nil {
+			return nil, errVastbaseClientPair
+		}
 	}
 	product, err := Product(c.Kind)
 	if err != nil {
@@ -166,6 +176,10 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 		params["url_params"] = "sslmode=" + c.TLSMode
 		if a.CAFile != "" {
 			params["ca_cert_path"] = a.CAFile
+		}
+		if a.ClientCertFile != "" {
+			params["client_cert_path"] = a.ClientCertFile
+			params["client_key_path"] = a.ClientKeyFile
 		}
 	} else if c.Kind == connections.GBase8s {
 		params["gbase_server"] = "gbase8s"

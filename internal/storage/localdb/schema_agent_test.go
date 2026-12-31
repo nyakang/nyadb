@@ -22,6 +22,8 @@ func TestSchemaAgentPinIsolation(t *testing.T) {
 		if kind == connections.Vastbase {
 			p.TLSMode = "verify-full"
 			p.SchemaAgentOptions.CAFile = filepath.Join(t.TempDir(), "root.pem")
+			p.SchemaAgentOptions.ClientCertFile = filepath.Join(t.TempDir(), "client.pem")
+			p.SchemaAgentOptions.ClientKeyFile = filepath.Join(t.TempDir(), "key.pem")
 		}
 		saved, err := store.Create(context.Background(), p)
 		if err != nil {

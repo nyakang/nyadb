@@ -369,6 +369,12 @@ func Run() error {
 				title = locales.Text("导入 ZooKeeper 驱动包")
 				filters = []mygo.FileFilter{{Name: "NyaDB driver packages", Extensions: []string{"zip"}}}
 			}
+			if kind == shell.VastbaseCertificateFile {
+				title = locales.Text("选择 Vastbase 客户端证书")
+			}
+			if kind == shell.VastbaseKeyFile {
+				title = locales.Text("选择 Vastbase 客户端密钥")
+			}
 			if kind == shell.VastbaseCAFile {
 				title = locales.Text("选择 Vastbase CA 证书")
 			}

@@ -144,6 +144,10 @@ func (s *State) selectCAOnlyTLSFile(kind EngineFile, path string) bool {
 			return true
 		}
 		expected, slot = connections.Vastbase, &s.connectionDraft.SchemaAgentOptions.CAFile
+	case VastbaseCertificateFile:
+		expected, slot = connections.Vastbase, &s.connectionDraft.SchemaAgentOptions.ClientCertFile
+	case VastbaseKeyFile:
+		expected, slot = connections.Vastbase, &s.connectionDraft.SchemaAgentOptions.ClientKeyFile
 	case ElasticsearchCAFile:
 		expected, slot = connections.Elasticsearch, &s.connectionDraft.ElasticsearchOptions.CAFile
 	case EasysearchCAFile:

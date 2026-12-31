@@ -101,9 +101,12 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 			return store.Import(ctx, product, file)
 		},
 	})
-	var tlsMode, caFile string
+	var tlsMode, caFile, certFile, keyFile string
 	if kind == connections.Vastbase {
 		tlsMode = os.Getenv("NYADB_VASTBASE_TLS")
+		if os.Getenv("NYADB_VASTBASE_MTLS") == "1" {
+			certFile, keyFile = filepath.Join(dir, "nyadb.crt"), filepath.Join(dir, "nyadb.key")
+		}
 		if tlsMode == "" {
 			tlsMode = "disable"
 		}
@@ -111,7 +114,16 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 			caFile = filepath.Join(dir, "ca.pem")
 		}
 	}
+	selectedKey := keyFile
 	s.SetEngineFilePicker(func(k EngineFile, row int, v uint64) {
+		if k == VastbaseCertificateFile && certFile != "" {
+			s.SelectEngineFile(k, row, v, certFile)
+			return
+		}
+		if k == VastbaseKeyFile && keyFile != "" {
+			s.SelectEngineFile(k, row, v, selectedKey)
+			return
+		}
 		if k == VastbaseCAFile && caFile != "" {
 			s.SelectEngineFile(k, row, v, caFile)
 			return
@@ -210,6 +222,10 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		if caFile != "" {
 			click("选择 Vastbase CA 证书")
 		}
+		if certFile != "" {
+			click("选择 Vastbase 客户端证书")
+			click("选择 Vastbase 客户端密钥")
+		}
 	}
 	input("连接超时（秒）", "100")
 	input("查询超时（秒）", "60")
@@ -217,6 +233,23 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	click("常规")
 	input("连接密码", login.Password)
 	click("保存凭据")
+	if certFile != "" && tlsMode == "verify-full" {
+		click("高级")
+		selectedKey = filepath.Join(dir, "mismatch.key")
+		click("选择 Vastbase 客户端密钥")
+		click("常规")
+		click("测试连接")
+		wait(func() bool { return !s.connectionEditor.Testing() })
+		msg := s.connectionEditor.Error()
+		if !strings.Contains(msg, "Vastbase client certificate") || strings.Contains(msg, login.Password) || strings.Contains(msg, selectedKey) {
+			t.Fatal("missing safe TLS pair error")
+		}
+		capture("mismatch")
+		click("高级")
+		selectedKey = keyFile
+		click("选择 Vastbase 客户端密钥")
+		click("常规")
+	}
 	click("测试连接")
 	wait(func() bool { return !s.connectionEditor.Testing() })
 	if s.connectionEditor.Error() != "" || !tt.HasText(desc.Label+" 连接测试成功（已关闭测试会话）") {
@@ -241,7 +274,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		t.Fatal("lost saved settings")
 	}
 
-	if p.TLSMode != tlsMode || p.SchemaAgentOptions.CAFile != caFile {
+	if p.TLSMode != tlsMode || p.SchemaAgentOptions.CAFile != caFile || p.SchemaAgentOptions.ClientCertFile != certFile || p.SchemaAgentOptions.ClientKeyFile != keyFile {
 		t.Fatal("lost saved TLS settings")
 	}
 

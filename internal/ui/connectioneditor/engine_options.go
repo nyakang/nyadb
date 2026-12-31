@@ -123,6 +123,8 @@ const (
 	KylinDriverPackageFile
 	SchemaAgentDriverPackageFile
 	VastbaseCAFile
+	VastbaseCertificateFile
+	VastbaseKeyFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }

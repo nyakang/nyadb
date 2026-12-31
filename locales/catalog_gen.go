@@ -47658,6 +47658,66 @@ func (msgs Messages) VastbaseCAFile() string {
 	return Catalog.Format(msgs.locale, "vastbaseCAFile", nil)
 }
 
+// VastbaseCertFile says "Vastbase 客户端证书"
+// in the language the app shows.
+func VastbaseCertFile() string { return In(i18n.Locale()).VastbaseCertFile() }
+
+// VastbaseCertFile says "Vastbase 客户端证书"
+// in the language of msgs.
+func (msgs Messages) VastbaseCertFile() string {
+	return Catalog.Format(msgs.locale, "vastbaseCertFile", nil)
+}
+
+// VastbaseKeyFile says "Vastbase 客户端密钥"
+// in the language the app shows.
+func VastbaseKeyFile() string { return In(i18n.Locale()).VastbaseKeyFile() }
+
+// VastbaseKeyFile says "Vastbase 客户端密钥"
+// in the language of msgs.
+func (msgs Messages) VastbaseKeyFile() string {
+	return Catalog.Format(msgs.locale, "vastbaseKeyFile", nil)
+}
+
+// VastbaseChooseCert says "选择 Vastbase 客户端证书"
+// in the language the app shows.
+func VastbaseChooseCert() string { return In(i18n.Locale()).VastbaseChooseCert() }
+
+// VastbaseChooseCert says "选择 Vastbase 客户端证书"
+// in the language of msgs.
+func (msgs Messages) VastbaseChooseCert() string {
+	return Catalog.Format(msgs.locale, "vastbaseChooseCert", nil)
+}
+
+// VastbaseChooseKey says "选择 Vastbase 客户端密钥"
+// in the language the app shows.
+func VastbaseChooseKey() string { return In(i18n.Locale()).VastbaseChooseKey() }
+
+// VastbaseChooseKey says "选择 Vastbase 客户端密钥"
+// in the language of msgs.
+func (msgs Messages) VastbaseChooseKey() string {
+	return Catalog.Format(msgs.locale, "vastbaseChooseKey", nil)
+}
+
+// VastbasePairPath says "请填写客户端证书和密钥的绝对路径或同时留空"
+// in the language the app shows.
+func VastbasePairPath() string { return In(i18n.Locale()).VastbasePairPath() }
+
+// VastbasePairPath says "请填写客户端证书和密钥的绝对路径或同时留空"
+// in the language of msgs.
+func (msgs Messages) VastbasePairPath() string {
+	return Catalog.Format(msgs.locale, "vastbasePairPath", nil)
+}
+
+// VastbasePairHint says "如需双向 TLS，请同时选择 PEM 格式的客户端证书和私钥。"
+// in the language the app shows.
+func VastbasePairHint() string { return In(i18n.Locale()).VastbasePairHint() }
+
+// VastbasePairHint says "如需双向 TLS，请同时选择 PEM 格式的客户端证书和私钥。"
+// in the language of msgs.
+func (msgs Messages) VastbasePairHint() string {
+	return Catalog.Format(msgs.locale, "vastbasePairHint", nil)
+}
+
 // VastbaseChooseCAFile says "选择 Vastbase CA 证书"
 // in the language the app shows.
 func VastbaseChooseCAFile() string { return In(i18n.Locale()).VastbaseChooseCAFile() }

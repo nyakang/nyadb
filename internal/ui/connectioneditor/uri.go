@@ -131,8 +131,13 @@ func (s *State) ImportURI(raw string) error {
 				if !strings.Contains(raw, "?") {
 					s.connectionDraft.TLSMode = original.TLSMode
 				}
-				if !vastbaseVerifiesServer(s.connectionDraft.TLSMode) || original.Host != parsed.Profile.Host || original.Port != parsed.Profile.Port {
-					s.connectionDraft.SchemaAgentOptions.CAFile = ""
+				a := &s.connectionDraft.SchemaAgentOptions
+				changedServer := original.Host != parsed.Profile.Host || original.Port != parsed.Profile.Port
+				if !vastbaseVerifiesServer(s.connectionDraft.TLSMode) || changedServer {
+					a.CAFile = ""
+				}
+				if changedServer || original.Username != parsed.Profile.Username || original.TLSMode != s.connectionDraft.TLSMode || s.connectionDraft.TLSMode == "disable" {
+					a.ClientCertFile, a.ClientKeyFile = "", ""
 				}
 			}
 		}

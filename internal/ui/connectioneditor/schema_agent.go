@@ -78,6 +78,7 @@ func (s *State) schemaAgentOptions(c *ui.Context, width float32, tab string) boo
 	}
 	theme.Form(c, connectionScaledFormWidth(c, width), func() {
 		if p := &s.connectionDraft; p.Kind == connections.Vastbase {
+			a := &p.SchemaAgentOptions
 			oldMode := p.TLSMode
 			theme.Field(c, locales.Text("TLS 模式："), func() {
 				connectionFormSelect(c, &p.TLSMode, []string{"disable", "require", "verify-ca", "verify-full"}, "Vastbase TLS 模式", 180, false)
@@ -86,12 +87,21 @@ func (s *State) schemaAgentOptions(c *ui.Context, width float32, tab string) boo
 				s.cancelMySQLConnectionTest()
 				s.engineFileVersion++
 				if !vastbaseVerifiesServer(p.TLSMode) {
-					p.SchemaAgentOptions.CAFile = ""
+					a.CAFile = ""
+				}
+				if p.TLSMode == "disable" {
+					a.ClientCertFile, a.ClientKeyFile = "", ""
 				}
 			}
 			vastbaseTLSHint(c, p.TLSMode)
+			const fileWidth = connectionFormMaxWidth - connectionFormLabelWidth
 			if vastbaseVerifiesServer(p.TLSMode) {
-				s.nativeTLSFile(c, "CA 证书", "Vastbase CA 证书", &p.SchemaAgentOptions.CAFile, VastbaseCAFile, connectionFormMaxWidth-connectionFormLabelWidth)
+				s.nativeTLSFile(c, "CA 证书", "Vastbase CA 证书", &a.CAFile, VastbaseCAFile, fileWidth)
+			}
+			if p.TLSMode != "disable" {
+				s.nativeTLSFile(c, "客户端证书", "Vastbase 客户端证书", &a.ClientCertFile, VastbaseCertificateFile, fileWidth)
+				s.nativeTLSFile(c, "客户端密钥", "Vastbase 客户端密钥", &a.ClientKeyFile, VastbaseKeyFile, fileWidth)
+				ui.Text(c, locales.Text("如需双向 TLS，请同时选择 PEM 格式的客户端证书和私钥。")).Wrap()
 			}
 		}
 		for i, label := range schemaAgentTimeoutLabels {
@@ -109,8 +119,16 @@ func (s *State) validateSchemaAgentDraft(p connections.Profile) (connections.Pro
 		}
 		*v = n
 	}
-	if p.Kind == connections.Vastbase && !connections.ValidVastbaseCAFile(a.CAFile) {
-		return p, fieldError("Vastbase CA 证书", "高级", "请填写 CA 证书的绝对路径或留空")
+	if p.Kind == connections.Vastbase {
+		if !connections.ValidVastbaseTLSFile(a.CAFile) {
+			return p, fieldError("Vastbase CA 证书", "高级", "请填写 CA 证书的绝对路径或留空")
+		}
+		if !connections.ValidVastbaseTLSFile(a.ClientCertFile) || a.ClientCertFile == "" && a.ClientKeyFile != "" {
+			return p, fieldError("Vastbase 客户端证书", "高级", "请填写客户端证书和密钥的绝对路径或同时留空")
+		}
+		if !connections.ValidVastbaseTLSFile(a.ClientKeyFile) || a.ClientKeyFile == "" && a.ClientCertFile != "" {
+			return p, fieldError("Vastbase 客户端密钥", "高级", "请填写客户端证书和密钥的绝对路径或同时留空")
+		}
 	}
 	if a.DriverVersion == "" || a.DriverSHA256 == "" {
 		return p, fieldError("数据库驱动包", "常规", "请选择或导入匹配的数据库驱动包")

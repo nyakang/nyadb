@@ -128,3 +128,30 @@ func TestVastbaseTLSOptions(t *testing.T) {
 		}
 	}
 }
+
+func TestVastbaseClientTLSFiles(t *testing.T) {
+	dir := t.TempDir()
+	cert, key := filepath.Join(dir, "client.crt"), filepath.Join(dir, "client.key")
+	p, _ := connections.Defaults(connections.Vastbase)
+	p.Name, p.Database = "Client", "db"
+	for _, mode := range []string{"disable", "require", "verify-ca", "verify-full"} {
+		p.TLSMode = mode
+		for _, pair := range [][2]string{{cert, key}, {cert, ""}, {"", key}, {"client.crt", key}, {cert, "client.key"}, {cert, key + "\n"}} {
+			p.SchemaAgentOptions.ClientCertFile, p.SchemaAgentOptions.ClientKeyFile = pair[0], pair[1]
+			_, err := connections.NormalizeProfile(p)
+			if (err == nil) != (mode != "disable" && pair[0] == cert && pair[1] == key) {
+				t.Error("unexpected client TLS result", mode)
+			}
+		}
+	}
+	p.Kind, p.TLSMode = connections.HighGo, ""
+	p.SchemaAgentOptions.ClientCertFile, p.SchemaAgentOptions.ClientKeyFile = cert, key
+	if _, err := connections.NormalizeProfile(p); err == nil {
+		t.Error("foreign client files")
+	}
+	for _, extra := range []string{"sslcert=file", "client_cert_path=file", "sslkey=file", "client_key_path=file"} {
+		if _, err := connections.ParseURI("jdbc:vastbase://user@host/db?" + extra); err == nil {
+			t.Error("imported local client files")
+		}
+	}
+}

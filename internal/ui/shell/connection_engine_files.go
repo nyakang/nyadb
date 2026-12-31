@@ -4,7 +4,11 @@ import "github.com/nyakang/nyadb/internal/ui/connectioneditor"
 
 type EngineFile = connectioneditor.EngineFile
 
-const VastbaseCAFile = connectioneditor.VastbaseCAFile
+const (
+	VastbaseCAFile          = connectioneditor.VastbaseCAFile
+	VastbaseCertificateFile = connectioneditor.VastbaseCertificateFile
+	VastbaseKeyFile         = connectioneditor.VastbaseKeyFile
+)
 const SchemaAgentDriverPackageFile = connectioneditor.SchemaAgentDriverPackageFile
 
 const (
