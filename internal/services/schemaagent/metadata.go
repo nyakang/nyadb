@@ -361,6 +361,9 @@ func (s *Session) tableDetails(ctx context.Context, t *contract.TableStructure) 
 		}
 		t.Indexes = append(t.Indexes, idx)
 	}
+	if s.desc.Kind == connections.GBase8c || s.desc.Kind == connections.HighGo || s.desc.Kind == connections.Vastbase {
+		return s.pgForeignKeys(ctx, t)
+	}
 	return nil
 }
 

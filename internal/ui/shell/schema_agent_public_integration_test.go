@@ -469,6 +469,11 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 			t.Fatal("discard after conflict")
 		}
 	}
+	pgCatalog := kind == connections.HighGo || kind == connections.GBase8c || kind == connections.Vastbase
+	if pgCatalog {
+		// The constraint adds system triggers. Finish grid edits first.
+		run("ALTER TABLE " + target + " ADD CONSTRAINT fk_owner FOREIGN KEY(enabled) REFERENCES " + target + "(id) ON UPDATE CASCADE ON DELETE SET NULL")
+	}
 	s.openMySQLStructure(services, schema, item.Name)
 	d := s.currentTab().object
 	if d == nil || d.Object() != item.Ref {
@@ -479,6 +484,13 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		t.Fatal("structure", d.Error())
 	}
 	capture("structure")
+	if pgCatalog {
+		click("外键")
+		if len(d.Data().ForeignKeys) != 1 || !tt.HasText("fk_owner") || !tt.HasText("enabled") || !tt.HasText(login.Database+" / "+schema) || !tt.HasText(name) || !tt.HasText("SET NULL") || !tt.HasText("CASCADE") {
+			t.Fatal("foreign key structure", d.Data().ForeignKeys)
+		}
+		capture("foreign-keys")
+	}
 	s.openQuery()
 	q := s.currentTab().query
 	if q == nil || q.Database() != schema {
@@ -491,7 +503,7 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		query = "SELECT 1,description FROM ux_catalog.ux_description ORDER BY objoid LIMIT 1"
 		fileQuery = "SELECT COUNT(*) FROM ux_catalog.ux_description; SELECT 4273 FROM ux_catalog.ux_description LIMIT 1;"
 	}
-	if kind == connections.HighGo || kind == connections.GBase8c || kind == connections.Vastbase {
+	if pgCatalog {
 		backend := func() string {
 			t.Helper()
 			q.Editor.Buffer.Set("SELECT CAST(pg_catalog.pg_backend_pid() AS VARCHAR(40))")
