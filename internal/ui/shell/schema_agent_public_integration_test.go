@@ -256,6 +256,14 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		run("INSERT INTO " + target + " VALUES (1,'你好',12.34," + flag + ")")
 		run("INSERT INTO " + target + " VALUES (2,NULL,NULL,NULL)")
 	}
+	if kind == connections.HighGo {
+		run("CREATE FUNCTION " + target + "(a integer) RETURNS integer LANGUAGE SQL AS $$ SELECT a+11 $$")
+		defer run("DROP FUNCTION " + target + "(integer)")
+		run("CREATE FUNCTION " + target + "(a text) RETURNS text LANGUAGE SQL AS $$ SELECT a || '输入' $$")
+		defer run("DROP FUNCTION " + target + "(text)")
+		run("CREATE PROCEDURE " + target + "(a bigint) LANGUAGE plpgsql AS $$ BEGIN DELETE FROM " + target + "; END $$")
+		defer run("DROP PROCEDURE " + target + "(bigint)")
+	}
 	var services ui.Services
 	tt = ui.NewTester(func(c *ui.Context) { services = c.Services(); s.View(c) }, 1400, 950)
 	click("连接所选数据库")
@@ -279,6 +287,43 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	}
 	if item.Ref != ns.Object("table", name) {
 		t.Fatal("missing fixture table", s.sessions.Current().Errors)
+	}
+	if kind == connections.HighGo {
+		nodes := map[string]navigation.Node{}
+		for _, key := range s.navigation.Children(navigation.DatabaseNode(p.ID, schema).Key()) {
+			category := navigation.Parse(key).Category
+			if category != "函数" && category != "存储过程" {
+				continue
+			}
+			s.navigation.Tree.Open.Add(key)
+			for _, child := range s.navigation.Children(key) {
+				node := navigation.Parse(child)
+				nodes[node.Object] = node
+			}
+		}
+		for _, entry := range []struct{ arg, kind, label, fragment string }{
+			{"integer", "function", "函数", "a+11"},
+			{"text", "function", "函数", "输入"},
+			{"bigint", "procedure", "存储过程", "DELETE FROM"},
+		} {
+			title := name + "(" + entry.arg + ")"
+			node, ok := nodes[title]
+			if !ok || node.Category != entry.label {
+				t.Fatal("routine missing from navigation", entry.arg)
+			}
+			s.submitNavigation(services, node)
+			tt.Frame()
+			tab := s.currentTab()
+			if tab == nil || tab.kind != tabProgram || tab.object == nil || tab.object.Object() != ns.Object(entry.kind, title) || !strings.Contains(tab.object.ProgramData().Definition, entry.fragment) {
+				t.Fatal("routine document", entry.arg)
+			}
+			capture("program-" + entry.arg)
+		}
+		// Opening the procedure must never execute its DELETE.
+		r := run("SELECT COUNT(*) FROM " + target)
+		if r.Sets[0].Rows[0][0].Text != "2" {
+			t.Fatal("opening procedure mutated data")
+		}
 	}
 	s.submitNavigation(services, navigation.Node{Kind: "object", ProfileID: p.ID, Database: schema, Object: item.Name, Category: item.Kind})
 	grid := s.currentTab().data

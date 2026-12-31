@@ -62,6 +62,19 @@ func (s *Session) Namespaces(ctx context.Context) ([]contract.Namespace, error) 
 }
 
 func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contract.DBObject, error) {
+	tables, err := s.relations(ctx, n)
+	if err != nil || s.desc.Kind != connections.HighGo {
+		return tables, err
+	}
+	programs, err := s.highGoRoutines(ctx, n)
+	if err != nil {
+		return nil, err
+	}
+	return append(tables, programs...), nil
+}
+
+// Keep table reads and writer preflight independent of routine lookups.
+func (s *Session) relations(ctx context.Context, n contract.NamespaceRef) ([]contract.DBObject, error) {
 	schema := s.qualifier(n)
 	if n != s.Namespace(schema) || !sqltext.ValidName(schema) {
 		return nil, connections.ErrInvalid
@@ -75,7 +88,9 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 		TableType             string `json:"table_type"`
 	}
 	method := "list_objects"
-	if s.desc.Kind == connections.UXDB {
+	if s.desc.Kind == connections.HighGo {
+		method = "list_tables"
+	} else if s.desc.Kind == connections.UXDB {
 		// The routine lookup in list_objects references a column missing in 2.1.
 		method = "list_tables"
 	} else if s.desc.Kind == connections.Vastbase {
@@ -140,7 +155,7 @@ func (s *Session) dataObject(ctx context.Context, id int64, schema, name string,
 	if id != s.id || !sqltext.ValidName(name) || want != (contract.ObjectRef{}) && (want.Namespace() != n || want.Name != name) {
 		return want, connections.ErrInvalid
 	}
-	objects, err := s.Browse(ctx, n)
+	objects, err := s.relations(ctx, n)
 	if err != nil {
 		return want, err
 	}
