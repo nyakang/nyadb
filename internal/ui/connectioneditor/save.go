@@ -103,6 +103,9 @@ func (s *State) draftProfile() (connections.Profile, error) {
 	if p.Kind == connections.DB2 {
 		return s.validateDB2Draft(p)
 	}
+	if p.Kind == connections.Phoenix {
+		return s.validatePhoenixDraft(p)
+	}
 	if p.Kind == connections.Dremio {
 		return s.validateDremioDraft(p)
 	}

@@ -8,6 +8,7 @@ const (
 	AccessDriverPackageFile    = connectioneditor.AccessDriverPackageFile
 	AccessMainFile             = connectioneditor.AccessMainFile
 	DB2DriverPackageFile       = connectioneditor.DB2DriverPackageFile
+	PhoenixDriverPackageFile   = connectioneditor.PhoenixDriverPackageFile
 	DremioDriverPackageFile    = connectioneditor.DremioDriverPackageFile
 	IRISDriverPackageFile      = connectioneditor.IRISDriverPackageFile
 	FirebirdDriverPackageFile  = connectioneditor.FirebirdDriverPackageFile

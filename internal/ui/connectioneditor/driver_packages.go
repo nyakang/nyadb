@@ -62,7 +62,7 @@ func (s *State) cancelDriverWork() {
 }
 
 func (s *State) startDriverWork(file string) {
-	if !s.active || s.uriOpen || s.connectionDraft.Kind != connections.PrestoSQL && s.connectionDraft.Kind != connections.H2 && s.connectionDraft.Kind != connections.Access && s.connectionDraft.Kind != connections.Dremio && s.connectionDraft.Kind != connections.IRIS && s.connectionDraft.Kind != connections.DB2 && s.connectionDraft.Kind != connections.Firebird && s.connectionDraft.Kind != connections.Databend && s.connectionDraft.Kind != connections.ZooKeeper && (s.connectionDraft.Kind != connections.Trino || s.connectionDraft.TrinoOptions.Mode != "jdbc") {
+	if !s.active || s.uriOpen || s.connectionDraft.Kind != connections.PrestoSQL && s.connectionDraft.Kind != connections.H2 && s.connectionDraft.Kind != connections.Access && s.connectionDraft.Kind != connections.Phoenix && s.connectionDraft.Kind != connections.Dremio && s.connectionDraft.Kind != connections.IRIS && s.connectionDraft.Kind != connections.DB2 && s.connectionDraft.Kind != connections.Firebird && s.connectionDraft.Kind != connections.Databend && s.connectionDraft.Kind != connections.ZooKeeper && (s.connectionDraft.Kind != connections.Trino || s.connectionDraft.TrinoOptions.Mode != "jdbc") {
 		return
 	}
 	s.cancelDriverWork()
@@ -185,6 +185,8 @@ func (s *State) consumeDriverWork() {
 					s.selectAccessDriver(d)
 				} else if out.kind == connections.DB2 {
 					s.selectDB2Driver(d)
+				} else if out.kind == connections.Phoenix {
+					s.selectPhoenixDriver(d)
 				} else if out.kind == connections.Dremio {
 					s.selectDremioDriver(d)
 				} else if out.kind == connections.IRIS {
@@ -214,7 +216,7 @@ func (s *State) consumeDriverWork() {
 			for _, d := range s.driverWork.packages {
 				if d.Version == selectedVersion && d.SHA256 == selectedSHA {
 					found = true
-					if !d.Supports(selectedProfile) || out.kind == connections.Dremio && d.JDBCClass != s.connectionDraft.DremioOptions.DriverClass() {
+					if !d.Supports(selectedProfile) || out.kind == connections.Phoenix && d.JDBCClass != s.connectionDraft.PhoenixOptions.DriverClass() || out.kind == connections.Dremio && d.JDBCClass != s.connectionDraft.DremioOptions.DriverClass() {
 						s.driverWork.message = "驱动包不包含当前 H2 版本，请选择匹配的版本。"
 						if out.kind == connections.Trino {
 							s.driverWork.message = "驱动包不包含 Trino 驱动。"
@@ -230,6 +232,9 @@ func (s *State) consumeDriverWork() {
 						}
 						if out.kind == connections.DB2 {
 							s.driverWork.message = "驱动包不包含 Db2 驱动。"
+						}
+						if out.kind == connections.Phoenix {
+							s.driverWork.message = "驱动包与当前 Phoenix 模式不匹配。"
 						}
 						if out.kind == connections.Dremio {
 							s.driverWork.message = "驱动包与当前 Dremio 模式不匹配。"
@@ -288,6 +293,10 @@ func (s *State) currentDriverSelection() (version, digest, directory, profile st
 	if s.connectionDraft.Kind == connections.DB2 {
 		a := s.connectionDraft.DB2Options
 		return a.DriverVersion, a.DriverSHA256, a.DriverDirectory, "db2"
+	}
+	if s.connectionDraft.Kind == connections.Phoenix {
+		a := s.connectionDraft.PhoenixOptions
+		return a.DriverVersion, a.DriverSHA256, a.DriverDirectory, "phoenix"
 	}
 	if s.connectionDraft.Kind == connections.Dremio {
 		a := s.connectionDraft.DremioOptions

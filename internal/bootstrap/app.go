@@ -329,6 +329,10 @@ func Run() error {
 				title = locales.Text("导入 Db2 驱动包")
 				filters = []mygo.FileFilter{{Name: "NyaDB driver packages", Extensions: []string{"zip"}}}
 			}
+			if kind == shell.PhoenixDriverPackageFile {
+				title = locales.Text("导入 Phoenix 驱动包")
+				filters = []mygo.FileFilter{{Name: "NyaDB driver packages", Extensions: []string{"zip"}}}
+			}
 			if kind == shell.DremioDriverPackageFile {
 				title = locales.Text("导入 Dremio 驱动包")
 				filters = []mygo.FileFilter{{Name: "NyaDB driver packages", Extensions: []string{"zip"}}}

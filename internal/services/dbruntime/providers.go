@@ -39,6 +39,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/nebula"
 	"github.com/nyakang/nyadb/internal/services/neo4j"
 	oraclesvc "github.com/nyakang/nyadb/internal/services/oracle"
+	"github.com/nyakang/nyadb/internal/services/phoenix"
 	"github.com/nyakang/nyadb/internal/services/prestosql"
 	pulsarsvc "github.com/nyakang/nyadb/internal/services/pulsar"
 	"github.com/nyakang/nyadb/internal/services/qdrant"
@@ -65,6 +66,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Databend, databend.Provider{})
 	m.Register(connections.Access, access.Provider{})
 	m.Register(connections.DB2, db2.Provider{})
+	m.Register(connections.Phoenix, phoenix.Provider{})
 	m.Register(connections.Dremio, dremio.Provider{})
 	m.Register(connections.IRIS, iris.Provider{})
 	m.Register(connections.Firebird, firebird.Provider{})

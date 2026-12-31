@@ -11,8 +11,14 @@ func (s *State) managedLoginFields(c *ui.Context, labelWidth, fieldWidth float32
 	s.editorInputRow(c, "用户名：", "用户名", &s.connectionDraft.Username, labelWidth, fieldWidth)
 	theme.Field(c, locales.Text("密码："), func() { s.formTextInput(c, &s.connectionSecret, "连接密码", fieldWidth, false, true) })
 	ui.Row(c).Height(theme.RowHeight(c, 28)).Children(func() { connectionFormCheckbox(c, &s.connectionSavePassword, "保存凭据", s.credentialVault == nil) })
+	s.managedDriverFields(c, fieldWidth, choice, version, digest, label, file, selectDriver)
+}
+func (s *State) managedDriverFields(c *ui.Context, fieldWidth float32, choice, version, digest *string, label string, file EngineFile, selectDriver func(connections.ManagedDriver)) {
 	versions := []string{"未选择驱动包"}
 	for _, d := range s.driverWork.packages {
+		if s.connectionDraft.Kind == connections.Phoenix && !s.matchesPhoenixDriver(d) {
+			continue
+		}
 		if s.connectionDraft.Kind == connections.Dremio && !s.matchesDremioDriver(d) {
 			continue
 		}

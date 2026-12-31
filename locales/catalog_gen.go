@@ -47268,6 +47268,116 @@ func (msgs Messages) Db2Target() string {
 	return Catalog.Format(msgs.locale, "db2Target", nil)
 }
 
+// PhoenixPlain says "当前仅支持未加密、无认证的 Phoenix 连接。ZooKeeper 使用 /hbase，Query Server 使用 HTTP 和 Proto…"
+// in the language the app shows.
+func PhoenixPlain() string { return In(i18n.Locale()).PhoenixPlain() }
+
+// PhoenixPlain says "当前仅支持未加密、无认证的 Phoenix 连接。ZooKeeper 使用 /hbase，Query Server 使用 HTTP 和 Proto…"
+// in the language of msgs.
+func (msgs Messages) PhoenixPlain() string {
+	return Catalog.Format(msgs.locale, "phoenixPlain", nil)
+}
+
+// PhoenixDriverPackage says "Phoenix 驱动包"
+// in the language the app shows.
+func PhoenixDriverPackage() string { return In(i18n.Locale()).PhoenixDriverPackage() }
+
+// PhoenixDriverPackage says "Phoenix 驱动包"
+// in the language of msgs.
+func (msgs Messages) PhoenixDriverPackage() string {
+	return Catalog.Format(msgs.locale, "phoenixDriverPackage", nil)
+}
+
+// PhoenixPackageMismatch says "驱动包与当前 Phoenix 模式不匹配。"
+// in the language the app shows.
+func PhoenixPackageMismatch() string { return In(i18n.Locale()).PhoenixPackageMismatch() }
+
+// PhoenixPackageMismatch says "驱动包与当前 Phoenix 模式不匹配。"
+// in the language of msgs.
+func (msgs Messages) PhoenixPackageMismatch() string {
+	return Catalog.Format(msgs.locale, "phoenixPackageMismatch", nil)
+}
+
+// PhoenixPackageImport says "导入 Phoenix 驱动包"
+// in the language the app shows.
+func PhoenixPackageImport() string { return In(i18n.Locale()).PhoenixPackageImport() }
+
+// PhoenixPackageImport says "导入 Phoenix 驱动包"
+// in the language of msgs.
+func (msgs Messages) PhoenixPackageImport() string {
+	return Catalog.Format(msgs.locale, "phoenixPackageImport", nil)
+}
+
+// PhoenixPackageRemove says "移除 Phoenix 驱动包？"
+// in the language the app shows.
+func PhoenixPackageRemove() string { return In(i18n.Locale()).PhoenixPackageRemove() }
+
+// PhoenixPackageRemove says "移除 Phoenix 驱动包？"
+// in the language of msgs.
+func (msgs Messages) PhoenixPackageRemove() string {
+	return Catalog.Format(msgs.locale, "phoenixPackageRemove", nil)
+}
+
+// PhoenixConnectTimeout says "Phoenix 连接超时（秒）"
+// in the language the app shows.
+func PhoenixConnectTimeout() string { return In(i18n.Locale()).PhoenixConnectTimeout() }
+
+// PhoenixConnectTimeout says "Phoenix 连接超时（秒）"
+// in the language of msgs.
+func (msgs Messages) PhoenixConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "phoenixConnectTimeout", nil)
+}
+
+// PhoenixQueryTimeout says "Phoenix 查询超时（秒）"
+// in the language the app shows.
+func PhoenixQueryTimeout() string { return In(i18n.Locale()).PhoenixQueryTimeout() }
+
+// PhoenixQueryTimeout says "Phoenix 查询超时（秒）"
+// in the language of msgs.
+func (msgs Messages) PhoenixQueryTimeout() string {
+	return Catalog.Format(msgs.locale, "phoenixQueryTimeout", nil)
+}
+
+// PhoenixInvalidTimeouts says "请检查 Phoenix 超时设置"
+// in the language the app shows.
+func PhoenixInvalidTimeouts() string { return In(i18n.Locale()).PhoenixInvalidTimeouts() }
+
+// PhoenixInvalidTimeouts says "请检查 Phoenix 超时设置"
+// in the language of msgs.
+func (msgs Messages) PhoenixInvalidTimeouts() string {
+	return Catalog.Format(msgs.locale, "phoenixInvalidTimeouts", nil)
+}
+
+// PhoenixSelectPackage says "请选择或导入已安装的 Phoenix 驱动包"
+// in the language the app shows.
+func PhoenixSelectPackage() string { return In(i18n.Locale()).PhoenixSelectPackage() }
+
+// PhoenixSelectPackage says "请选择或导入已安装的 Phoenix 驱动包"
+// in the language of msgs.
+func (msgs Messages) PhoenixSelectPackage() string {
+	return Catalog.Format(msgs.locale, "phoenixSelectPackage", nil)
+}
+
+// PhoenixInvalidTarget says "请检查 Phoenix 主机和端口"
+// in the language the app shows.
+func PhoenixInvalidTarget() string { return In(i18n.Locale()).PhoenixInvalidTarget() }
+
+// PhoenixInvalidTarget says "请检查 Phoenix 主机和端口"
+// in the language of msgs.
+func (msgs Messages) PhoenixInvalidTarget() string {
+	return Catalog.Format(msgs.locale, "phoenixInvalidTarget", nil)
+}
+
+// PhoenixMode says "Phoenix 连接模式"
+// in the language the app shows.
+func PhoenixMode() string { return In(i18n.Locale()).PhoenixMode() }
+
+// PhoenixMode says "Phoenix 连接模式"
+// in the language of msgs.
+func (msgs Messages) PhoenixMode() string {
+	return Catalog.Format(msgs.locale, "phoenixMode", nil)
+}
+
 // DremioPlain says "Dremio 当前仅支持未加密直连。请仅在可信网络中使用。"
 // in the language the app shows.
 func DremioPlain() string { return In(i18n.Locale()).DremioPlain() }

@@ -54,9 +54,11 @@ type State struct {
 	accessNumbers                                                  [2]string
 	accessDriverChoice                                             string
 	db2Numbers                                                     [2]string
+	phoenixNumbers                                                 [2]string
 	dremioNumbers                                                  [2]string
 	irisNumbers                                                    [2]string
 	db2DriverChoice                                                string
+	phoenixDriverChoice                                            string
 	dremioDriverChoice                                             string
 	irisDriverChoice                                               string
 	firebirdNumbers                                                [5]string
