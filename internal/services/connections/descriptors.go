@@ -20,6 +20,8 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "Microsoft Access", "access", "file", "access", 0, contract.Capabilities{Query: true, Metadata: true, Objects: true, Count: true, EditableTables: true}}, true
 	case DB2:
 		return Descriptor{kind, "IBM Db2", "db2", "server", "db2", 50000, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Objects: true, Count: true, EditableTables: true}}, true
+	case Phoenix:
+		return Descriptor{kind, "Apache Phoenix", "phoenix", "server", "phoenix", 2181, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true}}, true
 	case Dremio:
 		return Descriptor{kind, "Dremio", "dremio", "server", "dremio", 31010, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true}}, true
 	case IRIS:

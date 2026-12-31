@@ -59,6 +59,9 @@ func ParseURI(raw string) (URIImport, error) {
 	if strings.HasPrefix(strings.ToLower(raw), "jdbc:db2://") {
 		raw = raw[len("jdbc:"):]
 	}
+	if strings.HasPrefix(strings.ToLower(raw), "jdbc:phoenix:") {
+		return parsePhoenixURI(raw[len("jdbc:phoenix:"):])
+	}
 	if strings.HasPrefix(strings.ToLower(raw), "jdbc:dremio:direct=") {
 		raw = "dremio://" + raw[len("jdbc:dremio:direct="):]
 	}

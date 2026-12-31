@@ -21,11 +21,11 @@ func validSchema(schema string) bool {
 }
 
 func (s *Session) Namespace(schema string) contract.NamespaceRef {
-	return contract.NamespaceRef{ProfileID: s.id, Catalog: "DREMIO", Schema: schema}
+	return contract.NamespaceRef{ProfileID: s.ProfileID(), Catalog: "DREMIO", Schema: schema}
 }
 
 func (s *Session) read(ctx context.Context, sql string, columns int) ([][]contract.Cell, error) {
-	set, err := s.generated(ctx, sql)
+	set, err := s.Read(ctx, sql)
 	if err != nil {
 		return nil, err
 	}
@@ -135,22 +135,3 @@ func (s *Session) structure(ctx context.Context, o contract.ObjectRef) (*contrac
 }
 
 var _ contract.MetadataProvider = (*Session)(nil)
-
-func (s *Session) generated(ctx context.Context, sql string) (*contract.ResultSet, error) {
-	q := s.metadata
-	q.ops.Lock()
-	defer q.ops.Unlock()
-	child, done := q.request(ctx)
-	defer done()
-	if err := q.connect(child); err != nil {
-		return nil, err
-	}
-	set, _, err := q.run(child, sql)
-	if err != nil {
-		return nil, err
-	}
-	if len(set.Truncation) > 0 {
-		return nil, jdbcplugin.ErrLimit
-	}
-	return set, nil
-}

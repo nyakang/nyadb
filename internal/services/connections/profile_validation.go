@@ -15,6 +15,9 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	if p.Kind != DB2 && p.DB2Options != (DB2Options{}) {
 		return p, ErrInvalid
 	}
+	if p.Kind != Phoenix && p.PhoenixOptions != (PhoenixOptions{}) {
+		return p, ErrInvalid
+	}
 	if p.Kind != Dremio && p.DremioOptions != (DremioOptions{}) {
 		return p, ErrInvalid
 	}
@@ -254,6 +257,8 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		return normalizeAccessProfile(p)
 	case DB2:
 		return normalizeDB2Profile(p)
+	case Phoenix:
+		return normalizePhoenixProfile(p)
 	case Dremio:
 		return normalizeDremioProfile(p)
 	case IRIS:

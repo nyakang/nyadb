@@ -53,12 +53,13 @@ func dataWhere(ident func(string) string, cols map[string]contract.CellKind, opt
 // GridDialect supplies SQL syntax and the original session for bounded scalar
 // pages. The adapter verifies the object and all identifiers before calling.
 type GridDialect struct {
-	Ident     func(string) string
-	Kind      func(string) contract.CellKind
-	Preview   func(string) string
-	Paginate  func(string, int64, int) string
-	Query     func(context.Context, string, int) (contract.ResultSet, error)
-	EditScope func(context.Context, *contract.TableStructure) (string, error)
+	AllowUnqualified bool
+	Ident            func(string) string
+	Kind             func(string) contract.CellKind
+	Preview          func(string) string
+	Paginate         func(string, int64, int) string
+	Query            func(context.Context, string, int) (contract.ResultSet, error)
+	EditScope        func(context.Context, *contract.TableStructure) (string, error)
 }
 
 // LoadGrid reads one live page plus a lookahead row. Filters and sorting use
@@ -149,7 +150,11 @@ func (dialect GridDialect) LoadGrid(ctx context.Context, t *contract.TableStruct
 		if err != nil {
 			return "", err
 		}
-		text := strings.Join(projection, ",") + " FROM " + ident(o.Schema) + "." + ident(o.Name) + " AS src"
+		target := ident(o.Name)
+		if o.Schema != "" || !dialect.AllowUnqualified {
+			target = ident(o.Schema) + "." + target
+		}
+		text := strings.Join(projection, ",") + " FROM " + target + " AS src"
 		if where != "" {
 			text += " WHERE " + where
 		}
