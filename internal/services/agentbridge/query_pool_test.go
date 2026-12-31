@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -215,5 +216,44 @@ func TestQueryPoolSinkCopiesAndExplicitLimitsPreserveFullNativeReceipt(t *testin
 	}
 	if len(result.NativeJSON) < 65536 {
 		t.Fatal("workbench truncation discarded complete original value")
+	}
+}
+
+func TestQueryFileLeaseOptInAndReplacement(t *testing.T) {
+	c := helperClient(t, "query_pool", Options{})
+	for _, enabled := range []bool{false, true} {
+		cfg := testQueryConfig()
+		cfg.SQLFiles = enabled
+		pool, err := NewQueryPool(c, map[string]string{"password": "original"}, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pool.Close()
+		q, err := pool.ReserveQuery(7)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := q.(contract.QueryFileLease); ok != enabled {
+			t.Fatal("file capability")
+		}
+		next, err := q.Replace()
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, ok := next.(contract.QueryFileLease)
+		if ok != enabled {
+			t.Fatal("replacement changed capability")
+		}
+		if enabled {
+			for _, bad := range []string{"SELECT 1\x00", "\xff", strings.Repeat("a", 8<<20+1)} {
+				if _, err := f.ExecuteFile(context.Background(), "PUBLIC", strings.NewReader(bad)); !errors.Is(err, ErrRequest) {
+					t.Fatal("accepted invalid script", err)
+				}
+			}
+			if _, err := f.ExecuteFile(context.Background(), "PUBLIC", strings.NewReader("\ufeffSELECT 1; SELECT 2;")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		next.Release()
 	}
 }

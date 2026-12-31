@@ -15,6 +15,9 @@ func NormalizeProfile(p Profile) (Profile, error) {
 	if p.Kind != DB2 && p.DB2Options != (DB2Options{}) {
 		return p, ErrInvalid
 	}
+	if p.Kind != Kylin && p.KylinOptions != (KylinOptions{}) {
+		return p, ErrInvalid
+	}
 	if p.Kind != Phoenix && p.PhoenixOptions != (PhoenixOptions{}) {
 		return p, ErrInvalid
 	}
@@ -231,7 +234,7 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		}
 	}
 	p.Host = strings.TrimSpace(p.Host)
-	if p.Kind != Dameng {
+	if p.Kind != Dameng && p.Kind != Kylin {
 		if p.Kind != ManticoreSearch && p.Kind != PrestoSQL && p.Kind != Access && p.Kind != IRIS && p.Kind != Dremio && p.Kind != DB2 && p.Kind != Firebird && p.Kind != Databend && p.Kind != H2 && p.Kind != ZooKeeper && p.Kind != Consul && p.Kind != Etcd && p.Kind != Cassandra && p.Kind != Qdrant && p.Kind != ChromaDB && p.Kind != InfluxDB && p.Kind != InfluxDB3 && p.Kind != Weaviate && p.Kind != VictoriaMetrics && p.Kind != Neo4j {
 			p.Database = strings.TrimSpace(p.Database)
 		}
@@ -257,6 +260,8 @@ func NormalizeProfile(p Profile) (Profile, error) {
 		return normalizeAccessProfile(p)
 	case DB2:
 		return normalizeDB2Profile(p)
+	case Kylin:
+		return normalizeKylinProfile(p)
 	case Phoenix:
 		return normalizePhoenixProfile(p)
 	case Dremio:

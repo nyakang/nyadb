@@ -1,9 +1,11 @@
 package agentbridge
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"math"
 	"strings"
 	"sync"
@@ -24,6 +26,9 @@ type QueryConfig struct {
 	// ReturnAllResults is opt-in: common JDBC agents, including H2, reject
 	// that optional dispatch method. Split still preserves every statement.
 	ReturnAllResults bool
+	// SQLFiles opts into bounded UTF-8 scripts using the same statement
+	// splitter, physical session and error handling as the SQL editor.
+	SQLFiles bool
 	// RetainUnsentSteps preserves the captured suffix after an executor/sink
 	// failure. These steps are local non-dispatch evidence, never native success.
 	RetainUnsentSteps bool
@@ -89,6 +94,9 @@ func (p *QueryPool) ReserveQuery(document uint64) (contract.QueryLease, error) {
 	ctx, cancel := context.WithCancel(p.ctx)
 	l := &queryLease{pool: p, document: document, ctx: ctx, cancel: cancel, releasedDone: make(chan struct{})}
 	p.leases[l] = true
+	if p.config.SQLFiles {
+		return &fileLease{l}, nil
+	}
 	return l, nil
 }
 
@@ -496,3 +504,25 @@ func (l *queryLease) Replace() (contract.QueryLease, error) {
 var _ contract.QueryProvider = (*QueryPool)(nil)
 var _ contract.QueryLease = (*queryLease)(nil)
 var _ contract.QueryLeaseStatus = (*queryLease)(nil)
+
+type fileLease struct{ *queryLease }
+
+func (l *fileLease) ExecuteFile(ctx context.Context, schema string, reader io.Reader) (contract.SQLResult, error) {
+	const maxBytes = 8 << 20
+	if reader == nil || ctx == nil {
+		return contract.SQLResult{}, ErrRequest
+	}
+	if err := ctx.Err(); err != nil {
+		return contract.SQLResult{}, err
+	}
+	if err := l.CheckQueryLease(); err != nil {
+		return contract.SQLResult{}, err
+	}
+	b, err := io.ReadAll(io.LimitReader(reader, maxBytes+1))
+	if err != nil || len(b) > maxBytes || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
+		return contract.SQLResult{}, ErrRequest
+	}
+	return l.Execute(ctx, schema, strings.TrimPrefix(string(b), "\ufeff"))
+}
+
+var _ contract.QueryFileLease = (*fileLease)(nil)
