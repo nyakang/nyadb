@@ -184,7 +184,10 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	schema := fmt.Sprintf("NYAUI%d", time.Now().UnixNano())
 	run("CREATE SCHEMA " + schema)
 	defer run("DROP SCHEMA " + schema + " RESTRICT")
-	run("CREATE TABLE " + schema + ".ITEMS(ID INTEGER NOT NULL PRIMARY KEY, LABEL VARCHAR(40))")
+	run("CREATE TABLE " + schema + ".PARENTS (P_ID INTEGER NOT NULL PRIMARY KEY)")
+	defer run("DROP TABLE " + schema + ".PARENTS")
+	run("INSERT INTO " + schema + ".PARENTS VALUES(1),(2)")
+	run("CREATE TABLE " + schema + ".ITEMS(ID INTEGER NOT NULL PRIMARY KEY, LABEL VARCHAR(40), CONSTRAINT FK_ITEM FOREIGN KEY (ID) REFERENCES " + schema + ".PARENTS(P_ID) ON DELETE RESTRICT ON UPDATE NO ACTION)")
 	defer run("DROP TABLE " + schema + ".ITEMS")
 	run("INSERT INTO " + schema + ".ITEMS VALUES (1,'original')")
 	run("CREATE VIEW " + schema + ".V_ITEMS AS SELECT * FROM " + schema + ".ITEMS")
@@ -211,7 +214,7 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 	s.openMySQLDatabase(services, schema, true)
 	wait(func() bool { return s.sessions.Current().Pending == "" })
 	items := s.sessions.Current().Cache[schema]
-	if len(items) != 8 || !s.toolbarActionAvailable("函数") || !s.toolbarActionAvailable("其它") {
+	if len(items) != 9 || !s.toolbarActionAvailable("函数") || !s.toolbarActionAvailable("其它") {
 		t.Fatal("missing Db2 objects", s.sessions.Current().Errors)
 	}
 	ns := contract.NamespaceRef{ProfileID: p.ID, Catalog: p.Database, Schema: schema}
@@ -263,7 +266,7 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 		t.Fatal("missing Db2 overload or procedure executed")
 	}
 	for _, item := range items {
-		if item.Ref.Kind == "function" || item.Ref.Kind == "procedure" || item.Ref.Kind == "sequence" {
+		if item.Name == "PARENTS" || item.Ref.Kind == "function" || item.Ref.Kind == "procedure" || item.Ref.Kind == "sequence" {
 			continue
 		}
 		s.submitNavigation(services, navigation.Node{Kind: "object", ProfileID: p.ID, Database: schema, Object: item.Name, Category: item.Kind})
@@ -326,6 +329,13 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 			t.Fatal("structure", d.Error())
 		}
 		capture(item.Ref.Kind)
+		if item.Ref.Kind == "table" {
+			click("外键")
+			if len(d.Data().ForeignKeys) != 1 || !tt.HasText("引用模式") || !tt.HasText("FK_ITEM") || !tt.HasText("PARENTS") || !tt.HasText("P_ID") || !tt.HasText("RESTRICT") || !tt.HasText("NO ACTION") {
+				t.Fatal("foreign key structure", d.Data().ForeignKeys)
+			}
+			capture("foreign-keys")
+		}
 	}
 	s.openQuery()
 	q := s.currentTab().query

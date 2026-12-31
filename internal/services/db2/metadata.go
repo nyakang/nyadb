@@ -188,6 +188,11 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 			}
 			t.Indexes = append(t.Indexes, idx)
 		}
+		var err error
+		t.ForeignKeys, err = s.foreignKeys(ctx, o, seen)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return t, nil
 }

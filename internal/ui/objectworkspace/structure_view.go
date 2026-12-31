@@ -391,15 +391,21 @@ func mysqlStructureIndexesView(c *ui.Context, t *Document) {
 }
 
 func mysqlStructureForeignKeysView(c *ui.Context, t *Document) {
+	columns := translatedStructureColumns(mysqlStructureForeignColumns)
+	if t.data != nil && t.data.Engine == "Db2" {
+		// REFTABSCHEMA identifies a schema within the connected catalog.
+		columns[2].Title = locales.Text("引用模式")
+		columns[2].HeaderTooltip = columns[2].Title
+	}
 	if t.data == nil || len(t.data.ForeignKeys) == 0 {
 		message := "此表没有外键"
 		if t.data == nil {
 			message = "没有已加载的表结构"
 		}
-		theme.EmptyTable(c, &t.foreignKeys, translatedStructureColumns(mysqlStructureForeignColumns), locales.Text(message))
+		theme.EmptyTable(c, &t.foreignKeys, columns, locales.Text(message))
 		return
 	}
-	theme.Table(c, &t.foreignKeys, translatedStructureColumns(mysqlStructureForeignColumns),
+	theme.Table(c, &t.foreignKeys, columns,
 		len(t.data.ForeignKeys), func(row, col int) {
 			fk := t.data.ForeignKeys[row]
 			var value string
@@ -419,7 +425,7 @@ func mysqlStructureForeignKeysView(c *ui.Context, t *Document) {
 			case 6:
 				value = fk.OnUpdate
 			}
-			ui.Text(c, value).FontSize(theme.Font(c, 12)).SingleLine()
+			ui.Text(c, value).FontSize(theme.Font(c, 12)).SingleLine().Tooltip(value)
 		}).Grow(1)
 }
 
