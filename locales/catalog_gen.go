@@ -47508,6 +47508,26 @@ func (msgs Messages) DremioMode() string {
 	return Catalog.Format(msgs.locale, "dremioMode", nil)
 }
 
+// SchemaAgentGBase8aName says "南大通用 GBase 8a"
+// in the language the app shows.
+func SchemaAgentGBase8aName() string { return In(i18n.Locale()).SchemaAgentGBase8aName() }
+
+// SchemaAgentGBase8aName says "南大通用 GBase 8a"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentGBase8aName() string {
+	return Catalog.Format(msgs.locale, "schemaAgentGBase8aName", nil)
+}
+
+// SchemaAgentGBase8aPlain says "GBase 8a 的 EXPRESS 表允许主键重复。数据表格只读，当前仅支持未加密连接。"
+// in the language the app shows.
+func SchemaAgentGBase8aPlain() string { return In(i18n.Locale()).SchemaAgentGBase8aPlain() }
+
+// SchemaAgentGBase8aPlain says "GBase 8a 的 EXPRESS 表允许主键重复。数据表格只读，当前仅支持未加密连接。"
+// in the language of msgs.
+func (msgs Messages) SchemaAgentGBase8aPlain() string {
+	return Catalog.Format(msgs.locale, "schemaAgentGBase8aPlain", nil)
+}
+
 // SchemaAgentHighGoName says "瀚高 HighGo"
 // in the language the app shows.
 func SchemaAgentHighGoName() string { return In(i18n.Locale()).SchemaAgentHighGoName() }

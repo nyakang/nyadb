@@ -45,7 +45,7 @@ func (s *State) sqlNamespace(id int64, database string) contract.NamespaceRef {
 			return contract.NamespaceRef{ProfileID: id, Catalog: "qdb"}
 		case connections.SelectDB:
 			return contract.NamespaceRef{ProfileID: id, Catalog: p.SelectDBOptions.Catalog, Schema: database}
-		case connections.Neo4j, connections.Cassandra, connections.MySQL, connections.MariaDB, connections.TiDB, connections.OceanBase, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt:
+		case connections.GBase8a, connections.Neo4j, connections.Cassandra, connections.MySQL, connections.MariaDB, connections.TiDB, connections.OceanBase, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt:
 			return contract.NamespaceRef{ProfileID: id, Catalog: database}
 		case connections.Access:
 			return contract.NamespaceRef{ProfileID: id, Catalog: filepath.Base(p.Database)}

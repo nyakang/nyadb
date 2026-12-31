@@ -10,6 +10,7 @@ import (
 
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/agentbridge"
+	"github.com/nyakang/nyadb/internal/services/connections"
 )
 
 func (s *Session) DataReads() contract.DataReads {
@@ -54,7 +55,7 @@ func (s *Session) count(ctx context.Context, id int64, schema, name string) (int
 	if err != nil {
 		return 0, err
 	}
-	set, err := s.dataQuery(ctx, "SELECT COUNT(*) FROM "+quote(t.Object.Schema)+"."+quote(t.Object.Name), 1)
+	set, err := s.dataQuery(ctx, "SELECT COUNT(*) FROM "+quote(t.Database)+"."+quote(t.Object.Name), 1)
 	if err != nil {
 		return 0, err
 	}
@@ -112,6 +113,11 @@ func (s *Session) page(ctx context.Context, id int64, schema, name string, opt c
 		Paginate: func(body string, offset int64, limit int) string {
 			return fmt.Sprintf("SELECT %s LIMIT %d OFFSET %d", body, limit, offset)
 		},
+	}
+	if s.desc.Kind == connections.GBase8a {
+		dialect.CatalogOnly = true
+		dialect.TextLiteral = gbaseText
+		dialect.UnenforcedKeys = true
 	}
 	if s.mode != "" {
 		dialect.TextLiteral = pgText

@@ -4666,6 +4666,8 @@
   "dremioInvalidTarget": "请检查 Dremio 主机和用户名",
   "dremioModeLabel": "连接模式：",
   "dremioMode": "Dremio 连接模式",
+  "schemaAgentGBase8aName": "南大通用 GBase 8a",
+  "schemaAgentGBase8aPlain": "GBase 8a 的 EXPRESS 表允许主键重复。数据表格只读，当前仅支持未加密连接。",
   "schemaAgentHighGoName": "瀚高 HighGo",
   "schemaAgentHighGoPlain": "瀚高当前仅支持未加密连接。数据库名需与服务器返回的名称一致。",
   "schemaAgentVastbaseName": "海量 Vastbase",

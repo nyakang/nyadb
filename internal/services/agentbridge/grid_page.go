@@ -57,6 +57,8 @@ func (dialect GridDialect) dataWhere(cols map[string]contract.CellKind, opt cont
 // pages. The adapter verifies the object and all identifiers before calling.
 type GridDialect struct {
 	AllowUnqualified bool
+	CatalogOnly      bool
+	UnenforcedKeys   bool
 	Ident            func(string) string
 	TextLiteral      func(string) string
 	Kind             func(string) contract.CellKind
@@ -74,6 +76,9 @@ func (dialect GridDialect) LoadGrid(ctx context.Context, t *contract.TableStruct
 	}
 	o := t.Object
 	schema, name := o.Schema, o.Name
+	if dialect.CatalogOnly {
+		schema = o.Catalog
+	}
 	ident := dialect.Ident
 	editable := false
 	page := &contract.DataPage{Object: o, Database: schema, Table: name, Offset: opt.Offset, Limit: opt.Limit, Editable: &editable, LiveRead: true, PagingMode: "offset", ColumnMetadata: t.Columns, FilterColumns: []string{}}
@@ -148,15 +153,15 @@ func (dialect GridDialect) LoadGrid(ctx context.Context, t *contract.TableStruct
 			order = append(order, "src."+ident(key))
 		}
 	}
-	page.StableOrder = len(keys) > 0
+	page.StableOrder = len(keys) > 0 && !dialect.UnenforcedKeys
 	stmt := func(mask bool) (string, error) {
 		where, err := dialect.dataWhere(cols, opt, mask)
 		if err != nil {
 			return "", err
 		}
 		target := ident(o.Name)
-		if o.Schema != "" || !dialect.AllowUnqualified {
-			target = ident(o.Schema) + "." + target
+		if schema != "" || !dialect.AllowUnqualified {
+			target = ident(schema) + "." + target
 		}
 		text := strings.Join(projection, ",") + " FROM " + target + " AS src"
 		if where != "" {

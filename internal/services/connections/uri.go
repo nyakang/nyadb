@@ -68,7 +68,7 @@ func ParseURI(raw string) (URIImport, error) {
 	if strings.HasPrefix(strings.ToLower(raw), "jdbc:arrow-flight-sql://") {
 		raw = "arrow-flight-sql://" + raw[len("jdbc:arrow-flight-sql://"):]
 	}
-	for _, scheme := range []string{"xugu", "oscar", "yasdb", "iris", "kylin", "highgo", "gbase8c", "vastbase"} {
+	for _, scheme := range []string{"xugu", "oscar", "yasdb", "iris", "kylin", "highgo", "gbase", "gbase8a", "gbase8c", "vastbase"} {
 		if strings.HasPrefix(strings.ToLower(raw), "jdbc:"+scheme+"://") {
 			raw = raw[len("jdbc:"):]
 			break
@@ -100,6 +100,8 @@ func ParseURI(raw string) (URIImport, error) {
 		return parseJDBCServerURI(u, Vastbase)
 	case "highgo":
 		return parseJDBCServerURI(u, HighGo)
+	case "gbase", "gbase8a":
+		return parseJDBCServerURI(u, GBase8a)
 	case "gbase8c":
 		return parseJDBCServerURI(u, GBase8c)
 	case "oscar":

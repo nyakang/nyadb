@@ -74,6 +74,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Xugu, schemaagent.Provider{})
 	m.Register(connections.Vastbase, schemaagent.Provider{})
 	m.Register(connections.HighGo, schemaagent.Provider{})
+	m.Register(connections.GBase8a, schemaagent.Provider{})
 	m.Register(connections.GBase8c, schemaagent.Provider{})
 	m.Register(connections.Oscar, schemaagent.Provider{})
 	m.Register(connections.YashanDB, schemaagent.Provider{})

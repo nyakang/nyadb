@@ -11,6 +11,9 @@ import (
 )
 
 func (s *Session) Namespaces(ctx context.Context) ([]contract.Namespace, error) {
+	if s.desc.Kind == connections.GBase8a {
+		return s.gbaseDatabases(ctx)
+	}
 	var names []string
 	params := map[string]bool{}
 	// Vastbase B mode parses the DBX agent's ESCAPE clause as an
@@ -45,7 +48,8 @@ func (s *Session) Namespaces(ctx context.Context) ([]contract.Namespace, error) 
 }
 
 func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contract.DBObject, error) {
-	if n != s.Namespace(n.Schema) || !sqltext.ValidName(n.Schema) {
+	schema := s.qualifier(n)
+	if n != s.Namespace(schema) || !sqltext.ValidName(schema) {
 		return nil, connections.ErrInvalid
 	}
 	var items []struct {
@@ -59,16 +63,16 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 		// is absent in G100 A mode. list_tables scopes relations by schema.
 		method = "list_tables"
 	}
-	if err := s.read(ctx, method, map[string]string{"schema": n.Schema}, &items); err != nil {
+	if err := s.read(ctx, method, map[string]string{"schema": schema}, &items); err != nil {
 		return nil, err
 	}
 	out := make([]contract.DBObject, 0, len(items))
 	seen := map[contract.ObjectRef]bool{}
 	for _, item := range items {
 		if method == "list_tables" {
-			item.Schema, item.Type = n.Schema, item.TableType
+			item.Schema, item.Type = schema, item.TableType
 		}
-		if item.Schema != n.Schema || !sqltext.ValidName(item.Name) {
+		if item.Schema != schema || !sqltext.ValidName(item.Name) {
 			return nil, agentbridge.ErrProtocol
 		}
 		var label string
@@ -92,7 +96,7 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 }
 
 func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*contract.TableStructure, error) {
-	ref, err := s.dataObject(ctx, o.ProfileID, o.Schema, o.Name, o)
+	ref, err := s.dataObject(ctx, o.ProfileID, s.qualifier(o.Namespace()), o.Name, o)
 	if err != nil {
 		return nil, err
 	}
@@ -133,12 +137,12 @@ func (s *Session) dataObject(ctx context.Context, id int64, schema, name string,
 }
 
 func (s *Session) viewSource(ctx context.Context, o contract.ObjectRef) (string, error) {
-	if s.desc.Kind == connections.Xugu || s.desc.Kind == connections.Oscar || s.desc.Kind == connections.Vastbase {
+	if s.desc.Kind == connections.Xugu || s.desc.Kind == connections.Oscar || s.desc.Kind == connections.Vastbase || s.desc.Kind == connections.GBase8a {
 		var source struct{ Name, Schema, Source string }
-		if err := s.read(ctx, "get_object_source", map[string]string{"schema": o.Schema, "name": o.Name, "object_type": "VIEW"}, &source); err != nil {
+		if err := s.read(ctx, "get_object_source", map[string]string{"schema": s.qualifier(o.Namespace()), "name": o.Name, "object_type": "VIEW"}, &source); err != nil {
 			return "", err
 		}
-		if source.Name != o.Name || source.Schema != o.Schema || source.Source == "" {
+		if source.Name != o.Name || source.Schema != s.qualifier(o.Namespace()) || source.Source == "" {
 			return "", agentbridge.ErrProtocol
 		}
 		return source.Source, nil
@@ -158,7 +162,7 @@ func (s *Session) viewSource(ctx context.Context, o contract.ObjectRef) (string,
 }
 
 func (s *Session) tableParams(o contract.ObjectRef) map[string]string {
-	schema, table := o.Schema, o.Name
+	schema, table := s.qualifier(o.Namespace()), o.Name
 	if s.desc.Kind == connections.Oscar {
 		schema, table = oscarPattern.Replace(schema), oscarPattern.Replace(table)
 	}
@@ -184,7 +188,7 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 	if len(columns) == 0 {
 		return nil, connections.ErrNotFound
 	}
-	t := &contract.TableStructure{Object: o, Database: o.Schema, Name: o.Name, Engine: s.desc.Label, Kind: "表"}
+	t := &contract.TableStructure{Object: o, Database: s.qualifier(o.Namespace()), Name: o.Name, Engine: s.desc.Label, Kind: "表"}
 	seen := map[string]bool{}
 	for i, c := range columns {
 		if s.desc.Kind == connections.Vastbase && c.ResolvedSchema != "" && c.ResolvedSchema != o.Schema {
@@ -205,6 +209,11 @@ func (s *Session) columns(ctx context.Context, o contract.ObjectRef) (*contract.
 	}
 	if s.desc.Kind == connections.Oscar {
 		if err := s.oscarColumns(ctx, t); err != nil {
+			return nil, err
+		}
+	}
+	if s.desc.Kind == connections.GBase8a {
+		if err := s.gbaseColumns(ctx, t); err != nil {
 			return nil, err
 		}
 	}

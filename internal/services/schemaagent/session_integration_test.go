@@ -22,6 +22,7 @@ import (
 // and GRID_VIEW (ID, LABEL). Row 1 contains 你好 and row 2 has a NULL label.
 func TestVastbaseSession(t *testing.T) { verifySchemaAgent(t, connections.Vastbase) }
 func TestHighGoSession(t *testing.T)   { verifySchemaAgent(t, connections.HighGo) }
+func TestGBase8aSession(t *testing.T)  { verifySchemaAgent(t, connections.GBase8a) }
 func TestGBase8cSession(t *testing.T)  { verifySchemaAgent(t, connections.GBase8c) }
 func TestOscarSession(t *testing.T)    { verifySchemaAgent(t, connections.Oscar) }
 func TestXuguSession(t *testing.T)     { verifySchemaAgent(t, connections.Xugu) }
@@ -75,14 +76,15 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	}
 	defer opened.Close()
 	s := opened.(*Session)
-	lower := kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.HighGo
+	readOnly := kind == connections.GBase8a
+	lower := readOnly || kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.HighGo
 	ident := func(name string) string {
 		if lower {
 			return strings.ToLower(name)
 		}
 		return name
 	}
-	if s.Catalog() != login.Database || !s.Capabilities().EditableTables {
+	if s.Catalog() != login.Database || s.Capabilities().EditableTables == readOnly {
 		t.Fatal("catalog or capabilities")
 	}
 	ns, err := s.Namespaces(ctx)
@@ -113,7 +115,13 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 		t.Fatal("view source", err)
 	}
 	wrong := o
-	wrong.Catalog = "elsewhere"
+	if kind == connections.GBase8a {
+		// Other databases are legitimate catalog choices. An extra
+		// schema must never be silently ignored.
+		wrong.Schema = "elsewhere"
+	} else {
+		wrong.Catalog = "elsewhere"
+	}
 	if _, err = s.TableMetadata(ctx, wrong); !errors.Is(err, connections.ErrInvalid) {
 		t.Fatal("foreign object")
 	}
@@ -150,7 +158,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	reads := s.DataReads()
 	opt := contract.DataOptions{Object: o, Limit: 1, SortColumn: ident("ID")}
 	page, err := reads.AdvancedLoader(ctx, p.ID, schema, o.Name, opt)
-	if err != nil || page.Editable == nil || !*page.Editable || !page.HasMore || len(page.Rows) != 1 || page.Rows[0][1].Text != "你好" || page.Rows[0][2].Value.Kind != contract.Decimal || !page.StableOrder {
+	if err != nil || page.Editable == nil || *page.Editable == readOnly || !page.HasMore || len(page.Rows) != 1 || page.Rows[0][1].Text != "你好" || page.Rows[0][2].Value.Kind != contract.Decimal || page.StableOrder == readOnly {
 		t.Fatal("first page", err)
 	}
 	opt.Offset = 1
@@ -184,7 +192,11 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 	if kind == connections.Oscar {
 		verifyOscarMetadata(t, ctx, s, q, s.Namespace(schema))
 	}
-	verifyEdits(t, ctx, s, q, s.Namespace(schema))
+	if readOnly {
+		verifyGBase8a(t, ctx, s, q, o)
+	} else {
+		verifyEdits(t, ctx, s, q, s.Namespace(schema))
+	}
 	// A new physical session must check its own catalog before dispatch.
 	rejectInitialization := func(mismatched *Session) {
 		t.Helper()
@@ -204,7 +216,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 		}
 	}
 	rejectInitialization(&Session{catalog: "NYADB_ABSENT", mode: s.mode})
-	if lower {
+	if s.mode != "" {
 		rejectInitialization(&Session{catalog: s.catalog, mode: "wrong_mode"})
 	}
 	if err = s.Close(); err != nil {

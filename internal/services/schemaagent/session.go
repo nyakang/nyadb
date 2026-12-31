@@ -26,6 +26,8 @@ func Product(kind connections.Kind) (driverstore.Product, error) {
 		return driverstore.Product{Key: string(kind), Runtime: "native"}, nil
 	case connections.HighGo:
 		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.highgo.HighgoAgent"}, nil
+	case connections.GBase8a:
+		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.gbase8a.Gbase8aAgent"}, nil
 	case connections.GBase8c:
 		return driverstore.Product{Key: string(kind), Runtime: "java", MainClass: "com.dbx.agent.gbase8c.Gbase8cAgent"}, nil
 	case connections.Oscar:
@@ -96,6 +98,10 @@ func (p Provider) Open(ctx context.Context, profile connections.Profile, passwor
 		catalogSQL = "SELECT SYS_CONTEXT('USERENV','DB_NAME') FROM DUAL"
 	}
 	split := sqltext.SplitPortable
+	if c.Kind == connections.GBase8a {
+		split = splitGBase8a
+		catalogSQL = "SELECT CASE WHEN @@version_comment LIKE 'GBase%' AND FIND_IN_SET('ANSI_QUOTES',@@sql_mode)>0 AND FIND_IN_SET('NO_BACKSLASH_ESCAPES',@@sql_mode)=0 AND @@character_set_connection='utf8' THEN DATABASE() END"
+	}
 	if c.Kind == connections.Vastbase || c.Kind == connections.GBase8c {
 		// Only allow modes whose quoting and grid semantics were verified. Each
 		// physical session must validate its own settings before any user SQL.
@@ -202,6 +208,9 @@ func (s *Session) Capabilities() contract.Capabilities {
 	return s.desc.Capabilities
 }
 func (s *Session) Namespace(schema string) contract.NamespaceRef {
+	if s.desc.Kind == connections.GBase8a {
+		return contract.NamespaceRef{ProfileID: s.id, Catalog: schema}
+	}
 	return contract.NamespaceRef{ProfileID: s.id, Catalog: s.catalog, Schema: schema}
 }
 func (s *Session) ReserveQuery(id uint64) (contract.QueryLease, error) {

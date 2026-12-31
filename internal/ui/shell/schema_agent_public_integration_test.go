@@ -22,6 +22,7 @@ import (
 
 func TestVastbasePublicWorkbench(t *testing.T) { verifySchemaWorkbench(t, connections.Vastbase) }
 func TestHighGoPublicWorkbench(t *testing.T)   { verifySchemaWorkbench(t, connections.HighGo) }
+func TestGBase8aPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.GBase8a) }
 func TestGBase8cPublicWorkbench(t *testing.T)  { verifySchemaWorkbench(t, connections.GBase8c) }
 func TestOscarPublicWorkbench(t *testing.T)    { verifySchemaWorkbench(t, connections.Oscar) }
 func TestXuguPublicWorkbench(t *testing.T)     { verifySchemaWorkbench(t, connections.Xugu) }
@@ -45,7 +46,8 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	schema := strings.ToUpper(login.Username)
 	name := fmt.Sprintf("NYAUI%d", time.Now().UnixNano())
 	idColumn, labelColumn := "ID", "LABEL"
-	if kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.HighGo {
+	readOnly := kind == connections.GBase8a
+	if readOnly || kind == connections.Vastbase || kind == connections.GBase8c || kind == connections.HighGo {
 		schema, name = strings.ToLower(schema), strings.ToLower(name)
 		idColumn, labelColumn = "id", "label"
 	}
@@ -249,7 +251,11 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 			item = x
 		}
 	}
-	if item.Ref != (contract.NamespaceRef{ProfileID: p.ID, Catalog: login.Database, Schema: schema}).Object("table", name) {
+	ns := contract.NamespaceRef{ProfileID: p.ID, Catalog: login.Database, Schema: schema}
+	if readOnly {
+		ns.Schema = ""
+	}
+	if item.Ref != ns.Object("table", name) {
 		t.Fatal("missing fixture table", s.sessions.Current().Errors)
 	}
 	s.submitNavigation(services, navigation.Node{Kind: "object", ProfileID: p.ID, Database: schema, Object: item.Name, Category: item.Kind})
@@ -259,11 +265,11 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	}
 	wait(func() bool { return !grid.Busy() })
 	page := grid.Page()
-	if page == nil || page.Editable == nil || !*page.Editable || len(page.Rows) != 2 || len(page.Columns) != 4 || page.Columns[0] != idColumn {
+	if page == nil || page.Editable == nil || *page.Editable == readOnly || len(page.Rows) != 2 || len(page.Columns) != 4 || page.Columns[0] != idColumn {
 		t.Fatal("table and edit permissions", grid.Error())
 	}
 	capture("grid")
-	{
+	if !readOnly {
 		if page.RowSnapshots[0] == nil || contract.DataColumnEditAllowed(page, idColumn, "update") {
 			t.Fatal("key policy")
 		}
