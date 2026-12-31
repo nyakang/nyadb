@@ -16,10 +16,19 @@ import (
 )
 
 func TestManagedXuguNative(t *testing.T) {
-	if os.Getenv("NYADB_XUGU_IT") != "1" {
-		t.Skip("requires isolated XuguDB 12 and DBX native driver")
+	verifyNativeSchemaPackage(t, "xugu", 5138)
+}
+
+func TestManagedVastbaseNative(t *testing.T) {
+	verifyNativeSchemaPackage(t, "vastbase", 5432)
+}
+
+func verifyNativeSchemaPackage(t *testing.T, key string, port int) {
+	prefix := "NYADB_" + strings.ToUpper(key)
+	if os.Getenv(prefix+"_IT") != "1" {
+		t.Skip("requires isolated " + key + " and its native DBX agent")
 	}
-	dir := os.Getenv("NYADB_XUGU_FIXTURE")
+	dir := os.Getenv(prefix + "_FIXTURE")
 	raw, err := os.ReadFile(filepath.Join(dir, "login.json"))
 	var login struct{ Database, Username, Password string }
 	if err != nil || json.Unmarshal(raw, &login) != nil || login.Database == "" || login.Username == "" || login.Password == "" {
@@ -32,8 +41,8 @@ func TestManagedXuguNative(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	product := Product{Key: "xugu", Runtime: "native"}
-	pin, err := store.Import(ctx, product, filepath.Join(dir, "xugu.zip"))
+	product := Product{Key: key, Runtime: "native"}
+	pin, err := store.Import(ctx, product, filepath.Join(dir, key+".zip"))
 	if err != nil || !pin.Supports(product.Key) {
 		t.Fatal("import", err)
 	}
@@ -54,12 +63,21 @@ func TestManagedXuguNative(t *testing.T) {
 	if !errors.Is(store.Remove(ctx, pin.Key, pin.Version), ErrBusy) {
 		t.Fatal("live package removed")
 	}
-	s, _, err := r.Client.OpenSession(ctx, map[string]any{"host": "127.0.0.1", "port": 5138, "database": login.Database, "username": login.Username, "password": login.Password})
+	s, _, err := r.Client.OpenSession(ctx, map[string]any{"host": "127.0.0.1", "port": port, "database": login.Database, "username": login.Username, "password": login.Password})
 	if err != nil {
 		t.Fatal("open", err)
 	}
 	defer s.Close()
 	schema := fmt.Sprintf("NYA%d", time.Now().UnixNano())
+	name := "ITEMS"
+	if key == "vastbase" {
+		schema, name = strings.ToLower(schema), "items"
+		receipt, e := s.Call(ctx, "connection_info", map[string]string{})
+		var info struct{ Database, CompatibilityModeRaw string }
+		if e != nil || !receipt.ExecutorAcknowledged || json.Unmarshal(receipt.Result, &info) != nil || info.Database != login.Database || info.CompatibilityModeRaw != "PG" {
+			t.Fatal("Vastbase PG fixture identity", e)
+		}
+	}
 	run := func(sql string) contract.SQLResult {
 		t.Helper()
 		receipt, e := s.Call(ctx, "execute_query", map[string]any{"sql": sql, "maxRows": 10, "timeoutSecs": 20})
@@ -75,13 +93,13 @@ func TestManagedXuguNative(t *testing.T) {
 	func() {
 		run("CREATE SCHEMA " + schema)
 		defer run("DROP SCHEMA " + schema)
-		table := schema + ".ITEMS"
+		table := schema + "." + name
 		run("CREATE TABLE " + table + " (ID INTEGER PRIMARY KEY,LABEL VARCHAR(120))")
 		defer run("DROP TABLE " + table)
 		run("INSERT INTO " + table + " VALUES(1,'你好')")
 		run("INSERT INTO " + table + " VALUES(2,NULL)")
-		for method, want := range map[string]string{"list_databases": login.Database, "list_schemas": schema, "list_objects": `"name":"ITEMS"`, "get_columns": `"is_primary_key":true`, "list_indexes": `"is_unique":true`, "get_table_ddl": "CREATE TABLE"} {
-			receipt, e := s.Call(ctx, method, map[string]string{"schema": schema, "table": "ITEMS"})
+		for method, want := range map[string]string{"list_databases": login.Database, "list_schemas": schema, "list_objects": `"name":"` + name + `"`, "get_columns": `"is_primary_key":true`, "list_indexes": `"is_unique":true`, "get_table_ddl": "CREATE TABLE"} {
+			receipt, e := s.Call(ctx, method, map[string]string{"schema": schema, "table": name})
 			if e != nil || !receipt.ExecutorAcknowledged || !strings.Contains(string(receipt.Result), want) {
 				t.Fatal(method, e)
 			}
