@@ -60,7 +60,7 @@ func TestNativeCQLCodesRemainSeparateFromStrictSQLState(t *testing.T) {
 			}
 		}
 	}
-	if _, err := normalizeOptions(Options{ErrorCodes: DatabendCodes + 1}); err == nil {
+	if _, err := normalizeOptions(Options{ErrorCodes: YashanDBCodes + 1}); err == nil {
 		t.Fatal("undefined native error code representation accepted")
 	}
 }
@@ -78,6 +78,21 @@ func TestDatabendOriginalQueryIDPrefixDoesNotWeakenSQLStateValidation(t *testing
 			}
 			if valid && value != "42000" && (remote.SQLState != "" || remote.NativeCode != "" || remote.NativeQueryIDPrefix != value || bytes.Contains([]byte(remote.Error()), []byte("private native error"))) {
 				t.Fatal("query ID prefix became SQLSTATE, native code, or leaked error text")
+			}
+		}
+	}
+}
+
+func TestYashanDBRequiresMatchingNativeNumber(t *testing.T) {
+	for _, codes := range []ErrorCodeFormat{SQLStateCodes, DatabendCodes, CQLCodes, YashanDBCodes} {
+		for _, value := range []string{"2012", "2013", "-123", "abcd", "private"} {
+			raw, _ := json.Marshal(map[string]any{"code": -1, "message": "private", "data": map[string]any{
+				"contractVersion": 1, "category": "sql", "stage": "execute", "sessionDisposition": "keep",
+				"operationOutcome": "unknown", "retryable": false, "sqlState": value, "vendorCode": 2012}})
+			e, err := decodeRemote(raw, true, "", codes)
+			valid := codes == YashanDBCodes && value == "2012"
+			if (err == nil) != valid || valid && (e.SQLState != "" || e.NativeCode != value || bytes.Contains([]byte(e.Error()), []byte("private"))) {
+				t.Fatal("unexpected native error", codes, value, err)
 			}
 		}
 	}

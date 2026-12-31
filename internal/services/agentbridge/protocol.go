@@ -55,7 +55,7 @@ type RemoteError struct {
 	Category, SessionDisposition, Stage, OperationOutcome, SQLState string
 	VendorCode                                                      *int64
 	Retryable                                                       bool
-	// NativeCode preserves CQL's hexadecimal response code separately from a
+	// NativeCode preserves a vendor-specific response code separately from a
 	// relational SQLSTATE. The complete original field stays in its envelope.
 	NativeCode string `json:",omitempty"`
 	// JDBC 0.4.8 places a Databend query ID in SQLState. The original common
@@ -70,6 +70,7 @@ const (
 	SQLStateCodes ErrorCodeFormat = iota
 	CQLCodes
 	DatabendCodes
+	YashanDBCodes
 )
 
 func (e *RemoteError) Error() string {
@@ -266,6 +267,10 @@ func decodeRemote(raw json.RawMessage, structured bool, sessionID string, codes 
 			}
 			e.NativeCode = details.SQLState
 			details.SQLState = ""
+		} else if codes == YashanDBCodes && details.VendorCode != nil && *details.VendorCode > 0 && details.SQLState == strconv.FormatInt(*details.VendorCode, 10) {
+			// YashanDB JDBC 1.10.7 repeats the unpadded YAS error number
+			// in SQLState, including four-digit codes such as YAS-02012.
+			e.NativeCode, details.SQLState = details.SQLState, ""
 		} else if codes == DatabendCodes && len(details.SQLState) == 16 {
 			for _, c := range details.SQLState {
 				if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
