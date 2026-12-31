@@ -276,6 +276,10 @@ func TestH2NativePublicChooserURISharedGridSQLStructureAndRecovery(t *testing.T)
 			if output := os.Getenv("NYADB_H2_SHELL_SCREENSHOTS"); output != "" {
 				writeDomainCapture(t, output, profile+"-sql", tt)
 			}
+			verifyManagedSQLFile(t, s, tt, func(ready func() bool) { wait(tt, ready) }, `SELECT "id" FROM "public_records";SELECT 4273;`)
+			if output := os.Getenv("NYADB_H2_SHELL_SCREENSHOTS"); output != "" {
+				writeDomainCapture(t, output, profile+"-file", tt)
+			}
 			lease.Release()
 			s.disconnectMySQLProfile(p.ID)
 			tt.Frame()

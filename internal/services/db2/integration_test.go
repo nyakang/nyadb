@@ -150,6 +150,14 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	if len(rows) != 1 || len(rows[0]) != 3 || rows[0][0].Kind != contract.Integer || rows[0][1].Text != "semi;colon" || rows[0][2].Kind != contract.Decimal || rows[0][2].Text != "12.34" {
 		t.Fatalf("bad scalar projection: %+v", rows)
 	}
+	files, ok := q.(contract.QueryFileLease)
+	if !ok {
+		t.Fatal("SQL file support missing")
+	}
+	fileResult, err := files.ExecuteFile(ctx, "", strings.NewReader("\ufeffVALUES CURRENT SCHEMA; SELECT LABEL FROM ITEMS WHERE ID=1;"))
+	if err != nil || len(fileResult.Sets) != 2 || len(fileResult.Sets[0].Rows) != 1 || len(fileResult.Sets[1].Rows) != 1 || strings.TrimSpace(fileResult.Sets[0].Rows[0][0].Text) != schema || fileResult.Sets[1].Rows[0][0].Text != "semi;colon" {
+		t.Fatal("file lost the document session or typed results", err)
+	}
 	namespaces, err := s.Namespaces(ctx)
 	if err != nil {
 		t.Fatal("namespaces", err)
@@ -202,6 +210,10 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 		t.Fatal("pre-dispatch cancellation", err)
 	}
 	run(q, "UPDATE ITEMS SET LABEL='saved' WHERE ID=1")
+	fromFile, fileErr := files.ExecuteFile(ctx, "", strings.NewReader("SELECT * FROM ABSENT_TABLE; DELETE FROM ITEMS"))
+	if fileErr == nil || len(fromFile.Steps) != 2 || fromFile.Steps[1].State != "not_started" {
+		t.Fatal("file dispatched suffix after failure", fileErr)
+	}
 	failed, e := q.Execute(ctx, "", "SELECT * FROM ABSENT_TABLE; DELETE FROM ITEMS")
 	if e == nil || len(failed.Steps) != 2 || failed.Steps[1].State != "not_started" {
 		t.Fatal("lost failure boundary", e, failed.Steps)

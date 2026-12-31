@@ -255,6 +255,8 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 		t.Fatal("unqualified SQL", q.Error())
 	}
 	capture("query")
+	verifyManagedSQLFile(t, s, tt, wait, "SELECT LABEL FROM ITEMS; VALUES 4273;")
+	capture("file")
 	receipt := q.Result().NativeJSON
 	generation := s.runtime.Generation(p.ID)
 	const pending = "INSERT INTO ITEMS VALUES(2,'do not replay')"

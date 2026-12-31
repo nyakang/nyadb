@@ -149,6 +149,14 @@ func TestIRISManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	}
 	run(q, "CREATE VIEW "+schema+".Summary AS SELECT RecordKey,Label FROM "+table)
 	created = append(created, "VIEW "+schema+".Summary")
+	files, ok := q.(contract.QueryFileLease)
+	if !ok {
+		t.Fatal("SQL file support missing")
+	}
+	fileResult, err := files.ExecuteFile(ctx, "", strings.NewReader("\ufeffSELECT $JOB AS PID; SELECT Label FROM "+table+" WHERE RecordKey=-7;"))
+	if err != nil || len(fileResult.Sets) != 2 || len(fileResult.Sets[0].Rows) != 1 || len(fileResult.Sets[1].Rows) != 1 || fileResult.Sets[0].Rows[0][0].Text != job || fileResult.Sets[1].Rows[0][0].Text != "中文;'abc" {
+		t.Fatal("file lost the document session or typed results", err)
+	}
 	namespaces, err := s.Namespaces(ctx)
 	if err != nil {
 		t.Fatal("namespaces", err)
@@ -207,6 +215,10 @@ func TestIRISManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 		t.Fatal("pre-dispatch cancellation", err)
 	}
 	run(q, "UPDATE "+table+" SET Label='saved',Enabled=NULL WHERE RecordKey=-7")
+	fromFile, fileErr := files.ExecuteFile(ctx, "", strings.NewReader("SELECT * FROM "+schema+".Missing; DELETE FROM "+table))
+	if fileErr == nil || len(fromFile.Steps) != 2 || fromFile.Steps[1].State != "not_started" {
+		t.Fatal("file dispatched suffix after failure", fileErr)
+	}
 	failed, e := q.Execute(ctx, "", "SELECT * FROM "+schema+".Missing; DELETE FROM "+table)
 	if e == nil || len(failed.Steps) != 2 || failed.Steps[1].State != "not_started" {
 		t.Fatal("lost failure boundary", e, failed.Steps)

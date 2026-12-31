@@ -119,6 +119,14 @@ func TestH2ManagedProviderQualifiedMetadataAndQueryLeases(t *testing.T) {
 			if err != nil || len(q.Steps) != 2 || q.AffectedRows != 1 {
 				t.Fatalf("original native script: %v", err)
 			}
+			files, ok := lease.(contract.QueryFileLease)
+			if !ok {
+				t.Fatal("SQL files missing")
+			}
+			result, err := files.ExecuteFile(ctx, "PUBLIC", strings.NewReader(`SELECT "id" FROM "quoted;records"; SELECT 'one;two';`))
+			if err != nil || result.NativeJSON != "" || len(result.Sets) != 2 || len(result.Sets[0].Rows) != 1 || result.Sets[0].Rows[0][0].Text != "9007199254740993" || len(result.Sets[1].Rows) != 1 || result.Sets[1].Rows[0][0].Text != "one;two" {
+				t.Fatal("file results or receipt projection", err)
+			}
 			names, err := s.Namespaces(ctx)
 			if err != nil {
 				t.Fatal(err)

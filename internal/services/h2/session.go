@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"sync"
 	"time"
@@ -302,6 +303,10 @@ func (s *Session) ReserveQuery(doc uint64) (contract.QueryLease, error) {
 // A normal read must not be mistaken for an uncertain write receipt during
 // explicit session recovery.
 type sqlLease struct{ inner contract.QueryLease }
+
+func (l *sqlLease) ExecuteFile(ctx context.Context, namespace string, reader io.Reader) (contract.SQLResult, error) {
+	return agentbridge.ExecuteSQLFile(ctx, l, namespace, reader)
+}
 
 func (l *sqlLease) Preconnect(ctx context.Context) error { return l.inner.Preconnect(ctx) }
 

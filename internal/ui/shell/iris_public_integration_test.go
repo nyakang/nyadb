@@ -258,6 +258,8 @@ func TestIRISPublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 		t.Fatal("qualified SQL", q.Error())
 	}
 	capture("query")
+	verifyManagedSQLFile(t, s, tt, wait, "SELECT LABEL FROM "+schema+".ITEMS; SELECT 4273 AS Marker;")
+	capture("file")
 	receipt := q.Result().NativeJSON
 	generation := s.runtime.Generation(p.ID)
 	pending := "INSERT INTO " + schema + ".ITEMS (RecordKey,LABEL) VALUES(2,'do not replay')"

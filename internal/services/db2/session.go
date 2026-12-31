@@ -85,7 +85,7 @@ func (p Provider) OpenManaged(ctx context.Context, id int64, config connections.
 	// user SQL. The metadata session never borrows a document connection.
 	s.queries, err = agentbridge.NewQueryPool(runtime.Client, params, agentbridge.QueryConfig{
 		InitializeSQL: "SET CURRENT SCHEMA = USER", MaxLeases: 3, MaxRows: 10000,
-		TimeoutSeconds: c.QueryTimeoutSeconds, Split: sqltext.SplitPortable, RetainUnsentSteps: true,
+		TimeoutSeconds: c.QueryTimeoutSeconds, Split: sqltext.SplitPortable, RetainUnsentSteps: true, SQLFiles: true,
 	})
 	if err != nil {
 		return nil, err

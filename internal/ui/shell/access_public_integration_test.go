@@ -217,6 +217,8 @@ func TestAccessPublicFileQueryRecovery(t *testing.T) {
 		t.Fatal("unqualified SQL", q.Error())
 	}
 	capture("query")
+	verifyManagedSQLFile(t, s, tt, wait, "SELECT [ID] FROM [Records]; SELECT 4273 AS [Marker] FROM [Records];")
+	capture("file")
 	receipt := q.Result().NativeJSON
 	generation := s.runtime.Generation(p.ID)
 	const pending = "DELETE FROM [Records]"

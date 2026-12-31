@@ -508,15 +508,24 @@ var _ contract.QueryLeaseStatus = (*queryLease)(nil)
 type fileLease struct{ *queryLease }
 
 func (l *fileLease) ExecuteFile(ctx context.Context, schema string, reader io.Reader) (contract.SQLResult, error) {
+	return ExecuteSQLFile(ctx, l, schema, reader)
+}
+
+// ExecuteSQLFile sends the bounded script through the outer document lease.
+// Access must recheck its file identity after reading, and H2 must apply
+// its own receipt projection to script results.
+func ExecuteSQLFile(ctx context.Context, l contract.QueryLease, schema string, reader io.Reader) (contract.SQLResult, error) {
 	const maxBytes = 8 << 20
-	if reader == nil || ctx == nil {
+	if reader == nil || ctx == nil || l == nil {
 		return contract.SQLResult{}, ErrRequest
 	}
 	if err := ctx.Err(); err != nil {
 		return contract.SQLResult{}, err
 	}
-	if err := l.CheckQueryLease(); err != nil {
-		return contract.SQLResult{}, err
+	if status, ok := l.(contract.QueryLeaseStatus); ok {
+		if err := status.CheckQueryLease(); err != nil {
+			return contract.SQLResult{}, err
+		}
 	}
 	b, err := io.ReadAll(io.LimitReader(reader, maxBytes+1))
 	if err != nil || len(b) > maxBytes || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -195,6 +196,10 @@ func (s *Session) ReserveQuery(id uint64) (contract.QueryLease, error) {
 type queryLease struct {
 	contract.QueryLease
 	owner *Session
+}
+
+func (l *queryLease) ExecuteFile(ctx context.Context, namespace string, reader io.Reader) (contract.SQLResult, error) {
+	return agentbridge.ExecuteSQLFile(ctx, l, namespace, reader)
 }
 
 func (q *queryLease) CheckQueryLease() error {

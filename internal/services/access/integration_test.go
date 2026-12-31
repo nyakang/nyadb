@@ -120,6 +120,17 @@ func TestAccessManagedFiles(t *testing.T) {
 			if err != nil || len(r.Steps) != 3 || r.AffectedRows != 1 || len(r.Sets) != 2 || len(r.Sets[0].Rows) != 1 || r.Sets[0].Rows[0][0].Kind != contract.Integer || r.Sets[0].Rows[0][1].Text != "原始值" || len(r.Sets[1].Rows) != 1 || r.Sets[1].Rows[0][1].Text != "保存;O'Reilly" {
 				t.Fatal("query and write", err, r.Steps, len(r.Sets), r.AffectedRows)
 			}
+			files, ok := q.(contract.QueryFileLease)
+			if !ok {
+				t.Fatal("SQL file support missing")
+			}
+			if _, err = files.ExecuteFile(ctx, "other", strings.NewReader("DELETE FROM [Records]")); !errors.Is(err, connections.ErrInvalid) {
+				t.Fatal("foreign file target", err)
+			}
+			results, err := files.ExecuteFile(ctx, n.Catalog, strings.NewReader("\ufeffSELECT [ID] FROM [Records]; SELECT [Label] FROM [Records];"))
+			if err != nil || len(results.Sets) != 2 || len(results.Sets[1].Rows) != 1 || results.Sets[1].Rows[0][0].Text != "保存;O'Reilly" {
+				t.Fatal("script results", err)
+			}
 			testGrid(t, ctx, s, q, n)
 			failed, err := q.Execute(ctx, "", "SELECT * FROM [NoSuchTable];DELETE FROM [Records]")
 			if err == nil || len(failed.Steps) != 2 || failed.Steps[1].State != "not_started" {
@@ -152,6 +163,9 @@ func TestAccessManagedFiles(t *testing.T) {
 			fixture()
 			if _, err := fresh.Execute(ctx, n.Catalog, "DELETE FROM [Records]"); !errors.Is(err, contract.ErrRevoked) {
 				t.Fatal("replaced file", err)
+			}
+			if _, err := fresh.(contract.QueryFileLease).ExecuteFile(ctx, n.Catalog, strings.NewReader("DELETE FROM [Records]")); !errors.Is(err, contract.ErrRevoked) {
+				t.Fatal("script accepted replacement file", err)
 			}
 			if err := recovered.Close(); err != nil {
 				t.Fatal(err)
