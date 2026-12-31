@@ -42,6 +42,16 @@ func (s *Session) dataQuery(ctx context.Context, o contract.ObjectRef, owner con
 		}
 		return err
 	}
+	if s.kind.IsIgnite() {
+		// The thin drivers cannot begin a transaction. Each statement is a
+		// separate live read. Preserve connection affinity and do not offer seek.
+		conn, err := s.db.Conn(ctx)
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+		return read(ctx, conn)
+	}
 	opts := &sql.TxOptions{ReadOnly: true}
 	if s.kind.IsPostgreSQLFamily() {
 		opts.Isolation = sql.LevelRepeatableRead
@@ -133,6 +143,11 @@ func (s *Session) dataProjection(t contract.Table, units int) string {
 		c := quoteFor(s.kind, f.Name)
 		if s.kind == connections.SQLite {
 			cols[i] = fmt.Sprintf("CASE WHEN typeof(%s)='text' AND instr(%s,char(0))>0 THEN _nyadb_text_slice_v1(%s,1,%d) WHEN typeof(%s) IN ('text','blob') AND length(%s)>0 THEN substr(%s,1,%d) ELSE %s END", c, c, c, units+1, c, c, c, units+1, c)
+		} else if s.kind.IsIgnite() {
+			cols[i] = c
+			if typeKind(f.DatabaseType) == contract.Text && igniteString(f.DatabaseType) {
+				cols[i] = fmt.Sprintf("SUBSTRING(%s,1,%d)", c, units+1)
+			}
 		} else if s.kind == connections.Hive || s.kind == connections.Spark || s.kind == connections.Exasol || pgDataScalar(f.DatabaseType) {
 			cols[i] = c
 		} else if s.kind == connections.KWDB && (canonicalDataType(f.DatabaseType) == "bytea" || canonicalDataType(f.DatabaseType) == "bytes") {
@@ -243,7 +258,9 @@ func (s *Session) dataOrder(ctx context.Context, q queryer, t contract.Table, r 
 	cols := validColumns(t)
 	stable := len(t.Key) > 0 && len(t.Key) <= 16
 	var identity string
-	if s.kind == connections.SQLite {
+	if s.kind.IsIgnite() {
+		stable = false
+	} else if s.kind == connections.SQLite {
 		var version int64
 		if err := queryOne(ctx, q, "PRAGMA "+quote(t.Object.Schema)+".schema_version", nil, &version); err != nil {
 			return nil, false, "", err
@@ -321,7 +338,7 @@ func (s *Session) dataOrder(ctx context.Context, q queryer, t contract.Table, r 
 		expr := quote(key)
 		if s.kind == connections.SQLite {
 			expr += " COLLATE BINARY"
-		} else if pgDataText(f.DatabaseType) && s.kind != connections.KWDB {
+		} else if !s.kind.IsIgnite() && pgDataText(f.DatabaseType) && s.kind != connections.KWDB {
 			expr += ` COLLATE "C"`
 		}
 		// Even the same column needs a binary tie breaker if its declared collation
@@ -458,6 +475,11 @@ func (s *Session) advancedDataPage(ctx context.Context, q queryer, r contract.Pa
 	out.Limit = r.Limit
 	out.QuerySQL = text
 	out.StableOrder = stable
+	if s.kind.IsIgnite() {
+		out.LiveRead = true
+		out.PagingMode = "offset"
+		out.StableOrder = len(t.Key) > 0
+	}
 	out.KeysetAvailable = o.UseKeyset && stable
 	if out.KeysetAvailable && len(p.Rows) > 0 {
 		cursor := &contract.DataCursor{RuleSignature: signature, Database: t.Object.Schema, Table: t.Object.Name}

@@ -380,6 +380,12 @@ func (s *Session) saveDataOnce(ctx context.Context, id int64, schema, name strin
 	if e != nil {
 		return nil, e
 	}
+	if s.kind.IsIgnite() {
+		if t != nil || len(values) != 1 {
+			return nil, contract.ErrUnsupported
+		}
+		return s.saveIgnite(ctx, o, edits[0], values[0])
+	}
 	own := t == nil
 	if own {
 		tx, e := s.Begin(ctx)
@@ -603,6 +609,10 @@ func (s *Session) DataRuntime() contract.DataRuntime {
 		defer l.Close()
 		_, e = l.Stream(ctx, "SELECT * FROM "+qualified(o), &jsonSink{ctx: ctx, encoder: json.NewEncoder(w)})
 		return e
+	}
+	if s.kind.IsIgnite() {
+		r.Transactions = contract.DataTransactions{}
+		r.Chunk = nil
 	}
 	return r
 }

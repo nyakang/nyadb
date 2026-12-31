@@ -198,6 +198,8 @@ func cell(v any, decl string, kind connections.Kind) contract.Cell {
 	}
 	typ := strings.ToUpper(decl)
 	switch n := v.(type) {
+	case int8, int16, int32:
+		return contract.Cell{Kind: contract.Integer, Text: fmt.Sprint(n)}
 	case []byte:
 		if kind.IsPostgreSQLFamily() && typ != "BYTEA" && !(kind == connections.KWDB && typ == "BYTES") {
 			return cell(string(n), decl, kind)
@@ -213,6 +215,14 @@ func cell(v any, decl string, kind connections.Kind) contract.Cell {
 		return contract.Cell{Kind: contract.DateTime, Text: n.Format(time.RFC3339Nano)}
 	case string:
 		k := contract.Text
+		if kind == connections.Ignite3 {
+			switch typ {
+			case "DECIMAL":
+				k = contract.Decimal
+			case "DATE", "TIME", "DATETIME":
+				k = contract.DateTime
+			}
+		}
 		if kind.IsPostgreSQLFamily() {
 			switch typ {
 			case "NUMERIC", "DECIMAL":

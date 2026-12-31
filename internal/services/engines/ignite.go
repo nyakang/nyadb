@@ -14,7 +14,7 @@ import (
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/db/sqltext"
 	"github.com/nyakang/nyadb/internal/services/connections"
-	_ "github.com/yo000/ignite3-go-client/sql"
+	"github.com/nyakang/nyadb/internal/services/engines/ignite3sql"
 )
 
 // igniteDialect uses Apache Ignite 2's binary SQL protocol. The cache name is
@@ -39,28 +39,24 @@ func (igniteDialect) open(p connections.Profile, password string, _ func(context
 	return sql.Open("ignite", u.String())
 }
 
-// ignite3Dialect speaks Ignite 3's versioned thin SQL protocol. Its catalog
-// and INFORMATION_SCHEMA layout intentionally share the neutral metadata
-// implementation with Ignite 2, while the driver and protocol version remain
-// independent so a profile can never silently downgrade to Ignite 2.
+// Ignite 3 has a separate thin protocol and a different system catalog.
 type ignite3Dialect struct{ igniteDialect }
 
 func (ignite3Dialect) open(p connections.Profile, password string, _ func(context.Context, string, string) (net.Conn, error)) (*sql.DB, error) {
 	if p.Host == "" || p.Port == 0 || p.Database == "" {
 		return nil, connections.ErrInvalid
 	}
-	u := url.URL{Scheme: "tcp", Host: net.JoinHostPort(p.Host, strconv.Itoa(int(p.Port))), Path: "/" + p.Database}
-	q := u.Query()
-	q.Set("version", "3.0.0")
-	q.Set("username", p.Username)
-	q.Set("password", password)
-	q.Set("timeout", "10000")
-	if p.TLSMode != "disable" {
-		q.Set("tls", "yes")
-		q.Set("tls-insecure-skip-verify", strconv.FormatBool(p.TLSMode == "require"))
-	}
-	u.RawQuery = q.Encode()
-	return sql.Open("ignite3", u.String())
+	return ignite3sql.Open(p.Host, int(p.Port), p.Username, password, p.TLSMode)
+}
+func (ignite3Dialect) setSchema(_ context.Context, c *sql.Conn, schema string) error {
+	return c.Raw(func(raw any) error {
+		target, ok := raw.(interface{ SetSchema(string) })
+		if !ok {
+			return contract.ErrUnsupported
+		}
+		target.SetSchema(schema)
+		return nil
+	})
 }
 
 func (ignite3Dialect) schemas(ctx context.Context, q queryer) ([]string, error) {
@@ -87,65 +83,34 @@ func (ignite3Dialect) schemas(ctx context.Context, q queryer) ([]string, error) 
 }
 
 func (ignite3Dialect) objects(ctx context.Context, q queryer, schema string) (*sql.Rows, error) {
-	return q.QueryContext(ctx, `SELECT NAME, 'TABLE' FROM SYSTEM.TABLES WHERE SCHEMA=? ORDER BY NAME`, schema)
+	return q.QueryContext(ctx, `SELECT NAME, 'table' FROM SYSTEM.TABLES WHERE SCHEMA=? ORDER BY NAME`, schema)
 }
 
 func (ignite3Dialect) structure(ctx context.Context, _ *Session, q queryer, o contract.ObjectRef) (contract.Table, error) {
 	t := contract.Table{Object: o}
-	var tableID int64
-	tableRows, err := q.QueryContext(ctx, `SELECT ID FROM SYSTEM.TABLES WHERE SCHEMA=? AND NAME=?`, o.Schema, o.Name)
-	if err != nil {
-		return t, err
-	}
-	if !tableRows.Next() {
-		tableRows.Close()
-		return t, errors.New("object absent")
-	}
-	if err := tableRows.Scan(&tableID); err != nil {
-		tableRows.Close()
-		return t, err
-	}
-	tableRows.Close()
-	rows, err := q.QueryContext(ctx, `SELECT COLUMN_NAME, TYPE, NULLABLE, PREC, SCALE, LENGTH FROM SYSTEM.TABLE_COLUMNS WHERE SCHEMA=? AND TABLE_NAME=? ORDER BY COLUMN_NAME`, o.Schema, o.Name)
+	// Use the native per-column flag. Parsing rendered index names loses quoted key names.
+	rows, err := q.QueryContext(ctx, `SELECT COLUMN_NAME, TYPE, NULLABLE, PK_COLUMN_ORDINAL IS NOT NULL FROM SYSTEM.TABLE_COLUMNS WHERE SCHEMA=? AND TABLE_NAME=? ORDER BY COLUMN_ORDINAL`, o.Schema, o.Name)
 	if err != nil {
 		return t, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var f contract.Field
-		var nullable bool
-		var precision, scale, length int64
-		if err := rows.Scan(&f.Name, &f.DatabaseType, &nullable, &precision, &scale, &length); err != nil {
+		if err := rows.Scan(&f.Name, &f.DatabaseType, &f.Nullable, &f.Primary); err != nil {
 			return t, err
 		}
-		f.Nullable = nullable
+		if f.Primary {
+			t.Key = append(t.Key, f.Name)
+		}
 		t.Columns = append(t.Columns, f)
 	}
 	if err := rows.Err(); err != nil {
 		return t, err
 	}
-	// Ignite 3 exposes primary-key columns through SYSTEM.INDEXES. The
-	// built-in primary index is unique and carries the table id and column list.
-	var indexColumns string
-	indexRows, indexErr := q.QueryContext(ctx, `SELECT COLUMNS FROM SYSTEM.INDEXES WHERE TABLE_ID=? AND IS_UNIQUE=true AND INDEX_NAME LIKE '%_PK' ORDER BY INDEX_ID LIMIT 1`, tableID)
-	if indexErr == nil && indexRows.Next() {
-		indexErr = indexRows.Scan(&indexColumns)
+	if len(t.Columns) == 0 {
+		return t, errors.New("object absent")
 	}
-	if indexRows != nil {
-		indexRows.Close()
-	}
-	err = indexErr
-	if err == nil {
-		for _, key := range strings.FieldsFunc(indexColumns, func(r rune) bool { return r == ',' || r == ' ' || r == '"' }) {
-			for i := range t.Columns {
-				if strings.EqualFold(t.Columns[i].Name, key) {
-					t.Columns[i].Primary = true
-				}
-			}
-			t.Key = append(t.Key, key)
-		}
-	}
-	t.Editable = o.Kind == "table" && len(t.Key) > 0
+	t.Editable = igniteEditable(t)
 	return t, nil
 }
 
@@ -230,17 +195,38 @@ func (igniteDialect) structure(ctx context.Context, _ *Session, q queryer, o con
 	if err := rows.Err(); err != nil {
 		return t, err
 	}
-	keys, err := q.QueryContext(ctx, `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.INDEXES WHERE TABLE_SCHEMA=? AND TABLE_NAME=? AND INDEX_TYPE_NAME='PRIMARY KEY' ORDER BY INDEX_NAME, ORDINAL_POSITION`, o.Schema, o.Name)
-	if err == nil {
-		defer keys.Close()
-		for keys.Next() {
-			var name string
-			if keys.Scan(&name) == nil {
-				t.Key = append(t.Key, name)
-			}
+	if t.Object.Kind != "table" {
+		return t, nil
+	}
+	// The H2 compatibility index names the synthetic _KEY, even for tables
+	// with multiple visible key columns. Resolve only visible PK properties.
+	keys, err := q.QueryContext(ctx, `SELECT COLUMN_NAME FROM SYS.TABLE_COLUMNS WHERE SCHEMA_NAME=? AND TABLE_NAME=? AND PK AND COLUMN_NAME NOT IN ('_KEY','_VAL')`, o.Schema, o.Name)
+	if err != nil {
+		return t, err
+	}
+	defer keys.Close()
+	names := map[string]bool{}
+	for keys.Next() {
+		var name string
+		if err := keys.Scan(&name); err != nil {
+			return t, err
+		}
+		names[name] = true
+	}
+	if err := keys.Err(); err != nil {
+		return t, err
+	}
+	for i, f := range t.Columns {
+		if names[f.Name] {
+			t.Columns[i].Primary = true
+			t.Columns[i].Nullable = false
+			t.Key = append(t.Key, f.Name)
 		}
 	}
-	t.Editable = o.Kind == "table" && len(t.Key) > 0
+	if len(t.Key) != len(names) {
+		return contract.Table{}, connections.ErrInvalid
+	}
+	t.Editable = igniteEditable(t)
 	return t, nil
 }
 

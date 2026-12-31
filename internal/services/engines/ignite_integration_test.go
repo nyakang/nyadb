@@ -2,8 +2,11 @@ package engines
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -38,10 +41,11 @@ func TestIgniteV2RealSQLMetadataAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer q.Release()
-	table := "NYADB_IGNITE_IT"
-	if _, err = q.Execute(ctx, "PUBLIC", "DROP TABLE IF EXISTS "+table+"; CREATE TABLE "+table+" (ID INT PRIMARY KEY, NAME VARCHAR)"); err != nil {
+	table := fmt.Sprintf("NYA2%d", time.Now().UnixNano())
+	if _, err = q.Execute(ctx, "PUBLIC", "CREATE TABLE "+table+" (ID INT PRIMARY KEY, NAME VARCHAR)"); err != nil {
 		t.Fatal(err)
 	}
+	defer dropIgniteTable(t, p, table)
 	if _, err = q.Execute(ctx, "PUBLIC", "INSERT INTO "+table+" (ID, NAME) VALUES (1, 'ignite')"); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +64,7 @@ func TestIgniteV2RealSQLMetadataAndRecovery(t *testing.T) {
 	}
 	found := false
 	for _, object := range objects {
-		if object.Ref.Name == table {
+		if object.Ref.Name == table && object.Ref.Kind == "table" {
 			found = true
 		}
 	}
@@ -71,25 +75,7 @@ func TestIgniteV2RealSQLMetadataAndRecovery(t *testing.T) {
 	if _, err = meta.TableMetadata(ctx, contract.NamespaceRef{ProfileID: p.ID, Catalog: p.Database, Schema: "PUBLIC"}.Object("table", table)); err != nil {
 		t.Fatal(err)
 	}
-	session := raw.(*Session)
-	page, err := session.Page(ctx, contract.PageRequest{Object: contract.NamespaceRef{ProfileID: p.ID, Catalog: p.Database, Schema: "PUBLIC"}.Object("table", table), Limit: 10})
-	if err != nil || !page.Table.Editable || len(page.Rows) != 1 {
-		t.Fatalf("Ignite3 editable page=%+v err=%v", page, err)
-	}
-	tx, err := session.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = tx.Apply(ctx, page.Table.Object, []contract.Edit{{Kind: "update", Identity: page.Identities[0], Original: page.Rows[0], Values: map[string]contract.Cell{"NAME": {Kind: contract.Text, Text: "edited"}}}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = tx.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
-	updated, err := session.Page(ctx, contract.PageRequest{Object: page.Table.Object, Limit: 10})
-	if err != nil || len(updated.Rows) != 1 || updated.Rows[0][1].Text != "edited" {
-		t.Fatalf("Ignite3 edit result=%+v err=%v", updated, err)
-	}
+	verifyIgniteGrid(t, ctx, raw.(*Session), q, table)
 	if err := raw.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -117,14 +103,12 @@ func TestIgniteV3RealSQLMetadataEditingAndRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	table := "NYADB_IGNITE3_IT"
+	table := fmt.Sprintf("NYA3%d", time.Now().UnixNano())
 	defer q.Release()
-	if _, err = q.Execute(ctx, "PUBLIC", "DROP TABLE IF EXISTS "+table); err != nil {
-		t.Fatal(err)
-	}
 	if _, err = q.Execute(ctx, "PUBLIC", "CREATE TABLE "+table+" (ID INT PRIMARY KEY, NAME VARCHAR)"); err != nil {
 		t.Fatal(err)
 	}
+	defer dropIgniteTable(t, p, table)
 	if _, err = q.Execute(ctx, "PUBLIC", "INSERT INTO "+table+" (ID, NAME) VALUES (1, 'ignite3')"); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +127,7 @@ func TestIgniteV3RealSQLMetadataEditingAndRecovery(t *testing.T) {
 	}
 	found := false
 	for _, object := range objects {
-		if object.Ref.Name == table {
+		if object.Ref.Name == table && object.Ref.Kind == "table" {
 			found = true
 		}
 	}
@@ -153,6 +137,7 @@ func TestIgniteV3RealSQLMetadataEditingAndRecovery(t *testing.T) {
 	if _, err = meta.TableMetadata(ctx, contract.NamespaceRef{ProfileID: p.ID, Catalog: p.Database, Schema: "PUBLIC"}.Object("table", table)); err != nil {
 		t.Fatal(err)
 	}
+	verifyIgniteGrid(t, ctx, raw.(*Session), q, table)
 	if err := raw.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -161,4 +146,116 @@ func TestIgniteV3RealSQLMetadataEditingAndRecovery(t *testing.T) {
 		t.Fatal("explicit recovery failed: ", err)
 	}
 	defer recovered.Close()
+}
+
+func dropIgniteTable(t *testing.T, p connections.Profile, table string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	session, err := OpenSession(ctx, p, "")
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	defer session.Close()
+	q, err := session.(contract.QueryProvider).ReserveQuery(89)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	defer q.Release()
+	if _, err = q.Execute(ctx, "PUBLIC", "DROP TABLE "+table); err != nil {
+		t.Error(err)
+	}
+}
+
+func verifyIgniteGrid(t *testing.T, ctx context.Context, s *Session, q contract.QueryLease, table string) {
+	t.Helper()
+	runtime := contract.ComposeData(s)
+	o := s.Namespace("PUBLIC").Object("table", table)
+	load := func(offset int64) *contract.DataPage {
+		t.Helper()
+		page, err := runtime.AdvancedLoader(ctx, s.id, "PUBLIC", table, contract.DataOptions{Object: o, Limit: 1, Offset: offset})
+		if err != nil {
+			t.Fatal("grid", err)
+		}
+		if !page.LiveRead || !page.StableOrder || page.PagingMode != "offset" || page.KeysetAvailable || len(page.Rows) != 1 || page.Editable == nil || !*page.Editable || page.RowSnapshots[0] == nil || !slices.Equal(page.RowRefs[0].Columns, []string{"ID"}) || page.Rows[0][0].Value.Kind != contract.Integer {
+			t.Fatalf("invalid key or typed page: %+v", page)
+		}
+		return page
+	}
+	save := func(edits ...contract.DataEdit) (*contract.DataEditResult, error) {
+		return runtime.Saver(ctx, s.id, "PUBLIC", table, edits)
+	}
+	accepted := func(edit contract.DataEdit) {
+		t.Helper()
+		r, err := save(edit)
+		if err != nil || !contract.DataWriteComplete(r, 1) || r.Applied != 1 || !r.RefreshRequired {
+			t.Fatal(edit.Kind, r, err)
+		}
+	}
+	page := load(0)
+	if page.RowRefs[0].Object != o {
+		t.Fatal("foreign object")
+	}
+	row, err := runtime.RowReader(ctx, s.id, "PUBLIC", table, *page.RowRefs[0])
+	if err != nil || row.Snapshot == nil || row.Values["NAME"].Text != page.Rows[0][1].Value.Text {
+		t.Fatal("complete row", err)
+	}
+	if runtime.Transactions.Begin != nil || runtime.Chunk != nil {
+		t.Fatal("unsupported actions exposed")
+	}
+	count, err := runtime.Count(ctx, s.id, "PUBLIC", table)
+	if err != nil || count != 1 {
+		t.Fatal("count", count, err)
+	}
+	edit := contract.DataEdit{Kind: "update", Original: page.RowSnapshots[0], Values: map[string]contract.DataValue{"NAME": {Kind: contract.Text, Text: "edited"}}}
+	if _, err := save(edit, edit); !errors.Is(err, contract.ErrUnsupported) {
+		t.Fatal("batch", err)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if r, err := runtime.Saver(canceled, s.id, "PUBLIC", table, []contract.DataEdit{edit}); err == nil || r != nil {
+		t.Fatal("pre-canceled write", err)
+	}
+	accepted(edit)
+	if got := load(0).Rows[0][1].Value.Text; got != "edited" {
+		t.Fatal("write missing", got)
+	}
+	if _, err := save(edit); !errors.Is(err, ErrConflict) {
+		t.Fatal("stale write", err)
+	}
+	accepted(contract.DataEdit{Kind: "insert", Values: map[string]contract.DataValue{"ID": {Kind: contract.Integer, Text: "-300000"}, "NAME": {Null: true}}})
+	first := load(0)
+	if !first.HasMore || first.Rows[0][0].Value.Text != "-300000" || first.Rows[0][1].Value.Kind != contract.Null || load(1).Rows[0][0].Value.Text != "1" {
+		t.Fatal("signed, NULL or pagination lost")
+	}
+	accepted(contract.DataEdit{Kind: "update", Original: first.RowSnapshots[0], Values: map[string]contract.DataValue{"NAME": {Kind: contract.Text, Text: ""}}})
+	first = load(0)
+	if v := first.Rows[0][1].Value; v.Kind != contract.Text || v.Text != "" {
+		t.Fatal("empty string changed", v)
+	}
+	accepted(contract.DataEdit{Kind: "delete", Original: first.RowSnapshots[0]})
+	r, err := q.Execute(ctx, "PUBLIC", "SELECT ID, NAME FROM "+table)
+	if err != nil || len(r.Sets[0].Rows) != 1 || r.Sets[0].Rows[0][1].Text != "edited" {
+		t.Fatal("readback", err)
+	}
+	if s.kind == connections.Ignite3 {
+		r, err = q.Execute(ctx, "PUBLIC", "SELECT DATE '2024-02-29', TIME '12:34:56', TIMESTAMP '2024-02-29 11:24:35.456', CAST('12345678-abcd-1234-9999-abcdeabcdef0' AS UUID), X'80FF', TRUE")
+		if err != nil {
+			t.Fatal(err)
+		}
+		native := r.Sets[0].Rows[0]
+		if native[0].Text != "2024-02-29" || native[1].Text != "12:34:56" || native[2].Text != "2024-02-29 11:24:35.456" || native[3].Text != "12345678-abcd-1234-9999-abcdeabcdef0" || !slices.Equal(native[4].Bytes, []byte{128, 255}) || native[5].Text != "true" {
+			t.Fatal("native fields", native)
+		}
+		r, err = q.Execute(ctx, "PUBLIC", "SELECT X, -1, CAST(NULL AS VARCHAR), '', CAST(-1.23 AS DECIMAL(8,2)) FROM TABLE(SYSTEM_RANGE(1,540)) ORDER BY X")
+		if err != nil || len(r.Sets[0].Rows) != 540 {
+			t.Fatal("cursor", err)
+		}
+		last := r.Sets[0].Rows[539]
+		if last[0].Text != "540" || last[1].Text != "-1" || last[2].Kind != contract.Null || last[3].Kind != contract.Text || last[3].Text != "" || last[4].Text != "-1.23" {
+			t.Fatal("tuple", last)
+		}
+	}
 }
