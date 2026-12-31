@@ -28,7 +28,7 @@ func TestURIBackRetainsRawDraftAndReplacementKeepsIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := s.connectionDraft
-	if p.ID != 42 || p.Name != "production" || p.GroupName != "group" || !p.Starred || p.Notes != "notes" || p.Kind != connections.Postgres || p.Database != "newdb" || s.connectionSecret != "replacement" || s.connectionSavePassword {
+	if p.ID != 42 || p.Name != "production" || p.GroupName != "group" || !p.Starred || p.Notes != "notes" || p.Kind != connections.PostgreSQL || p.Database != "newdb" || s.connectionSecret != "replacement" || s.connectionSavePassword {
 		t.Fatal("replacement lost identity or opted into vault save")
 	}
 }

@@ -32,7 +32,7 @@ func strategyFor(kind connections.Kind) (dialectStrategy, error) {
 		return cockroachDialect{}, nil
 	case connections.KWDB:
 		return kwdbDialect{}, nil
-	case connections.PostgreSQL, connections.Postgres:
+	case connections.PostgreSQL:
 		return postgresDialect{}, nil
 	case connections.Cloudberry:
 		return cloudberryDialect{}, nil

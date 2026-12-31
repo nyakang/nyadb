@@ -52,8 +52,8 @@ func (s *State) Run(invalidate func(), t *Document) {
 			t.err = t.queryText("请输入 SQL")
 		} else if t.metricsQL() {
 			t.err = locales.Text("请输入 MetricsQL")
-		} else if t.cypher() {
-			t.err = locales.Text("请输入 Cypher")
+		} else if t.graphQuery() {
+			t.err = t.queryText("请输入 SQL")
 		} else if t.cql() {
 			t.err = locales.Text("请输入 CQL")
 		} else if t.nativeCommands {
@@ -94,7 +94,7 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 		}
 	}
 
-	if t.cypher() && s.Executor == nil {
+	if t.graphQuery() && s.Executor == nil {
 		graphExecute, e := s.graphExecutor(t)
 		if e != nil {
 			t.err = e.Error()
@@ -111,7 +111,7 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 	t.cancel = cancel
 	t.loading = true
 	t.cancelRequested = false
-	explaining := !t.cypher() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(statement)), "EXPLAIN ")
+	explaining := !t.graphQuery() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(statement)), "EXPLAIN ")
 	if explaining {
 		if t.showOrdinary {
 			t.ordinaryReading = t.captureReading()
@@ -137,7 +137,7 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 	t.err = ""
 	profileID, database := t.profileID, t.database
 	var originalLease Lease
-	if (t.cypher() || t.metricsQL() || t.influxDB3() || queryRecoverySupported(t.lease)) && s.Executor == nil {
+	if (t.graphQuery() || t.metricsQL() || t.influxDB3() || queryRecoverySupported(t.lease)) && s.Executor == nil {
 		originalLease = t.lease
 	}
 	resultChan := make(chan executionResult, 1)
@@ -339,7 +339,7 @@ func (s *State) Consume() {
 		if t.results == nil {
 			continue
 		}
-		if (t.cypher() || t.metricsQL() || t.influxDB3() || queryRecoverySupported(t.lease)) && !s.active(t) {
+		if (t.graphQuery() || t.metricsQL() || t.influxDB3() || queryRecoverySupported(t.lease)) && !s.active(t) {
 			continue
 		}
 		select {
@@ -462,7 +462,7 @@ func (s *State) Consume() {
 			if s.active(t) {
 				if t.metricsQL() {
 					s.report(fmt.Sprintf(locales.Text("MetricsQL 已完成 · %d 行 · %s"), len(result.Rows), result.Duration))
-				} else if t.cypher() {
+				} else if t.graphQuery() {
 					s.report(graphSummary(result.Graph))
 				} else if t.cql() {
 					if len(result.Columns) > 0 {

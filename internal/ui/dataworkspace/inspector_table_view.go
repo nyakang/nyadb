@@ -219,7 +219,7 @@ func (s *inspectorState) TableView(c *ui.Context, t *Panel) {
 					if engine.IsRESTSearch() || engine == connections.Neo4j {
 						ui.Text(c, locales.Text("计数反映请求时的目标数据，不代表网格快照总数")).FontSize(theme.Font(c, 11)).TextColor(palette.Muted)
 					}
-					if engine.IsPostgreSQL() {
+					if engine == connections.PostgreSQL {
 						if info.DataLength != nil {
 							tableProperty(c, "数据长度", tableBytes(info.DataLength))
 						}

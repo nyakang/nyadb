@@ -155,9 +155,7 @@ func ParseURI(raw string) (URIImport, error) {
 		kind = Hive
 	case "spark", "sparks":
 		kind = Spark
-	case "nebula":
-		kind = Nebula
-	case "nebulagraph", "nebulas":
+	case "nebula", "nebulagraph", "nebulas":
 		kind = NebulaGraph
 	case "exasol", "exa":
 		kind = Exasol
@@ -185,10 +183,8 @@ func ParseURI(raw string) (URIImport, error) {
 		kind = OpenGauss
 	case "kingbase":
 		kind = Kingbase
-	case "postgresql":
+	case "postgres", "postgresql":
 		kind = PostgreSQL
-	case "postgres":
-		kind = Postgres
 	case "cloudberry":
 		kind = Cloudberry
 	case "opentenbase":
@@ -296,6 +292,13 @@ func ParseURI(raw string) (URIImport, error) {
 	}
 	if kind == Kingbase && (p.Database == "" || u.User == nil || p.Username == "") {
 		return fail(ErrURI)
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "nebulas", "hives", "sparks":
+		p.TLSMode = "verify-full"
+		if modes, ok := options["sslmode"]; ok && (len(modes) != 1 || !strings.EqualFold(modes[0], "verify-full") && !strings.EqualFold(modes[0], "require")) {
+			return fail(ErrURIOptions)
+		}
 	}
 	if kind == MQTT {
 		if u.Path != "" && u.Path != "/" || len(options) != 0 {
@@ -511,7 +514,7 @@ func ParseURI(raw string) (URIImport, error) {
 	if kind == OpenGauss && p.Database == "" {
 		p.Database = "postgres"
 	}
-	if kind.IsPostgreSQL() && p.Database == "" {
+	if kind == PostgreSQL && p.Database == "" {
 		p.Database = p.Username
 		if p.Database == "" {
 			p.Database = "postgres"

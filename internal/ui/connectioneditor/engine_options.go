@@ -786,7 +786,7 @@ func (s *State) advanceEngineOptions(p *connections.Profile) error {
 		}
 	}
 	switch p.Kind {
-	case connections.PostgreSQL, connections.Postgres, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
+	case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
 		values := [4]int{}
 		labels := []string{"连接超时（秒）", "最大连接数", "语句超时（毫秒）", "锁等待超时（毫秒）"}
 		for i, raw := range s.engineNumbers {
@@ -934,6 +934,18 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 			return true
 		}
 		return false
+	case connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.NebulaGraph, connections.Exasol:
+		if tab != "SSL" {
+			return false
+		}
+		product, _ := connections.Describe(s.connectionDraft.Kind)
+		theme.Form(c, formWidth, func() {
+			theme.Field(c, locales.Text("TLS 模式："), func() {
+				connectionFormSelect(c, &s.connectionDraft.TLSMode, []string{"verify-full", "require", "disable"}, product.Label+" TLS 模式", fieldWidth, false)
+			})
+			ui.Text(c, locales.Text("verify-full 校验服务器证书；require 仅加密，disable 关闭 TLS。"))
+		})
+		return true
 	case connections.ClickHouse:
 		if tab != "SSL" {
 			return false
@@ -1029,7 +1041,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 			ui.Text(c, locales.Text("verify-full 校验证书链和主机名；disable 关闭 TLS。"))
 		})
 		return true
-	case connections.PostgreSQL, connections.Postgres, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
+	case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase:
 		a := &s.connectionDraft.PostgreSQLOptions
 		descriptor, _ := connections.Describe(s.connectionDraft.Kind)
 		product := descriptor.Label
@@ -1065,7 +1077,7 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 				}
 				s.editorInputRow(c, "SQL 会话上限", "SQL 会话上限", &s.sqlMaxConnections, labelWidth, 120)
 				s.editorInputRow(c, "应用名称：", "应用名称", &a.ApplicationName, labelWidth, fieldWidth)
-				if s.connectionDraft.Kind.IsPostgreSQL() {
+				if s.connectionDraft.Kind == connections.PostgreSQL {
 					s.editorInputRow(c, "备份工具目录：", "PostgreSQL 工具目录", &a.ToolsDirectory, labelWidth, fieldWidth)
 				}
 				s.editorInputRow(c, "默认模式：", "默认模式", &a.DefaultSchema, labelWidth, fieldWidth)

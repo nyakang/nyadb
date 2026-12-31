@@ -113,7 +113,7 @@ func nodeProperties(source contract.ResultSet, graph contract.GraphResult) contr
 			indices[index][key] = len(result.Columns)
 			identities = append(identities, nodePropertyColumn{index, key})
 			result.OriginColumns = append(result.OriginColumns, index)
-			result.Columns = append(result.Columns, contract.Column{Name: name, DatabaseType: "Neo4j native " + strings.Join(kinds, " | "), Nullable: true})
+			result.Columns = append(result.Columns, contract.Column{Name: name, DatabaseType: nativeType(graph) + strings.Join(kinds, " | "), Nullable: true})
 		}
 		if !keepSource[index] {
 			result.DefaultHiddenColumns = append(result.DefaultHiddenColumns, index)

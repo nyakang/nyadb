@@ -96,7 +96,7 @@ func TestNebulaGraphDefaultsDescriptorAndURI(t *testing.T) {
 		t.Fatalf("NebulaGraph descriptor=%+v registered=%v", d, ok)
 	}
 	parsed, err := connections.ParseURI("nebula://root@127.0.0.1:9669/default_space")
-	if err != nil || parsed.Profile.Kind != connections.Nebula || parsed.Profile.Database != "default_space" {
+	if err != nil || parsed.Profile.Kind != connections.NebulaGraph || parsed.Profile.Database != "default_space" {
 		t.Fatalf("NebulaGraph URI=%+v err=%v", parsed, err)
 	}
 }

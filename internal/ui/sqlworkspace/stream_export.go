@@ -30,7 +30,7 @@ func (s *State) RunExport(d *Document) {
 		owner = d.lease
 	}
 	var graphExecute func(context.Context, string, string) (contract.SQLResult, error)
-	if d.cypher() {
+	if d.graphQuery() {
 		var e error
 		graphExecute, e = s.graphExecutor(d)
 		if e != nil {

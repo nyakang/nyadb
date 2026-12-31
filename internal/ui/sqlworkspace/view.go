@@ -116,12 +116,12 @@ func (s *State) View(c *ui.Context, t *Document) {
 					s.sqlLayoutMenu(c, t)
 					s.graphOptionsView(c, t)
 					s.graphPropertyControls(c, t)
-					if !t.restRequests() && !t.dynamodb() && !t.cql() && !t.cypher() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() {
+					if !t.restRequests() && !t.dynamodb() && !t.cql() && !t.graphQuery() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() {
 						if ui.Button(c, formatLabel).Clicked() {
 							s.Format(t)
 						}
 					}
-					if !t.nativeCommands && !t.cql() && !t.cypher() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() {
+					if !t.nativeCommands && !t.cql() && !t.graphQuery() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() {
 						if ui.Button(c, "EXPLAIN").Disabled(t.Loading() || !connected || t.nativeCommands).Clicked() {
 							s.Explain(t)
 						}
@@ -129,7 +129,7 @@ func (s *State) View(c *ui.Context, t *Document) {
 					if ui.Button(c, locales.Text("运行并导出")).Disabled(t.queryBusy() || t.recoveryNeeded || !connected).Clicked() {
 						s.RunExport(t)
 					}
-					if !t.nativeCommands {
+					if !t.nativeCommands && !t.ngql() {
 						if ui.Button(c, t.queryText("执行 SQL 文件")).Disabled(t.queryBusy() || t.recoveryNeeded || !connected || !fileSupported).Clicked() {
 							s.RunFile(t)
 						}
@@ -147,7 +147,7 @@ func (s *State) View(c *ui.Context, t *Document) {
 					if ui.Button(c, locales.Text("另存为")).Clicked() {
 						s.Save(t, true, nil)
 					}
-					if !t.nativeCommands && !t.cql() && !t.cypher() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() {
+					if !t.nativeCommands && !t.cql() && !t.graphQuery() && !t.metricsQL() && !t.influxDB3() && !t.influxDB() {
 						if ui.Button(c, locales.Text("AI SQL")).Label(locales.Text("打开 AI SQL 助手")).Disabled(!s.AIAvailable() || t.Loading()).Clicked() {
 							s.OpenAI(t)
 						}

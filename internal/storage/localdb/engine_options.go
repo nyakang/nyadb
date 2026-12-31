@@ -68,6 +68,8 @@ type engineOptionsEnvelope struct {
 func encodeProfileOptions(p connections.Profile) (string, error) {
 	var value any
 	switch p.Kind {
+	case connections.NebulaGraph, connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Exasol:
+		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind}
 	case connections.ManticoreSearch:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Manticore: &p.ManticoreOptions}
 	case connections.PrestoSQL:
@@ -164,7 +166,7 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, Nacos: &p.NacosOptions}
 	case connections.MySQL, connections.MariaDB, connections.TiDB, connections.OceanBase, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt:
 		value = p.MySQLAdvanced
-	case connections.PostgreSQL, connections.Postgres, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.Kingbase:
+	case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.Kingbase:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, PostgreSQL: &p.PostgreSQLOptions}
 	case connections.SQLite:
 		value = engineOptionsEnvelope{Version: 1, Kind: p.Kind, SQLite: &p.SQLiteOptions}
@@ -175,6 +177,10 @@ func encodeProfileOptions(p connections.Profile) (string, error) {
 	return string(raw), err
 }
 func decodeEngineOptions(p *connections.Profile, raw string) error {
+	switch p.Kind {
+	case connections.NebulaGraph, connections.Ignite, connections.Ignite3, connections.Hive, connections.Spark, connections.Exasol, "nebula", "postgres":
+		return decodeBasicOrAliasProfile(p, raw)
+	}
 	if p.Kind == connections.DynamoDB {
 		return decodeDynamoDBSavedOptions(p, raw)
 	}
@@ -779,4 +785,37 @@ func decodeEngineOptions(p *connections.Profile, raw string) error {
 		return nil
 	}
 	return fmt.Errorf("engine options do not match profile")
+}
+
+// The short-lived postgres and nebula kinds are read only at the storage
+// boundary. Preserve the profile ID and verify the original envelope before
+// returning the canonical product. The next update writes its canonical kind.
+func decodeBasicOrAliasProfile(p *connections.Profile, raw string) error {
+	var fields map[string]json.RawMessage
+	var envelope engineOptionsEnvelope
+	if !uniqueNativeAuthOptionsJSON(raw) || json.Unmarshal([]byte(raw), &fields) != nil ||
+		fields["version"] == nil || fields["kind"] == nil || json.Unmarshal([]byte(raw), &envelope) != nil ||
+		envelope.Version != 1 || envelope.Kind != p.Kind {
+		return connections.ErrInvalid
+	}
+	profile := *p
+	if profile.Kind == "postgres" {
+		if len(fields) != 3 || fields["postgresql"] == nil || envelope.PostgreSQL == nil {
+			return connections.ErrInvalid
+		}
+		profile.Kind = connections.PostgreSQL
+		profile.PostgreSQLOptions = *envelope.PostgreSQL
+	} else {
+		if len(fields) != 2 {
+			return connections.ErrInvalid
+		}
+		if profile.Kind == "nebula" {
+			profile.Kind = connections.NebulaGraph
+		}
+	}
+	checked, err := connections.NormalizeProfile(profile)
+	if err == nil {
+		*p = checked
+	}
+	return err
 }

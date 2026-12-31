@@ -18,7 +18,6 @@ import (
 var researchIconResources = map[string]string{
 	"MySQL":                "OV_64_MySQL_On.png",
 	"PostgreSQL":           "OV_64_PostgreSQL_On.png",
-	"Postgres":             "OV_64_PostgreSQL_On.png",
 	"SQL Server":           "OV_64_SQLserver_On.png",
 	"Oracle":               "OV_64_Oracle_On.png",
 	"SQLite":               "OV_64_SQLite_On.png",

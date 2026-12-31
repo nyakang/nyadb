@@ -309,6 +309,16 @@ func (s *State) toolBar(c *ui.Context) {
 					}
 				}
 
+				if kind == connections.NebulaGraph {
+					switch action.label {
+					case "表":
+						action.label = "图标签"
+					case "视图":
+						action.label = "关系类型"
+					case "函数", "用户", "其它", "备份", "模型", "自动运行":
+						continue
+					}
+				}
 				if kind == connections.Neo4j {
 					switch action.label {
 					case "表":

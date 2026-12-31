@@ -135,6 +135,24 @@ func (s *State) openMySQLProgram(database, name, kind string) {
 		s.status = "对象元数据不可用，请先刷新：" + name
 		return
 	}
+	if s.sessions.Current().Kind == connections.NebulaGraph {
+		// A tag and an edge can share a display name. Retain the exact
+		// reference from the selected category when loading SHOW CREATE.
+		if item.Ref.Namespace() != s.runtime.Namespace(id, database) || item.Ref.Name != name ||
+			!(kind == "图标签" && item.Ref.Kind == "tag" || kind == "关系类型" && item.Ref.Kind == "edge") {
+			return
+		}
+		if t := s.findDocument(tabStructure, id, database, kind, name); t != nil {
+			s.objectWorkspace.Load(t.object, s.editServices.Invalidate, false)
+			return
+		}
+		s.nextTabID++
+		doc := s.objectWorkspace.OpenQualifiedStructure(s.nextTabID, item.Ref, kind)
+		s.tabs = append(s.tabs, &tab{id: s.nextTabID, kind: tabStructure, title: database + "." + name + " · " + kind, object: doc})
+		s.activeTab = len(s.tabs) - 1
+		s.objectWorkspace.Load(doc, s.editServices.Invalidate, false)
+		return
+	}
 	if t := s.findDocument(tabProgram, id, database, kind, name); t != nil {
 		t.object.Update(*item)
 		return

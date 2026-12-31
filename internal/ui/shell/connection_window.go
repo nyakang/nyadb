@@ -80,7 +80,7 @@ func (s *State) ConnectionWindowIcon() ([]byte, error) {
 		file = "kingbase.png"
 	case connections.GaussDB:
 		file = "gaussdb.png"
-	case connections.PostgreSQL, connections.Postgres:
+	case connections.PostgreSQL:
 		file = "postgresql.png"
 	case connections.Redis:
 		file = "redis.png"

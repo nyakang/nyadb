@@ -9,10 +9,11 @@ import (
 
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/db/schemaddl"
+	"github.com/nyakang/nyadb/internal/services/connections"
 )
 
 func (s *Session) checkPostgresDesign(t contract.SchemaDesignTarget) error {
-	if !s.kind.IsPostgreSQL() || t.Object.Kind != "table" {
+	if s.kind != connections.PostgreSQL || t.Object.Kind != "table" {
 		return schemaddl.ErrUnsupported
 	}
 	if t.Generation == 0 || t.Generation != s.generation {

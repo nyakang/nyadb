@@ -114,6 +114,8 @@ func (s *State) databaseChildren(key string) []string {
 		categories := mysqlNavigationCategories
 		if s.deps.Engine != nil {
 			switch s.deps.Engine(n.ProfileID) {
+			case connections.NebulaGraph:
+				categories = []string{"图标签", "关系类型", "查询"}
 			case connections.Neo4j:
 				categories = []string{"图标签", "关系类型", "图索引", "图约束", "图过程", "图函数", "查询"}
 			case connections.InfluxDB, connections.InfluxDB3:
@@ -152,7 +154,7 @@ func (s *State) databaseChildren(key string) []string {
 				categories = []string{"表", "查询"}
 			case connections.Oracle, connections.Dameng:
 				categories = oracleNavigationCategories
-			case connections.PostgreSQL, connections.Postgres, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase, connections.SQLServer, connections.DuckDB:
+			case connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase, connections.SQLServer, connections.DuckDB:
 				categories = postgresNavigationCategories
 			case connections.MySQL, connections.MariaDB, connections.TDSQL, connections.PolarDB, connections.GreatSQL, connections.Dolt:
 			case connections.TiDB:

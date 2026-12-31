@@ -40,7 +40,7 @@ func profileBrand(kind connections.Kind, p theme.Palette) (asset, fallback strin
 		return "", "database", ui.Hex("#419eda")
 	case connections.Neo4j:
 		return "", "database", ui.Hex("#008cc1")
-	case connections.NebulaGraph, connections.Nebula:
+	case connections.NebulaGraph:
 		return "", "database", ui.Hex("#4f80ff")
 	case connections.Weaviate:
 		return "", "database", ui.Hex("#00a88f")
@@ -92,7 +92,7 @@ func profileBrand(kind connections.Kind, p theme.Palette) (asset, fallback strin
 		return "GaussDB", "database", p.Blue
 	case connections.Kingbase:
 		return "KingbaseES", "database", p.Error
-	case connections.PostgreSQL, connections.Postgres:
+	case connections.PostgreSQL:
 		return "PostgreSQL", "postgres-type", p.Blue
 	case connections.SQLite:
 		return "SQLite", "sqlite-type", p.Gold

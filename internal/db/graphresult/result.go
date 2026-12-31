@@ -7,6 +7,13 @@ import (
 	"github.com/nyakang/nyadb/internal/db/contract"
 )
 
+func nativeType(graph contract.GraphResult) string {
+	if graph.Summary.QueryType == "nGQL" {
+		return "NebulaGraph native "
+	}
+	return "Neo4j native "
+}
+
 func Project(source string, r contract.GraphResult) contract.SQLResult {
 	copy := r.Clone()
 	result := contract.SQLResult{AffectedRows: -1, Graph: &copy}
@@ -23,7 +30,7 @@ func Project(source string, r contract.GraphResult) contract.SQLResult {
 	}
 	set := contract.ResultSet{AffectedRows: -1, Columns: make([]contract.Column, len(r.Columns))}
 	for i, k := range r.Columns {
-		set.Columns[i] = contract.Column{Name: k, DatabaseType: "Neo4j native value", Nullable: true}
+		set.Columns[i] = contract.Column{Name: k, DatabaseType: nativeType(r) + "value", Nullable: true}
 	}
 	for _, row := range r.Rows {
 		cells := make([]contract.Cell, len(row))

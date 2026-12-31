@@ -224,13 +224,18 @@ func (s *State) openQuery() {
 	database := ""
 	if s.profileMode {
 		initial = "-- 输入 SQL；点击运行后发送至当前连接\n"
-		if p, ok := s.currentProfile(); ok && (p.Kind == connections.InfluxDB || p.Kind == connections.InfluxDB3 || p.Kind == connections.ManticoreSearch || p.Kind == connections.PrestoSQL || p.Kind == connections.TDengine || p.Kind == connections.IoTDB || p.Kind == connections.Databend || p.Kind == connections.Firebird || p.Kind == connections.QuestDB || p.Kind == connections.RQLite || p.Kind == connections.Turso || p.Kind == connections.H2 || p.Kind.IsMySQLFamily() || p.Kind.IsPostgreSQLFamily() || p.Kind == connections.SQLite || p.Kind == connections.ClickHouse || p.Kind == connections.Doris || p.Kind == connections.SelectDB || p.Kind == connections.StarRocks || p.Kind == connections.Trino || p.Kind == connections.SQLServer || p.Kind == connections.Oracle || p.Kind == connections.Dameng || p.Kind == connections.DuckDB || p.Kind == connections.VictoriaMetrics || p.Kind.IsREST() || p.Kind == connections.MongoDB || p.Kind == connections.Redis || p.Kind == connections.DynamoDB || p.Kind == connections.Cassandra || p.Kind == connections.Neo4j || p.Kind.IsNebula()) {
+		p, selected := s.currentProfile()
+		product, known := connections.Describe(p.Kind)
+		if selected && known && product.Capabilities.Query {
 			profileID = p.ID
 			if p.Kind == connections.InfluxDB {
 				initial = "-- InfluxQL\n"
 				if p.InfluxDBOptions.Language == "flux" {
 					initial = "// Flux\n"
 				}
+			}
+			if p.Kind == connections.NebulaGraph {
+				initial = "// nGQL\n"
 			}
 			if p.Kind == connections.Neo4j {
 				initial = "// 输入 Cypher；点击运行后发送至当前连接\n"
@@ -286,6 +291,9 @@ func (s *State) openQuery() {
 	}
 	if s.sqlPlanEngine(profileID) == "victoriametrics" {
 		t.title = fmt.Sprintf("MetricsQL %d", s.nextTabID-1)
+	}
+	if s.sqlPlanEngine(profileID) == string(connections.NebulaGraph) {
+		t.title = fmt.Sprintf("nGQL %d", s.nextTabID-1)
 	}
 	if s.sqlPlanEngine(profileID) == "neo4j" {
 		t.title = fmt.Sprintf("Cypher %d", s.nextTabID-1)

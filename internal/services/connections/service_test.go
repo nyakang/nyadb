@@ -12,7 +12,7 @@ func TestServiceDefaultsAndDuplicate(t *testing.T) {
 	serviceStore, _, _ := openStore(t)
 	s := connections.NewService(serviceStore)
 	ctx := context.Background()
-	for _, kind := range []connections.Kind{connections.MySQL, connections.PostgreSQL, connections.Postgres, connections.SQLite} {
+	for _, kind := range []connections.Kind{connections.MySQL, connections.PostgreSQL, connections.SQLite} {
 		def, err := connections.Defaults(kind)
 		if err != nil || def.Kind != kind {
 			t.Fatalf("defaults(%s): %+v %v", kind, def, err)
@@ -22,7 +22,7 @@ func TestServiceDefaultsAndDuplicate(t *testing.T) {
 			if def.Port != 3306 || def.Host != "localhost" {
 				t.Fatalf("mysql default: %+v", def)
 			}
-		case connections.PostgreSQL, connections.Postgres:
+		case connections.PostgreSQL:
 			if def.Port != 5432 || def.Database != "postgres" {
 				t.Fatalf("postgres default: %+v", def)
 			}

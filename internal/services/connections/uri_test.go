@@ -19,7 +19,7 @@ func TestConnectionURIImportSeparatesSecretsAndPreservesEngineSettings(t *testin
 	}{
 		{"mysql://alice:p%40ss%3Aword@[::1]:3307/db%2Fone?sslmode=verify-full", connections.MySQL, "::1", "alice", "db/one", "verify-full", "p@ss:word", 3307},
 		{"postgresql://alice:secret@db.example:5433/research?sslmode=verify-ca", connections.PostgreSQL, "db.example", "alice", "research", "verify-ca", "secret", 5433},
-		{"postgres://db.example", connections.Postgres, "db.example", "postgres", "postgres", "", "", 5432},
+		{"postgres://db.example", connections.PostgreSQL, "db.example", "postgres", "postgres", "", "", 5432},
 		{"mysql://db.example", connections.MySQL, "db.example", "root", "", "", "", 3306},
 		{"mariadb://db.example", connections.MariaDB, "db.example", "root", "", "", "", 3306},
 		{"sqlite:///tmp/user%20database.sqlite", connections.SQLite, "", "", "/tmp/user database.sqlite", "", "", 0},
@@ -51,6 +51,26 @@ func TestConnectionURIRejectsUnsupportedOrAmbiguousInputWithoutEchoingSecrets(t 
 		got, err := connections.ParseURI(uri)
 		if err == nil || got.Password != "" || got.Profile.Kind != "" || strings.Contains(err.Error(), "private-password") {
 			t.Fatal("invalid URI accepted or leaked a password")
+		}
+	}
+}
+
+func TestSecureURIAliasesRejectDowngrades(t *testing.T) {
+	for _, scheme := range []string{"nebulas", "hives", "sparks"} {
+		base := scheme + "://user@localhost/example"
+		parsed, err := connections.ParseURI(base)
+		if err != nil || parsed.Profile.TLSMode != "verify-full" {
+			t.Errorf("%s TLS mode %q: %v", scheme, parsed.Profile.TLSMode, err)
+		}
+		for _, mode := range []string{"", "disable", "prefer", "require&sslmode=disable"} {
+			if _, err := connections.ParseURI(base + "?sslmode=" + mode); err == nil {
+				t.Errorf("%s allowed %q", scheme, mode)
+			}
+		}
+	}
+	for _, scheme := range []string{"postgres", "postgresql"} {
+		if _, err := connections.ParseURI(scheme + "://db.example/db?sslmode="); err == nil {
+			t.Errorf("%s allowed empty sslmode", scheme)
 		}
 	}
 }

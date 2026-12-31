@@ -3,51 +3,61 @@ package engines
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/nyakang/nyadb/internal/db/contract"
 	"github.com/nyakang/nyadb/internal/services/connections"
 )
 
-// TestPostgresProductAliasRealPipeline exercises the DBX "postgres" product
-// identity against a disposable PostgreSQL server. The alias must retain the
-// complete PostgreSQL wire implementation while surviving close and recovery.
-func TestPostgresProductAliasRealPipeline(t *testing.T) {
+func TestPostgresURIRealPipeline(t *testing.T) {
 	if os.Getenv("NYADB_POSTGRES_IT") != "1" {
 		t.Skip("requires dedicated disposable PostgreSQL fixture")
 	}
 	port, err := strconv.ParseUint(os.Getenv("NYADB_POSTGRES_PORT"), 10, 16)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || port == 0 {
+		t.Fatal("requires dedicated NYADB_POSTGRES_PORT")
 	}
 	ctx := context.Background()
-	user, database, password := os.Getenv("NYADB_POSTGRES_USER"), os.Getenv("NYADB_POSTGRES_DATABASE"), os.Getenv("NYADB_POSTGRES_PASSWORD")
-	if user == "" {
-		user = "nyadb_it"
+	parsed, err := connections.ParseURI(fmt.Sprintf("postgres://nyadb_it@127.0.0.1:%d/nyadb_it?sslmode=disable", port))
+	if err != nil || parsed.Profile.Kind != connections.PostgreSQL {
+		t.Fatalf("postgres URI: %v", err)
 	}
-	if database == "" {
-		database = "nyadb_it"
-	}
-	p := connections.Profile{ID: 9842, Kind: connections.Postgres, Host: "127.0.0.1", Port: uint16(port), Database: database, Username: user, TLSMode: "disable"}
+	p := parsed.Profile
+	p.ID = 9842
 	m := NewManager()
 	defer m.Close()
-	if err := m.Connect(ctx, p, password); err != nil {
+	if err := m.Connect(ctx, p, ""); err != nil {
 		t.Fatal(err)
 	}
 	s, err := m.Session(p.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.kind != connections.Postgres || !s.kind.IsPostgreSQLFamily() {
-		t.Fatalf("product identity was not preserved: %q", s.kind)
-	}
-	r := run(t, s, `CREATE SCHEMA nyadb_postgres_alias; CREATE TABLE nyadb_postgres_alias.items(id integer PRIMARY KEY, label text); INSERT INTO nyadb_postgres_alias.items VALUES (1, 'before')`)
-	if len(r.Steps) != 3 {
+	schema := fmt.Sprintf("nyadb_uri_%d", time.Now().UnixNano())
+	run(t, s, "CREATE SCHEMA "+schema)
+	defer func() {
+		cleanup := NewManager()
+		defer cleanup.Close()
+		if err := cleanup.Connect(ctx, p, ""); err != nil {
+			t.Error(err)
+			return
+		}
+		session, err := cleanup.Session(p.ID)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		run(t, session, "DROP SCHEMA "+schema+" CASCADE")
+	}()
+	r := run(t, s, fmt.Sprintf("CREATE TABLE %[1]s.items(id integer PRIMARY KEY, label text); INSERT INTO %[1]s.items VALUES (1, 'before')", schema))
+	if len(r.Steps) != 2 {
 		t.Fatalf("DDL/query pipeline did not retain statements: %#v", r)
 	}
-	n := s.Namespace("nyadb_postgres_alias")
+	n := s.Namespace(schema)
 	objects, err := s.Browse(ctx, n)
 	if err != nil || len(objects) != 1 || objects[0].Ref.Kind != "table" {
 		t.Fatalf("metadata pipeline: objects=%#v err=%v", objects, err)
@@ -80,7 +90,7 @@ func TestPostgresProductAliasRealPipeline(t *testing.T) {
 	if err = s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err = m.Connect(ctx, p, password); err != nil {
+	if err = m.Connect(ctx, p, ""); err != nil {
 		t.Fatal(err)
 	}
 	recovered, err := m.Session(p.ID)
@@ -91,10 +101,9 @@ func TestPostgresProductAliasRealPipeline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := lease.Execute(ctx, `SELECT label FROM nyadb_postgres_alias.items`)
+	result, err := lease.Execute(ctx, "SELECT label FROM "+schema+".items")
 	lease.Close()
-	if err != nil || len(result.Sets) != 1 || result.Sets[0].Rows[0][0].Text != "after" {
+	if err != nil || len(result.Sets) != 1 || len(result.Sets[0].Rows) != 1 || result.Sets[0].Rows[0][0].Text != "after" {
 		t.Fatalf("recovery lost committed data: %#v err=%v", result, err)
 	}
-	_ = run(t, recovered, `DROP SCHEMA IF EXISTS nyadb_postgres_alias CASCADE`)
 }

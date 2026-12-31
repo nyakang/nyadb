@@ -72,9 +72,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Etcd, ProviderFunc(etcd.OpenSession))
 	m.Register(connections.Consul, ProviderFunc(consul.OpenSession))
 	m.Register(connections.Neo4j, ProviderFunc(neo4j.OpenSession))
-	for _, kind := range []connections.Kind{connections.NebulaGraph, connections.Nebula} {
-		m.Register(kind, ProviderFunc(nebula.OpenSession))
-	}
+	m.Register(connections.NebulaGraph, ProviderFunc(nebula.OpenSession))
 	m.Register(connections.VictoriaMetrics, ProviderFunc(victoriametrics.OpenSession))
 	m.Register(connections.DynamoDB, ProviderFunc(dynamodb.OpenSession))
 	m.Register(connections.Milvus, ProviderFunc(milvus.OpenSession))
@@ -110,7 +108,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 			return mysqlsvc.OpenSession(ctx, p, password, mysqlTemplate)
 		}))
 	}
-	for _, kind := range []connections.Kind{connections.PostgreSQL, connections.Postgres, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase, connections.SQLite} {
+	for _, kind := range []connections.Kind{connections.PostgreSQL, connections.Cloudberry, connections.OpenTenBase, connections.CockroachDB, connections.KWDB, connections.OpenGauss, connections.GaussDB, connections.Kingbase, connections.SQLite} {
 		m.Register(kind, ProviderFunc(func(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {
 			return engines.OpenSession(ctx, p, password)
 		}))

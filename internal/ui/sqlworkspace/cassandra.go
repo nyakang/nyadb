@@ -20,6 +20,9 @@ func (d *Document) queryText(text string) string {
 	if d.cql() {
 		text = strings.ReplaceAll(text, "SQL", "CQL")
 	}
+	if d.ngql() {
+		return strings.ReplaceAll(locales.Text(text), "SQL", "nGQL")
+	}
 	if d.cypher() {
 		text = strings.ReplaceAll(text, "SQL", "Cypher")
 	}

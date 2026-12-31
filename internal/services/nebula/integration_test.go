@@ -2,7 +2,10 @@ package nebula
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,7 +21,7 @@ func TestNebulaGraph38RealQueryMetadataAndRecovery(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	p, _ := connections.Defaults(connections.NebulaGraph)
-	p.ID, p.Name, p.Host, p.Port, p.Database, p.Username = 11006, "NebulaGraph 3.8 integration", "127.0.0.1", 9669, "nyadb_nebula_it", "root"
+	p.ID, p.Name, p.Host, p.Port, p.Database, p.Username = 11006, "NebulaGraph 3.8 integration", "127.0.0.1", 9669, fmt.Sprintf("nyadb_it_%d", time.Now().UnixNano()), "root"
 	raw, err := OpenSession(ctx, p, "nebula")
 	if err != nil {
 		t.Fatal(err)
@@ -29,61 +32,48 @@ func TestNebulaGraph38RealQueryMetadataAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer q.Release()
-	// Keep the disposable fixture self-contained. Space creation must happen
-	// outside the selected-space session because graphd rejects USE before the
-	// space exists. The product session below performs all query and metadata
-	// assertions against the freshly created space.
-	bootstrapConf := nebula.GetDefaultConf()
-	bootstrapConf.MaxConnPoolSize, bootstrapConf.MinConnPoolSize = 1, 1
-	bootstrapPool, err := nebula.NewConnectionPool([]nebula.HostAddress{{Host: "127.0.0.1", Port: 9669}}, bootstrapConf, nil)
+	meta := raw.(contract.MetadataProvider)
+	if _, err := meta.Namespaces(ctx); err != nil {
+		t.Fatal("missing default space blocked discovery", err)
+	}
+	conf := nebula.GetDefaultConf()
+	conf.MaxConnPoolSize, conf.MinConnPoolSize = 1, 1
+	pool, err := nebula.NewConnectionPool([]nebula.HostAddress{{Host: p.Host, Port: int(p.Port)}}, conf, nil)
 	if err != nil {
-		t.Fatal("create Nebula bootstrap pool: ", err)
+		t.Fatal(err)
 	}
-	bootstrapSession, err := bootstrapPool.GetSession("root", "nebula")
+	defer pool.Close()
+	admin, err := pool.GetSession(p.Username, "nebula")
 	if err != nil {
-		bootstrapPool.Close()
-		t.Fatal("open Nebula bootstrap session: ", err)
+		t.Fatal(err)
 	}
-	var createResult *nebula.ResultSet
-	var createErr error
-	for attempt := 0; attempt < 30; attempt++ {
-		createResult, createErr = bootstrapSession.Execute(`CREATE SPACE IF NOT EXISTS nyadb_nebula_it(partition_num=1, replica_factor=1, vid_type=FIXED_STRING(20))`)
-		if createErr == nil && createResult != nil && createResult.IsSucceed() {
-			break
+	defer admin.Release()
+	if _, err := executeChecked(admin, "CREATE SPACE "+p.Database+"(partition_num=1, replica_factor=1, vid_type=FIXED_STRING(20))"); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if _, err := executeChecked(admin, "DROP SPACE "+p.Database); err != nil {
+			t.Error(err)
 		}
-		time.Sleep(time.Second)
-	}
-	if createErr != nil || createResult == nil || !createResult.IsSucceed() {
-		bootstrapSession.Release()
-		bootstrapPool.Close()
-		message := ""
-		if createResult != nil {
-			message = createResult.GetErrorMsg()
+	}()
+	// Wait for graphd's asynchronous schema propagation before each write.
+	await := func(source string) {
+		t.Helper()
+		for i := 0; i < 45; i++ {
+			if _, err = q.Execute(ctx, p.Database, source); err == nil {
+				return
+			}
+			if ctx.Err() != nil {
+				break
+			}
+			time.Sleep(time.Second)
 		}
-		t.Fatalf("create Nebula space: result=%v message=%s err=%v", createResult, message, createErr)
+		t.Fatal(source, err)
 	}
-	bootstrapSession.Release()
-	bootstrapPool.Close()
-	var tagErr error
-	for attempt := 0; attempt < 30; attempt++ {
-		if _, tagErr = q.Execute(ctx, p.Database, `CREATE TAG IF NOT EXISTS person(name string, age int)`); tagErr == nil {
-			break
-		}
-		time.Sleep(time.Second)
-	}
-	if tagErr != nil {
-		t.Fatal("create Nebula tag: ", tagErr)
-	}
-	var insertErr error
-	for attempt := 0; attempt < 30; attempt++ {
-		if _, insertErr = q.Execute(ctx, p.Database, `INSERT VERTEX person(name, age) VALUES "p1":("alice", 42)`); insertErr == nil {
-			break
-		}
-		time.Sleep(time.Second)
-	}
-	if insertErr != nil {
-		t.Fatal("insert Nebula vertex: ", insertErr)
-	}
+	await(`CREATE TAG person(name string NOT NULL COMMENT "full name", age int DEFAULT 7)`)
+	await(`CREATE EDGE knows(score int NOT NULL DEFAULT 1)`)
+	await(`INSERT VERTEX person(name, age) VALUES "p1":("alice", 42), "p2":("bob", 27)`)
+	await(`INSERT EDGE knows(score) VALUES "p1"->"p2"@1:(4), "p1"->"p2"@2:(5)`)
 	result, err := q.Execute(ctx, p.Database, `FETCH PROP ON person "p1" YIELD person.name AS name, person.age AS age`)
 	if err != nil || len(result.Sets) != 1 || len(result.Sets[0].Rows) != 1 || result.Sets[0].Rows[0][0].Text != "alice" {
 		t.Fatalf("Nebula query result=%+v err=%v", result, err)
@@ -93,10 +83,9 @@ func TestNebulaGraph38RealQueryMetadataAndRecovery(t *testing.T) {
 		t.Fatal("Nebula query lease does not expose graph results")
 	}
 	graph, err := graphLease.ExecuteGraph(ctx, contract.GraphQueryRequest{Query: `FETCH PROP ON person "p1" YIELD person.name AS name`, Database: p.Database, Mode: "read"})
-	if err != nil || len(graph.Rows) != 1 || len(graph.Rows[0]) != 1 || graph.Rows[0][0].Kind != "text" || graph.Rows[0][0].Text != "alice" {
+	if err != nil || len(graph.Rows) != 1 || len(graph.Rows[0]) != 1 || graph.Rows[0][0].Kind != "string" || graph.Rows[0][0].Text != "alice" {
 		t.Fatalf("Nebula graph result=%+v err=%v", graph, err)
 	}
-	meta := raw.(contract.MetadataProvider)
 	namespaces, err := meta.Namespaces(ctx)
 	if err != nil || len(namespaces) == 0 {
 		t.Fatalf("Nebula namespaces=%+v err=%v", namespaces, err)
@@ -105,18 +94,42 @@ func TestNebulaGraph38RealQueryMetadataAndRecovery(t *testing.T) {
 	if err != nil || len(objects) == 0 {
 		t.Fatalf("Nebula objects=%+v err=%v", objects, err)
 	}
-	found := false
+	if len(objects) != 2 {
+		t.Fatalf("expected tag and edge: %+v", objects)
+	}
 	for _, object := range objects {
-		if object.Ref.Name == "person" && object.Ref.Kind == "tag" {
-			found = true
+		structure, err := meta.TableMetadata(ctx, object.Ref)
+		if err != nil || structure.Object != object.Ref || !strings.Contains(structure.Definition, "CREATE "+strings.ToUpper(object.Ref.Kind)) {
+			t.Fatalf("source: %+v %v", structure, err)
+		}
+		switch object.Ref.Name {
+		case "person":
+			if object.Ref.Kind != "tag" || len(structure.Columns) != 2 || structure.Columns[0].Nullable || structure.Columns[0].Comment != "full name" || structure.Columns[0].Default != nil || !structure.Columns[1].Nullable || structure.Columns[1].Default == nil || *structure.Columns[1].Default != "7" {
+				t.Fatalf("tag columns: %+v", structure.Columns)
+			}
+		case "knows":
+			if object.Ref.Kind != "edge" || len(structure.Columns) != 1 || structure.Columns[0].Name != "score" || structure.Columns[0].Nullable {
+				t.Fatalf("edge columns: %+v", structure.Columns)
+			}
+		default:
+			t.Fatalf("unexpected object: %+v", object)
 		}
 	}
-	if !found {
-		t.Fatalf("Nebula tag missing from metadata: %+v", objects)
+	bad := objects[0].Ref
+	bad.Kind = "table"
+	if _, err := meta.TableMetadata(ctx, bad); !errors.Is(err, connections.ErrInvalid) {
+		t.Fatal("accepted non-graph object", err)
 	}
-	structure, err := meta.TableMetadata(ctx, contract.ObjectRef{ProfileID: p.ID, Catalog: p.Database, Kind: "tag", Name: "person"})
-	if err != nil || len(structure.Columns) != 2 {
-		t.Fatalf("Nebula structure=%+v err=%v", structure, err)
+	edges, err := graphLease.ExecuteGraph(ctx, contract.GraphQueryRequest{Database: p.Database, Query: `FETCH PROP ON knows "p1"->"p2"@1, "p1"->"p2"@2 YIELD edge AS e`})
+	if err != nil || len(edges.Rows) != 2 {
+		t.Fatalf("parallel edges %+v %v", edges, err)
+	}
+	first, second := edges.Rows[0][0].Relationship, edges.Rows[1][0].Relationship
+	if first == nil || second == nil || first.ElementID == second.ElementID || len(first.Properties) != 1 || first.Properties[0].Name != "score" || len(second.Properties) != 1 || first.Properties[0].Value.Text == second.Properties[0].Value.Text {
+		t.Fatalf("missing edge rank or properties: %+v %+v", first, second)
+	}
+	if _, err := q.ExecuteStream(ctx, p.Database, "SHOW TAGS", nil); !errors.Is(err, ErrInvalid) {
+		t.Fatal("nil sink", err)
 	}
 	if err := raw.Close(); err != nil {
 		t.Fatal(err)
@@ -126,94 +139,16 @@ func TestNebulaGraph38RealQueryMetadataAndRecovery(t *testing.T) {
 		t.Fatal("explicit recovery failed: ", err)
 	}
 	defer recovered.Close()
-}
-
-func TestNebulaProductAliasRealQueryMetadataAndRecovery(t *testing.T) {
-	if os.Getenv("NYADB_NEBULA_IT") != "1" {
-		t.Skip("requires explicit disposable NebulaGraph 3.8 cluster")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	space := "nyadb_nebula_alias_it"
-	p, _ := connections.Defaults(connections.Nebula)
-	p.ID, p.Name, p.Host, p.Port, p.Database, p.Username = 11007, "Nebula alias integration", "127.0.0.1", 9669, space, "root"
-	raw, err := OpenSession(ctx, p, "nebula")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer raw.Close()
-	if p.Kind != connections.Nebula || !p.Kind.IsNebula() {
-		t.Fatalf("alias identity changed: %q", p.Kind)
-	}
-	bootstrapConf := nebula.GetDefaultConf()
-	bootstrapConf.MaxConnPoolSize, bootstrapConf.MinConnPoolSize = 1, 1
-	bootstrapPool, err := nebula.NewConnectionPool([]nebula.HostAddress{{Host: p.Host, Port: int(p.Port)}}, bootstrapConf, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	bootstrapSession, err := bootstrapPool.GetSession(p.Username, "nebula")
-	if err != nil {
-		bootstrapPool.Close()
-		t.Fatal(err)
-	}
-	defer func() {
-		_, _ = bootstrapSession.Execute("DROP SPACE IF EXISTS " + space)
-		bootstrapSession.Release()
-		bootstrapPool.Close()
-	}()
-	created, err := bootstrapSession.Execute("CREATE SPACE IF NOT EXISTS " + space + "(partition_num=1, replica_factor=1, vid_type=FIXED_STRING(20))")
-	if err != nil || created == nil || !created.IsSucceed() {
-		t.Fatalf("create alias space result=%v err=%v", created, err)
-	}
-	q, err := raw.(contract.QueryProvider).ReserveQuery(uint64(p.ID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer q.Release()
-	var tagErr error
-	for attempt := 0; attempt < 30; attempt++ {
-		if _, tagErr = q.Execute(ctx, space, `CREATE TAG IF NOT EXISTS person(name string)`); tagErr == nil {
-			break
-		}
-		time.Sleep(time.Second)
-	}
-	if tagErr != nil {
-		t.Fatal(tagErr)
-	}
-	var insertErr error
-	for attempt := 0; attempt < 30; attempt++ {
-		if _, insertErr = q.Execute(ctx, space, `INSERT VERTEX person(name) VALUES "p1":("alias")`); insertErr == nil {
-			break
-		}
-		time.Sleep(time.Second)
-	}
-	if insertErr != nil {
-		t.Fatal(insertErr)
-	}
-	result, err := q.Execute(ctx, space, `FETCH PROP ON person "p1" YIELD person.name AS name`)
-	if err != nil || len(result.Sets) != 1 || len(result.Sets[0].Rows) != 1 || result.Sets[0].Rows[0][0].Text != "alias" {
-		t.Fatalf("alias query result=%+v err=%v", result, err)
-	}
-	meta := raw.(contract.MetadataProvider)
-	objects, err := meta.Browse(ctx, contract.NamespaceRef{ProfileID: p.ID, Catalog: space})
-	if err != nil || len(objects) == 0 {
-		t.Fatalf("alias metadata=%+v err=%v", objects, err)
-	}
-	if err := raw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	recovered, err := OpenSession(ctx, p, "nebula")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer recovered.Close()
 	lease, err := recovered.(contract.QueryProvider).ReserveQuery(uint64(p.ID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err = lease.Execute(ctx, space, `FETCH PROP ON person "p1" YIELD person.name AS name`)
-	lease.Release()
-	if err != nil || len(result.Sets) != 1 || result.Sets[0].Rows[0][0].Text != "alias" {
-		t.Fatalf("alias recovery result=%+v err=%v", result, err)
+	defer lease.Release()
+	result, err = lease.Execute(ctx, "", `FETCH PROP ON person "p1" YIELD person.name AS name`)
+	if err != nil || len(result.Sets) != 1 || len(result.Sets[0].Rows) != 1 || result.Sets[0].Rows[0][0].Text != "alice" {
+		t.Fatalf("recovery lost vertex: %+v %v", result, err)
+	}
+	if _, err = q.Execute(ctx, p.Database, "SHOW TAGS"); !errors.Is(err, ErrClosed) {
+		t.Fatal("original lease survived close", err)
 	}
 }

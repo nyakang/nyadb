@@ -7,6 +7,8 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,7 +36,7 @@ type Session struct {
 
 func OpenSession(ctx context.Context, p connections.Profile, password string) (contract.Session, error) {
 	p, err := connections.NormalizeProfile(p)
-	if err != nil || !p.Kind.IsNebula() || p.ID <= 0 {
+	if err != nil || p.Kind != connections.NebulaGraph || p.ID <= 0 {
 		return nil, connections.ErrInvalid
 	}
 	if err := ctx.Err(); err != nil {
@@ -70,9 +72,16 @@ func OpenSession(ctx context.Context, p connections.Profile, password string) (c
 func (s *Session) ProfileID() int64   { return s.profileID }
 func (s *Session) Generation() uint64 { return 1 }
 func (s *Session) Capabilities() contract.Capabilities {
-	return contract.Capabilities{Query: true, Metadata: true, Objects: true, Documents: true, Export: true, JSONL: true}
+	return contract.Capabilities{Query: true, Metadata: true, Objects: true, Export: true, JSONL: true}
 }
 func (s *Session) Catalog() string { return s.profile.Database }
+
+func (s *Session) Namespace(space string) contract.NamespaceRef {
+	if space == "" {
+		space = s.profile.Database
+	}
+	return contract.NamespaceRef{ProfileID: s.profileID, Catalog: space}
+}
 
 func (s *Session) current() (*nebula.Session, error) {
 	s.mu.Lock()
@@ -93,6 +102,9 @@ func (s *Session) Close() error {
 	conn, pool := s.conn, s.pool
 	s.conn, s.pool = nil, nil
 	s.mu.Unlock()
+	// Revoke queued work before waiting for the in-flight driver call.
+	s.execMu.Lock()
+	defer s.execMu.Unlock()
 	if conn != nil {
 		conn.Release()
 	}
@@ -115,9 +127,11 @@ type queryLease struct {
 	released bool
 }
 
-func (q *queryLease) Preconnect(context.Context) error {
-	_, err := q.s.current()
-	return err
+func (q *queryLease) Preconnect(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return q.CheckQueryLease()
 }
 func (q *queryLease) Replace() (contract.QueryLease, error) {
 	return q.s.ReserveQuery(uint64(q.s.profileID))
@@ -133,28 +147,35 @@ func (q *queryLease) CheckQueryLease() error {
 	_, err := q.s.current()
 	return err
 }
-func (q *queryLease) Execute(ctx context.Context, database, source string) (contract.SQLResult, error) {
-	if err := q.CheckQueryLease(); err != nil {
-		return contract.SQLResult{}, err
-	}
+
+// USE and the statement share a graphd session. Check cancellation and
+// lease ownership after queueing and again before dispatching the statement.
+func (q *queryLease) execute(ctx context.Context, space, source string) (*nebula.ResultSet, error) {
 	if err := ctx.Err(); err != nil {
-		return contract.SQLResult{}, err
-	}
-	conn, err := q.s.current()
-	if err != nil {
-		return contract.SQLResult{}, err
+		return nil, err
 	}
 	q.s.execMu.Lock()
 	defer q.s.execMu.Unlock()
-	if database == "" {
-		database = q.s.profile.Database
+	if err := q.Preconnect(ctx); err != nil {
+		return nil, err
 	}
-	if database != "" {
-		if _, err = executeChecked(conn, "USE "+quoteIdentifier(database)); err != nil {
-			return contract.SQLResult{}, err
+	conn, err := q.s.current()
+	if err != nil {
+		return nil, err
+	}
+	if space != "" {
+		if _, err = executeChecked(conn, "USE "+quoteIdentifier(space)); err != nil {
+			return nil, err
+		}
+		if err = q.Preconnect(ctx); err != nil {
+			return nil, err
 		}
 	}
-	result, err := executeChecked(conn, source)
+	return executeChecked(conn, source)
+}
+
+func (q *queryLease) Execute(ctx context.Context, database, source string) (contract.SQLResult, error) {
+	result, err := q.execute(ctx, q.s.Namespace(database).Catalog, source)
 	if err != nil {
 		return contract.SQLResult{}, err
 	}
@@ -162,31 +183,11 @@ func (q *queryLease) Execute(ctx context.Context, database, source string) (cont
 }
 
 func (q *queryLease) ExecuteGraph(ctx context.Context, request contract.GraphQueryRequest) (contract.GraphResult, error) {
-	if err := q.CheckQueryLease(); err != nil {
-		return contract.GraphResult{}, err
-	}
 	if len(request.Parameters) != 0 {
 		return contract.GraphResult{}, ErrInvalid
 	}
-	if err := ctx.Err(); err != nil {
-		return contract.GraphResult{}, err
-	}
-	conn, err := q.s.current()
-	if err != nil {
-		return contract.GraphResult{}, err
-	}
-	q.s.execMu.Lock()
-	defer q.s.execMu.Unlock()
-	database := request.Database
-	if database == "" {
-		database = q.s.profile.Database
-	}
-	if database != "" {
-		if _, err = executeChecked(conn, "USE "+quoteIdentifier(database)); err != nil {
-			return contract.GraphResult{}, err
-		}
-	}
-	result, err := executeChecked(conn, request.Query)
+	database := q.s.Namespace(request.Database).Catalog
+	result, err := q.execute(ctx, database, request.Query)
 	if err != nil {
 		return contract.GraphResult{}, err
 	}
@@ -209,12 +210,18 @@ func (q *queryLease) ExecuteGraph(ctx context.Context, request contract.GraphQue
 	return graph, nil
 }
 func (q *queryLease) ExecuteStream(ctx context.Context, database, source string, sink func(int, []contract.Column, []contract.Cell) error) (contract.SQLResult, error) {
+	if sink == nil {
+		return contract.SQLResult{}, ErrInvalid
+	}
 	r, err := q.Execute(ctx, database, source)
 	if err != nil {
 		return contract.SQLResult{}, err
 	}
 	for i, set := range r.Sets {
 		for _, row := range set.Rows {
+			if err := ctx.Err(); err != nil {
+				return r, err
+			}
 			if err := sink(i, set.Columns, row); err != nil {
 				return r, err
 			}
@@ -263,7 +270,7 @@ func sqlResult(result *nebula.ResultSet) contract.SQLResult {
 }
 
 func cell(v *nebula.ValueWrapper) contract.Cell {
-	if v == nil || v.IsNull() {
+	if v == nil || v.IsEmpty() || v.IsNull() {
 		return contract.Cell{Kind: contract.Null}
 	}
 	if v.IsBool() {
@@ -286,7 +293,7 @@ func cell(v *nebula.ValueWrapper) contract.Cell {
 }
 
 func graphValue(v *nebula.ValueWrapper) contract.GraphValue {
-	if v == nil || v.IsNull() {
+	if v == nil || v.IsEmpty() || v.IsNull() {
 		return contract.GraphValue{Kind: "null"}
 	}
 	if v.IsVertex() {
@@ -340,7 +347,8 @@ func graphValue(v *nebula.ValueWrapper) contract.GraphValue {
 			return contract.GraphValue{Kind: "string", Text: v.String()}
 		}
 		out := contract.GraphValue{Kind: "map"}
-		for name, value := range items {
+		for _, name := range slices.Sorted(maps.Keys(items)) {
+			value := items[name]
 			out.Properties = append(out.Properties, contract.GraphProperty{Name: name, Value: graphValue(&value)})
 		}
 		return out
@@ -349,7 +357,13 @@ func graphValue(v *nebula.ValueWrapper) contract.GraphValue {
 }
 
 func cellToGraph(c contract.Cell) contract.GraphValue {
-	return contract.GraphValue{Kind: string(c.Kind), Text: c.Text}
+	kind := string(c.Kind)
+	if c.Kind == contract.Text {
+		kind = "string"
+	} else if c.Kind == contract.Floating {
+		kind = "float"
+	}
+	return contract.GraphValue{Kind: kind, Text: c.Text}
 }
 
 func graphNode(node *nebula.Node) *contract.GraphNode {
@@ -363,7 +377,8 @@ func graphNode(node *nebula.Node) *contract.GraphNode {
 		if err != nil {
 			continue
 		}
-		for name, value := range properties {
+		for _, name := range slices.Sorted(maps.Keys(properties)) {
+			value := properties[name]
 			out.Properties = append(out.Properties, contract.GraphProperty{Name: name, Value: graphValue(value)})
 		}
 	}
@@ -374,19 +389,24 @@ func graphRelationship(edge *nebula.Relationship) *contract.GraphRelationship {
 	if edge == nil {
 		return nil
 	}
-	return &contract.GraphRelationship{ElementID: edge.GetEdgeName() + ":" + edge.GetSrcVertexID().String() + ":" + edge.GetDstVertexID().String(), StartElementID: edge.GetSrcVertexID().String(), EndElementID: edge.GetDstVertexID().String(), Type: edge.GetEdgeName()}
+	src, dst := edge.GetSrcVertexID().String(), edge.GetDstVertexID().String()
+	out := &contract.GraphRelationship{ElementID: fmt.Sprintf("%q:%q:%q:%d", edge.GetEdgeName(), src, dst, edge.GetRanking()), StartElementID: src, EndElementID: dst, Type: edge.GetEdgeName()}
+	values := edge.Properties()
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		out.Properties = append(out.Properties, contract.GraphProperty{Name: name, Value: graphValue(values[name])})
+	}
+	return out
 }
 
 func (s *Session) Namespaces(ctx context.Context) ([]contract.Namespace, error) {
-	q, err := s.ReserveQuery(uint64(s.profileID))
-	if err != nil {
-		return nil, err
-	}
+	// Space discovery must work before the configured space exists.
+	q := &queryLease{s: s}
 	defer q.Release()
-	r, err := q.Execute(ctx, "", "SHOW SPACES")
+	result, err := q.execute(ctx, "", "SHOW SPACES")
 	if err != nil {
 		return nil, err
 	}
+	r := sqlResult(result)
 	out := make([]contract.Namespace, 0, len(r.Rows))
 	for _, row := range r.Sets[0].Rows {
 		if len(row) > 0 && row[0].Text != "" {
@@ -397,7 +417,7 @@ func (s *Session) Namespaces(ctx context.Context) ([]contract.Namespace, error) 
 }
 
 func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contract.DBObject, error) {
-	if n.ProfileID != s.profileID || n.Catalog == "" {
+	if n.ProfileID != s.profileID || n.Catalog == "" || n.Schema != "" {
 		return nil, connections.ErrInvalid
 	}
 	q, err := s.ReserveQuery(uint64(s.profileID))
@@ -406,14 +426,14 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 	}
 	defer q.Release()
 	var out []contract.DBObject
-	for _, item := range []struct{ kind, sql string }{{"tag", "SHOW TAGS"}, {"edge", "SHOW EDGES"}} {
+	for _, item := range []struct{ kind, label, sql string }{{"tag", "图标签", "SHOW TAGS"}, {"edge", "关系类型", "SHOW EDGES"}} {
 		r, e := q.Execute(ctx, n.Catalog, item.sql)
 		if e != nil {
 			return nil, e
 		}
 		for _, row := range r.Sets[0].Rows {
 			if len(row) > 0 && row[0].Text != "" {
-				out = append(out, contract.DBObject{Ref: contract.ObjectRef{ProfileID: s.profileID, Catalog: n.Catalog, Kind: item.kind, Name: row[0].Text}, Kind: item.kind, Name: row[0].Text})
+				out = append(out, contract.DBObject{Ref: contract.ObjectRef{ProfileID: s.profileID, Catalog: n.Catalog, Kind: item.kind, Name: row[0].Text}, Kind: item.label, Engine: "NebulaGraph", Name: row[0].Text})
 			}
 		}
 	}
@@ -421,7 +441,7 @@ func (s *Session) Browse(ctx context.Context, n contract.NamespaceRef) ([]contra
 }
 
 func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*contract.TableStructure, error) {
-	if o.ProfileID != s.profileID || o.Catalog == "" || o.Name == "" {
+	if o.ProfileID != s.profileID || o.Catalog == "" || o.Name == "" || o.Schema != "" || (o.Kind != "tag" && o.Kind != "edge") {
 		return nil, connections.ErrInvalid
 	}
 	q, err := s.ReserveQuery(uint64(s.profileID))
@@ -429,16 +449,32 @@ func (s *Session) TableMetadata(ctx context.Context, o contract.ObjectRef) (*con
 		return nil, err
 	}
 	defer q.Release()
-	r, err := q.Execute(ctx, o.Catalog, "DESCRIBE "+strings.ToUpper(o.Kind)+" "+quoteIdentifier(o.Name))
+	target := strings.ToUpper(o.Kind) + " " + quoteIdentifier(o.Name)
+	r, err := q.Execute(ctx, o.Catalog, "DESCRIBE "+target)
 	if err != nil {
 		return nil, err
 	}
-	t := &contract.TableStructure{Object: o}
-	for _, row := range r.Sets[0].Rows {
-		if len(row) >= 2 {
-			t.Columns = append(t.Columns, contract.StructureColumn{Name: row[0].Text, DataType: row[1].Text, Type: row[1].Text, Nullable: true})
+	t := &contract.TableStructure{Object: o, Name: o.Name, Kind: o.Kind, Database: o.Catalog, Engine: "NebulaGraph"}
+	for i, row := range r.Sets[0].Rows {
+		if len(row) < 5 || (row[2].Text != "YES" && row[2].Text != "NO") {
+			return nil, ErrInvalid
 		}
+		c := contract.StructureColumn{Position: int64(i + 1), Name: row[0].Text, Type: row[1].Text, DataType: row[1].Text, Nullable: row[2].Text == "YES", Comment: row[4].Text}
+		if row[3].Kind != contract.Null {
+			v := row[3].Text
+			c.Default = &v
+		}
+		t.Columns = append(t.Columns, c)
 	}
+	ddl, err := q.Execute(ctx, o.Catalog, "SHOW CREATE "+target)
+	if err != nil {
+		return nil, err
+	}
+	rows := ddl.Sets[0].Rows
+	if len(rows) != 1 || len(rows[0]) < 2 || rows[0][0].Text != o.Name || rows[0][1].Text == "" {
+		return nil, ErrInvalid
+	}
+	t.Definition = rows[0][1].Text
 	return t, nil
 }
 

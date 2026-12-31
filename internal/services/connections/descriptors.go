@@ -47,10 +47,6 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "Apache Spark SQL", "spark", "server", "spark", 10001, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case NebulaGraph:
 		return Descriptor{kind, "NebulaGraph", "nebula", "server", "ngql", 9669, contract.Capabilities{Query: true, Metadata: true, Objects: true, Export: true, JSONL: true}}, true
-	case Nebula:
-		d, _ := Describe(NebulaGraph)
-		d.Kind = kind
-		return d, true
 	case Exasol:
 		return Descriptor{kind, "Exasol", "exasol", "server", "exasol", 8563, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case Consul:
@@ -156,10 +152,6 @@ func Describe(kind Kind) (Descriptor, bool) {
 		return Descriptor{kind, "KingbaseES", "postgres", "server", "postgres", 54321, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Transactions: true, EditableTables: true, Explain: true, Import: true, Keyset: true, Count: true, FieldChunks: true, Analysis: true, Export: true, JSONL: true}}, true
 	case PostgreSQL:
 		return Descriptor{kind, "PostgreSQL", "postgres", "server", "postgres", 5432, contract.Capabilities{Objects: true, DesignViews: true, Backup: true, Restore: true, Import: true, Maintenance: true, Query: true, Metadata: true, Schemas: true, Transactions: true, EditableTables: true, Explain: true, DesignTables: true, Keyset: true, Count: true, FieldChunks: true, Analysis: true, Export: true, JSONL: true}}, true
-	case Postgres:
-		d, _ := Describe(PostgreSQL)
-		d.Kind, d.Label = kind, "Postgres"
-		return d, true
 	case Cloudberry:
 		// Native distribution and storage must be preserved before offering
 		// schema mutation, import or PostgreSQL administration tools.
@@ -205,7 +197,7 @@ func (d Descriptor) FieldTypes() []string {
 		return []string{"bigint", "int", "smallint", "decimal(18,2)", "nvarchar(255)", "nvarchar(max)", "datetime2", "datetimeoffset", "date", "varbinary(max)", "bit", "uniqueidentifier"}
 	case MySQL, MariaDB, TiDB, OceanBase, TDSQL, PolarDB, GreatSQL, Dolt:
 		return []string{"bigint", "int", "smallint", "decimal(10,2)", "varchar(255)", "text", "datetime", "timestamp", "date", "json", "blob", "boolean"}
-	case PostgreSQL, Postgres, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, GaussDB, Kingbase:
+	case PostgreSQL, Cloudberry, OpenTenBase, CockroachDB, KWDB, OpenGauss, GaussDB, Kingbase:
 		return []string{"bigint", "integer", "smallint", "numeric(10,2)", "text", "varchar(255)", "boolean", "timestamp", "timestamptz", "date", "json", "jsonb", "bytea", "uuid"}
 	case SQLite, RQLite:
 		return []string{"INTEGER", "TEXT", "REAL", "BLOB", "NUMERIC"}

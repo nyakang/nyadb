@@ -23,9 +23,11 @@ type graphLease interface {
 	ExecuteGraph(context.Context, contract.GraphQueryRequest) (contract.GraphResult, error)
 }
 
-func (d *Document) cypher() bool { return d.commandDialect == "neo4j" }
+func (d *Document) ngql() bool       { return d.commandDialect == "nebulagraph" }
+func (d *Document) graphQuery() bool { return d.cypher() || d.ngql() }
+func (d *Document) cypher() bool     { return d.commandDialect == "neo4j" }
 func (d *Document) nativeQuery() bool {
-	return d.nativeCommands || d.cql() || d.cypher() || d.metricsQL() || d.influxDB3() || d.influxDB()
+	return d.nativeCommands || d.cql() || d.graphQuery() || d.metricsQL() || d.influxDB3() || d.influxDB()
 }
 
 // Parameters remain a temporary document draft, separate from persisted query

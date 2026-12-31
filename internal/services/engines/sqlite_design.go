@@ -36,7 +36,7 @@ func (s *Session) SchemaDesign() contract.SchemaDesignOperations {
 			Drop:     s.kwdbDesignDrop,
 		}
 	}
-	if s.kind.IsPostgreSQL() {
+	if s.kind == connections.PostgreSQL {
 		return contract.SchemaDesignOperations{
 			CanApply: func(t contract.SchemaDesignTarget) bool { return s.checkPostgresDesign(t) == nil },
 			Snapshot: s.postgresDesignSnapshot, Apply: s.postgresDesignApply,

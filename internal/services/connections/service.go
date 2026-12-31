@@ -85,8 +85,6 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: Spark, Host: "localhost", Port: 10001, Database: "default", Username: "spark", TLSMode: "disable"}, nil
 	case NebulaGraph:
 		return Profile{Kind: NebulaGraph, Host: "localhost", Port: 9669, Database: "default_space", Username: "root", TLSMode: "disable"}, nil
-	case Nebula:
-		return Profile{Kind: Nebula, Host: "localhost", Port: 9669, Database: "default_space", Username: "root", TLSMode: "disable"}, nil
 	case Exasol:
 		return Profile{Kind: Exasol, Host: "localhost", Port: 8563, Database: "EXA_DB", Username: "sys", TLSMode: "require"}, nil
 	case Consul:
@@ -174,8 +172,6 @@ func Defaults(kind Kind) (Profile, error) {
 		return Profile{Kind: Kingbase, Host: "localhost", Port: 54321, Database: "test", Username: "system", TLSMode: "verify-full", PostgreSQLOptions: DefaultPostgreSQLOptions()}, nil
 	case PostgreSQL:
 		return Profile{Kind: PostgreSQL, Host: "localhost", Port: 5432, Database: "postgres", Username: "postgres", PostgreSQLOptions: DefaultPostgreSQLOptions()}, nil
-	case Postgres:
-		return Profile{Kind: Postgres, Host: "localhost", Port: 5432, Database: "postgres", Username: "postgres", PostgreSQLOptions: DefaultPostgreSQLOptions()}, nil
 	case Cloudberry:
 		return Profile{Kind: kind, Host: "localhost", Port: 5432, Database: "postgres", Username: "postgres", PostgreSQLOptions: DefaultPostgreSQLOptions()}, nil
 	case OpenTenBase:

@@ -413,6 +413,9 @@ func (s *State) BrowserView(c *ui.Context) {
 				if collectionEngine {
 					kinds = []string{"全部", "集合"}
 				}
+				if s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "nebulagraph" {
+					kinds = []string{"全部", "图标签", "关系类型"}
+				}
 				if s.deps.Engine != nil && s.deps.Engine(a.scope.profile) == "neo4j" {
 					kinds = []string{"全部", "图标签", "关系类型", "图索引", "图约束", "图过程", "图函数"}
 				}
