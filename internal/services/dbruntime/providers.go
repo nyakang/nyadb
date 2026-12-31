@@ -29,6 +29,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/iotdb"
 	"github.com/nyakang/nyadb/internal/services/iris"
 	kafkasvc "github.com/nyakang/nyadb/internal/services/kafka"
+	"github.com/nyakang/nyadb/internal/services/kylin"
 	"github.com/nyakang/nyadb/internal/services/manticore"
 	"github.com/nyakang/nyadb/internal/services/meilisearch"
 	"github.com/nyakang/nyadb/internal/services/milvus"
@@ -69,6 +70,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.Phoenix, phoenix.Provider{})
 	m.Register(connections.Dremio, dremio.Provider{})
 	m.Register(connections.IRIS, iris.Provider{})
+	m.Register(connections.Kylin, kylin.Provider{})
 	m.Register(connections.Firebird, firebird.Provider{})
 	m.Register(connections.ZooKeeper, ProviderFunc(zookeeper.OpenSession))
 	m.Register(connections.TDengine, ProviderFunc(tdengine.OpenSession))

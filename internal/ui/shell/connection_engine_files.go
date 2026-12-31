@@ -10,6 +10,7 @@ const (
 	DB2DriverPackageFile       = connectioneditor.DB2DriverPackageFile
 	PhoenixDriverPackageFile   = connectioneditor.PhoenixDriverPackageFile
 	DremioDriverPackageFile    = connectioneditor.DremioDriverPackageFile
+	KylinDriverPackageFile     = connectioneditor.KylinDriverPackageFile
 	IRISDriverPackageFile      = connectioneditor.IRISDriverPackageFile
 	FirebirdDriverPackageFile  = connectioneditor.FirebirdDriverPackageFile
 	PrestoSQLDriverPackageFile = connectioneditor.PrestoSQLDriverPackageFile

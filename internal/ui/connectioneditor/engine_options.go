@@ -120,6 +120,7 @@ const (
 	IRISDriverPackageFile
 	AccessMainFile
 	AccessDriverPackageFile
+	KylinDriverPackageFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }
@@ -157,6 +158,12 @@ func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path 
 	}
 	if kind == DremioDriverPackageFile {
 		if s.connectionDraft.Kind == connections.Dremio {
+			s.ImportDriverPackage(path)
+		}
+		return
+	}
+	if kind == KylinDriverPackageFile {
+		if s.connectionDraft.Kind == connections.Kylin {
 			s.ImportDriverPackage(path)
 		}
 		return
@@ -547,6 +554,12 @@ func (s *State) initEngineOptionsInputs() {
 		s.dremioNumbers = [2]string{strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.QueryTimeoutSeconds)}
 		return
 	}
+	if s.connectionDraft.Kind == connections.Kylin {
+		a := s.connectionDraft.KylinOptions
+		s.kylinDriverChoice = a.DriverVersion
+		s.kylinNumbers = [2]string{strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.QueryTimeoutSeconds)}
+		return
+	}
 	if s.connectionDraft.Kind == connections.IRIS {
 		a := s.connectionDraft.IRISOptions
 		s.irisDriverChoice = a.DriverVersion
@@ -908,6 +921,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.phoenixOptions(c, width, tab)
 	case connections.Dremio:
 		return s.dremioOptions(c, width, tab)
+	case connections.Kylin:
+		return s.kylinOptions(c, width, tab)
 	case connections.IRIS:
 		return s.irisOptions(c, width, tab)
 	case connections.Firebird:

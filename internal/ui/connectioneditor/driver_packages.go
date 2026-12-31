@@ -62,7 +62,7 @@ func (s *State) cancelDriverWork() {
 }
 
 func (s *State) startDriverWork(file string) {
-	if !s.active || s.uriOpen || s.connectionDraft.Kind != connections.PrestoSQL && s.connectionDraft.Kind != connections.H2 && s.connectionDraft.Kind != connections.Access && s.connectionDraft.Kind != connections.Phoenix && s.connectionDraft.Kind != connections.Dremio && s.connectionDraft.Kind != connections.IRIS && s.connectionDraft.Kind != connections.DB2 && s.connectionDraft.Kind != connections.Firebird && s.connectionDraft.Kind != connections.Databend && s.connectionDraft.Kind != connections.ZooKeeper && (s.connectionDraft.Kind != connections.Trino || s.connectionDraft.TrinoOptions.Mode != "jdbc") {
+	if !s.active || s.uriOpen || s.connectionDraft.Kind != connections.PrestoSQL && s.connectionDraft.Kind != connections.H2 && s.connectionDraft.Kind != connections.Access && s.connectionDraft.Kind != connections.Phoenix && s.connectionDraft.Kind != connections.Dremio && s.connectionDraft.Kind != connections.IRIS && s.connectionDraft.Kind != connections.Kylin && s.connectionDraft.Kind != connections.DB2 && s.connectionDraft.Kind != connections.Firebird && s.connectionDraft.Kind != connections.Databend && s.connectionDraft.Kind != connections.ZooKeeper && (s.connectionDraft.Kind != connections.Trino || s.connectionDraft.TrinoOptions.Mode != "jdbc") {
 		return
 	}
 	s.cancelDriverWork()
@@ -189,6 +189,8 @@ func (s *State) consumeDriverWork() {
 					s.selectPhoenixDriver(d)
 				} else if out.kind == connections.Dremio {
 					s.selectDremioDriver(d)
+				} else if out.kind == connections.Kylin {
+					s.selectKylinDriver(d)
 				} else if out.kind == connections.IRIS {
 					s.selectIRISDriver(d)
 				} else if out.kind == connections.Firebird {
@@ -238,6 +240,9 @@ func (s *State) consumeDriverWork() {
 						}
 						if out.kind == connections.Dremio {
 							s.driverWork.message = "驱动包与当前 Dremio 模式不匹配。"
+						}
+						if out.kind == connections.Kylin {
+							s.driverWork.message = "驱动包不包含 Kylin 驱动。"
 						}
 						if out.kind == connections.IRIS {
 							s.driverWork.message = "驱动包不包含 IRIS 驱动。"
@@ -301,6 +306,10 @@ func (s *State) currentDriverSelection() (version, digest, directory, profile st
 	if s.connectionDraft.Kind == connections.Dremio {
 		a := s.connectionDraft.DremioOptions
 		return a.DriverVersion, a.DriverSHA256, a.DriverDirectory, "dremio"
+	}
+	if s.connectionDraft.Kind == connections.Kylin {
+		a := s.connectionDraft.KylinOptions
+		return a.DriverVersion, a.DriverSHA256, a.DriverDirectory, "kylin"
 	}
 	if s.connectionDraft.Kind == connections.IRIS {
 		a := s.connectionDraft.IRISOptions

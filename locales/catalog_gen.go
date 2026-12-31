@@ -47508,6 +47508,16 @@ func (msgs Messages) DremioMode() string {
 	return Catalog.Format(msgs.locale, "dremioMode", nil)
 }
 
+// KylinProjectLabel says "项目："
+// in the language the app shows.
+func KylinProjectLabel() string { return In(i18n.Locale()).KylinProjectLabel() }
+
+// KylinProjectLabel says "项目："
+// in the language of msgs.
+func (msgs Messages) KylinProjectLabel() string {
+	return Catalog.Format(msgs.locale, "kylinProjectLabel", nil)
+}
+
 // IrisNamespaceLabel says "命名空间："
 // in the language the app shows.
 func IrisNamespaceLabel() string { return In(i18n.Locale()).IrisNamespaceLabel() }
@@ -47516,6 +47526,16 @@ func IrisNamespaceLabel() string { return In(i18n.Locale()).IrisNamespaceLabel()
 // in the language of msgs.
 func (msgs Messages) IrisNamespaceLabel() string {
 	return Catalog.Format(msgs.locale, "irisNamespaceLabel", nil)
+}
+
+// KylinTarget says "Kylin 项目"
+// in the language the app shows.
+func KylinTarget() string { return In(i18n.Locale()).KylinTarget() }
+
+// KylinTarget says "Kylin 项目"
+// in the language of msgs.
+func (msgs Messages) KylinTarget() string {
+	return Catalog.Format(msgs.locale, "kylinTarget", nil)
 }
 
 // IrisTarget says "IRIS 命名空间"
@@ -47538,6 +47558,16 @@ func (msgs Messages) Db2Plain() string {
 	return Catalog.Format(msgs.locale, "db2Plain", nil)
 }
 
+// KylinPlain says "Kylin 当前仅支持未加密连接。选择模式不会切换 SQL 默认模式，请使用模式名限定表名。"
+// in the language the app shows.
+func KylinPlain() string { return In(i18n.Locale()).KylinPlain() }
+
+// KylinPlain says "Kylin 当前仅支持未加密连接。选择模式不会切换 SQL 默认模式，请使用模式名限定表名。"
+// in the language of msgs.
+func (msgs Messages) KylinPlain() string {
+	return Catalog.Format(msgs.locale, "kylinPlain", nil)
+}
+
 // IrisPlain says "IRIS 当前仅支持未加密连接。选择模式不会切换 SQL 默认模式，请使用模式名限定表名。"
 // in the language the app shows.
 func IrisPlain() string { return In(i18n.Locale()).IrisPlain() }
@@ -47556,6 +47586,16 @@ func Db2DriverPackage() string { return In(i18n.Locale()).Db2DriverPackage() }
 // in the language of msgs.
 func (msgs Messages) Db2DriverPackage() string {
 	return Catalog.Format(msgs.locale, "db2DriverPackage", nil)
+}
+
+// KylinDriverPackage says "Kylin 驱动包"
+// in the language the app shows.
+func KylinDriverPackage() string { return In(i18n.Locale()).KylinDriverPackage() }
+
+// KylinDriverPackage says "Kylin 驱动包"
+// in the language of msgs.
+func (msgs Messages) KylinDriverPackage() string {
+	return Catalog.Format(msgs.locale, "kylinDriverPackage", nil)
 }
 
 // IrisDriverPackage says "IRIS 驱动包"
@@ -47578,6 +47618,16 @@ func (msgs Messages) Db2PackageMismatch() string {
 	return Catalog.Format(msgs.locale, "db2PackageMismatch", nil)
 }
 
+// KylinPackageMismatch says "驱动包不包含 Kylin 驱动。"
+// in the language the app shows.
+func KylinPackageMismatch() string { return In(i18n.Locale()).KylinPackageMismatch() }
+
+// KylinPackageMismatch says "驱动包不包含 Kylin 驱动。"
+// in the language of msgs.
+func (msgs Messages) KylinPackageMismatch() string {
+	return Catalog.Format(msgs.locale, "kylinPackageMismatch", nil)
+}
+
 // IrisPackageMismatch says "驱动包不包含 IRIS 驱动。"
 // in the language the app shows.
 func IrisPackageMismatch() string { return In(i18n.Locale()).IrisPackageMismatch() }
@@ -47596,6 +47646,16 @@ func Db2PackageImport() string { return In(i18n.Locale()).Db2PackageImport() }
 // in the language of msgs.
 func (msgs Messages) Db2PackageImport() string {
 	return Catalog.Format(msgs.locale, "db2PackageImport", nil)
+}
+
+// KylinPackageImport says "导入 Kylin 驱动包"
+// in the language the app shows.
+func KylinPackageImport() string { return In(i18n.Locale()).KylinPackageImport() }
+
+// KylinPackageImport says "导入 Kylin 驱动包"
+// in the language of msgs.
+func (msgs Messages) KylinPackageImport() string {
+	return Catalog.Format(msgs.locale, "kylinPackageImport", nil)
 }
 
 // IrisPackageImport says "导入 IRIS 驱动包"
@@ -47618,6 +47678,16 @@ func (msgs Messages) Db2PackageRemove() string {
 	return Catalog.Format(msgs.locale, "db2PackageRemove", nil)
 }
 
+// KylinPackageRemove says "移除 Kylin 驱动包？"
+// in the language the app shows.
+func KylinPackageRemove() string { return In(i18n.Locale()).KylinPackageRemove() }
+
+// KylinPackageRemove says "移除 Kylin 驱动包？"
+// in the language of msgs.
+func (msgs Messages) KylinPackageRemove() string {
+	return Catalog.Format(msgs.locale, "kylinPackageRemove", nil)
+}
+
 // IrisPackageRemove says "移除 IRIS 驱动包？"
 // in the language the app shows.
 func IrisPackageRemove() string { return In(i18n.Locale()).IrisPackageRemove() }
@@ -47636,6 +47706,16 @@ func Db2ConnectTimeout() string { return In(i18n.Locale()).Db2ConnectTimeout() }
 // in the language of msgs.
 func (msgs Messages) Db2ConnectTimeout() string {
 	return Catalog.Format(msgs.locale, "db2ConnectTimeout", nil)
+}
+
+// KylinConnectTimeout says "Kylin 连接超时（秒）"
+// in the language the app shows.
+func KylinConnectTimeout() string { return In(i18n.Locale()).KylinConnectTimeout() }
+
+// KylinConnectTimeout says "Kylin 连接超时（秒）"
+// in the language of msgs.
+func (msgs Messages) KylinConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "kylinConnectTimeout", nil)
 }
 
 // IrisConnectTimeout says "IRIS 连接超时（秒）"
@@ -47658,6 +47738,16 @@ func (msgs Messages) Db2QueryTimeout() string {
 	return Catalog.Format(msgs.locale, "db2QueryTimeout", nil)
 }
 
+// KylinQueryTimeout says "Kylin 查询超时（秒）"
+// in the language the app shows.
+func KylinQueryTimeout() string { return In(i18n.Locale()).KylinQueryTimeout() }
+
+// KylinQueryTimeout says "Kylin 查询超时（秒）"
+// in the language of msgs.
+func (msgs Messages) KylinQueryTimeout() string {
+	return Catalog.Format(msgs.locale, "kylinQueryTimeout", nil)
+}
+
 // IrisQueryTimeout says "IRIS 查询超时（秒）"
 // in the language the app shows.
 func IrisQueryTimeout() string { return In(i18n.Locale()).IrisQueryTimeout() }
@@ -47676,6 +47766,16 @@ func Db2InvalidTimeouts() string { return In(i18n.Locale()).Db2InvalidTimeouts()
 // in the language of msgs.
 func (msgs Messages) Db2InvalidTimeouts() string {
 	return Catalog.Format(msgs.locale, "db2InvalidTimeouts", nil)
+}
+
+// KylinInvalidTimeouts says "请检查 Kylin 超时设置"
+// in the language the app shows.
+func KylinInvalidTimeouts() string { return In(i18n.Locale()).KylinInvalidTimeouts() }
+
+// KylinInvalidTimeouts says "请检查 Kylin 超时设置"
+// in the language of msgs.
+func (msgs Messages) KylinInvalidTimeouts() string {
+	return Catalog.Format(msgs.locale, "kylinInvalidTimeouts", nil)
 }
 
 // IrisInvalidTimeouts says "请检查 IRIS 超时设置"
@@ -47698,6 +47798,16 @@ func (msgs Messages) Db2SelectPackage() string {
 	return Catalog.Format(msgs.locale, "db2SelectPackage", nil)
 }
 
+// KylinSelectPackage says "请选择或导入已安装的 Kylin 驱动包"
+// in the language the app shows.
+func KylinSelectPackage() string { return In(i18n.Locale()).KylinSelectPackage() }
+
+// KylinSelectPackage says "请选择或导入已安装的 Kylin 驱动包"
+// in the language of msgs.
+func (msgs Messages) KylinSelectPackage() string {
+	return Catalog.Format(msgs.locale, "kylinSelectPackage", nil)
+}
+
 // IrisSelectPackage says "请选择或导入已安装的 IRIS 驱动包"
 // in the language the app shows.
 func IrisSelectPackage() string { return In(i18n.Locale()).IrisSelectPackage() }
@@ -47718,6 +47828,16 @@ func (msgs Messages) Db2InvalidCredentials() string {
 	return Catalog.Format(msgs.locale, "db2InvalidCredentials", nil)
 }
 
+// KylinInvalidCredentials says "请检查 Kylin 凭据"
+// in the language the app shows.
+func KylinInvalidCredentials() string { return In(i18n.Locale()).KylinInvalidCredentials() }
+
+// KylinInvalidCredentials says "请检查 Kylin 凭据"
+// in the language of msgs.
+func (msgs Messages) KylinInvalidCredentials() string {
+	return Catalog.Format(msgs.locale, "kylinInvalidCredentials", nil)
+}
+
 // IrisInvalidCredentials says "请检查 IRIS 凭据"
 // in the language the app shows.
 func IrisInvalidCredentials() string { return In(i18n.Locale()).IrisInvalidCredentials() }
@@ -47736,6 +47856,16 @@ func Db2InvalidTarget() string { return In(i18n.Locale()).Db2InvalidTarget() }
 // in the language of msgs.
 func (msgs Messages) Db2InvalidTarget() string {
 	return Catalog.Format(msgs.locale, "db2InvalidTarget", nil)
+}
+
+// KylinInvalidTarget says "请检查 Kylin 主机、项目和用户名"
+// in the language the app shows.
+func KylinInvalidTarget() string { return In(i18n.Locale()).KylinInvalidTarget() }
+
+// KylinInvalidTarget says "请检查 Kylin 主机、项目和用户名"
+// in the language of msgs.
+func (msgs Messages) KylinInvalidTarget() string {
+	return Catalog.Format(msgs.locale, "kylinInvalidTarget", nil)
 }
 
 // IrisInvalidTarget says "请检查 IRIS 主机、命名空间和用户名"

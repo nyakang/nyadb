@@ -11,7 +11,7 @@ import (
 
 func managedDriverPackages() connectioneditor.DriverPackages {
 	resolve := func(kind connections.Kind, directory string) (*driverstore.Store, driverstore.Product, error) {
-		if kind != connections.Access && kind != connections.Phoenix && kind != connections.Dremio && kind != connections.IRIS && kind != connections.DB2 && kind != connections.Firebird && kind != connections.PrestoSQL && kind != connections.H2 && kind != connections.Trino && kind != connections.ZooKeeper && kind != connections.Databend {
+		if kind != connections.Access && kind != connections.Phoenix && kind != connections.Dremio && kind != connections.IRIS && kind != connections.Kylin && kind != connections.DB2 && kind != connections.Firebird && kind != connections.PrestoSQL && kind != connections.H2 && kind != connections.Trino && kind != connections.ZooKeeper && kind != connections.Databend {
 			return nil, driverstore.Product{}, connections.ErrInvalid
 		}
 		product := driverstore.Product{Key: "h2", Runtime: "java", MainClass: "com.dbx.agent.h2.H2Agent"}
@@ -29,6 +29,9 @@ func managedDriverPackages() connectioneditor.DriverPackages {
 		}
 		if kind == connections.Dremio {
 			product = driverstore.Product{Key: "dremio", Runtime: "java", MainClass: "app.dbx.jdbc.DbxJdbcPlugin"}
+		}
+		if kind == connections.Kylin {
+			product = driverstore.Product{Key: "kylin", Runtime: "java", MainClass: "com.dbx.agent.kylin.KylinAgent"}
 		}
 		if kind == connections.IRIS {
 			product = driverstore.Product{Key: "iris", Runtime: "java", MainClass: "com.dbx.agent.iris.IrisAgent"}
