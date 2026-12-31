@@ -317,6 +317,10 @@ func Run() error {
 				title = locales.Text("选择 H2 数据库文件")
 				filters = []mygo.FileFilter{{Name: "H2 databases", Extensions: []string{"mv.db", "h2.db"}}}
 			}
+			if kind == shell.DB2DriverPackageFile {
+				title = locales.Text("导入 Db2 驱动包")
+				filters = []mygo.FileFilter{{Name: "NyaDB driver packages", Extensions: []string{"zip"}}}
+			}
 			if kind == shell.FirebirdDriverPackageFile {
 				title = locales.Text("导入 Firebird 驱动包")
 				filters = []mygo.FileFilter{{Name: "NyaDB driver packages", Extensions: []string{"zip"}}}

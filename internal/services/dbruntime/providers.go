@@ -11,6 +11,7 @@ import (
 	"github.com/nyakang/nyadb/internal/services/couchdb"
 	"github.com/nyakang/nyadb/internal/services/dameng"
 	"github.com/nyakang/nyadb/internal/services/databend"
+	"github.com/nyakang/nyadb/internal/services/db2"
 	"github.com/nyakang/nyadb/internal/services/doris"
 	"github.com/nyakang/nyadb/internal/services/duckdb"
 	"github.com/nyakang/nyadb/internal/services/dynamodb"
@@ -59,6 +60,7 @@ func RegisterBuiltins(m *Manager, mysqlTemplate *mysqlsvc.MySQLSessionManager) {
 	m.Register(connections.ManticoreSearch, ProviderFunc(manticore.OpenSession))
 	m.Register(connections.PrestoSQL, prestosql.Provider{})
 	m.Register(connections.Databend, databend.Provider{})
+	m.Register(connections.DB2, db2.Provider{})
 	m.Register(connections.Firebird, firebird.Provider{})
 	m.Register(connections.ZooKeeper, ProviderFunc(zookeeper.OpenSession))
 	m.Register(connections.TDengine, ProviderFunc(tdengine.OpenSession))

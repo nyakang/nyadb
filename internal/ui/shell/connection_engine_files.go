@@ -5,6 +5,7 @@ import "github.com/nyakang/nyadb/internal/ui/connectioneditor"
 type EngineFile = connectioneditor.EngineFile
 
 const (
+	DB2DriverPackageFile       = connectioneditor.DB2DriverPackageFile
 	FirebirdDriverPackageFile  = connectioneditor.FirebirdDriverPackageFile
 	PrestoSQLDriverPackageFile = connectioneditor.PrestoSQLDriverPackageFile
 	PrestoSQLTrustStoreFile    = connectioneditor.PrestoSQLTrustStoreFile

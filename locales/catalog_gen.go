@@ -47128,6 +47128,126 @@ func (msgs Messages) StructureNoForeignKeys() string {
 	return Catalog.Format(msgs.locale, "structureNoForeignKeys", nil)
 }
 
+// Db2Target says "Db2 数据库"
+// in the language the app shows.
+func Db2Target() string { return In(i18n.Locale()).Db2Target() }
+
+// Db2Target says "Db2 数据库"
+// in the language of msgs.
+func (msgs Messages) Db2Target() string {
+	return Catalog.Format(msgs.locale, "db2Target", nil)
+}
+
+// Db2Plain says "Db2 LUW 当前仅支持未加密连接。"
+// in the language the app shows.
+func Db2Plain() string { return In(i18n.Locale()).Db2Plain() }
+
+// Db2Plain says "Db2 LUW 当前仅支持未加密连接。"
+// in the language of msgs.
+func (msgs Messages) Db2Plain() string {
+	return Catalog.Format(msgs.locale, "db2Plain", nil)
+}
+
+// Db2DriverPackage says "Db2 驱动包"
+// in the language the app shows.
+func Db2DriverPackage() string { return In(i18n.Locale()).Db2DriverPackage() }
+
+// Db2DriverPackage says "Db2 驱动包"
+// in the language of msgs.
+func (msgs Messages) Db2DriverPackage() string {
+	return Catalog.Format(msgs.locale, "db2DriverPackage", nil)
+}
+
+// Db2PackageMismatch says "驱动包不包含 Db2 驱动。"
+// in the language the app shows.
+func Db2PackageMismatch() string { return In(i18n.Locale()).Db2PackageMismatch() }
+
+// Db2PackageMismatch says "驱动包不包含 Db2 驱动。"
+// in the language of msgs.
+func (msgs Messages) Db2PackageMismatch() string {
+	return Catalog.Format(msgs.locale, "db2PackageMismatch", nil)
+}
+
+// Db2PackageImport says "导入 Db2 驱动包"
+// in the language the app shows.
+func Db2PackageImport() string { return In(i18n.Locale()).Db2PackageImport() }
+
+// Db2PackageImport says "导入 Db2 驱动包"
+// in the language of msgs.
+func (msgs Messages) Db2PackageImport() string {
+	return Catalog.Format(msgs.locale, "db2PackageImport", nil)
+}
+
+// Db2PackageRemove says "移除 Db2 驱动包？"
+// in the language the app shows.
+func Db2PackageRemove() string { return In(i18n.Locale()).Db2PackageRemove() }
+
+// Db2PackageRemove says "移除 Db2 驱动包？"
+// in the language of msgs.
+func (msgs Messages) Db2PackageRemove() string {
+	return Catalog.Format(msgs.locale, "db2PackageRemove", nil)
+}
+
+// Db2ConnectTimeout says "Db2 连接超时（秒）"
+// in the language the app shows.
+func Db2ConnectTimeout() string { return In(i18n.Locale()).Db2ConnectTimeout() }
+
+// Db2ConnectTimeout says "Db2 连接超时（秒）"
+// in the language of msgs.
+func (msgs Messages) Db2ConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "db2ConnectTimeout", nil)
+}
+
+// Db2QueryTimeout says "Db2 查询超时（秒）"
+// in the language the app shows.
+func Db2QueryTimeout() string { return In(i18n.Locale()).Db2QueryTimeout() }
+
+// Db2QueryTimeout says "Db2 查询超时（秒）"
+// in the language of msgs.
+func (msgs Messages) Db2QueryTimeout() string {
+	return Catalog.Format(msgs.locale, "db2QueryTimeout", nil)
+}
+
+// Db2InvalidTimeouts says "请检查 Db2 超时设置"
+// in the language the app shows.
+func Db2InvalidTimeouts() string { return In(i18n.Locale()).Db2InvalidTimeouts() }
+
+// Db2InvalidTimeouts says "请检查 Db2 超时设置"
+// in the language of msgs.
+func (msgs Messages) Db2InvalidTimeouts() string {
+	return Catalog.Format(msgs.locale, "db2InvalidTimeouts", nil)
+}
+
+// Db2SelectPackage says "请选择或导入已安装的 Db2 驱动包"
+// in the language the app shows.
+func Db2SelectPackage() string { return In(i18n.Locale()).Db2SelectPackage() }
+
+// Db2SelectPackage says "请选择或导入已安装的 Db2 驱动包"
+// in the language of msgs.
+func (msgs Messages) Db2SelectPackage() string {
+	return Catalog.Format(msgs.locale, "db2SelectPackage", nil)
+}
+
+// Db2InvalidCredentials says "请检查 Db2 凭据"
+// in the language the app shows.
+func Db2InvalidCredentials() string { return In(i18n.Locale()).Db2InvalidCredentials() }
+
+// Db2InvalidCredentials says "请检查 Db2 凭据"
+// in the language of msgs.
+func (msgs Messages) Db2InvalidCredentials() string {
+	return Catalog.Format(msgs.locale, "db2InvalidCredentials", nil)
+}
+
+// Db2InvalidTarget says "请检查 Db2 主机、数据库名和用户名"
+// in the language the app shows.
+func Db2InvalidTarget() string { return In(i18n.Locale()).Db2InvalidTarget() }
+
+// Db2InvalidTarget says "请检查 Db2 主机、数据库名和用户名"
+// in the language of msgs.
+func (msgs Messages) Db2InvalidTarget() string {
+	return Catalog.Format(msgs.locale, "db2InvalidTarget", nil)
+}
+
 // FirebirdSQLTextEncoding says "Firebird 连接字符集无法无损表示 SQL；请修改字符或使用匹配的连接字符集"
 // in the language the app shows.
 func FirebirdSQLTextEncoding() string { return In(i18n.Locale()).FirebirdSQLTextEncoding() }

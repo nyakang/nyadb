@@ -114,6 +114,7 @@ const (
 	QuestDBCAFile
 	OracleCAFile
 	DynamoDBCAFile
+	DB2DriverPackageFile
 )
 
 func (s *State) SetEngineFilePicker(pick func(EngineFile, int, uint64)) { s.engineFilePicker = pick }
@@ -122,6 +123,12 @@ func (s *State) EngineFileVersion() uint64 { return s.engineFileVersion }
 
 func (s *State) SelectEngineFile(kind EngineFile, row int, version uint64, path string) {
 	if !s.active || version != s.engineFileVersion || path == "" {
+		return
+	}
+	if kind == DB2DriverPackageFile {
+		if s.connectionDraft.Kind == connections.DB2 {
+			s.ImportDriverPackage(path)
+		}
 		return
 	}
 	if kind == FirebirdDriverPackageFile {
@@ -480,6 +487,12 @@ func (s *State) EngineFilePickerError(version uint64) {
 }
 
 func (s *State) initEngineOptionsInputs() {
+	if s.connectionDraft.Kind == connections.DB2 {
+		a := s.connectionDraft.DB2Options
+		s.db2DriverChoice = a.DriverVersion
+		s.db2Numbers = [2]string{strconv.Itoa(a.ConnectTimeoutSeconds), strconv.Itoa(a.QueryTimeoutSeconds)}
+		return
+	}
 	if s.connectionDraft.Kind == connections.Firebird {
 		s.initializeFirebirdInputs()
 		return
@@ -827,6 +840,8 @@ func (s *State) connectionEngineOptions(c *ui.Context, width float32, tab string
 		return s.manticoreOptions(c, width, tab)
 	case connections.PrestoSQL:
 		return s.prestoSQLOptions(c, width, tab)
+	case connections.DB2:
+		return s.db2Options(c, width, tab)
 	case connections.Firebird:
 		return s.firebirdOptions(c, width, tab)
 	case connections.Databend:

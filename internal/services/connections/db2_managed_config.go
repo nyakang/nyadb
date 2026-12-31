@@ -20,6 +20,9 @@ var db2DatabaseName = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]{0,7}$`)
 var db2DriverVersion = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
 
 func NormalizeDB2ManagedConfig(c DB2ManagedConfig) (DB2ManagedConfig, error) {
+	return normalizeDB2Config(c, false)
+}
+func normalizeDB2Config(c DB2ManagedConfig, draft bool) (DB2ManagedConfig, error) {
 	if c.Port == 0 {
 		c.Port = 50000
 	}
@@ -34,12 +37,15 @@ func NormalizeDB2ManagedConfig(c DB2ManagedConfig) (DB2ManagedConfig, error) {
 	if c.Host == "" || !validEngineText(c.Host, 253) || strings.ContainsAny(c.Host, " ;=/\\@?#%[]") || strings.Contains(c.Host, ":") && net.ParseIP(c.Host) == nil || !db2DatabaseName.MatchString(c.Database) || strings.TrimSpace(c.Username) == "" || !validEngineText(c.Username, 128) {
 		return c, ErrInvalid
 	}
+	c.Database = strings.ToUpper(c.Database)
+	if draft && c.DriverVersion == "" && c.DriverSHA256 == "" {
+		return c, nil
+	}
 	if !db2DriverVersion.MatchString(c.DriverVersion) || len(c.DriverSHA256) != 64 || strings.ToLower(c.DriverSHA256) != c.DriverSHA256 {
 		return c, ErrInvalid
 	}
 	if _, err := hex.DecodeString(c.DriverSHA256); err != nil {
 		return c, ErrInvalid
 	}
-	c.Database = strings.ToUpper(c.Database)
 	return c, nil
 }

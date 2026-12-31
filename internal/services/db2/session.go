@@ -129,3 +129,25 @@ func (s *Session) read(ctx context.Context, method string, params map[string]str
 
 var _ contract.Session = (*Session)(nil)
 var _ contract.QueryProvider = (*Session)(nil)
+
+func (p Provider) Open(ctx context.Context, profile connections.Profile, password string) (contract.Session, error) {
+	c, err := connections.DB2ProfileManagedConfig(profile)
+	if err != nil || ctx == nil || profile.ID <= 0 {
+		return nil, connections.ErrInvalid
+	}
+	if p.Store == nil {
+		if dir := profile.DB2Options.DriverDirectory; dir != "" {
+			p.Store, err = driverstore.New(dir)
+		} else {
+			p.Store, err = driverstore.Default()
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	s, err := p.OpenManaged(ctx, profile.ID, c, password)
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
+}
