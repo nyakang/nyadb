@@ -250,6 +250,7 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 		t.Fatal("count", count, err)
 	}
 	if kind == connections.HighGo || kind == connections.Vastbase || kind == connections.GBase8c {
+		verifyPGCancel(t, ctx, s, q, schema)
 		verifyPGRoutines(t, ctx, s, q, s.Namespace(schema))
 		verifyPGSequences(t, ctx, s, q, s.Namespace(schema))
 	}

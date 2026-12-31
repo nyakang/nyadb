@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -489,6 +490,49 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 	if catalogTable {
 		query = "SELECT 1,description FROM ux_catalog.ux_description ORDER BY objoid LIMIT 1"
 		fileQuery = "SELECT COUNT(*) FROM ux_catalog.ux_description; SELECT 4273 FROM ux_catalog.ux_description LIMIT 1;"
+	}
+	if kind == connections.HighGo || kind == connections.GBase8c || kind == connections.Vastbase {
+		backend := func() string {
+			t.Helper()
+			q.Editor.Buffer.Set("SELECT CAST(pg_catalog.pg_backend_pid() AS VARCHAR(40))")
+			click("运行当前或选中 SQL")
+			wait(func() bool { return !q.Loading() })
+			if q.Result() == nil || len(q.Result().Sets) != 1 || len(q.Result().Sets[0].Rows) != 1 {
+				t.Fatal("session id", q.Error())
+			}
+			pid := q.Result().Sets[0].Rows[0][0].Text
+			if _, e := strconv.ParseUint(pid, 10, 64); e != nil {
+				t.Fatal("invalid session id", e)
+			}
+			return pid
+		}
+		pid := backend()
+		const blocked = "SELECT pg_catalog.pg_sleep(20)"
+		q.Editor.Buffer.Set(blocked)
+		click("运行当前或选中 SQL")
+		watch := "SELECT COUNT(*) FROM pg_catalog.pg_stat_activity WHERE pid=" + pid + " AND state='active' AND query LIKE '%pg_sleep%'"
+		wait(func() bool {
+			if !q.Loading() {
+				t.Fatal("sleep ended before observation", q.Error())
+			}
+			return run(watch).Sets[0].Rows[0][0].Text != "0"
+		})
+		click("取消")
+		wait(func() bool { return !q.Loading() })
+		if q.Editor.Buffer.String() != blocked || !strings.Contains(q.Error(), "停止") || run(watch).Sets[0].Rows[0][0].Text != "0" {
+			t.Fatal("canceled query", q.Error())
+		}
+		capture("cancelled")
+		t.Log("cancel needs recovery", q.NeedsRecovery())
+		if q.NeedsRecovery() {
+			click("建立新物理会话（不执行现有 SQL）")
+			wait(func() bool { return !q.Preparing() && !q.Loading() })
+			if q.NeedsRecovery() || q.Editor.Buffer.String() != blocked {
+				t.Fatal("explicit recovery", q.Error())
+			}
+		} else if backend() != pid {
+			t.Fatal("unexpected session change")
+		}
 	}
 	q.Editor.Buffer.Set(query)
 	click("运行当前或选中 SQL")

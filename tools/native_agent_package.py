@@ -15,12 +15,12 @@ def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def build_package(dbx, output, *, key, directory, pins):
+def build_package(dbx, output, *, key, directory, pins, connector=None):
     source = dbx / 'agents/drivers' / directory
     env = dict(os.environ, CGO_ENABLED='0', GOWORK='off', GOFLAGS='')
 
-    def run(*args):
-        return subprocess.check_output(args, cwd=source, env=env, text=True).strip()
+    def run(*args, cwd=source):
+        return subprocess.check_output(args, cwd=cwd, env=env, text=True).strip()
 
     revision = run('git', 'rev-parse', 'HEAD')
     if run('git', 'status', '--porcelain', '--', '.', '../../versions.json'):
@@ -31,11 +31,32 @@ def build_package(dbx, output, *, key, directory, pins):
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as scratch:
         binary = Path(scratch) / 'agent'
+        inputs = sorted(source.glob('*.go')) + [source / 'go.mod', source / 'go.sum']
+        work = source
+        expected = pins
+        replacements = []
+        if connector is not None:
+            # Use a relative replacement in a private copy. The binary and
+            # build info must not embed a workstation or temporary directory.
+            work = Path(scratch) / 'driver'
+            work.mkdir()
+            for file in inputs:
+                (work / file.name).write_bytes(file.read_bytes())
+            patch = connector(work / 'connector')
+            name, release, checksum = pins[0]
+            original = json.loads(run('go', 'list', '-mod=readonly', '-m', '-json', name))
+            if ('Replace' in original or original['Version'] != release or
+                    original.get('Sum') != checksum):
+                raise ValueError(f'Unexpected {key} connector')
+            run('go', 'mod', 'edit', f'-replace={name}=./connector', cwd=work)
+            expected = [pins[0][:2], *pins[1:]]
+            replacements = [['=>', './connector', '(devel)']]
+            version += '-' + patch['revision']
         run('go', 'build', '-mod=readonly', '-buildvcs=false', '-trimpath',
-            '-ldflags=-s -w', '-o', str(binary), '.')
+            '-ldflags=-s -w', '-o', str(binary), '.', cwd=work)
         info = run('go', 'version', '-m', str(binary)).splitlines()
         deps = [line.split()[1:] for line in info[1:] if line.strip().startswith('dep\t')]
-        if deps != pins or any('=>' in line for line in info):
+        if deps != expected or [line.split() for line in info if '=>' in line] != replacements:
             raise ValueError(f'Unexpected {key} driver dependency or module replacement')
         goroot = Path(run('go', 'env', 'GOROOT'))
         payload = {
@@ -44,21 +65,23 @@ def build_package(dbx, output, *, key, directory, pins):
             'licenses/dbx-NOTICE': (dbx / 'NOTICE').read_bytes(),
             'licenses/go-LICENSE': (goroot / 'LICENSE').read_bytes(),
         }
-        for name, _, _ in deps:
-            module = Path(run('go', 'list', '-mod=readonly', '-m', '-f', '{{.Dir}}', name))
+        for name, _, _ in pins:
+            module = Path(run('go', 'list', '-mod=readonly', '-m', '-f', '{{.Dir}}', name, cwd=work))
             prefix = key if len(deps) == 1 else name.replace('/', '-')
             for file in sorted(module.iterdir()):
                 if (file.is_file() and file.suffix.lower() in ('', '.txt', '.md', '.rst') and
                         file.stem.lower() in ('license', 'licence', 'notice', 'copying')):
                     payload[f'licenses/{prefix}-{file.name}'] = file.read_bytes()
-        inputs = sorted(source.glob('*.go')) + [source / 'go.mod', source / 'go.sum']
         provenance = {
-            'dbx_head': revision, 'driver': deps[0], 'go': run('go', 'version'),
+            'dbx_head': revision, 'driver': pins[0], 'go': run('go', 'version'),
             'sources': {p.relative_to(dbx).as_posix(): digest(p.read_bytes()) for p in inputs},
             'build_info': info[1:],
         }
-        if len(deps) > 1:
-            provenance['dependencies'] = deps
+        if len(pins) > 1:
+            provenance['dependencies'] = pins
+        if connector is not None:
+            provenance['connector_patch'] = patch
+            payload['licenses/connector-NYADB_PATCHES.md'] = (work / 'connector/NYADB_PATCHES.md').read_bytes()
         payload['sources.json'] = json.dumps(provenance, indent=2).encode()
         manifest = {
             'format': 1, 'key': key, 'version': version, 'platform': target,
