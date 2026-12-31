@@ -209,6 +209,21 @@ func (s *Session) dataPage(ctx context.Context, id int64, schema, name string, o
 			keys = append(keys, col.Name)
 		}
 	}
+	scope, err := s.editScope(ctx, t)
+	if err != nil {
+		return nil, err
+	}
+	editable = scope != ""
+	if editable {
+		page.ColumnEditKinds = make(map[string][]string, len(t.Columns))
+		for _, c := range t.Columns {
+			if c.Key == "PRI" {
+				page.ColumnEditKinds[c.Name] = []string{"insert"}
+			} else {
+				page.ColumnEditKinds[c.Name] = []string{"insert", "update"}
+			}
+		}
+	}
 	sorts := opt.Sorts
 	if opt.SortColumn != "" {
 		if len(sorts) > 0 {
@@ -287,8 +302,13 @@ func (s *Session) dataPage(ctx context.Context, id int64, schema, name string, o
 			values[i] = contract.DataCell{Value: &v, Null: v.Kind == contract.Null, Text: v.Display(), Truncated: v.Truncated}
 		}
 		page.Rows = append(page.Rows, values)
-		page.RowRefs = append(page.RowRefs, nil)
-		page.RowSnapshots = append(page.RowSnapshots, nil)
+		snap := originalRow(t, scope, row)
+		var ref *contract.RowRef
+		if snap != nil {
+			ref = &snap.Ref
+		}
+		page.RowRefs = append(page.RowRefs, ref)
+		page.RowSnapshots = append(page.RowSnapshots, snap)
 	}
 	page.CompletedAt = time.Now()
 	page.Duration = page.CompletedAt.Sub(start)

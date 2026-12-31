@@ -784,6 +784,7 @@
   "mysqlToolbarSessionInvalid": "Session is no longer valid",
   "mysqlToolbarIncompleteResult": "Incomplete result",
   "mysqlToolbarOperationCanceled": "Operation canceled or timed out",
+  "gridEditRecordConflict": "The record changed or was deleted. Reload before saving.",
   "mysqlToolbarRecordConflict": "Record conflict",
   "mysqlToolbarNotEditable": "Table or record cannot be edited",
   "mysqlToolbarConnectionInvalid": "Connection is no longer valid",

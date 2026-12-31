@@ -191,6 +191,10 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	created = append(created, "TABLE "+schema+".LONG_TEXT")
 	prefix := strings.Repeat("文", 1025)
 	run(q, "INSERT INTO LONG_TEXT VALUES (1,'"+prefix+"b'),(2,'"+prefix+"a')")
+	run(q, "CREATE TABLE PAIRS (A SMALLINT NOT NULL, B BIGINT NOT NULL, LABEL VARCHAR(80), PRIMARY KEY(B,A))")
+	created = append(created, "TABLE "+schema+".PAIRS")
+	run(q, "CREATE TABLE AUTO_IDS (ID INTEGER GENERATED ALWAYS AS IDENTITY NOT NULL PRIMARY KEY, LABEL VARCHAR(80))")
+	created = append(created, "TABLE "+schema+".AUTO_IDS")
 	testDB2Grid(t, ctx, s, q, n)
 	canceled, stop := context.WithCancel(ctx)
 	stop()
@@ -220,7 +224,7 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 func testDB2Grid(t *testing.T, ctx context.Context, s *Session, q contract.QueryLease, n contract.NamespaceRef) {
 	t.Helper()
 	runtime := contract.ComposeData(s)
-	if runtime.Saver != nil || runtime.Count == nil || runtime.AdvancedLoader == nil {
+	if runtime.Saver == nil || runtime.Count == nil || runtime.AdvancedLoader == nil {
 		t.Fatal("grid contract")
 	}
 	if _, err := q.Execute(ctx, "", "INSERT INTO ITEMS VALUES (2,'O''Reilly',NULL),(3,NULL,19.50)"); err != nil {
@@ -242,7 +246,7 @@ func testDB2Grid(t *testing.T, ctx context.Context, s *Session, q contract.Query
 		if err != nil {
 			t.Fatal("grid load", err)
 		}
-		if page.Object != opt.Object || !page.LiveRead || page.Editable == nil || *page.Editable {
+		if page.Object != opt.Object || !page.LiveRead || page.Editable == nil || *page.Editable != (opt.Object == o) {
 			t.Fatal("wrong grid target")
 		}
 		return page
@@ -267,6 +271,7 @@ func testDB2Grid(t *testing.T, ctx context.Context, s *Session, q contract.Query
 	if len(page.Rows) != 1 || page.Rows[0][0].Value.Text != "2" || !page.Rows[0][1].Truncated || !page.Rows[0][1].Value.Truncated || page.Rows[0][1].Value.Text != strings.Repeat("文", 1024) {
 		t.Fatal("truncated preview or full value ordering")
 	}
+	testDB2Edits(t, ctx, s, q, n)
 	foreignProfile, foreignCatalog := o, o
 	foreignProfile.ProfileID++
 	foreignCatalog.Catalog = "OTHER"
@@ -282,5 +287,104 @@ func testDB2Grid(t *testing.T, ctx context.Context, s *Session, q contract.Query
 		if _, err := runtime.AdvancedLoader(ctx, n.ProfileID, n.Schema, "ITEMS", invalid); err == nil {
 			t.Fatal("invalid request accepted")
 		}
+	}
+}
+
+func testDB2Edits(t *testing.T, ctx context.Context, s *Session, q contract.QueryLease, n contract.NamespaceRef) {
+	t.Helper()
+	runtime := contract.ComposeData(s)
+	load := func() *contract.DataPage {
+		t.Helper()
+		p, err := runtime.AdvancedLoader(ctx, n.ProfileID, n.Schema, "ITEMS", contract.DataOptions{Limit: 10, Object: n.Object("table", "ITEMS")})
+		if err != nil || len(p.Rows) < 3 || p.RowSnapshots[0] == nil || contract.DataColumnEditAllowed(p, "ID", "update") || !contract.DataColumnEditAllowed(p, "LABEL", "update") {
+			t.Fatal("missing editable snapshot", err)
+		}
+		return p
+	}
+	check := func(edits ...contract.DataEdit) {
+		t.Helper()
+		result, err := runtime.Saver(ctx, n.ProfileID, n.Schema, "ITEMS", edits)
+		if err != nil || result == nil || !result.CommitConfirmed || result.CommitUncertain || result.Applied != len(edits) || len(result.Outcomes) != len(edits) || !result.RefreshRequired || result.NativeJSON == "" {
+			t.Fatal("save", err, result)
+		}
+	}
+	first := load()
+	update := contract.DataEdit{Kind: "update", Original: first.RowSnapshots[1], Values: map[string]contract.DataValue{"LABEL": {Kind: contract.Text, Text: "中'O;--"}, "PRICE": {Kind: contract.Decimal, Text: "-9.90"}}}
+	insert := contract.DataEdit{Kind: "insert", Values: map[string]contract.DataValue{"ID": {Kind: contract.Integer, Text: "4"}}}
+	check(update, insert)
+	page := load()
+	if len(page.Rows) != 4 || page.Rows[1][1].Value.Text != "中'O;--" || page.Rows[1][2].Value.Text != "-9.90" || page.Rows[3][1].Value.Text != "initial" {
+		t.Fatal("committed batch values")
+	}
+	if _, err := q.Execute(ctx, "", "UPDATE ITEMS SET LABEL=LABEL || ' ' WHERE ID=2"); err != nil {
+		t.Fatal(err)
+	}
+	update.Original = page.RowSnapshots[1]
+	update.Values = map[string]contract.DataValue{"LABEL": {Kind: contract.Null, Null: true}}
+	remove := contract.DataEdit{Kind: "delete", Original: page.RowSnapshots[3]}
+	result, err := runtime.Saver(ctx, n.ProfileID, n.Schema, "ITEMS", []contract.DataEdit{remove, update})
+	if !errors.Is(err, contract.ErrDataConflict) || result.Applied != 0 || result.CommitConfirmed || result.CommitUncertain || len(result.Outcomes) != 0 {
+		t.Fatal("conflict rollback", result, err)
+	}
+	page = load()
+	if len(page.Rows) != 4 || page.Rows[1][1].Value.Text != "中'O;-- " {
+		t.Fatal("partial write after conflict")
+	}
+	for _, bad := range []contract.DataEdit{
+		{Kind: "update", Original: page.RowSnapshots[0], Values: map[string]contract.DataValue{"ID": {Text: "123"}}},
+		{Kind: "update", Original: page.RowSnapshots[0], Values: map[string]contract.DataValue{"PRICE": {Text: "1.111"}}},
+		{Kind: "insert", Values: map[string]contract.DataValue{"ID": {Text: "4);DELETE FROM ITEMS;--"}}},
+	} {
+		if _, err := runtime.Saver(ctx, n.ProfileID, n.Schema, "ITEMS", []contract.DataEdit{bad}); err == nil {
+			t.Fatal("invalid edit accepted")
+		}
+	}
+	// A constraint error on the second statement must undo the first.
+	result, err = runtime.Saver(ctx, n.ProfileID, n.Schema, "ITEMS", []contract.DataEdit{remove, {Kind: "insert", Values: map[string]contract.DataValue{"ID": {Text: "1"}}}})
+	var remote *agentbridge.RemoteError
+	if !errors.As(err, &remote) || result.CommitConfirmed || result.CommitUncertain || result.Applied != 0 || len(load().Rows) != 4 {
+		t.Fatal("constraint failure rollback", err, result)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := runtime.Saver(canceled, n.ProfileID, n.Schema, "ITEMS", []contract.DataEdit{remove}); !errors.Is(err, context.Canceled) {
+		t.Fatal("canceled save", err)
+	}
+	wrong := *page.RowSnapshots[3]
+	wrong.Ref.Object.Catalog = "OTHER"
+	if _, err := runtime.Saver(ctx, n.ProfileID, n.Schema, "ITEMS", []contract.DataEdit{{Kind: "delete", Original: &wrong}}); !errors.Is(err, connections.ErrInvalid) {
+		t.Fatal("foreign edit", err)
+	}
+	update.Original = page.RowSnapshots[1]
+	check(update, remove)
+	page = load()
+	if len(page.Rows) != 3 || !page.Rows[1][1].Null {
+		t.Fatal("delete or NULL lost")
+	}
+
+	for _, name := range []string{"AUTO_IDS", "V_ITEMS", "LONG_TEXT"} {
+		if _, err := runtime.Saver(ctx, n.ProfileID, n.Schema, name, []contract.DataEdit{insert}); !errors.Is(err, contract.ErrDataReadOnly) {
+			t.Fatal("expected read-only", name, err)
+		}
+	}
+	savePair := func(e contract.DataEdit) *contract.DataPage {
+		t.Helper()
+		result, err := runtime.Saver(ctx, n.ProfileID, n.Schema, "PAIRS", []contract.DataEdit{e})
+		if err != nil || !result.CommitConfirmed {
+			t.Fatal("composite save", err, result)
+		}
+		p, err := runtime.AdvancedLoader(ctx, n.ProfileID, n.Schema, "PAIRS", contract.DataOptions{Object: n.Object("table", "PAIRS"), Limit: 10})
+		if err != nil {
+			t.Fatal("read composite", err)
+		}
+		return p
+	}
+	pair := savePair(contract.DataEdit{Kind: "insert", Values: map[string]contract.DataValue{"A": {Text: "-32768"}, "B": {Text: "9223372036854775807"}, "LABEL": {Text: ""}}})
+	if len(pair.Rows) != 1 || pair.RowRefs[0] == nil || len(pair.RowRefs[0].Columns) != 2 || pair.Rows[0][0].Value.Text != "-32768" || pair.Rows[0][1].Value.Text != "9223372036854775807" || pair.Rows[0][2].Value.Kind != contract.Text || pair.Rows[0][2].Value.Text != "" {
+		t.Fatal("composite key or empty text lost")
+	}
+	pair = savePair(contract.DataEdit{Kind: "delete", Original: pair.RowSnapshots[0]})
+	if len(pair.Rows) != 0 {
+		t.Fatal("composite delete")
 	}
 }

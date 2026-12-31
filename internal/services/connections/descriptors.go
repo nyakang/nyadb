@@ -17,7 +17,7 @@ func Describe(kind Kind) (Descriptor, bool) {
 	case PrestoSQL:
 		return Descriptor{kind, "PrestoSQL", "prestosql", "server", "trino", 8080, contract.Capabilities{Query: true, Metadata: true, Schemas: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case DB2:
-		return Descriptor{kind, "IBM Db2", "db2", "server", "db2", 50000, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Objects: true, Count: true}}, true
+		return Descriptor{kind, "IBM Db2", "db2", "server", "db2", 50000, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Objects: true, Count: true, EditableTables: true}}, true
 	case Firebird:
 		return Descriptor{kind, "Firebird", "firebird", "server", "firebird", 3050, contract.Capabilities{Query: true, Metadata: true, EditableTables: true, Count: true, FieldChunks: true, Export: true}}, true
 	case Databend:

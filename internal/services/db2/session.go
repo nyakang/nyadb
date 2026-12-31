@@ -22,15 +22,18 @@ const mainClass = "com.dbx.agent.db2.Db2Agent"
 type Provider struct{ Store *driverstore.Store }
 
 type Session struct {
-	id       int64
-	catalog  string
-	timeout  int
-	runtime  *driverstore.Runtime
-	metadata *agentbridge.Session
-	queries  *agentbridge.QueryPool
-	closed   atomic.Bool
-	once     sync.Once
-	closeErr error
+	id             int64
+	catalog        string
+	timeout        int
+	connectTimeout time.Duration
+	editMu         sync.Mutex
+	editParams     map[string]any
+	runtime        *driverstore.Runtime
+	metadata       *agentbridge.Session
+	queries        *agentbridge.QueryPool
+	closed         atomic.Bool
+	once           sync.Once
+	closeErr       error
 }
 
 func (p Provider) OpenManaged(ctx context.Context, id int64, config connections.DB2ManagedConfig, password string) (*Session, error) {
@@ -69,7 +72,8 @@ func (p Provider) OpenManaged(ctx context.Context, id int64, config connections.
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{id: id, catalog: c.Database, timeout: c.QueryTimeoutSeconds, runtime: runtime, metadata: metadata}
+	s := &Session{id: id, catalog: c.Database, timeout: c.QueryTimeoutSeconds, runtime: runtime, metadata: metadata,
+		connectTimeout: time.Duration(c.ConnectTimeoutSeconds) * time.Second, editParams: params}
 	var databases []struct{ Name string }
 	if err = s.read(open, "list_databases", map[string]string{}, &databases); err != nil {
 		return nil, err
@@ -109,6 +113,9 @@ func (s *Session) ReserveQuery(id uint64) (contract.QueryLease, error) {
 func (s *Session) Close() error {
 	s.once.Do(func() {
 		s.closed.Store(true)
+		s.editMu.Lock()
+		s.editParams = nil
+		s.editMu.Unlock()
 		s.queries.Close()
 		_, err := s.metadata.Close()
 		s.closeErr = errors.Join(err, s.runtime.Close())

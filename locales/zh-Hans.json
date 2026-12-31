@@ -784,6 +784,7 @@
   "mysqlToolbarSessionInvalid": "会话已失效",
   "mysqlToolbarIncompleteResult": "返回结果不完整",
   "mysqlToolbarOperationCanceled": "操作已取消或超时",
+  "gridEditRecordConflict": "记录已被修改或删除，请重新加载后再保存",
   "mysqlToolbarRecordConflict": "记录冲突",
   "mysqlToolbarNotEditable": "表或记录不可编辑",
   "mysqlToolbarConnectionInvalid": "连接已失效",

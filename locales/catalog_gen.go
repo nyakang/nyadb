@@ -8088,6 +8088,16 @@ func (msgs Messages) MysqlToolbarOperationCanceled() string {
 	return Catalog.Format(msgs.locale, "mysqlToolbarOperationCanceled", nil)
 }
 
+// GridEditRecordConflict says "记录已被修改或删除，请重新加载后再保存"
+// in the language the app shows.
+func GridEditRecordConflict() string { return In(i18n.Locale()).GridEditRecordConflict() }
+
+// GridEditRecordConflict says "记录已被修改或删除，请重新加载后再保存"
+// in the language of msgs.
+func (msgs Messages) GridEditRecordConflict() string {
+	return Catalog.Format(msgs.locale, "gridEditRecordConflict", nil)
+}
+
 // MysqlToolbarRecordConflict says "记录冲突"
 // in the language the app shows.
 func MysqlToolbarRecordConflict() string { return In(i18n.Locale()).MysqlToolbarRecordConflict() }

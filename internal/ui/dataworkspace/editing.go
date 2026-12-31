@@ -783,6 +783,10 @@ func (s *State) consumeEdits(services ui.Services) {
 					t.transaction.err = r.Err.Error()
 				}
 				t.edit.Err = r.Err.Error()
+				// Preserve details of joined errors, especially uncertain commits.
+				if r.Err == contract.ErrDataConflict {
+					t.edit.Err = locales.Text("记录已被修改或删除，请重新加载后再保存")
+				}
 				if s.guardDoc == t {
 					t.edit.SaveErrorOpen = true
 					s.guardDoc = nil
