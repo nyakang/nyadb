@@ -2,6 +2,7 @@ package shell
 
 import (
 	"github.com/egoist/mygo/ui"
+	"github.com/nyakang/nyadb/internal/db/importspec"
 	"github.com/nyakang/nyadb/internal/ui/objectworkspace"
 )
 
@@ -39,6 +40,11 @@ func (s *State) openTableDataAction(services ui.Services, id int64, database, ta
 		s.dataWorkspace.RequestAction(services, d, action)
 	}
 }
+func (s *State) canImportNewTable(id int64) bool {
+	caps := s.objectCapabilitiesFor(id)
+	return caps.Import && !caps.Documents && !importspec.AppendOnly(s.runtime.Data(id).ImportDialect)
+}
+
 func (s *State) openDatabaseImport(id int64, database string) {
 	if s.objectCapabilitiesFor(id).GraphExchange {
 		s.openGraphExchange(ui.Services{}, id, database, "import")
@@ -46,7 +52,7 @@ func (s *State) openDatabaseImport(id int64, database string) {
 	}
 	// This entry point creates a new relational table. Document imports run
 	// from an existing index's bound data document instead.
-	if s.objectCapabilitiesFor(id).Documents || !s.activateObjectProfile(id) || s.sessions.StatusFor(id) != "已连接" {
+	if !s.canImportNewTable(id) || !s.activateObjectProfile(id) || s.sessions.StatusFor(id) != "已连接" {
 		return
 	}
 	s.nextTabID++

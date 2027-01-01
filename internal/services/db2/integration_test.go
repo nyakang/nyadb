@@ -211,6 +211,7 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 			t.Fatal("lost query session after plan failure")
 		}
 	}
+	verifyDB2Import(t, ctx, s, schema, q)
 	files, ok := q.(contract.QueryFileLease)
 	if !ok {
 		t.Fatal("SQL file support missing")

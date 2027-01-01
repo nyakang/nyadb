@@ -42,3 +42,16 @@ func TestImportRejectsGeneratedFieldsAndPartialKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestDb2AppendOnlyImports(t *testing.T) {
+	meta := []contract.StructureColumn{{Name: "id", Key: "PRI"}}
+	req := contract.DataImportRequest{Edits: []contract.DataEdit{{Kind: "insert", Values: map[string]contract.DataValue{"id": {Text: "1"}}}}}
+	if !importspec.AppendOnly("db2") || importspec.Validate("db2", meta, req) != nil {
+		t.Fatal("append missing")
+	}
+	for _, bad := range []contract.DataImportRequest{{NewTable: true}, {Mode: "replace"}, {Mode: "update"}, {Mode: "delete"}, {ContinueOnError: true}, {Edits: make([]contract.DataEdit, 501)}} {
+		if err := importspec.Validate("db2", meta, bad); err == nil {
+			t.Fatal("accepted unsupported import")
+		}
+	}
+}

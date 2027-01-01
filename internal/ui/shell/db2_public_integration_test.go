@@ -293,6 +293,9 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 		}
 		capture(item.Ref.Kind + "-grid")
 		if item.Ref.Kind == "table" {
+			if s.canImportNewTable(p.ID) || s.runtime.Data(p.ID).StreamImporter == nil || !tt.HasText("导入") {
+				t.Fatal("Db2 must offer import only on existing tables")
+			}
 			if page.RowSnapshots[0] == nil || contract.DataColumnEditAllowed(page, "ID", "update") {
 				t.Fatal("key policy")
 			}

@@ -143,6 +143,10 @@ type mysqlDataImportInput struct {
 func (s *State) openDataImport(t *Document) { s.openDataTransfer(t, "import") }
 func (s *State) openDataExport(t *Document) { s.openDataTransfer(t, "export") }
 func (s *State) openDataTransfer(t *Document, kind string) {
+	if t != nil && kind == "import" && t.importDialect == "db2" && !t.editable() {
+		t.edit.Err = locales.Text("Db2 每个来源最多追加 500 行到已有的可编辑表。每个来源单独提交。")
+		return
+	}
 	if t != nil && t.graphTransferOnly && !s.canUseSession(t) {
 		return
 	}
@@ -163,7 +167,7 @@ func (s *State) openDataTransfer(t *Document, kind string) {
 		fields = append([]string(nil), t.page.Columns...)
 	}
 	tr := mysqlDataTransferState{Wizard: true, Assets: &mysqlDataSpoolOwner{}, Options: defaultMySQLDataSourceOptions(), ContinueOnError: true, ExtendedInsert: true, StatementKB: 1024, Open: true, Kind: kind, Format: "CSV", Scope: "page", Target: "existing", NewName: t.table + "_import", Fields: fields, Included: map[string]bool{}, Request: request, Generation: s.session().Generation}
-	if t.importDialect == "sqlserver" || t.importDialect == "duckdb" || t.importDialect == "oracle" {
+	if importspec.AppendOnly(t.importDialect) {
 		tr.ContinueOnError = false
 		tr.ExtendedInsert = false
 	}

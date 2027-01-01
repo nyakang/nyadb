@@ -20298,6 +20298,16 @@ func (msgs Messages) OracleTLSMode() string {
 	return Catalog.Format(msgs.locale, "oracleTLSMode", nil)
 }
 
+// Db2AppendImport says "Db2 每个来源最多追加 500 行到已有的可编辑表。每个来源单独提交。"
+// in the language the app shows.
+func Db2AppendImport() string { return In(i18n.Locale()).Db2AppendImport() }
+
+// Db2AppendImport says "Db2 每个来源最多追加 500 行到已有的可编辑表。每个来源单独提交。"
+// in the language of msgs.
+func (msgs Messages) Db2AppendImport() string {
+	return Catalog.Format(msgs.locale, "db2AppendImport", nil)
+}
+
 // OracleAppendImport says "Oracle 导入追加到已有表；全部记录在同一事务中提交。"
 // in the language the app shows.
 func OracleAppendImport() string { return In(i18n.Locale()).OracleAppendImport() }

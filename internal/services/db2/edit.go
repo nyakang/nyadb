@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nyakang/nyadb/internal/db/contract"
+	"github.com/nyakang/nyadb/internal/db/importspec"
 	"github.com/nyakang/nyadb/internal/services/agentbridge"
 	"github.com/nyakang/nyadb/internal/services/connections"
 )
@@ -129,7 +130,7 @@ func editSQL(t *contract.TableStructure, scope string, e contract.DataEdit) (str
 
 func (s *Session) save(ctx context.Context, id int64, schema, name string, edits []contract.DataEdit) (out *contract.DataEditResult, err error) {
 	out = &contract.DataEditResult{RefreshRequired: true}
-	if len(edits) == 0 || len(edits) > 500 {
+	if len(edits) == 0 || len(edits) > importspec.DB2MaxRows {
 		return out, contract.ErrDataEditLimit
 	}
 	o, err := s.dataObject(ctx, id, schema, name, contract.ObjectRef{})

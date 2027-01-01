@@ -1996,6 +1996,7 @@
   "oracleServiceRequired": "请输入 Oracle 服务名或 SID",
   "oracleCA": "Oracle CA 证书",
   "oracleTLSMode": "Oracle TLS 模式",
+  "db2AppendImport": "Db2 每个来源最多追加 500 行到已有的可编辑表。每个来源单独提交。",
   "oracleAppendImport": "Oracle 导入追加到已有表；全部记录在同一事务中提交。",
   "oraclePackage": "包",
   "mongoCollection": "集合",

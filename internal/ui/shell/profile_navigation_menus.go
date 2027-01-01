@@ -302,7 +302,11 @@ func (s *State) navigationContextMenu(services ui.Services, key string, m *ui.Me
 	}
 	if n.Kind == "database" || n.Kind == "category" && n.Category == "表" {
 		caps := s.objectCapabilitiesFor(n.ProfileID)
-		if m.Item(locales.Text("导入向导…")).Disabled(s.sessions.StatusFor(n.ProfileID) != "已连接" || !caps.Import || caps.Documents && !caps.GraphExchange || caps.GraphExchange && !s.canOpenGraphExchange(n.ProfileID, s.runtime.Generation(n.ProfileID), n.Database)).Chosen() {
+		canImport := s.canImportNewTable(n.ProfileID)
+		if caps.GraphExchange {
+			canImport = caps.Import && s.canOpenGraphExchange(n.ProfileID, s.runtime.Generation(n.ProfileID), n.Database)
+		}
+		if m.Item(locales.Text("导入向导…")).Disabled(s.sessions.StatusFor(n.ProfileID) != "已连接" || !canImport).Chosen() {
 			s.openDatabaseImport(n.ProfileID, n.Database)
 		}
 		if m.Item(locales.Text("新建表")).Shortcut(ui.Ctrl, ui.KeyN).

@@ -1996,6 +1996,7 @@
   "oracleServiceRequired": "Enter an Oracle service name or SID",
   "oracleCA": "Oracle CA certificate",
   "oracleTLSMode": "Oracle TLS mode",
+  "db2AppendImport": "Db2 appends up to 500 rows per source to an existing editable table. Each source commits separately.",
   "oracleAppendImport": "Oracle imports append to an existing table; all records commit in one transaction.",
   "oraclePackage": "Package",
   "mongoCollection": "Collections",
