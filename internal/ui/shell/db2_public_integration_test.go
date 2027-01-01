@@ -409,6 +409,50 @@ func TestDB2PublicChooserDriverSchemaQueryRecovery(t *testing.T) {
 		t.Fatal("unqualified SQL", q.Error())
 	}
 	capture("query")
+	switch os.Getenv("NYADB_DB2_EXPLAIN_IT") {
+	case "missing":
+		click("EXPLAIN")
+		click("执行 EXPLAIN")
+		wait(func() bool { return !q.Loading() })
+		if !strings.Contains(q.Error(), "42704") || !strings.Contains(q.Error(), "EXPLAIN tables") || q.NeedsRecovery() {
+			t.Fatal("missing plan tables", q.Error())
+		}
+		capture("plan-unavailable")
+		if q.Result() == nil || q.Result().Sets[0].Rows[0][1].Text != "original" || !tt.HasText("original") || tt.HasText("原始计划") {
+			t.Fatal("lost original result after plan failure")
+		}
+	case "1":
+		original := q.Result().NativeJSON
+		const planSource = "SELECT ID,LABEL FROM ITEMS WHERE ID=1"
+		q.Editor.Buffer.Set(planSource)
+		click("EXPLAIN")
+		capture("plan-preview")
+		if !tt.HasText("执行计划 SQL") || tt.HasText("普通 EXPLAIN") {
+			t.Fatal("unexpected Db2 plan controls", q.Error())
+		}
+		click("执行 EXPLAIN")
+		wait(func() bool { return !q.Loading() })
+		capture("plan")
+		if q.Error() != "" || !tt.HasText("RETURN") || !tt.HasText("结构计划") || q.Editor.Buffer.String() != planSource {
+			t.Fatal("estimated plan", q.Error())
+		}
+		click("原始计划")
+		capture("plan-raw")
+		r := q.Result()
+		if r == nil || !strings.Contains(r.NativeJSON, "requestTag") || !strings.Contains(r.Sets[0].Rows[0][0].Text, "operators") || r.Sets[0].Rows[0][0].Truncated {
+			t.Fatal("missing native plan")
+		}
+		click("查询结果")
+		capture("plan-query")
+		if q.Result() == nil || q.Result().NativeJSON != original || q.Result().Sets[0].Rows[0][1].Text != "original" {
+			t.Fatal("original result changed")
+		}
+		click("结构计划")
+		tt.Frame()
+		if !tt.HasText("RETURN") || q.NeedsRecovery() {
+			t.Fatal("plan lost after switching views")
+		}
+	}
 	verifyManagedSQLFile(t, s, tt, wait, "SELECT LABEL FROM ITEMS; VALUES 4273;")
 	capture("file")
 	receipt := q.Result().NativeJSON

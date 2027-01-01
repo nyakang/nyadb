@@ -11,18 +11,19 @@ import (
 )
 
 type executionResult struct {
-	statement  string
-	version    uint64
-	origin     int
-	explain    bool
-	nativePlan bool
-	plan       *contract.ExecutionPlan
-	planError  string
-	request    uint64
-	profileID  int64
-	lease      Lease
-	data       contract.SQLResult
-	err        error
+	statement    string
+	version      uint64
+	origin       int
+	explain      bool
+	isolatedPlan bool
+	nativePlan   bool
+	plan         *contract.ExecutionPlan
+	planError    string
+	request      uint64
+	profileID    int64
+	lease        Lease
+	data         contract.SQLResult
+	err          error
 }
 
 func (s *State) Run(invalidate func(), t *Document) {
@@ -65,11 +66,24 @@ func (s *State) Run(invalidate func(), t *Document) {
 	s.runStatement(invalidate, t, statement)
 }
 func (s *State) runStatement(invalidate func(), t *Document, statement string) {
+	s.runSQL(invalidate, t, statement, "")
+}
+
+func (s *State) runSQL(invalidate func(), t *Document, statement, isolatedPlanSource string) {
 	if t == nil || t.closed || t.queryBusy() || t.recoveryNeeded || !s.connected(t.profileID) {
 		return
 	}
 	execute := s.Executor
-	if execute == nil {
+	if isolatedPlanSource != "" {
+		planner, ok := t.lease.(contract.IsolatedExplainProvider)
+		if !ok {
+			t.err = contract.ErrUnsupported.Error()
+			return
+		}
+		execute = func(ctx context.Context, _ int64, database, _ string) (contract.SQLResult, error) {
+			return planner.ExplainIsolated(ctx, database, isolatedPlanSource)
+		}
+	} else if execute == nil {
 		if s.runtime() == nil {
 			t.err = "数据库会话管理器不可用"
 			s.report(t.err)
@@ -119,9 +133,7 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 			t.ordinaryReading = t.captureReading()
 		}
 	} else {
-		t.ordinaryReading, t.explainReading = nil, nil
-		t.plan = nil
-		t.planError = ""
+		t.clearPlan()
 	}
 	t.showOrdinary = false
 	t.planVisible = false
@@ -180,7 +192,7 @@ func (s *State) runStatement(invalidate func(), t *Document, statement string) {
 				planError = e.Error()
 			}
 		}
-		resultChan <- executionResult{statement: statement, version: version, origin: origin, explain: explaining, nativePlan: nativePlan, plan: plan, planError: planError, request: request, profileID: profileID, lease: originalLease, data: result, err: err}
+		resultChan <- executionResult{statement: statement, version: version, origin: origin, explain: explaining, isolatedPlan: isolatedPlanSource != "", nativePlan: nativePlan, plan: plan, planError: planError, request: request, profileID: profileID, lease: originalLease, data: result, err: err}
 		if invalidate != nil {
 			invalidate()
 		}
@@ -370,6 +382,11 @@ func (s *State) Consume() {
 			canceled := t.cancelRequested
 			t.cancelRequested = false
 			s.acceptQueryDiagnostic(t, r)
+			// File execution bypasses runSQL. Retire the previous plan only
+			// when the file produces a replacement result or partial receipt.
+			if !r.explain && !r.nativePlan && (r.err == nil || len(r.data.Steps) > 0 || r.data.Graph != nil) {
+				t.clearPlan()
+			}
 			if r.explain || r.nativePlan {
 				if r.err != nil {
 					t.planError = r.err.Error()
@@ -391,6 +408,11 @@ func (s *State) Consume() {
 				if len(r.data.Steps) > 0 || r.data.Graph != nil {
 					result := r.data
 					t.setResult(&result)
+				} else if r.isolatedPlan {
+					// A failed estimate has no result to navigate. Restore the
+					// ordinary reading directly, including the grid selection.
+					t.restoreReading(t.ordinaryReading)
+					t.clearPlan()
 				}
 				if canceled || errors.Is(r.err, context.Canceled) {
 					t.err = "SQL 执行已停止；服务器端更改可能已生效"

@@ -302,3 +302,9 @@ func ComposeData(s Session) DataRuntime {
 	}
 	return r
 }
+
+// IsolatedExplainProvider estimates a query outside the SQL document's
+// physical connection. Never dispatch the source as an ordinary statement.
+type IsolatedExplainProvider interface {
+	ExplainIsolated(context.Context, string, string) (SQLResult, error)
+}

@@ -75,9 +75,23 @@ func TestSQLFileUsesOriginalLeaseAndRetainsEditorText(t *testing.T) {
 		return contract.SQLResult{Steps: []contract.StatementOutcome{{State: "executed"}}}, e
 	}}
 	d.lease = l
+	d.plan, d.planVisible = &contract.ExecutionPlan{Engine: "db2"}, true
+	d.explainReading = d.captureReading()
+	s.SetPersistence(nil, Files{OpenPath: func() (string, error) { return "", nil }, OpenReader: func(string) (io.ReadCloser, error) {
+		t.Error("opened canceled file")
+		return nil, context.Canceled
+	}}, nil)
+	s.RunFile(d)
+	consumeUntil(t, s, func() bool { return !d.loading })
+	if !d.planVisible || d.plan == nil || d.explainReading == nil {
+		t.Fatal("file picker cancellation discarded a plan")
+	}
 	s.SetPersistence(nil, Files{OpenPath: func() (string, error) { return "script.sql", nil }, OpenReader: func(string) (io.ReadCloser, error) { return io.NopCloser(strings.NewReader("SELECT 'file';")), nil }}, nil)
 	s.RunFile(d)
 	consumeUntil(t, s, func() bool { return !d.loading })
+	if d.planVisible || d.plan != nil || d.explainReading != nil {
+		t.Fatal("previous plan obscures the file result")
+	}
 	if l.executions.Load() != 1 || d.Editor.Buffer.String() != "SELECT unsaved" || d.err != "" {
 		t.Fatal("SQL file modified text or replayed")
 	}

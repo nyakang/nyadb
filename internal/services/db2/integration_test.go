@@ -190,6 +190,27 @@ func TestDB2ManagedDriverMetadataQueryAndRecovery(t *testing.T) {
 	if len(rows) != 1 || len(rows[0]) != 3 || rows[0][0].Kind != contract.Integer || rows[0][1].Text != "semi;colon" || rows[0][2].Kind != contract.Decimal || rows[0][2].Text != "12.34" {
 		t.Fatalf("bad scalar projection: %+v", rows)
 	}
+	switch os.Getenv("NYADB_DB2_EXPLAIN_IT") {
+	case "1":
+		run(q, "CREATE SEQUENCE PLAN_CHECK START WITH 42 NO CACHE")
+		created = append(created, "SEQUENCE "+schema+".PLAN_CHECK")
+		verifyDB2Plan(t, ctx, s, schema, q)
+		if scalar(q, "VALUES NEXT VALUE FOR PLAN_CHECK") != "42" {
+			t.Fatal("EXPLAIN executed the source query")
+		}
+		run(q, "DROP SEQUENCE "+schema+".PLAN_CHECK")
+		created = created[:len(created)-1]
+	case "missing":
+		id := scalar(q, "VALUES MON_GET_APPLICATION_HANDLE()")
+		_, e := s.ExplainIsolated(ctx, schema, "SELECT * FROM ITEMS")
+		var diagnostic *agentbridge.RemoteError
+		if !errors.As(e, &diagnostic) || diagnostic.SQLState != "42704" || diagnostic.VendorCode == nil || *diagnostic.VendorCode != -219 || !strings.Contains(e.Error(), "EXPLAIN tables") {
+			t.Fatal("missing EXPLAIN tables diagnostic", e)
+		}
+		if scalar(q, "VALUES MON_GET_APPLICATION_HANDLE()") != id || scalar(q, "VALUES CURRENT SCHEMA") != schema {
+			t.Fatal("lost query session after plan failure")
+		}
+	}
 	files, ok := q.(contract.QueryFileLease)
 	if !ok {
 		t.Fatal("SQL file support missing")

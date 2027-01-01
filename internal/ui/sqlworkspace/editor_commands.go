@@ -188,12 +188,15 @@ func (s *State) explainModal(c *ui.Context) {
 	theme.Modal(c, &p.explainOpen, func() {
 		ui.Column(c).Width(620).MaxWidthPercent(95).Gap(10).Children(func() {
 			ui.Text(c, locales.Text("执行计划 SQL"))
+			if p.explainDoc.commandDialect == "db2" {
+				ui.Text(c, locales.Text("Db2 将在独立连接上生成估算计划，不会继承当前事务或临时表。"))
+			}
 			ui.TextArea(c, &p.explainSQL).ReadOnly(true).Height(180)
 			ui.Row(c).Gap(8).Children(func() {
 				if ui.Button(c, locales.Text("取消")).Clicked() {
 					p.explainOpen = false
 				}
-				if s.deps.BuildExplain != nil && ui.Button(c, locales.Text("普通 EXPLAIN")).Clicked() {
+				if p.explainDoc.commandDialect != "db2" && s.deps.BuildExplain != nil && ui.Button(c, locales.Text("普通 EXPLAIN")).Clicked() {
 					p.explainOpen = false
 					text := p.explainSource
 					if s.deps.ValidateExplain == nil || s.deps.ValidateExplain(p.explainDoc.profileID, text) == nil {
@@ -202,7 +205,11 @@ func (s *State) explainModal(c *ui.Context) {
 				}
 				if ui.PrimaryButton(c, locales.Text("执行 EXPLAIN")).Clicked() {
 					p.explainOpen = false
-					s.runStatement(c.Services().Invalidate, p.explainDoc, p.explainSQL)
+					if p.explainDoc.commandDialect == "db2" {
+						s.runSQL(c.Services().Invalidate, p.explainDoc, p.explainSQL, p.explainSource)
+					} else {
+						s.runStatement(c.Services().Invalidate, p.explainDoc, p.explainSQL)
+					}
 				}
 			})
 		})

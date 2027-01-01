@@ -984,6 +984,8 @@
   "sqlWorkflow056c5e8a69": "Keep drafts and exit",
   "sqlWorkflowd330510a87": "Save each document",
   "sqlWorkflow323d352941": "Execution plan SQL",
+  "db2EstimatedPlan": "Db2 estimates the plan on a separate connection without the current transaction or temporary tables.",
+  "db2RawPlan": "The structured plan could not be parsed. View the raw plan.",
   "sqlWorkflowcea45cc599": "Run EXPLAIN",
   "sqlWorkflow775047ea6d": "No saved queries",
   "sqlWorkflowfa8c496e0e": "Open SQL file",

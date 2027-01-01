@@ -126,3 +126,11 @@ func (l *engineLease) QueryLanguage() string {
 	}
 	return ""
 }
+
+func (l *engineLease) ExplainIsolated(ctx context.Context, schema, source string) (contract.SQLResult, error) {
+	provider, ok := l.QueryLease.(contract.IsolatedExplainProvider)
+	if !ok {
+		return contract.SQLResult{}, contract.ErrUnsupported
+	}
+	return provider.ExplainIsolated(ctx, schema, source)
+}

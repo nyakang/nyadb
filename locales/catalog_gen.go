@@ -10116,6 +10116,26 @@ func (msgs Messages) SqlWorkflow323d352941() string {
 	return Catalog.Format(msgs.locale, "sqlWorkflow323d352941", nil)
 }
 
+// Db2EstimatedPlan says "Db2 将在独立连接上生成估算计划，不会继承当前事务或临时表。"
+// in the language the app shows.
+func Db2EstimatedPlan() string { return In(i18n.Locale()).Db2EstimatedPlan() }
+
+// Db2EstimatedPlan says "Db2 将在独立连接上生成估算计划，不会继承当前事务或临时表。"
+// in the language of msgs.
+func (msgs Messages) Db2EstimatedPlan() string {
+	return Catalog.Format(msgs.locale, "db2EstimatedPlan", nil)
+}
+
+// Db2RawPlan says "无法解析结构计划，请查看原始计划"
+// in the language the app shows.
+func Db2RawPlan() string { return In(i18n.Locale()).Db2RawPlan() }
+
+// Db2RawPlan says "无法解析结构计划，请查看原始计划"
+// in the language of msgs.
+func (msgs Messages) Db2RawPlan() string {
+	return Catalog.Format(msgs.locale, "db2RawPlan", nil)
+}
+
 // SqlWorkflowcea45cc599 says "执行 EXPLAIN"
 // in the language the app shows.
 func SqlWorkflowcea45cc599() string { return In(i18n.Locale()).SqlWorkflowcea45cc599() }

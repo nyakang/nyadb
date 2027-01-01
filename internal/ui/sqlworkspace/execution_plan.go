@@ -14,6 +14,13 @@ type resultReading struct {
 	Set    int
 }
 
+func (d *Document) clearPlan() {
+	d.ordinaryReading, d.explainReading = nil, nil
+	d.plan, d.planError = nil, ""
+	d.planVisible, d.showOrdinary = false, false
+	d.graphPlanNative, d.graphPlanJSON = false, ""
+}
+
 func (d *Document) captureReading() *resultReading {
 	d.saveResultView()
 	return &resultReading{d.result, d.resultViews, d.resultSet}
@@ -66,7 +73,14 @@ func (s *State) planNavigation(c *ui.Context, d *Document) {
 		}
 	})
 	if d.planError != "" {
-		ui.Text(c, locales.Text("无法解析结构计划，请查看原始结果或使用普通 EXPLAIN")+": "+d.planError).Padding(3, 8)
+		message := locales.Text("无法解析结构计划，请查看原始结果或使用普通 EXPLAIN")
+		if d.commandDialect == "db2" {
+			if d.err != "" {
+				return // The execution error already includes the Db2 diagnostic.
+			}
+			message = locales.Text("无法解析结构计划，请查看原始计划")
+		}
+		ui.Text(c, message+": "+d.planError).Padding(3, 8)
 	}
 }
 func (s *State) planView(c *ui.Context, d *Document) {

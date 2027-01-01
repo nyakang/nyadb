@@ -350,7 +350,11 @@ func (s *State) sqlFormat(id int64, source string) (string, error) {
 
 func (s *State) sqlValidateExplain(id int64, source string) error {
 	for _, p := range s.navigation.Profiles() {
-		if p.ID == id && (p.Kind == connections.DynamoDB || p.Kind == connections.InfluxDB || p.Kind == connections.InfluxDB3 || p.Kind == connections.VictoriaMetrics || p.Kind == connections.Access || p.Kind == connections.Phoenix || p.Kind == connections.Dremio || p.Kind == connections.IRIS || p.Kind.IsSchemaAgent() || p.Kind == connections.Kylin || p.Kind == connections.DB2 || p.Kind == connections.Firebird || p.Kind == connections.IoTDB || p.Kind == connections.HBase || p.Kind == connections.Turso || p.Kind == connections.Neo4j || p.Kind == connections.NebulaGraph || p.Kind == connections.Cassandra) {
+		if p.ID == id && p.Kind == connections.DB2 {
+			_, err := sqltext.DB2ExplainQuery(source)
+			return err
+		}
+		if p.ID == id && (p.Kind == connections.DynamoDB || p.Kind == connections.InfluxDB || p.Kind == connections.InfluxDB3 || p.Kind == connections.VictoriaMetrics || p.Kind == connections.Access || p.Kind == connections.Phoenix || p.Kind == connections.Dremio || p.Kind == connections.IRIS || p.Kind.IsSchemaAgent() || p.Kind == connections.Kylin || p.Kind == connections.Firebird || p.Kind == connections.IoTDB || p.Kind == connections.HBase || p.Kind == connections.Turso || p.Kind == connections.Neo4j || p.Kind == connections.NebulaGraph || p.Kind == connections.Cassandra) {
 			return contract.ErrUnsupported
 		}
 	}

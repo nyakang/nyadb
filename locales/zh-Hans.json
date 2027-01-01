@@ -984,6 +984,8 @@
   "sqlWorkflow056c5e8a69": "保留草稿并退出",
   "sqlWorkflowd330510a87": "逐页保存",
   "sqlWorkflow323d352941": "执行计划 SQL",
+  "db2EstimatedPlan": "Db2 将在独立连接上生成估算计划，不会继承当前事务或临时表。",
+  "db2RawPlan": "无法解析结构计划，请查看原始计划",
   "sqlWorkflowcea45cc599": "执行 EXPLAIN",
   "sqlWorkflow775047ea6d": "尚无已保存的查询",
   "sqlWorkflowfa8c496e0e": "打开 SQL 文件",

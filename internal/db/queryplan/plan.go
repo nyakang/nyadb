@@ -10,6 +10,13 @@ import (
 )
 
 func Build(engine, sql string) (string, error) {
+	if engine == "db2" {
+		source, err := sqltext.DB2ExplainQuery(sql)
+		if err != nil {
+			return "", err
+		}
+		return "EXPLAIN PLAN FOR " + source, nil
+	}
 	if engine == "questdb" {
 		return buildQuestDB(sql)
 	}
@@ -89,6 +96,9 @@ func numeric(v any) *float64 {
 	return &n
 }
 func Parse(engine string, result contract.SQLResult) (*contract.ExecutionPlan, error) {
+	if engine == "db2" {
+		return parseDB2(result)
+	}
 	if engine == "questdb" {
 		return parseQuestDB(result)
 	}

@@ -167,3 +167,21 @@ func (l *queryLease) QueryLanguage() string {
 	}
 	return ""
 }
+
+func (l *queryLease) ExplainIsolated(ctx context.Context, schema, source string) (contract.SQLResult, error) {
+	if err := l.CheckQueryLease(); err != nil {
+		return contract.SQLResult{}, err
+	}
+	if !l.session.Capabilities().Explain {
+		return contract.SQLResult{}, contract.ErrUnsupported
+	}
+	provider, err := contract.Require[contract.IsolatedExplainProvider](l.session.raw)
+	if err != nil {
+		return contract.SQLResult{}, err
+	}
+	result, err := provider.ExplainIsolated(ctx, schema, source)
+	if e := l.CheckQueryLease(); e != nil && err == nil {
+		return contract.SQLResult{}, e
+	}
+	return result, err
+}
