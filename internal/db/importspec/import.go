@@ -201,15 +201,18 @@ func Own(r contract.DataImportRequest) (contract.DataImportRequest, error) {
 	return r, nil
 }
 
-// DB2MaxRows is the limit of one isolated JCC grid transaction.
-const DB2MaxRows = 500
+// GridMaxRows is the limit of one isolated JDBC grid transaction.
+const GridMaxRows = 500
 
+func GridAppend(engine string) bool {
+	return engine == "db2" || engine == "highgo" || engine == "access"
+}
 func AppendOnly(engine string) bool {
-	return engine == "sqlserver" || engine == "duckdb" || engine == "oracle" || engine == "db2"
+	return engine == "sqlserver" || engine == "duckdb" || engine == "oracle" || GridAppend(engine)
 }
 
 func Validate(engine string, metadata []contract.StructureColumn, r contract.DataImportRequest) error {
-	if engine == "db2" && len(r.Edits) > DB2MaxRows {
+	if GridAppend(engine) && len(r.Edits) > GridMaxRows {
 		return contract.ErrDataEditLimit
 	}
 	if engine == "dameng" {

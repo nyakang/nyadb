@@ -91,8 +91,8 @@ func (s *State) dataImportModeControls(c *ui.Context, t *Document) {
 	}
 	ui.Checkbox(c, &tr.ContinueOnError, locales.Text("遇到行错误时继续")).Disabled(tr.Busy || tr.Submitted || importspec.AppendOnly(t.importDialect))
 	if importspec.AppendOnly(t.importDialect) {
-		if t.importDialect == "db2" {
-			ui.Text(c, locales.Text("Db2 每个来源最多追加 500 行到已有的可编辑表。每个来源单独提交。"))
+		if importspec.GridAppend(t.importDialect) {
+			ui.Text(c, locales.Text("每个来源最多追加 500 行到已有的可编辑表。每个来源单独提交。"))
 		} else if t.importDialect == "duckdb" {
 			ui.Text(c, locales.Text("DuckDB 导入追加到已有表；全部记录在同一事务中提交。"))
 		} else if t.importDialect == "oracle" {

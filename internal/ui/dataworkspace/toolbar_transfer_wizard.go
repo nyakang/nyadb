@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/nyakang/nyadb/internal/db/importspec"
 	"github.com/nyakang/nyadb/internal/ui/theme"
 	"github.com/nyakang/nyadb/locales"
 )
@@ -192,7 +193,7 @@ func (s *State) dataImportWizardPage(c *ui.Context, t *Document) {
 		ui.Checkbox(c, &tr.ExtendedInsert, locales.Text("使用扩展插入语句")).Disabled(t.importDialect != "" && t.importDialect != "mysql")
 		ui.Checkbox(c, &tr.IgnoreForeignKeys, locales.Text("忽略外键约束")).Disabled(t.importDialect != "" && t.importDialect != "mysql")
 		kb := strconv.Itoa(tr.StatementKB)
-		mysqlDataWizardInput(c, &kb, locales.Text("最大语句大小（KB）")).Width(180).Disabled(t.importDialect == "db2")
+		mysqlDataWizardInput(c, &kb, locales.Text("最大语句大小（KB）")).Width(180).Disabled(importspec.GridAppend(t.importDialect))
 		if n, err := strconv.Atoi(kb); err == nil && n > 0 && n <= 16384 {
 			tr.StatementKB = n
 		}

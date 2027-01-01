@@ -119,8 +119,8 @@ func (s *State) prepareDataImport(services ui.Services, t *Document) {
 	if tr.Busy || tr.RawSpool == nil || tr.Submitted {
 		return
 	}
-	if t.importDialect == "db2" && tr.RawSpool.rows > importspec.DB2MaxRows {
-		tr.Err = locales.Text("Db2 每个来源最多追加 500 行到已有的可编辑表。每个来源单独提交。")
+	if importspec.GridAppend(t.importDialect) && tr.RawSpool.rows > importspec.GridMaxRows {
+		tr.Err = locales.Text("每个来源最多追加 500 行到已有的可编辑表。每个来源单独提交。")
 		return
 	}
 	if tr.ParsedSourceKey != mysqlDataCurrentSourceKey(tr) {

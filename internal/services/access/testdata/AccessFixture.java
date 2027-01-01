@@ -19,8 +19,14 @@ public class AccessFixture {
             try (Database db = DatabaseBuilder.open(file)) {
                 if (db.getFileFormat() != format) throw new IllegalStateException("Unexpected file format");
                 Table records = db.getTable("Records");
-                if (records.getRowCount() != 1 || !args[2].equals(records.iterator().next().get("Label"))) {
-                    throw new IllegalStateException("Unexpected stored value");
+                if (records.getRowCount() != args.length - 2) {
+                    throw new IllegalStateException("Unexpected stored row count");
+                }
+                for (Row row : records) {
+                    int id = row.getInt("ID");
+                    if (id < 1 || id > args.length - 2 || !args[id + 1].equals(row.get("Label"))) {
+                        throw new IllegalStateException("Unexpected stored value");
+                    }
                 }
             }
         }

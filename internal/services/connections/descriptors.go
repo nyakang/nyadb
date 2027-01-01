@@ -17,7 +17,7 @@ func Describe(kind Kind) (Descriptor, bool) {
 	case PrestoSQL:
 		return Descriptor{kind, "PrestoSQL", "prestosql", "server", "trino", 8080, contract.Capabilities{Query: true, Metadata: true, Schemas: true, EditableTables: true, Count: true, FieldChunks: true, Export: true, JSONL: true}}, true
 	case Access:
-		return Descriptor{kind, "Microsoft Access", "access", "file", "access", 0, contract.Capabilities{Query: true, Metadata: true, Objects: true, Count: true, EditableTables: true}}, true
+		return Descriptor{kind, "Microsoft Access", "access", "file", "access", 0, contract.Capabilities{Query: true, Metadata: true, Objects: true, Count: true, EditableTables: true, Import: true}}, true
 	case DB2:
 		return Descriptor{kind, "IBM Db2", "db2", "server", "db2", 50000, contract.Capabilities{Query: true, Explain: true, Import: true, Metadata: true, Schemas: true, Objects: true, Count: true, EditableTables: true}}, true
 	case Xugu:
@@ -31,7 +31,7 @@ func Describe(kind Kind) (Descriptor, bool) {
 	case Vertica:
 		return Descriptor{kind, "Vertica", "vertica", "server", "vertica", 5433, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
 	case HighGo:
-		return Descriptor{kind, "瀚高 HighGo", "highgo", "server", "highgo", 5866, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
+		return Descriptor{kind, "瀚高 HighGo", "highgo", "server", "highgo", 5866, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true, Import: true}}, true
 	case GBase8a:
 		return Descriptor{kind, "南大通用 GBase 8a", "gbase8a", "server", "gbase8a", 5258, contract.Capabilities{Query: true, Metadata: true, Count: true}}, true
 	case GBase8s:

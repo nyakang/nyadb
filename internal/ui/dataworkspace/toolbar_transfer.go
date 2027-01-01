@@ -143,8 +143,8 @@ type mysqlDataImportInput struct {
 func (s *State) openDataImport(t *Document) { s.openDataTransfer(t, "import") }
 func (s *State) openDataExport(t *Document) { s.openDataTransfer(t, "export") }
 func (s *State) openDataTransfer(t *Document, kind string) {
-	if t != nil && kind == "import" && t.importDialect == "db2" && !t.editable() {
-		t.edit.Err = locales.Text("Db2 每个来源最多追加 500 行到已有的可编辑表。每个来源单独提交。")
+	if t != nil && kind == "import" && importspec.GridAppend(t.importDialect) && !t.editable() {
+		t.edit.Err = locales.Text("每个来源最多追加 500 行到已有的可编辑表。每个来源单独提交。")
 		return
 	}
 	if t != nil && t.graphTransferOnly && !s.canUseSession(t) {
