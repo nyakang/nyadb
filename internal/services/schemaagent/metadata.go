@@ -331,7 +331,7 @@ func (s *Session) tableDetails(ctx context.Context, t *contract.TableStructure) 
 		return s.verticaDefinition(ctx, t)
 	}
 	params := s.tableParams(o)
-	if s.desc.Kind != connections.GBase8c {
+	if s.desc.Kind != connections.GBase8c && s.desc.Kind != connections.HighGo {
 		if err := s.read(ctx, "get_table_ddl", params, &t.Definition); err != nil {
 			return err
 		}
@@ -351,6 +351,9 @@ func (s *Session) tableDetails(ctx context.Context, t *contract.TableStructure) 
 		}
 		if s.desc.Kind == connections.GBase8c {
 			return s.gbase8cDefinition(ctx, t)
+		}
+		if s.desc.Kind == connections.HighGo {
+			return s.highGoDefinition(ctx, t)
 		}
 		return nil
 	}

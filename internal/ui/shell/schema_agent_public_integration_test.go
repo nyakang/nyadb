@@ -513,11 +513,9 @@ func verifySchemaWorkbench(t *testing.T, kind connections.Kind) {
 		if len(defs) != 1 || defs[0].Name != "update_label" || !strings.Contains(defs[0].SQL, "BEFORE UPDATE") || !tt.HasText("trigger · update_label") || !tt.HasText(defs[0].SQL) {
 			t.Fatal("trigger definitions", defs)
 		}
-		if kind == connections.GBase8c {
-			ddl := d.Data().Definition
-			if !tt.HasText(ddl) || !strings.Contains(ddl, "lower(") || !strings.Contains(ddl, "enabled DESC") || !strings.Contains(ddl, "ON UPDATE CASCADE ON DELETE SET NULL") || strings.Count(ddl, "PRIMARY KEY") != 1 || strings.Index(ddl, "PRIMARY KEY") > strings.Index(ddl, "FOREIGN KEY") {
-				t.Fatal("reconstruction order", ddl)
-			}
+		ddl := d.Data().Definition
+		if !tt.HasText(ddl) || !strings.Contains(ddl, "lower(") || !strings.Contains(ddl, "enabled DESC") || !strings.Contains(ddl, "ON UPDATE CASCADE ON DELETE SET NULL") || strings.Count(ddl, "PRIMARY KEY") != 1 || strings.Index(ddl, "PRIMARY KEY") > strings.Index(ddl, "FOREIGN KEY") {
+			t.Fatal("reconstruction order", ddl)
 		}
 		capture("trigger")
 	}

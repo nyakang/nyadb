@@ -253,10 +253,8 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 		verifyPGCancel(t, ctx, s, q, schema)
 		verifyPGForeignKeys(t, ctx, s, q, s.Namespace(schema))
 		verifyPGIndexes(t, ctx, s, q, s.Namespace(schema))
-		if kind == connections.GBase8c {
-			verifyGBase8cDDL(t, ctx, s, q, s.Namespace(schema))
-		}
 		if kind == connections.HighGo || kind == connections.GBase8c {
+			verifyPGTableDDL(t, ctx, s, q, s.Namespace(schema))
 			verifyPGTriggers(t, ctx, s, q, s.Namespace(schema))
 		}
 		verifyPGRoutines(t, ctx, s, q, s.Namespace(schema))
