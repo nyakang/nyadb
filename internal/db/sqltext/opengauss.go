@@ -12,7 +12,7 @@ func SplitOpenGauss(source string) ([]string, error) {
 	if len(source) > 8<<20 {
 		return nil, errors.New("openGauss SQL exceeds 8 MiB")
 	}
-	ts, err := openGaussTokens(source)
+	ts, err := OpenGaussTokens(source)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +190,8 @@ func FormatOpenGauss(source string) (string, error) {
 	return FormatPortable(source)
 }
 
-func openGaussTokens(source string) ([]Token, error) {
+// OpenGaussTokens keeps quoted literals, identifiers and nested comments opaque.
+func OpenGaussTokens(source string) ([]Token, error) {
 	var out []Token
 	for i := 0; i < len(source); {
 		if source[i] <= ' ' {

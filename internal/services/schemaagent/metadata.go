@@ -331,12 +331,10 @@ func (s *Session) tableDetails(ctx context.Context, t *contract.TableStructure) 
 		return s.verticaDefinition(ctx, t)
 	}
 	params := s.tableParams(o)
-	seen := map[string]bool{}
-	for _, c := range t.Columns {
-		seen[c.Name] = true
-	}
-	if err := s.read(ctx, "get_table_ddl", params, &t.Definition); err != nil {
-		return err
+	if s.desc.Kind != connections.GBase8c {
+		if err := s.read(ctx, "get_table_ddl", params, &t.Definition); err != nil {
+			return err
+		}
 	}
 	if s.desc.Kind == connections.Oscar {
 		// DBX builds display DDL with the JDBC search patterns as identifiers.
@@ -348,7 +346,17 @@ func (s *Session) tableDetails(ctx context.Context, t *contract.TableStructure) 
 		if err := s.pgIndexes(ctx, t); err != nil {
 			return err
 		}
-		return s.pgForeignKeys(ctx, t)
+		if err := s.pgForeignKeys(ctx, t); err != nil {
+			return err
+		}
+		if s.desc.Kind == connections.GBase8c {
+			return s.gbase8cDefinition(ctx, t)
+		}
+		return nil
+	}
+	seen := map[string]bool{}
+	for _, c := range t.Columns {
+		seen[c.Name] = true
 	}
 	var indexes []struct {
 		Name    string
