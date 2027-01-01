@@ -205,7 +205,7 @@ func Own(r contract.DataImportRequest) (contract.DataImportRequest, error) {
 const GridMaxRows = 500
 
 func GridAppend(engine string) bool {
-	return engine == "db2" || engine == "highgo" || engine == "access"
+	return engine == "db2" || engine == "highgo" || engine == "access" || engine == "yashandb"
 }
 func AppendOnly(engine string) bool {
 	return engine == "sqlserver" || engine == "duckdb" || engine == "oracle" || GridAppend(engine)

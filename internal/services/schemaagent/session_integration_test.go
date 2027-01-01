@@ -267,6 +267,9 @@ func verifySchemaAgent(t *testing.T, kind connections.Kind) {
 		verifyGBase8a(t, ctx, s, q, o)
 	} else {
 		verifyEdits(t, ctx, s, q, s.Namespace(schema))
+		if kind == connections.YashanDB {
+			verifyYashanImport(t, ctx, s, q, s.Namespace(schema))
+		}
 	}
 	// A new physical session must check its own catalog before dispatch.
 	rejectInitialization := func(mismatched *Session) {

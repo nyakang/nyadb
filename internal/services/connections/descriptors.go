@@ -41,7 +41,7 @@ func Describe(kind Kind) (Descriptor, bool) {
 	case Oscar:
 		return Descriptor{kind, "神通 OSCAR", "oscar", "server", "oscar", 2003, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
 	case YashanDB:
-		return Descriptor{kind, "崖山 YashanDB", "yashandb", "server", "yashandb", 1688, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true}}, true
+		return Descriptor{kind, "崖山 YashanDB", "yashandb", "server", "yashandb", 1688, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true, EditableTables: true, Import: true}}, true
 	case Kylin:
 		return Descriptor{kind, "Apache Kylin", "kylin", "server", "kylin", 7070, contract.Capabilities{Query: true, Metadata: true, Schemas: true, Count: true}}, true
 	case Phoenix:

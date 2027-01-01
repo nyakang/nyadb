@@ -46,7 +46,7 @@ func TestImportRejectsGeneratedFieldsAndPartialKeys(t *testing.T) {
 func TestGridAppendOnlyImports(t *testing.T) {
 	meta := []contract.StructureColumn{{Name: "id", Key: "PRI"}}
 	req := contract.DataImportRequest{Edits: []contract.DataEdit{{Kind: "insert", Values: map[string]contract.DataValue{"id": {Text: "1"}}}}}
-	for _, dialect := range []string{"db2", "access", "highgo"} {
+	for _, dialect := range []string{"db2", "access", "highgo", "yashandb"} {
 		t.Run(dialect, func(t *testing.T) {
 			if !importspec.AppendOnly(dialect) || importspec.Validate(dialect, meta, req) != nil {
 				t.Fatal("append missing")

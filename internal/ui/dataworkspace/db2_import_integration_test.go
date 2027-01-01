@@ -90,12 +90,22 @@ func TestDB2NativeImportWizard(t *testing.T) {
 }
 
 func TestHighGoNativeImportWizard(t *testing.T) {
-	if os.Getenv("NYADB_HIGHGO_IT") != "1" {
-		t.Skip("requires isolated HighGo fixture")
+	testSchemaImportWizard(t, connections.HighGo)
+}
+
+func TestYashanDBNativeImportWizard(t *testing.T) {
+	testSchemaImportWizard(t, connections.YashanDB)
+}
+
+func testSchemaImportWizard(t *testing.T, kind connections.Kind) {
+	t.Helper()
+	prefix := "NYADB_" + strings.ToUpper(string(kind))
+	if os.Getenv(prefix+"_IT") != "1" {
+		t.Skip("requires isolated " + string(kind) + " fixture")
 	}
 	ctx, stop := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer stop()
-	dir := os.Getenv("NYADB_HIGHGO_FIXTURE")
+	dir := os.Getenv(prefix + "_FIXTURE")
 	var login struct {
 		Username, Password, Database string
 		Port                         uint16
@@ -108,23 +118,23 @@ func TestHighGoNativeImportWizard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	product, err := schemaagent.Product(connections.HighGo)
+	product, err := schemaagent.Product(kind)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pin, err := store.Import(ctx, product, filepath.Join(dir, "highgo.zip"))
+	pin, err := store.Import(ctx, product, filepath.Join(dir, string(kind)+".zip"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, _ := connections.Defaults(connections.HighGo)
-	p.ID, p.Name, p.Host, p.Username, p.Database = 1213, "HighGo import", "127.0.0.1", login.Username, login.Database
+	p, _ := connections.Defaults(kind)
+	p.ID, p.Name, p.Host, p.Username, p.Database = 1213, string(kind)+" import", "127.0.0.1", login.Username, login.Database
 	if login.Port != 0 {
 		p.Port = login.Port
 	}
 	a := &p.SchemaAgentOptions
 	a.DriverVersion, a.DriverSHA256 = pin.Version, pin.SHA256
 	a.ConnectTimeoutSeconds, a.QueryTimeoutSeconds = 120, 60
-	if mode := os.Getenv("NYADB_HIGHGO_TLS"); mode != "" {
+	if mode := os.Getenv(prefix + "_TLS"); mode != "" {
 		p.TLSMode = mode
 	}
 	if p.TLSMode == "verify-full" || p.TLSMode == "verify-ca" {
@@ -132,12 +142,30 @@ func TestHighGoNativeImportWizard(t *testing.T) {
 	}
 	m := dbruntime.New()
 	defer m.Close()
-	m.Register(connections.HighGo, schemaagent.Provider{Store: store})
+	m.Register(kind, schemaagent.Provider{Store: store})
 	if err = m.Connect(ctx, p, login.Password); err != nil {
 		t.Fatal(err)
 	}
 	l := gridImportLease(t, m, p.ID)
 	defer l.Release()
+	if kind == connections.YashanDB {
+		name := fmt.Sprintf("NYAIMPORT%d", time.Now().UnixNano())
+		if _, err = l.Execute(ctx, "NYADB", "CREATE TABLE NYADB."+name+"(ID INTEGER PRIMARY KEY,N DECIMAL(18,14),T VARCHAR(120))"); err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			cleanup, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+			defer cancel()
+			if _, e := l.Execute(cleanup, "NYADB", "DROP TABLE NYADB."+name); e != nil {
+				t.Error(e)
+			}
+		}()
+		if _, err = l.Execute(ctx, "NYADB", "INSERT INTO NYADB."+name+" VALUES(1,1.25,'original')"); err != nil {
+			t.Fatal(err)
+		}
+		runGridImportWizard(t, ctx, m, p, l, "NYADB", name, "ID,N,T", "SQLSTATE 23000 vendor 2030")
+		return
+	}
 	name := fmt.Sprintf("nyaimport%d", time.Now().UnixNano())
 	if _, err = l.Execute(ctx, "nyadb", "CREATE TABLE nyadb."+name+"(id BIGINT PRIMARY KEY,n DECIMAL(28,20),t VARCHAR(128))"); err != nil {
 		t.Fatal(err)
@@ -324,7 +352,7 @@ func runGridImportWizard(t *testing.T, ctx context.Context, m *dbruntime.Manager
 		}
 	}
 	decimal := "2.00000000000000000001"
-	if p.Kind == connections.HighGo {
+	if p.Kind == connections.HighGo || p.Kind == connections.YashanDB {
 		decimal = "2.00000000000001"
 	}
 	success, conflict := "2,"+decimal+",imported 中文\n", "3,1.50,rollback\n1,2.00,duplicate\n4,3.00,not processed\n"

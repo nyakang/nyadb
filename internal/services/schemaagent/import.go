@@ -7,8 +7,8 @@ import (
 )
 
 func (s *Session) DataImports() contract.DataImports {
-	if s.desc.Kind != connections.HighGo {
+	if s.desc.Kind != connections.HighGo && s.desc.Kind != connections.YashanDB {
 		return contract.DataImports{}
 	}
-	return agentbridge.GridImports("highgo", s.Generation(), s.Namespace, s.DataEdits())
+	return agentbridge.GridImports(string(s.desc.Kind), s.Generation(), s.Namespace, s.DataEdits())
 }
